@@ -272,6 +272,11 @@ interface Strings {
     /** Shown when this member follows nothing yet. */
     val noSubscriptions: String
     val noSubscriptionsDetail: String
+    /** The search field over the subscriptions list. */
+    val searchChannels: String
+    /** Shown when a search leaves no subscription. */
+    val noChannelsMatch: String
+    val noChannelsMatchDetail: String
     /** "subscribers", after a count. */
     val subscribers: String
 
@@ -520,6 +525,9 @@ object EnglishStrings : Strings {
     override val noSubscriptions = "You do not follow any channels yet"
     override val noSubscriptionsDetail =
         "Channels you subscribe to on YouTube arrive here on the next account scan."
+    override val searchChannels = "Search channels"
+    override val noChannelsMatch = "No channel matches"
+    override val noChannelsMatchDetail = "Try part of the channel's name, with or without accents."
     override val subscribers = "subscribers"
 
     override val historyTitle = "Watch history"
@@ -736,6 +744,9 @@ object VietnameseStrings : Strings {
     override val noSubscriptions = "Chưa theo dõi kênh nào"
     override val noSubscriptionsDetail =
         "Kênh bạn đăng ký trên YouTube sẽ về đây ở lần quét tài khoản kế tiếp."
+    override val searchChannels = "Tìm kênh"
+    override val noChannelsMatch = "Không có kênh nào khớp"
+    override val noChannelsMatchDetail = "Thử gõ một phần tên kênh, có dấu hay không dấu đều được."
     override val subscribers = "người đăng ký"
 
     override val historyTitle = "Đã xem"

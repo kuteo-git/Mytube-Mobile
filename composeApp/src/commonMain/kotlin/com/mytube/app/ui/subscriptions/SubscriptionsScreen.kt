@@ -22,6 +22,12 @@ import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.text.input.ImeAction
+import com.mytube.app.ui.shell.GlassTextField
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
@@ -66,10 +72,13 @@ fun SubscriptionsScreen(
     onOpenChannel: (String) -> Unit,
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+    val query by viewModel.query.collectAsStateWithLifecycle()
 
     SubscriptionsContent(
         listState = listState,
         state = state,
+        query = query,
+        onQueryChange = viewModel::search,
         mediaBaseUrl = mediaBaseUrl,
         onBack = onBack,
         onOpenSettings = onOpenSettings,
@@ -83,6 +92,8 @@ fun SubscriptionsScreen(
 fun SubscriptionsContent(
     listState: LazyListState = rememberLazyListState(),
     state: SubscriptionsState,
+    query: String,
+    onQueryChange: (String) -> Unit,
     mediaBaseUrl: String,
     onBack: () -> Unit,
     onOpenSettings: () -> Unit,
@@ -109,6 +120,8 @@ fun SubscriptionsContent(
         onRetry = onRefresh,
     ) {
         val ready = state as? SubscriptionsState.Ready ?: return@TabScaffold
+        val shown = remember(ready.channels, query) { channelsForList(ready.channels, query) }
+        val focus = LocalFocusManager.current
 
         val refreshState = rememberPullToRefreshState()
         PullToRefreshBox(
@@ -129,9 +142,27 @@ fun SubscriptionsContent(
                     item(key = "empty") {
                         EmptyState(strings.noSubscriptions, strings.noSubscriptionsDetail)
                     }
+                } else {
+                    item(key = "search") {
+                        GlassTextField(
+                            value = query,
+                            onValueChange = onQueryChange,
+                            placeholder = strings.searchChannels,
+                            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                            keyboardActions = KeyboardActions(onSearch = { focus.clearFocus() }),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = Space.lg, vertical = Space.sm),
+                        )
+                    }
+                    if (shown.isEmpty()) {
+                        item(key = "no-match") {
+                            EmptyState(strings.noChannelsMatch, strings.noChannelsMatchDetail)
+                        }
+                    }
                 }
 
-                items(ready.channels, key = { it.id }) { channel ->
+                items(shown, key = { it.id }) { channel ->
                     ChannelRow(channel, mediaBaseUrl, onClick = { onOpenChannel(channel.id) })
                 }
             }
@@ -174,8 +205,7 @@ private fun ChannelRow(channel: Channel, mediaBaseUrl: String, onClick: () -> Un
                 overflow = TextOverflow.Ellipsis,
             )
             // Only when the server sent one. A channel reading "0 subscribers"
-            // is stating a fact nobody measured — the count is absent on most
-            // rows here, because a flat listing does not carry it.
+            // is stating a fact nobody measured.
             if (channel.subscriberCount > 0) {
                 Spacer(Modifier.height(2.dp))
                 Text(
@@ -213,6 +243,44 @@ private fun SubscriptionsPreview() {
                     sample("tested", "Adam Savage's Tested", 6_200_000),
                 ),
             ),
+            query = "",
+            onQueryChange = {},
+            mediaBaseUrl = "",
+            onBack = {},
+            onOpenSettings = {},
+            onOpenChannel = {},
+            onRefresh = {},
+        )
+    }
+}
+
+@Preview
+@Composable
+private fun SubscriptionsSearchingPreview() {
+    MytubeTheme {
+        SubscriptionsContent(
+            state = SubscriptionsState.Ready(
+                listOf(sample("truc", "Trúc Nhân", 2_000_000), sample("cbc", "CBC News", 4_100_000)),
+            ),
+            query = "truc",
+            onQueryChange = {},
+            mediaBaseUrl = "",
+            onBack = {},
+            onOpenSettings = {},
+            onOpenChannel = {},
+            onRefresh = {},
+        )
+    }
+}
+
+@Preview
+@Composable
+private fun SubscriptionsNoMatchPreview() {
+    MytubeTheme {
+        SubscriptionsContent(
+            state = SubscriptionsState.Ready(listOf(sample("cbc", "CBC News", 4_100_000))),
+            query = "zzz",
+            onQueryChange = {},
             mediaBaseUrl = "",
             onBack = {},
             onOpenSettings = {},
@@ -228,6 +296,8 @@ private fun SubscriptionsEmptyPreview() {
     MytubeTheme {
         SubscriptionsContent(
             state = SubscriptionsState.Ready(emptyList()),
+            query = "",
+            onQueryChange = {},
             mediaBaseUrl = "",
             onBack = {},
             onOpenSettings = {},
@@ -244,9 +314,11 @@ private fun SubscriptionsVietnamesePreview() {
         MytubeTheme {
             SubscriptionsContent(
                 state = SubscriptionsState.Ready(listOf(sample("cbc", "CBC News", 4_100_000))),
+                query = "",
+                onQueryChange = {},
                 mediaBaseUrl = "",
                 onBack = {},
-            onOpenSettings = {},
+                onOpenSettings = {},
                 onOpenChannel = {},
                 onRefresh = {},
             )

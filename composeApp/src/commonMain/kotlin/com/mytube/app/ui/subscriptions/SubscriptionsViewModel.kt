@@ -22,17 +22,23 @@ sealed interface SubscriptionsState {
 }
 
 /**
- * Who this member follows.
+ * Who this member follows, as the server lists them; the screen orders and
+ * filters them (`channelsForList`).
  *
- * Sorted by name here rather than asked for in that order. The server returns
- * them in whatever order the catalogue holds, and a list somebody scans for a
- * particular channel wants one predictable order — while sorting on the server
- * would be a query change affecting every other reader of that endpoint.
+ * The search text lives here rather than in the list's state, so a refresh,
+ * which replaces [state], does not empty the field somebody is typing in.
  */
 class SubscriptionsViewModel(private val videos: VideoRepository) : ViewModel() {
 
     private val _state = MutableStateFlow<SubscriptionsState>(SubscriptionsState.Loading)
     val state: StateFlow<SubscriptionsState> = _state.asStateFlow()
+
+    private val _query = MutableStateFlow("")
+    val query: StateFlow<String> = _query.asStateFlow()
+
+    fun search(text: String) {
+        _query.value = text
+    }
 
     init {
         load(showLoading = true)
@@ -51,7 +57,7 @@ class SubscriptionsViewModel(private val videos: VideoRepository) : ViewModel() 
         viewModelScope.launch {
             _state.value = runCatching { videos.subscriptions() }.fold(
                 onSuccess = { channels ->
-                    SubscriptionsState.Ready(channels.sortedBy { it.name.lowercase() })
+                    SubscriptionsState.Ready(channels)
                 },
                 onFailure = ::asState,
             )

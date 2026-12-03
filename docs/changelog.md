@@ -7214,3 +7214,25 @@ Two follow-ups from watching the previous round on the phone.
   its up-next, where stopping is a choice to make rather than a bar in the way.
 - **Verified**: `jvmTest` (582 tests, every guard), Android and iOS compile all
   green.
+
+## Subscriptions are ordered by subscribers and can be searched (2026-12-03)
+
+The web's Subscriptions page and sidebar gained this the same day (server
+v0.1.10); the phone page sorted by name and had no search, so 513 channels
+were a scroll to the one wanted.
+
+- **Largest audience first, ties by name** (`channelsForList`, tested). The
+  ViewModel no longer sorts; the order and the filter are one pure decision.
+- **The search ignores case and Vietnamese diacritics**: "truc nhan" finds
+  Trúc Nhân. Common Kotlin has no Unicode normaliser, so `foldForSearch` folds
+  by table, tone marks and the letters' own marks (ă â ê ô ơ ư đ) alike, and
+  drops combining marks for a name stored decomposed. The TV keyboard's
+  `withTone` table removes tones only, so it was not reused.
+- **The query lives on the ViewModel**, outside `SubscriptionsState`, so a
+  pull-to-refresh, which replaces the state, does not empty the field.
+  Measured on the emulator: opening a channel from a search and pressing back
+  returns to the same query and result.
+- **The count is on every row now.** The old comment said a flat listing does
+  not carry it; the gateway sends it for 512 of 513 subscriptions.
+- A search that leaves nothing says so ("No channel matches"), not an empty
+  page.
