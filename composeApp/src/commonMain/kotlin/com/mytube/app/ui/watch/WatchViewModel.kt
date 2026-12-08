@@ -156,6 +156,11 @@ sealed interface WatchState {
          */
         val narrating: Boolean = false,
         val narration: Narration = Narration.Empty,
+        /**
+         * A better translation was asked for and the pass retranslating it has
+         * not finished. The control wears it, and a second press asks nothing.
+         */
+        val improvingTranslation: Boolean = false,
         /** A broadcast on air: no length, no end, and nothing to resume. */
         val isLive: Boolean = false,
         /**
@@ -570,7 +575,7 @@ class WatchViewModel(
             val wanted = opensNarrated()
             val current = _state.value as? WatchState.Playing ?: return@launch
             when {
-                wanted && !current.narrating && current.canNarrate && !current.isLive -> startNarration(seconds)
+                wanted && !current.narrating && current.canNarrate && !current.isLive -> startNarration(seconds, improve = false)
                 !wanted && current.narrating -> narrationOff()
             }
         }
@@ -767,12 +772,26 @@ class WatchViewModel(
             return
         }
 
-        startNarration(current.playback.positionSeconds)
+        startNarration(current.playback.positionSeconds, improve = false)
+    }
+
+    /**
+     * Retranslate with the configured model from where the video is, and speak
+     * the new lines. The background sweep's local model writes into the same
+     * cache, and its lines are otherwise never asked for again.
+     */
+    fun improveTranslation() {
+        val current = _state.value as? WatchState.Playing ?: return
+        if (!current.narrating || current.isLive || current.improvingTranslation) return
+        _state.value = current.copy(improvingTranslation = true)
+        startNarration(current.playback.positionSeconds, improve = true)
     }
 
     /** The switch off: the pass left running, as [toggleNarration] says. */
     private fun narrationOff() {
-        (_state.value as? WatchState.Playing)?.let { _state.value = it.copy(narrating = false) }
+        (_state.value as? WatchState.Playing)?.let {
+            _state.value = it.copy(narrating = false, improvingTranslation = false)
+        }
         narrationPoll?.cancel()
         narrationPoll = null
         player.narrate(emptyList())
@@ -807,7 +826,7 @@ class WatchViewModel(
      * remembered case would have had to flip a boolean it already knew the value
      * of just to reach this code.
      */
-    private fun startNarration(from: Double) {
+    private fun startNarration(from: Double, improve: Boolean) {
         val current = _state.value as? WatchState.Playing ?: return
         _state.value = current.copy(narrating = true)
 
@@ -822,7 +841,9 @@ class WatchViewModel(
             // Asked until the gateway answers. A start lost to a wifi blip or a
             // gateway restart used to end narration silently, with the switch
             // still on.
-            while (runCatching { narration.start(current.video.id, from) }.isFailure) {
+            val ask: suspend () -> Unit =
+                if (improve) ({ narration.improve(current.video.id, from) }) else ({ narration.start(current.video.id, from) })
+            while (runCatching { ask() }.isFailure) {
                 delay(NARRATION_POLL_MILLIS)
             }
             passAskedFor = current.video.id
@@ -867,7 +888,12 @@ class WatchViewModel(
                         askedForTrack = true
                         hasTrack = adoptTranslatedTrack(current.video.id)
                     }
-                    if (!state.isWorking) return@launch
+                    if (!state.isWorking) {
+                        _state.update { now ->
+                            if (now is WatchState.Playing) now.copy(improvingTranslation = false) else now
+                        }
+                        return@launch
+                    }
                 }
                 delay(NARRATION_POLL_MILLIS)
             }
@@ -1321,7 +1347,7 @@ class WatchViewModel(
             if (!playsElsewhere && (_state.value as? WatchState.Playing)?.isLive == false && opensNarrated()) {
                 val current = _state.value as? WatchState.Playing
                 if (current != null && !current.narrating) {
-                    startNarration(current.playback.positionSeconds)
+                    startNarration(current.playback.positionSeconds, improve = false)
                 }
             }
         }

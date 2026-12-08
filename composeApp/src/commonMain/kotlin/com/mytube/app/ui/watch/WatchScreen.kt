@@ -192,6 +192,7 @@ fun WatchScreen(
         },
         onToggleSubscribed = viewModel::toggleSubscribed,
         onToggleNarration = viewModel::toggleNarration,
+        onImproveTranslation = viewModel::improveTranslation,
         onToggleAutoplay = viewModel::toggleAutoplay,
         onSelectSubtitles = viewModel::selectSubtitles,
         // The ViewModel decides what next is, because the answer depends on the
@@ -227,6 +228,7 @@ fun WatchContent(
     onToggleSaved: () -> Unit,
     onToggleSubscribed: () -> Unit,
     onToggleNarration: () -> Unit,
+    onImproveTranslation: () -> Unit,
     onToggleAutoplay: () -> Unit,
     onSelectSubtitles: (String) -> Unit,
     onPlayNext: () -> Unit,
@@ -710,6 +712,8 @@ fun WatchContent(
                         // captions and autoplay. The rule for when it can be
                         // offered is the sheet's own.
                         onToggleNarration = onToggleNarration,
+                        onImproveTranslation = if (state.narrating && state.canNarrate) onImproveTranslation else null,
+                        improvingTranslation = state.improvingTranslation,
                         hasNext = state.nextId.isNotEmpty(),
                         hasPrevious = hasPrevious,
                         canNarrate = state.canNarrate,
@@ -1241,6 +1245,7 @@ private fun preview(state: WatchState) {
             onToggleSaved = {},
             onToggleSubscribed = {},
             onToggleNarration = {},
+            onImproveTranslation = {},
             onToggleAutoplay = {},
             onSelectSubtitles = {},
             onPlayNext = {},

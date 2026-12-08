@@ -250,6 +250,43 @@ class WatchQueueTest {
         assertEquals(2, players.created.single().clips.size)
     }
 
+    /**
+     * Asking for a better translation asks the server to retranslate from where
+     * the video is, once, and the player's control reads as working until the
+     * pass is done.
+     */
+    @Test
+    fun `improving the translation asks the server once, from the playhead`() = runTest(dispatcher) {
+        val videos = FakeVideos(catalogue = mutableSetOf("first"))
+        val gateway = ScriptedPasses(running(clip("a")), running(clip("a")), done(clip("a")))
+        val model = open(videos, queue = emptyList(), narration = gateway)
+        model.toggleNarration()
+        testScheduler.advanceTimeBy(100)
+
+        model.improveTranslation()
+        model.improveTranslation()
+        testScheduler.advanceTimeBy(100)
+
+        assertEquals(1, gateway.improved.size, "the second press while improving asked again")
+        assertTrue((model.state.value as WatchState.Playing).improvingTranslation)
+
+        advanceUntilIdle()
+        assertTrue(!(model.state.value as WatchState.Playing).improvingTranslation, "still improving after the pass was done")
+    }
+
+    /** With narration off there is nothing to improve. */
+    @Test
+    fun `improving does nothing with narration off`() = runTest(dispatcher) {
+        val videos = FakeVideos(catalogue = mutableSetOf("first"))
+        val gateway = ScriptedPasses(done(clip("a")))
+        val model = open(videos, queue = emptyList(), narration = gateway)
+
+        model.improveTranslation()
+        advanceUntilIdle()
+
+        assertEquals(0, gateway.improved.size)
+    }
+
     /** A start the gateway did not answer is asked again, not given up on. */
     @Test
     fun `a pass that could not be asked for is asked again`() = runTest(dispatcher) {
@@ -494,6 +531,7 @@ class WatchQueueTest {
         private var failedStarts: Int = 0,
     ) : NarrationRepository {
         val started = mutableListOf<Double>()
+        val improved = mutableListOf<Double>()
         private var polls = 0
         override suspend fun start(videoId: String, fromSeconds: Double) {
             if (failedStarts > 0) {
@@ -501,6 +539,9 @@ class WatchQueueTest {
                 error("connection refused")
             }
             started += fromSeconds
+        }
+        override suspend fun improve(videoId: String, fromSeconds: Double) {
+            improved += fromSeconds
         }
         override suspend fun stop(videoId: String) {}
         override suspend fun state(videoId: String) = answers[minOf(polls++, answers.lastIndex)]
@@ -518,6 +559,7 @@ class WatchQueueTest {
     private class NarratedOnly(private val videoId: String) : NarrationRepository {
         val stopped = mutableListOf<String>()
         override suspend fun start(videoId: String, fromSeconds: Double) {}
+        override suspend fun improve(videoId: String, fromSeconds: Double) {}
         override suspend fun stop(videoId: String) {
             stopped += videoId
         }

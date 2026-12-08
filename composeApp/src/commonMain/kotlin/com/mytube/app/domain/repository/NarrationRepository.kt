@@ -27,6 +27,16 @@ interface NarrationRepository {
      */
     suspend fun start(videoId: String, fromSeconds: Double)
 
+    /**
+     * Retranslate this video's lines with the configured model, from where the
+     * viewer is, and speak them again.
+     *
+     * The background sweep translates with a local model into the same cache,
+     * and a pass only asks for lines the cache lacks, so without this a line
+     * the local model got wrong stays wrong.
+     */
+    suspend fun improve(videoId: String, fromSeconds: Double)
+
     /** What is ready so far. */
     /**
      * Stop spending on this video now.

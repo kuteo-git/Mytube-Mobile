@@ -145,6 +145,54 @@ internal val NarrationIcon: ImageVector by lazy {
     }
 }
 
+/**
+ * A four-pointed spark with a small one beside it: a better translation. Drawn
+ * in line when it can be asked for, filled while it is being worked on.
+ */
+internal val ImproveTranslationIcon: ImageVector by lazy {
+    stroke("ImproveTranslation") {
+        spark()
+        sparkle()
+    }
+}
+
+internal val ImproveTranslationFilledIcon: ImageVector by lazy {
+    ImageVector.Builder(
+        name = "ImproveTranslationFilled",
+        defaultWidth = 24.dp,
+        defaultHeight = 24.dp,
+        viewportWidth = 24f,
+        viewportHeight = 24f,
+    ).apply {
+        path(
+            fill = SolidColor(Color.White),
+            stroke = SolidColor(Color.White),
+            strokeLineWidth = 2f,
+            strokeLineCap = StrokeCap.Round,
+            strokeLineJoin = StrokeJoin.Round,
+        ) { spark() }
+        path(
+            stroke = SolidColor(Color.White),
+            strokeLineWidth = 2f,
+            strokeLineCap = StrokeCap.Round,
+        ) { sparkle() }
+    }.build()
+}
+
+private fun PathBuilder.spark() {
+    moveTo(11f, 3f)
+    quadTo(12f, 11f, 19f, 12f)
+    quadTo(12f, 13f, 11f, 21f)
+    quadTo(10f, 13f, 3f, 12f)
+    quadTo(10f, 11f, 11f, 3f)
+    close()
+}
+
+private fun PathBuilder.sparkle() {
+    moveTo(19f, 2f); lineTo(19f, 6f)
+    moveTo(17f, 4f); lineTo(21f, 4f)
+}
+
 /** The same glyph worn on: the head filled, the voice still drawn in line. */
 internal val NarrationFilledIcon: ImageVector by lazy {
     ImageVector.Builder(

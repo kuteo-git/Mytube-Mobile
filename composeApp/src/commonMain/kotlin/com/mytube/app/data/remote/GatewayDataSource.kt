@@ -324,6 +324,7 @@ class GatewayDataSource(private val client: HttpClient) {
         userId: String,
         videoId: String,
         fromSeconds: Double,
+        improve: Boolean,
     ) {
         client.post("${baseUrl.trimEnd('/')}/api/videos/$videoId/narration") {
             identify(userId)
@@ -331,6 +332,7 @@ class GatewayDataSource(private val client: HttpClient) {
             // a place in a video and the server rounds to a cue anyway, so
             // sending sixteen decimal places says a precision nobody has.
             parameter("from", wholeSeconds(fromSeconds))
+            if (improve) parameter("improve", "1")
         }.orThrow()
     }
 

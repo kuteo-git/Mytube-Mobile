@@ -219,6 +219,12 @@ fun PlayerControls(
     onPlayPrevious: () -> Unit,
     /** Narration on or off — the Vietnamese voice, a press from the picture. */
     onToggleNarration: () -> Unit,
+    /**
+     * Retranslate the narration with the better model, from here. Null draws
+     * no control: offered only while a recorded video is narrated.
+     */
+    onImproveTranslation: (() -> Unit)?,
+    improvingTranslation: Boolean,
     hasNext: Boolean,
     hasPrevious: Boolean,
     /**
@@ -560,6 +566,20 @@ fun PlayerControls(
                     // charter's rule for a state.
                     if (canNarrate) {
                         NarrationItem("narration", narrating, onToggle = { onToggleNarration(); lastTouch++ })
+                    }
+                    if (onImproveTranslation != null) {
+                        val improve: () -> Unit = { onImproveTranslation(); lastTouch++ }
+                        GlassItem(
+                            id = "improve-translation",
+                            symbol = if (improvingTranslation) "wand.and.stars.inverse" else "wand.and.stars",
+                            onPress = improve,
+                        ) {
+                            ControlButton(
+                                icon = if (improvingTranslation) ImproveTranslationFilledIcon else ImproveTranslationIcon,
+                                label = strings.improveTranslation,
+                                onClick = improve,
+                            )
+                        }
                     }
                     GlassItem(
                         id = "gear",

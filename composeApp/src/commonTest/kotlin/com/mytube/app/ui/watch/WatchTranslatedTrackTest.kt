@@ -106,6 +106,7 @@ class WatchTranslatedTrackTest {
         private var polls = 0
         var spoke = false
         override suspend fun start(videoId: String, fromSeconds: Double) {}
+        override suspend fun improve(videoId: String, fromSeconds: Double) {}
         override suspend fun stop(videoId: String) {}
         override suspend fun state(videoId: String): Narration {
             polls++
@@ -124,6 +125,7 @@ class WatchTranslatedTrackTest {
         var polls = 0
         fun written() = batches.take(polls.coerceAtMost(batches.size))
         override suspend fun start(videoId: String, fromSeconds: Double) {}
+        override suspend fun improve(videoId: String, fromSeconds: Double) {}
         override suspend fun stop(videoId: String) {}
         override suspend fun state(videoId: String): Narration {
             polls++

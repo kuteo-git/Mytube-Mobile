@@ -32,6 +32,7 @@ internal object NoStoryboards : StoryboardRepository {
 /** No narration pass, running or finished. */
 internal object IdleNarration : NarrationRepository {
     override suspend fun start(videoId: String, fromSeconds: Double) {}
+    override suspend fun improve(videoId: String, fromSeconds: Double) {}
     override suspend fun stop(videoId: String) {}
     override suspend fun state(videoId: String) =
         Narration(NarrationStatus.Idle, done = 0, total = 0, clips = emptyList())
@@ -89,6 +90,7 @@ internal class RecordedPasses : NarrationRepository {
         started += videoId
         from += fromSeconds
     }
+    override suspend fun improve(videoId: String, fromSeconds: Double) {}
     override suspend fun stop(videoId: String) {}
     override suspend fun state(videoId: String) =
         Narration(NarrationStatus.Done, done = 0, total = 0, clips = emptyList())

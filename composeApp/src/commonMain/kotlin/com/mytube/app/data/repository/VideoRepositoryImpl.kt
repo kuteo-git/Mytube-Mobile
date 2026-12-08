@@ -54,7 +54,10 @@ class NarrationRepositoryImpl(
 ) : NarrationRepository {
 
     override suspend fun start(videoId: String, fromSeconds: Double) =
-        gateway.startNarration(server.requireBaseUrl(), server.profileId(), videoId, fromSeconds)
+        gateway.startNarration(server.requireBaseUrl(), server.profileId(), videoId, fromSeconds, improve = false)
+
+    override suspend fun improve(videoId: String, fromSeconds: Double) =
+        gateway.startNarration(server.requireBaseUrl(), server.profileId(), videoId, fromSeconds, improve = true)
 
     override suspend fun stop(videoId: String) =
         gateway.stopNarration(server.requireBaseUrl(), server.profileId(), videoId)

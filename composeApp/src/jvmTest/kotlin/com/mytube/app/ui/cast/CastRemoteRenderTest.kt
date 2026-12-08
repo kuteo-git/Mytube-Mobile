@@ -84,7 +84,7 @@ class CastRemoteRenderTest {
             WatchContent(
                 state = WatchState.Loading, player = null, mediaBaseUrl = "", onBack = {}, onPlayPause = {},
                 onSeek = {}, onSkip = {}, onRetry = {}, onReact = {}, onToggleSaved = {}, onToggleSubscribed = {},
-                onToggleNarration = {}, onToggleAutoplay = {}, onSelectSubtitles = {}, onPlayNext = {},
+                onToggleNarration = {}, onImproveTranslation = {}, onToggleAutoplay = {}, onSelectSubtitles = {}, onPlayNext = {},
                 onPlayPrevious = {}, hasPrevious = false, onToggleRail = {}, onFilterRail = {}, onLoadComments = {},
                 onOpenVideo = {}, onOpenChannel = {}, onCast = {}, casting = true, cast = cast,
             )
