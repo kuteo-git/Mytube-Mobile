@@ -712,7 +712,7 @@ fun WatchContent(
                         // captions and autoplay. The rule for when it can be
                         // offered is the sheet's own.
                         onToggleNarration = onToggleNarration,
-                        onImproveTranslation = if (state.narrating && state.canNarrate) onImproveTranslation else null,
+                        onImproveTranslation = if (state.readsTranslation) onImproveTranslation else null,
                         improvingTranslation = state.improvingTranslation,
                         hasNext = state.nextId.isNotEmpty(),
                         hasPrevious = hasPrevious,

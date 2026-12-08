@@ -7,6 +7,7 @@ import com.mytube.app.domain.model.NarrationClip
 import com.mytube.app.domain.model.NarrationStatus
 import com.mytube.app.domain.model.Playlist
 import com.mytube.app.domain.model.Stream
+import com.mytube.app.domain.model.SubtitleTrack
 import com.mytube.app.domain.model.Video
 import com.mytube.app.domain.repository.ChannelPage
 import com.mytube.app.domain.repository.NarrationRepository
@@ -257,7 +258,7 @@ class WatchQueueTest {
      */
     @Test
     fun `improving the translation asks the server once, from the playhead`() = runTest(dispatcher) {
-        val videos = FakeVideos(catalogue = mutableSetOf("first"))
+        val videos = FakeVideos(catalogue = mutableSetOf("first"), captioned = true)
         val gateway = ScriptedPasses(running(clip("a")), running(clip("a")), done(clip("a")))
         val model = open(videos, queue = emptyList(), narration = gateway)
         model.toggleNarration()
@@ -277,7 +278,7 @@ class WatchQueueTest {
     /** With narration off there is nothing to improve. */
     @Test
     fun `improving does nothing with narration off`() = runTest(dispatcher) {
-        val videos = FakeVideos(catalogue = mutableSetOf("first"))
+        val videos = FakeVideos(catalogue = mutableSetOf("first"), captioned = true)
         val gateway = ScriptedPasses(done(clip("a")))
         val model = open(videos, queue = emptyList(), narration = gateway)
 
@@ -599,6 +600,8 @@ class WatchQueueTest {
         /** What the gateway recommends after any video, by id. */
         private val rail: List<String> = emptyList(),
         private val railNeverAnswers: Boolean = false,
+        /** Every video with English captions, which narration needs. */
+        private val captioned: Boolean = false,
     ) : StubVideoRepository() {
         val ensured = mutableListOf<String>()
 
@@ -622,6 +625,11 @@ class WatchQueueTest {
             viewCount = 0,
             publishedAt = "",
             thumbnailPath = "thumbnails/$id.jpg",
+            subtitles = if (captioned) {
+                listOf(SubtitleTrack("en", "English", "/media/$id/1080p.mp4.en.vtt", generated = true))
+            } else {
+                emptyList()
+            },
         )
 
         override suspend fun ensureExternal(sourceUrl: String): String {

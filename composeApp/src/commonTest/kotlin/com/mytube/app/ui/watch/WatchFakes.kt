@@ -86,11 +86,14 @@ internal class SilentPlayer : VideoPlayer {
 internal class RecordedPasses : NarrationRepository {
     val started = mutableListOf<String>()
     val from = mutableListOf<Double>()
+    val improved = mutableListOf<String>()
     override suspend fun start(videoId: String, fromSeconds: Double) {
         started += videoId
         from += fromSeconds
     }
-    override suspend fun improve(videoId: String, fromSeconds: Double) {}
+    override suspend fun improve(videoId: String, fromSeconds: Double) {
+        improved += videoId
+    }
     override suspend fun stop(videoId: String) {}
     override suspend fun state(videoId: String) =
         Narration(NarrationStatus.Done, done = 0, total = 0, clips = emptyList())

@@ -73,6 +73,25 @@ class WatchTranslatedTrackTest {
         assertEquals(pass.written(), shown.subtitleCues.map { it.text }, "the lines translated after it was chosen are missing")
     }
 
+    /**
+     * The translation is also read as the machine's Vietnamese subtitles, so
+     * it can be improved with only those on, and improving it then does not
+     * start the voice.
+     */
+    @Test
+    fun `improving with only the machine's subtitles on asks the server and stays silent`() = runTest(dispatcher) {
+        val passes = RecordedPasses()
+        val model = open(Library { true }, passes, Prefs(narration = false, subtitles = "vi-x-mt"))
+        assertTrue(!playing(model).narrating)
+
+        model.improveTranslation()
+        advanceUntilIdle()
+
+        assertEquals(listOf("first"), passes.improved, "the server was not asked")
+        assertTrue(!playing(model).narrating, "improving the subtitles switched the voice on")
+        assertTrue(!playing(model).improvingTranslation, "still improving after the pass was done")
+    }
+
     private fun playing(model: WatchViewModel) = model.state.value as WatchState.Playing
 
     private fun Prefs(narration: Boolean) = Prefs(narration, subtitles = "")

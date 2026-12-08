@@ -253,6 +253,13 @@ sealed interface WatchState {
          * drifted from its panel when the rule was written out at each.
          */
         val canNarrate: Boolean get() = !isLive && video.subtitles.isNotEmpty()
+
+        /**
+         * The machine's translation is in use: spoken, or shown as the
+         * machine-translated subtitles. What the improve control is offered on.
+         */
+        val readsTranslation: Boolean get() =
+            canNarrate && (narrating || subtitleLanguage == MACHINE_SUBTITLES)
     }
 }
 
@@ -777,12 +784,13 @@ class WatchViewModel(
 
     /**
      * Retranslate with the configured model from where the video is, and speak
-     * the new lines. The background sweep's local model writes into the same
-     * cache, and its lines are otherwise never asked for again.
+     * the new lines if the voice is on. The background sweep's local model
+     * writes into the same cache, and its lines are otherwise never asked for
+     * again.
      */
     fun improveTranslation() {
         val current = _state.value as? WatchState.Playing ?: return
-        if (!current.narrating || current.isLive || current.improvingTranslation) return
+        if (!current.readsTranslation || current.improvingTranslation) return
         _state.value = current.copy(improvingTranslation = true)
         startNarration(current.playback.positionSeconds, improve = true)
     }
@@ -828,7 +836,9 @@ class WatchViewModel(
      */
     private fun startNarration(from: Double, improve: Boolean) {
         val current = _state.value as? WatchState.Playing ?: return
-        _state.value = current.copy(narrating = true)
+        // Improving with only the machine's subtitles on reads the new lines
+        // there and leaves the voice off.
+        _state.value = current.copy(narrating = current.narrating || !improve)
 
         narrationPoll?.cancel()
         narrationPoll = viewModelScope.launch {
@@ -1615,6 +1625,9 @@ class WatchViewModel(
         else -> WatchState.Failed(error.message ?: "could not play this")
     }
 }
+
+/** The language of the subtitles the server translates into, as it names them. */
+internal const val MACHINE_SUBTITLES = "vi-x-mt"
 
 /** Vietnamese, whoever wrote it: `vi`, or the machine's `vi-x-mt`. */
 private fun String.isVietnamese() = substringBefore('-') == "vi"
