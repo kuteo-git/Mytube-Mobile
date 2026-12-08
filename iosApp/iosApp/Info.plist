@@ -19,9 +19,9 @@
 	     at 1.0 is why a build on the phone could not be told from the one
 	     before it. -->
 	<key>CFBundleShortVersionString</key>
-	<string>0.2.5</string>
+	<string>0.2.6</string>
 	<key>CFBundleVersion</key>
-	<string>31</string>
+	<string>32</string>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
 

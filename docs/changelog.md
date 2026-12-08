@@ -7260,3 +7260,32 @@ switching it off and on brought it back. On the phone, the TV and the web.
 - **Verified**: `jvmTest` (590 tests, every guard), Android and iOS compile
   all green. Not yet heard on a phone across a real gateway restart.
 
+## The narration's translation can be improved from the player (2026-12-08)
+
+Asked for: the background sweep translates with a local model (qwen3:8b on
+.122), and its lines are sometimes poor; the household wanted the better
+cloud model on demand, from the place being watched.
+
+- **Why a line stayed wrong**: the sweep writes into the same cache partition
+  the player reads, and a pass asks only for lines the cache lacks, so a line
+  the local model got wrong was never asked for again.
+- **The control**: a spark in the player's top-right pill, between narration
+  and the gear (`ImproveTranslationIcon`, SF Symbol `wand.and.stars`). It is
+  filled while the pass runs, and a second press then asks nothing. Pressing
+  it sends `POST /api/videos/{id}/narration?from=<s>&improve=1` (server
+  v0.1.18). The server translates every line again from the playhead, saves
+  over the old ones, and the new clips replace the old as the poll hands them
+  over.
+- **When it is offered**: `Playing.readsTranslation`, meaning narrating, or
+  the machine's Vietnamese subtitles (`vi-x-mt`) chosen. It was first drawn
+  only while narrating. The household reads the same translation as
+  subtitles, and asked for it there too. With only the subtitles on, it
+  refreshes them and does not switch the voice on.
+- **Measured on the server**, on aeCZebyhprs (18 lines, translated by qwen3
+  that morning): an ordinary pass left the cache byte-identical, and an
+  improving pass replaced all 18 lines in 26 s. On the emulator the spark
+  appears with VI (auto) chosen and narration off.
+- **Verified**: `jvmTest` (593 tests, every guard), Android and iOS compile
+  all green. Three ViewModel tests: one request per press however often it
+  is pressed, nothing with neither narration nor the subtitles on, and the
+  subtitles alone ask without starting the voice (red first).

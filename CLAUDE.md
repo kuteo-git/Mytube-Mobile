@@ -213,6 +213,14 @@ DELETE /api/videos/{id}/narration            cancel (204 whether or not running)
   the "far enough" threshold (30s) lives on the server only.
 - **Only the close button cancels.** The switch off and the miniplayer leave the
   pass running — it writes lines the next viewing would otherwise pay for again.
+- **The translation can be improved from the player** (`improveTranslation`,
+  `?improve=1`): the background sweep translates with a local model into the
+  cache the player reads, and a pass asks only for lines it lacks, so a
+  wrong line stayed wrong. The spark in the player's pill asks the server to
+  translate every line again with the configured model from the playhead.
+  It is offered while the translation is in use (`readsTranslation`: narrating,
+  or the machine's `vi-x-mt` subtitles chosen). With only the subtitles on,
+  it refreshes them and leaves the voice off.
 - **A broadcast is narrated as simultaneous interpreting**: lines are said in turn
   as they arrive (~30s behind), keyed by `startsAtEpochMillis`; the toggle is
   absent when the stream has no captions (`liveCaptions`), and a remembered
@@ -437,10 +445,10 @@ Everything on the external volume; `source env.sh` before working.
   elements by label at the moment of the tap, not by remembered coordinates.
 - **When Data2 is not mounted, this project cannot be built.**
 
-## 10. Status (v0.2.5, 2026-12-08)
+## 10. Status (v0.2.6, 2026-12-08)
 
 - **Runs on Android (emulator and phone) and iOS (iPhone 16e simulator and the
-  household's iPhone, release build via AltStore).** 590 tests, eight guards.
+  household's iPhone, release build via AltStore).** 593 tests, eight guards.
 - **Runs on the household's Chromecast with Google TV** (release build over
   `adb`): rail, shelves, the full-screen player with D-pad seeking, search with
   an on-screen keyboard and voice, the profile question. Released in v0.1.12;
