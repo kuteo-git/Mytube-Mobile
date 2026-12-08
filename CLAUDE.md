@@ -437,10 +437,10 @@ Everything on the external volume; `source env.sh` before working.
   elements by label at the moment of the tap, not by remembered coordinates.
 - **When Data2 is not mounted, this project cannot be built.**
 
-## 10. Status (v0.2.4, 2026-12-03)
+## 10. Status (v0.2.5, 2026-12-08)
 
 - **Runs on Android (emulator and phone) and iOS (iPhone 16e simulator and the
-  household's iPhone, release build via AltStore).** 588 tests, eight guards.
+  household's iPhone, release build via AltStore).** 590 tests, eight guards.
 - **Runs on the household's Chromecast with Google TV** (release build over
   `adb`): rail, shelves, the full-screen player with D-pad seeking, search with
   an on-screen keyboard and voice, the profile question. Released in v0.1.12;
@@ -683,6 +683,9 @@ the measurement. Search `docs/changelog.md` for it before arguing with the rule.
   still current; remote-command targets are removed on release.
 - **Subtitles are attached at load; language and disabled-flag move together**;
   never `SELECTION_FLAG_DEFAULT`.
+- **The gateway forgets on restart; Idle is a pass to ask for again**, never an
+  end: a poll that took it for one silenced narration for the rest of the
+  video. [Narration no longer stops for good after the gateway restarts]
 - **Narration plays from two players in turn** (prepare the next on the idle one);
   on advancing to another video, `narrate(emptyList())` first.
 - **Keep the screen on only while the expanded player is playing**, via the

@@ -7236,3 +7236,27 @@ were a scroll to the one wanted.
   not carry it; the gateway sends it for 512 of 513 subscriptions.
 - A search that leaves nothing says so ("No channel matches"), not an empty
   page.
+
+## Narration no longer stops for good after the gateway restarts (2026-12-08)
+
+Reported: now and then narration went quiet for the rest of a video, and only
+switching it off and on brought it back. On the phone, the TV and the web.
+
+- **The cause**: the gateway keeps a narration pass in memory, so a restart
+  forgets it, and the next poll answered `{"status":"idle","cues":[]}`
+  (seen on the running gateway straight after a restart). The poll took Idle
+  for the end of the pass: it handed the player the empty list, which
+  silences it, and stopped polling. The gateway restarted four times on each
+  of the two days before. A start that failed (a wifi blip, the gateway
+  restarting) ended narration the same way, with the switch still on.
+- **The fix**: Idle while narrating keeps the clips already held and asks for
+  the pass again from where the video is; a failed start is retried on the
+  poll interval; only Done or Failed ends the poll. Two `WatchQueueTest`
+  cases, both red before the fix.
+- **The last words of a line were cut** on every surface; that was the
+  server fitting each clip to the whole gap before the next line, fixed there
+  (server v0.1.17, `tailRoom`). The web had its own version of the stop (a
+  pass that gave up on an unreachable translator), fixed in the same release.
+- **Verified**: `jvmTest` (590 tests, every guard), Android and iOS compile
+  all green. Not yet heard on a phone across a real gateway restart.
+
