@@ -7,6 +7,7 @@ import com.mytube.app.domain.model.Comment
 import com.mytube.app.domain.model.DEFAULT_DUCK_LEVEL
 import com.mytube.app.domain.model.DEFAULT_VOICE_LEVEL
 import com.mytube.app.domain.model.Narration
+import com.mytube.app.domain.model.NarrationStatus
 import com.mytube.app.domain.model.SpokenLanguage
 import com.mytube.app.domain.model.narratesOnOpen
 import com.mytube.app.domain.model.StoryboardState
@@ -818,15 +819,27 @@ class WatchViewModel(
             // there to the end and then goes back for the beginning, so
             // nothing is lost. Passed in: the player's position lags a seek,
             // and a speaker handing back has just seeked.
-            runCatching { narration.start(current.video.id, from) }
-                .onFailure { return@launch }
+            // Asked until the gateway answers. A start lost to a wifi blip or a
+            // gateway restart used to end narration silently, with the switch
+            // still on.
+            while (runCatching { narration.start(current.video.id, from) }.isFailure) {
+                delay(NARRATION_POLL_MILLIS)
+            }
             passAskedFor = current.video.id
             var askedForTrack = false
             var hasTrack = false
             var linesRead = -1
             while (true) {
                 val state = runCatching { narration.state(current.video.id) }.getOrNull()
-                if (state != null) {
+                if (state?.status == NarrationStatus.Idle) {
+                    // The gateway holds no pass for this video: it restarted
+                    // and forgot it, or a close elsewhere cancelled it. Its
+                    // empty list would silence the voice for the rest of the
+                    // video, so the lines already here stay and the pass is
+                    // asked for again from where the video is now.
+                    val at = (_state.value as? WatchState.Playing)?.playback?.positionSeconds ?: from
+                    runCatching { narration.start(current.video.id, at) }
+                } else if (state != null) {
                     _state.update { now ->
                         if (now is WatchState.Playing) now.copy(narration = state) else now
                     }

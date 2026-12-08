@@ -222,6 +222,50 @@ class WatchQueueTest {
     }
 
     /**
+     * A gateway that lost the pass is asked for it again, and the voice keeps
+     * the lines it has.
+     *
+     * The gateway holds a pass in memory, so a restart forgets it and the next
+     * poll answers Idle with no clips. The poll read that as the pass being
+     * over: it handed the player the empty list, which silences it, and stopped
+     * asking. The voice stayed silent for the rest of the video until the
+     * switch was turned off and on again.
+     */
+    @Test
+    fun `a pass the gateway forgot is asked for again`() = runTest(dispatcher) {
+        val videos = FakeVideos(catalogue = mutableSetOf("first"))
+        val players = FakePlayerFactory()
+        val gateway = ScriptedPasses(
+            running(clip("a")),
+            Narration(NarrationStatus.Idle, done = 0, total = 0, clips = emptyList()),
+            done(clip("a"), clip("b")),
+        )
+        val model = open(videos, queue = emptyList(), narration = gateway, players = players)
+
+        model.toggleNarration()
+        advanceUntilIdle()
+
+        assertEquals(2, gateway.started.size, "the forgotten pass should be asked for again")
+        assertTrue(players.created.single().emptied == 0, "the voice was silenced by an answer that had lost the pass")
+        assertEquals(2, players.created.single().clips.size)
+    }
+
+    /** A start the gateway did not answer is asked again, not given up on. */
+    @Test
+    fun `a pass that could not be asked for is asked again`() = runTest(dispatcher) {
+        val videos = FakeVideos(catalogue = mutableSetOf("first"))
+        val players = FakePlayerFactory()
+        val gateway = ScriptedPasses(done(clip("a")), failedStarts = 1)
+        val model = open(videos, queue = emptyList(), narration = gateway, players = players)
+
+        model.toggleNarration()
+        advanceUntilIdle()
+
+        assertEquals(1, gateway.started.size)
+        assertEquals(1, players.created.single().clips.size, "the voice never started")
+    }
+
+    /**
      * Retry must not buy the write twice.
      *
      * `load()` runs `ensureInCatalogue` every time, and `retry()` is `load()`.
@@ -431,7 +475,10 @@ class WatchQueueTest {
         override fun play() {}
         override fun pause() {}
         override fun seekTo(seconds: Double) {}
+        /** How many times a list was taken away, which silences the voice. */
+        var emptied = 0
         override fun narrate(clips: List<NarrationClip>) {
+            if (clips.isEmpty() && this.clips.isNotEmpty()) emptied++
             this.clips = clips
         }
         override fun setNarrationLevels(voice: Float, duck: Float) {}
@@ -441,6 +488,33 @@ class WatchQueueTest {
     }
 
     /** A pass that has finished for [videoId] and has nothing for anything else. */
+    /** The gateway's answers to each poll in turn, the last one repeating. */
+    private class ScriptedPasses(
+        private vararg val answers: Narration,
+        private var failedStarts: Int = 0,
+    ) : NarrationRepository {
+        val started = mutableListOf<Double>()
+        private var polls = 0
+        override suspend fun start(videoId: String, fromSeconds: Double) {
+            if (failedStarts > 0) {
+                failedStarts--
+                error("connection refused")
+            }
+            started += fromSeconds
+        }
+        override suspend fun stop(videoId: String) {}
+        override suspend fun state(videoId: String) = answers[minOf(polls++, answers.lastIndex)]
+    }
+
+    private fun clip(text: String) =
+        NarrationClip(startSeconds = 0.0, durationSeconds = 3.0, clipUrl = "/media/first/$text.wav", text = text)
+
+    private fun running(vararg clips: NarrationClip) =
+        Narration(NarrationStatus.Running, done = clips.size, total = 9, clips = clips.toList())
+
+    private fun done(vararg clips: NarrationClip) =
+        Narration(NarrationStatus.Done, done = clips.size, total = clips.size, clips = clips.toList())
+
     private class NarratedOnly(private val videoId: String) : NarrationRepository {
         val stopped = mutableListOf<String>()
         override suspend fun start(videoId: String, fromSeconds: Double) {}
