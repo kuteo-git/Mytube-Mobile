@@ -6,6 +6,7 @@ import com.mytube.app.domain.model.Video
 import com.mytube.app.domain.repository.VideoRepository
 import com.mytube.app.ui.appendNew
 import com.mytube.app.ui.distinctById
+import com.mytube.app.ui.UpstreamOpener
 import com.mytube.app.ui.toScreenState
 import com.mytube.app.ui.watch.QueueItem
 import kotlinx.coroutines.CancellationException
@@ -51,13 +52,13 @@ class PlaylistVideosViewModel(
     private val _state = MutableStateFlow<PlaylistVideosState>(PlaylistVideosState.Loading)
     val state: StateFlow<PlaylistVideosState> = _state.asStateFlow()
 
+    private val opener = UpstreamOpener(videos, viewModelScope)
+
     /** The id of the row being written, or empty. */
-    private val _opening = MutableStateFlow("")
-    val opening: StateFlow<String> = _opening.asStateFlow()
+    val opening: StateFlow<String> = opener.opening
 
     /** The last attempt to open something upstream came back with nothing. */
-    private val _openFailed = MutableStateFlow(false)
-    val openFailed: StateFlow<Boolean> = _openFailed.asStateFlow()
+    val openFailed: StateFlow<Boolean> = opener.openFailed
 
     init {
         load()
@@ -120,27 +121,5 @@ class PlaylistVideosViewModel(
         video: Video,
         queue: List<QueueItem>,
         onOpened: (String, List<QueueItem>) -> Unit,
-    ) {
-        if (_opening.value.isNotEmpty()) return
-        _openFailed.value = false
-
-        if (video.inLibrary || video.sourceUrl.isEmpty()) {
-            onOpened(video.id, queue)
-            return
-        }
-
-        _opening.value = video.id
-        viewModelScope.launch {
-            runCatching { videos.ensureExternal(video.sourceUrl) }
-                .onSuccess { id ->
-                    if (id.isNotEmpty()) {
-                        onOpened(id, queue.map { if (it.id == video.id) it.written(id) else it })
-                    } else {
-                        _openFailed.value = true
-                    }
-                }
-                .onFailure { _openFailed.value = true }
-            _opening.value = ""
-        }
-    }
+    ) = opener.open(video, queue, onOpened)
 }
