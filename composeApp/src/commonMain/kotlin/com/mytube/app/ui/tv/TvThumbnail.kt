@@ -61,6 +61,8 @@ fun TvThumbnail(
     modifier: Modifier = Modifier,
     /** Drawn in the middle when there is no picture — a playlist with nothing in it. */
     placeholder: ImageVector? = null,
+    /** A chart's place, drawn in the picture's top corner; [NO_RANK] for none. */
+    rank: Int = NO_RANK,
 ) {
     val (anchor, show) = rememberMenuAnchor()
     Box(
@@ -99,6 +101,21 @@ fun TvThumbnail(
                 modifier = Modifier.align(Alignment.Center).size(40.dp),
             )
         }
+        if (rank != NO_RANK) {
+            Text(
+                text = rank.toString(),
+                color = Tokens.text,
+                fontSize = 20.sp,
+                lineHeight = 24.sp,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier
+                    .align(Alignment.TopStart)
+                    .padding(Space.sm)
+                    .clip(RoundedCornerShape(Radius.badge))
+                    .background(BadgeBackground)
+                    .padding(horizontal = 8.dp, vertical = 2.dp),
+            )
+        }
         if (durationSeconds > 0) {
             Text(
                 text = formatDuration(durationSeconds),
@@ -122,3 +139,6 @@ fun TvThumbnail(
         if (opening) OpeningOverlay()
     }
 }
+
+/** A card with no place on a chart. */
+const val NO_RANK = 0

@@ -1189,7 +1189,7 @@ fun App(
 
                     if (television) {
                         val tvHome = viewModel(key = "tv-home-$baseUrl-$profileId") {
-                            TvHomeViewModel(container.videoRepository)
+                            TvHomeViewModel(container.videoRepository, container.chartRepository)
                         }
                         // Home stays composed under the player, so what was
                         // just watched is asked again as the player goes —
@@ -1208,7 +1208,7 @@ fun App(
                                 Tab.Home -> TvHomeScreen(
                                     viewModel = tvHome,
                                     mediaBaseUrl = baseUrl,
-                                    onOpenVideo = { openVideo(it.id) },
+                                    onOpenVideo = { id, queue -> openVideo(id, queue) },
                                     onOpenSettings = { navigate(Route.Setup) },
                                     onSaveToPlaylist = {
                                         openSaveSheet(saveTargetOf(it))

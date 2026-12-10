@@ -955,6 +955,7 @@ private fun UpNextRow(
                     onClick = { onOpenVideo(next.id) },
                     withMeta = false,
                     opening = false,
+                    rank = NO_RANK,
                     // Remembered: a new list each time is a card that can
                     // never skip.
                     menu = remember(next, strings) { videoMenu(strings, onSave = { onSaveVideo(next) }) },

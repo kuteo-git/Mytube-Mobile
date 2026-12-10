@@ -132,6 +132,7 @@ fun TvGridCard(
     onClick = onClick,
     withMeta = true,
     opening = opening,
+    rank = NO_RANK,
     menu = menu,
     width = Dp.Unspecified,
 )

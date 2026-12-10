@@ -52,7 +52,9 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.mytube.app.domain.model.Channel
 import com.mytube.app.domain.model.Topic
+import com.mytube.app.domain.model.ChartKind
 import com.mytube.app.domain.model.Video
+import com.mytube.app.ui.watch.QueueItem
 import com.mytube.app.domain.repository.FeedPage
 import com.mytube.app.ui.home.Radius
 import com.mytube.app.ui.home.Space
@@ -73,16 +75,21 @@ import org.jetbrains.compose.ui.tooling.preview.Preview
 fun TvHomeScreen(
     viewModel: TvHomeViewModel,
     mediaBaseUrl: String,
-    onOpenVideo: (Video) -> Unit,
+    /** A video's catalogue id and its up next — a chart's rest, or nothing. */
+    onOpenVideo: (String, List<QueueItem>) -> Unit,
     onOpenSettings: () -> Unit,
     /** A long press of OK on a card — see `TvThumbnail`. */
     onSaveToPlaylist: (Video) -> Unit,
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+    val opening by viewModel.opening.collectAsStateWithLifecycle()
+    val openFailedOn by viewModel.openFailedOn.collectAsStateWithLifecycle()
     TvHomeContent(
         state = state,
         mediaBaseUrl = mediaBaseUrl,
-        onOpenVideo = onOpenVideo,
+        opening = opening,
+        openFailedOn = openFailedOn,
+        onOpenVideo = { video, shelf -> viewModel.openVideo(video, shelf, onOpenVideo) },
         onOpenSettings = onOpenSettings,
         onSaveToPlaylist = onSaveToPlaylist,
         onRetry = viewModel::refresh,
@@ -97,7 +104,11 @@ fun TvHomeScreen(
 fun TvHomeContent(
     state: TvHomeState,
     mediaBaseUrl: String,
-    onOpenVideo: (Video) -> Unit,
+    /** The id of the card being written to the catalogue, or empty. */
+    opening: String,
+    /** The key of the shelf whose card YouTube would not hand over, or empty. */
+    openFailedOn: String,
+    onOpenVideo: (Video, ShelfKind) -> Unit,
     onOpenSettings: () -> Unit,
     onSaveToPlaylist: (Video) -> Unit,
     onRetry: () -> Unit,
@@ -137,6 +148,8 @@ fun TvHomeContent(
                 Shelves(
                     shelves = state.shelves,
                     mediaBaseUrl = mediaBaseUrl,
+                    opening = opening,
+                    openFailedOn = openFailedOn,
                     strings = strings,
                     onOpenVideo = onOpenVideo,
                     onSaveToPlaylist = onSaveToPlaylist,
@@ -156,8 +169,10 @@ fun TvHomeContent(
 private fun Shelves(
     shelves: List<Shelf>,
     mediaBaseUrl: String,
+    opening: String,
+    openFailedOn: String,
     strings: Strings,
-    onOpenVideo: (Video) -> Unit,
+    onOpenVideo: (Video, ShelfKind) -> Unit,
     onSaveToPlaylist: (Video) -> Unit,
     onShelfShown: (ShelfKind) -> Unit,
     onShelfEnd: (ShelfKind) -> Unit,
@@ -233,8 +248,10 @@ private fun Shelves(
                 onCurrent = { currentKey = shelf.kind.key },
                 memory = rows.getOrPut(shelf.kind.key) { RowMemory() },
                 mediaBaseUrl = mediaBaseUrl,
+                opening = opening,
+                openFailed = openFailedOn == shelf.kind.key,
                 strings = strings,
-                onOpenVideo = onOpenVideo,
+                onOpenVideo = { onOpenVideo(it, shelf.kind) },
                 onSaveToPlaylist = onSaveToPlaylist,
                 onEnd = { onShelfEnd(shelf.kind) },
                 onRetry = { onRetryShelf(shelf.kind) },
@@ -268,6 +285,9 @@ private fun ShelfRow(
     onCurrent: () -> Unit,
     memory: RowMemory,
     mediaBaseUrl: String,
+    opening: String,
+    /** YouTube would not hand over the card last opened from this shelf. */
+    openFailed: Boolean,
     strings: Strings,
     onOpenVideo: (Video) -> Unit,
     onSaveToPlaylist: (Video) -> Unit,
@@ -278,6 +298,9 @@ private fun ShelfRow(
     val rowState = memory.scroll
     Column(Modifier.fillMaxWidth().onFocusChanged { if (it.hasFocus) onCurrent() }) {
         TvSectionTitle(title)
+        if (openFailed) {
+            Box(Modifier.padding(start = FOCUS_MAX_OUTSET, bottom = Space.sm)) { TvMetaText(strings.youtubeUnreachable) }
+        }
         when (shelf.load) {
             ShelfLoad.Waiting, ShelfLoad.Loading -> SkeletonCards(cardWidth)
 
@@ -352,8 +375,9 @@ private fun ShelfRow(
                             strings = strings,
                             onClick = { onOpenVideo(video) },
                             withMeta = true,
-                            opening = false,
+                            opening = opening == video.id,
                             menu = menu,
+                            rank = shelf.ranks[video.id] ?: NO_RANK,
                             width = cardWidth,
                             modifier = Modifier
                                 .focusRequester(requester)
@@ -404,6 +428,11 @@ internal fun shelfTitle(kind: ShelfKind, strings: Strings): String = when (kind)
     ShelfKind.Live -> strings.chipLive
     ShelfKind.Recommended -> strings.shelfRecommended
     is ShelfKind.OfTopic -> kind.topic.name
+    is ShelfKind.OfChart -> when (kind.chart) {
+        ChartKind.TopVideos -> strings.shelfChartTopVideos
+        ChartKind.TopSongs -> strings.shelfChartTopSongs
+        ChartKind.DailyVideos -> strings.shelfChartDaily
+    }
 }
 
 /**
@@ -515,13 +544,18 @@ private val previewShelves = shelvesFrom(
         nextPageToken = "next",
     ),
     topics = listOf(Topic("Music", 40), Topic("Cooking", 0)),
-)
+).map { shelf ->
+    // Vietnam's top videos answered, ranked; the other two charts still asking.
+    if (shelf.kind != ShelfKind.OfChart(ChartKind.TopVideos)) return@map shelf
+    val videos = (1..5).map { previewVideo("c$it", "A song on the chart, number $it") }
+    shelf.copy(videos = videos, ranks = videos.mapIndexed { i, v -> v.id to i + 1 }.toMap(), load = ShelfLoad.Ready)
+}
 
 @Composable
 private fun preview(state: TvHomeState, strings: Strings = EnglishStrings) = MytubeTheme {
     CompositionLocalProvider(LocalTelevision provides true, LocalStrings provides strings) {
         Box(Modifier.fillMaxSize().background(Tokens.bg)) {
-            TvHomeContent(state, "", {}, {}, {}, {}, {}, {}, {}, {})
+            TvHomeContent(state, "", "", "", { _, _ -> }, {}, {}, {}, {}, {}, {}, {})
         }
     }
 }

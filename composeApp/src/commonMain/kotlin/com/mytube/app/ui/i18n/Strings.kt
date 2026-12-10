@@ -90,6 +90,10 @@ interface Strings {
     fun chartUp(places: Int): String
     fun chartDown(places: Int): String
     val chartSame: String
+    /** The television's Home shelves of Vietnam's charts, named whole: a shelf has no chips beside it. */
+    val shelfChartTopVideos: String
+    val shelfChartTopSongs: String
+    val shelfChartDaily: String
 
     // --- television --------------------------------------------------------
     /** The question a shared screen asks before it knows whose evening it is. */
@@ -424,6 +428,9 @@ object EnglishStrings : Strings {
     override fun chartUp(places: Int) = "Up $places"
     override fun chartDown(places: Int) = "Down $places"
     override val chartSame = "No change"
+    override val shelfChartTopVideos = "Top music videos in Vietnam"
+    override val shelfChartTopSongs = "Top songs in Vietnam"
+    override val shelfChartDaily = "Today's music videos in Vietnam"
     override val whoIsWatching = "Who's watching?"
     override val shelfRecommended = "Recommended"
     override val description = "Description"
@@ -661,6 +668,9 @@ object VietnameseStrings : Strings {
     override fun chartUp(places: Int) = "Lên $places hạng"
     override fun chartDown(places: Int) = "Xuống $places hạng"
     override val chartSame = "Giữ hạng"
+    override val shelfChartTopVideos = "Top MV Việt Nam"
+    override val shelfChartTopSongs = "Top bài hát Việt Nam"
+    override val shelfChartDaily = "MV hằng ngày Việt Nam"
     override val whoIsWatching = "Ai đang xem?"
     override val shelfRecommended = "Đề xuất"
     override val description = "Mô tả"

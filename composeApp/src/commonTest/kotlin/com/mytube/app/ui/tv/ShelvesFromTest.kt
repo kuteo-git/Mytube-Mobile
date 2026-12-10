@@ -1,5 +1,6 @@
 package com.mytube.app.ui.tv
 
+import com.mytube.app.domain.model.ChartKind
 import com.mytube.app.domain.model.Channel
 import com.mytube.app.domain.model.Topic
 import com.mytube.app.domain.model.Video
@@ -36,6 +37,9 @@ class ShelvesFromTest {
             listOf(
                 ShelfKind.ContinueWatching,
                 ShelfKind.Missed,
+                ShelfKind.OfChart(ChartKind.TopVideos),
+                ShelfKind.OfChart(ChartKind.TopSongs),
+                ShelfKind.OfChart(ChartKind.DailyVideos),
                 ShelfKind.Live,
                 ShelfKind.Recommended,
                 ShelfKind.OfTopic(Topic("News", 9)),
@@ -93,6 +97,26 @@ class ShelvesFromTest {
         assertEquals("", music.nextPageToken)
         assertFalse(music.loadingMore)
         assertFalse(music.canLoadMore)
+    }
+
+    /** The charts are YouTube's, asked for when the remote reaches them like a topic. */
+    @Test
+    fun `chart shelves arrive waiting, unranked and without a token`() {
+        val charts = shelvesFrom(
+            continueWatching = emptyList(),
+            missed = null,
+            live = emptyList(),
+            recommended = FeedPage(emptyList(), ""),
+            topics = emptyList(),
+        ).filter { it.kind is ShelfKind.OfChart }
+
+        assertEquals(3, charts.size)
+        charts.forEach {
+            assertEquals(ShelfLoad.Waiting, it.load)
+            assertEquals(emptyList(), it.videos)
+            assertEquals(emptyMap(), it.ranks)
+            assertFalse(it.canLoadMore)
+        }
     }
 
     /** No answer to Missed is the same row as an empty one: absent. */

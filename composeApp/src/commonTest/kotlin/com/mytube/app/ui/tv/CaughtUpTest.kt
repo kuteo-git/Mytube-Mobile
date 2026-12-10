@@ -1,5 +1,6 @@
 package com.mytube.app.ui.tv
 
+import com.mytube.app.domain.model.ChartKind
 import com.mytube.app.domain.model.Channel
 import com.mytube.app.domain.model.Topic
 import com.mytube.app.domain.model.Video
@@ -42,6 +43,19 @@ class CaughtUpTest {
         assertEquals(ShelfLoad.Ready, result.load)
         assertEquals(listOf("m1", "m2"), result.videos.map { it.id })
         assertEquals("mp3", result.nextPageToken)
+    }
+
+    /** Watching a video does not move YouTube's chart, and asking again would redraw its skeleton under the remote. */
+    @Test
+    fun `a chart shelf already on screen keeps its cards`() {
+        val songs = ShelfKind.OfChart(ChartKind.TopSongs)
+        val now = listOf(shelf(songs, "s1", "s2"))
+        val fresh = listOf(waiting(songs))
+
+        val result = caughtUp(now, fresh).single()
+
+        assertEquals(ShelfLoad.Ready, result.load)
+        assertEquals(listOf("s1", "s2"), result.videos.map { it.id })
     }
 
     @Test

@@ -51,6 +51,8 @@ fun TvVideoCard(
     opening: Boolean,
     /** See [TvThumbnail]. */
     menu: List<MenuAction>,
+    /** See [TvThumbnail]. **No default**: the shelf that ranks is the one a default would forget. */
+    rank: Int,
     modifier: Modifier = Modifier,
     width: Dp = TV_CARD_WIDTH,
 ) = TvCard(
@@ -67,6 +69,7 @@ fun TvVideoCard(
     withMeta = withMeta,
     modifier = modifier,
     width = width,
+    rank = rank,
 )
 
 /**
@@ -104,6 +107,8 @@ fun TvCard(
     width: Dp,
     /** See [TvThumbnail]. */
     placeholder: ImageVector? = null,
+    /** See [TvThumbnail]. A playlist's card is never ranked. */
+    rank: Int = NO_RANK,
 ) {
     // Unspecified in a grid, where the card fills the cell — see [TvGrid].
     Column(if (width == Dp.Unspecified) modifier.fillMaxWidth() else modifier.width(width)) {
@@ -117,6 +122,7 @@ fun TvCard(
             menu = menu,
             modifier = Modifier.fillMaxWidth(),
             placeholder = placeholder,
+            rank = rank,
         )
         // The type and the gaps are YouTube's TV app's, measured off a
         // screenshot of it on the household's Chromecast: an 18sp title on a
