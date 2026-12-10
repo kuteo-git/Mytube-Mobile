@@ -35,6 +35,7 @@ val ChartRegion.wireName: String
     get() = when (this) {
         ChartRegion.Vietnam -> "vn"
         ChartRegion.Global -> "global"
+        ChartRegion.UnitedStates -> "us"
     }
 
 fun rankMove(rank: Int, previousRank: Int, hasPrevious: Boolean): RankMove = when {

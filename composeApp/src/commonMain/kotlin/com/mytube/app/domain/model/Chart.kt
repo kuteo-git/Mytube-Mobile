@@ -3,8 +3,8 @@ package com.mytube.app.domain.model
 /** One of YouTube's music charts, in the order the Charts page shows them. */
 enum class ChartKind { TopVideos, DailyVideos, TopSongs }
 
-/** Whose chart: the household's country, or everyone's. */
-enum class ChartRegion { Vietnam, Global }
+/** Whose chart: the household's country, everyone's, or one more country's. */
+enum class ChartRegion { Vietnam, Global, UnitedStates }
 
 /**
  * Where a row stood before. A sealed type rather than a signed number, because

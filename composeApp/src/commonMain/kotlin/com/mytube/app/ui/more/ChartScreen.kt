@@ -1,5 +1,7 @@
 package com.mytube.app.ui.more
 
+import com.mytube.app.ui.shell.rememberMenuAnchor
+import com.mytube.app.ui.shell.MenuAction
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -186,15 +188,25 @@ fun chartLabel(kind: ChartKind, strings: Strings): String = when (kind) {
     ChartKind.TopSongs -> strings.chartTopSongs
 }
 
-/** Shows the region in use; a press switches to the other. */
+/** Shows the region in use; a press opens a menu of the others. */
 @Composable
 private fun RegionPill(region: ChartRegion, strings: Strings, onSelect: (ChartRegion) -> Unit) {
-    val other = if (region == ChartRegion.Vietnam) ChartRegion.Global else ChartRegion.Vietnam
+    val (anchor, show) = rememberMenuAnchor()
     GlassPill(
         icon = GlobeIcon,
-        label = if (region == ChartRegion.Vietnam) strings.chartVietnam else strings.chartGlobal,
-        onClick = { onSelect(other) },
+        label = regionLabel(region, strings),
+        onClick = { show(regionChoices(region).map { MenuAction(regionLabel(it, strings)) { onSelect(it) } }) },
+        modifier = anchor,
     )
+}
+
+/** Every region but the one on screen, in the order the page knows them: choosing the current one does nothing. */
+internal fun regionChoices(current: ChartRegion): List<ChartRegion> = ChartRegion.entries.filter { it != current }
+
+private fun regionLabel(region: ChartRegion, strings: Strings): String = when (region) {
+    ChartRegion.Vietnam -> strings.chartVietnam
+    ChartRegion.Global -> strings.chartGlobal
+    ChartRegion.UnitedStates -> strings.chartUnitedStates
 }
 
 @Composable

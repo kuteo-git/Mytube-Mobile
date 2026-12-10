@@ -83,6 +83,6 @@ class ChartMappingTest {
             listOf("top-videos", "daily-videos", "top-songs"),
             ChartKind.entries.map { it.wireName },
         )
-        assertEquals(listOf("vn", "global"), ChartRegion.entries.map { it.wireName })
+        assertEquals(listOf("vn", "global", "us"), ChartRegion.entries.map { it.wireName })
     }
 }

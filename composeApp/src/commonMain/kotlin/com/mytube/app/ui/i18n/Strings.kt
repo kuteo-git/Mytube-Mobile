@@ -80,6 +80,7 @@ interface Strings {
     /** The region pill on the Charts page. Each says its own name. */
     val chartVietnam: String
     val chartGlobal: String
+    val chartUnitedStates: String
     /** Plays a chart from its first row, the rest as up next. */
     val chartPlayAll: String
     /** `Updated 2 hours ago`, given the relative phrase. */
@@ -422,6 +423,7 @@ object EnglishStrings : Strings {
     override val chartTopSongs = "Top songs"
     override val chartVietnam = "Vietnam"
     override val chartGlobal = "Global"
+    override val chartUnitedStates = "United States"
     override val chartPlayAll = "Play all"
     override fun chartChecked(ago: String) = "Updated $ago"
     override val chartNew = "NEW"
@@ -662,6 +664,7 @@ object VietnameseStrings : Strings {
     override val chartTopSongs = "Top bài hát"
     override val chartVietnam = "Việt Nam"
     override val chartGlobal = "Toàn cầu"
+    override val chartUnitedStates = "Mỹ"
     override val chartPlayAll = "Phát tất cả"
     override fun chartChecked(ago: String) = "Cập nhật $ago"
     override val chartNew = "MỚI"
