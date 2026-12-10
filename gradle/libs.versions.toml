@@ -54,10 +54,11 @@ serialization = "1.9.0"
 coroutines = "1.10.2"
 
 androidMinSdk = "26"
-# 36, and not by preference: androidx.navigationevent, pulled in transitively by
-# Compose Multiplatform 1.12.0, refuses to be consumed by anything compiled
-# against less. 33 AAR metadata checks failed at 35.
-androidCompileSdk = "36"
+# At least 36: androidx.navigationevent, pulled in transitively by Compose
+# Multiplatform 1.12.0, refuses to be consumed by anything compiled against
+# less (33 AAR metadata checks failed at 35). 37 since Backdrop 2.0.0, whose
+# AAR declares it as its floor. The platform directory is `android-37.0`.
+androidCompileSdk = "37"
 androidTargetSdk = "36"
 
 media3 = "1.11.0"
@@ -75,23 +76,21 @@ calf = "0.8.0"
 # project builds against 36 — the only platform on the machine, and bumping it
 # means another SDK download onto a disk that has already been cleared twice for
 # this project. 1.7.0 declares no floor and carries the same iOS blur.
-# An alpha, and it is the only version this project can take. Said plainly
-# because "alpha" is a fact about support, not about the code.
+# 2.0.0 since 2026-12-10, asked for. It needs compileSdk 37 (see above), which
+# AGP 8.11.1 builds against with a warning it was never tested for; Android,
+# iOS and the jvm all compiled and the 620 tests passed. It was built with
+# Kotlin 2.3.21 and this project's compiler is 2.3.20: the KLIB trap in
+# CLAUDE.md §4 did not fire, a patch apart.
 #
+#   2.0.2  Compose 1.13.0, minCompileSdk 37
 #   2.0.1  Kotlin 2.4.10, Compose 1.12.0, minCompileSdk 37
 #   2.0.0  Kotlin 2.3.21, Compose 1.11.0, minCompileSdk 37
 #   2.0.0-alpha03  Kotlin 2.3.10, Compose 1.10.1, minCompileSdk 36
 #
-# The two releases require **compileSdk 37**, which is past what AGP 8.11.1
-# supports at all — and AGP cannot move, because AGP 9.x is incompatible with the
-# KMP plugin outright. Compose 1.12.0 wants AGP 9.1 for the same reason. So the
-# newest usable version is the last one published before the library moved to a
-# toolchain this project is locked out of.
-#
-# Its own floors are below ours, which is the safe direction: a 2.3.20 compiler
-# reads a klib built by 2.3.10, and Compose 1.11.0 is newer than the 1.10.1 it
-# was built against.
-backdrop = "2.0.0-alpha03"
+# 2.0.1 and later want Compose 1.12+, which wants AGP 9.1, and AGP 9.x is
+# incompatible with the KMP plugin outright: 2.0.0 is the newest this project
+# can take.
+backdrop = "2.0.0"
 
 [libraries]
 # Needed for WindowInsetsControllerCompat, which is how fullscreen hides the

@@ -153,7 +153,7 @@ deliberately older than what is published.
 | Gradle | 8.14 | AGP floor 8.13, Kotlin ceiling 8.14 |
 | Ktor | 3.5.2 | 3.2.0 fails to dex below minSdk 30 |
 | lifecycle | 2.10.0 | 2.11.0 demands AGP ≥ 9.1.0, same as Compose 1.12.0 |
-| Backdrop (`io.github.kyant0:backdrop`) | 2.0.0-alpha03 | 2.0.0 needs compileSdk 37, 2.0.1 needs Kotlin 2.4.10 + Compose 1.12 |
+| Backdrop (`io.github.kyant0:backdrop`) | 2.0.0 | 2.0.1 needs Kotlin 2.4.10 + Compose 1.12, 2.0.2 Compose 1.13 (AGP 9.1) |
 
 **The AGP 9.1 trap bites once per dependency.** Any androidx artifact of the
 newest generation declares it. Before adding one, take the version *below* the
@@ -433,7 +433,9 @@ Everything on the external volume; `source env.sh` before working.
 
 - **`env.sh`, not `~/.zshrc`.** A shell profile outlives what it points at. The
   Xcode Kotlin build phase sources it too — Xcode inherits no `JAVA_HOME`.
-- **compileSdk 36** because `androidx.navigationevent` refuses anything older.
+- **compileSdk 37** because Backdrop 2.0.0 refuses anything older
+  (`androidx.navigationevent` needs 36). AGP 8.11.1 warns that it was not
+  tested with 37 and builds; the warning is left showing.
 - **Android release**: signed when `keystore.properties` exists, unsigned
   otherwise (never the debug key); `isMinifyEnabled = false` on purpose — and
   an R8 build measured slower on the TV (p50 48ms vs 22ms, changelog 2026-10-25).

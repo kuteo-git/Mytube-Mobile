@@ -7469,3 +7469,27 @@ With the count switched on there too, it blurred on Home and on News after a
 scroll. The platform flag is gone: every backdrop counts, on every platform.
 The television samples nothing (`LocalBackdrop` is null), so it records
 nothing to count.
+
+## Backdrop 2.0.0 (2026-12-10)
+
+Asked for: is there a newer glass library. Published: rc01, 2.0.0, 2.0.1
+and 2.0.2 since the alpha03 this project held. None of their release notes
+mention the stale pane fixed above.
+
+- **2.0.0 is the newest this project can take.** 2.0.1 and 2.0.2 move to
+  Compose 1.12/1.13, which want AGP 9.1. rc01 and 2.0.0 declare
+  `minCompileSdk=37`.
+- **compileSdk 37.** Platform `android-37.0` was installed with
+  `sdkmanager` (Data2 had 38 GiB free). AGP 8.11.1 says "We recommend using a
+  newer Android Gradle plugin to use compile SDK version 37.0" and builds.
+  `targetSdk` stays 36.
+- **No code changed.** Android, iOS (simulator and device) and the jvm
+  compiled, and all 620 tests passed. 2.0.0 was built with Kotlin 2.3.21
+  against our 2.3.20, and the KLIB trap did not fire.
+- **2.0.0 does not fix the stale pane by itself.** With the count switched
+  off, the miniplayer on News was a tint over sharp ships. With it on, it
+  blurred on a cold Home, on News, and after a scroll, on the simulator and
+  the emulator alike.
+- **Not measured on the television**: it was not connected. It samples
+  nothing (`LocalBackdrop` is null), and `compileSdk` does not change what
+  runs.
