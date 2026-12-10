@@ -1,5 +1,9 @@
 package com.mytube.app.data.remote
 
+import com.mytube.app.data.remote.dto.ChartDto
+import com.mytube.app.data.remote.dto.wireName
+import com.mytube.app.domain.model.ChartKind
+import com.mytube.app.domain.model.ChartRegion
 import com.mytube.app.data.remote.dto.CastDeviceDto
 import com.mytube.app.data.remote.dto.CastHandbackDto
 import com.mytube.app.data.remote.dto.CastSessionDto
@@ -281,6 +285,13 @@ class GatewayDataSource(private val client: HttpClient) {
         client.get("${baseUrl.trimEnd('/')}/api/channels/$channelId/playlists/$playlistId/videos") {
             identify(userId)
             if (token.isNotBlank()) parameter("pageToken", token)
+        }.orThrow().body()
+
+    /** One of YouTube's music charts, ranked, as the server last confirmed it. */
+    suspend fun chart(baseUrl: String, userId: String, kind: ChartKind, region: ChartRegion): ChartDto =
+        client.get("${baseUrl.trimEnd('/')}/api/charts/${kind.wireName}") {
+            identify(userId)
+            parameter("region", region.wireName)
         }.orThrow().body()
 
     /**

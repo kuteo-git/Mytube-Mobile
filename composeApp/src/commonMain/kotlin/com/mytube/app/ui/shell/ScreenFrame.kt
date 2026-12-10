@@ -292,6 +292,11 @@ fun TabScaffold(
      * 16:9 pictures promised a feed that never arrived on either.
      */
     skeleton: @Composable () -> Unit = { FeedSkeleton() },
+    /**
+     * How far down the skeleton starts. The top chrome by default; zero for a
+     * page that lays its own header out above the scaffold rather than over it.
+     */
+    skeletonTop: Dp = topChrome(),
     content: @Composable () -> Unit,
 ) {
     Surface(color = Tokens.bg, modifier = Modifier.fillMaxSize()) {
@@ -308,7 +313,7 @@ fun TabScaffold(
             // the last card was stacking on the one before it — reported as a
             // layer covering the end of the list.
             loading -> Column(
-                Modifier.fillMaxSize().padding(top = topChrome()).verticalScroll(rememberScrollState()),
+                Modifier.fillMaxSize().padding(top = skeletonTop).verticalScroll(rememberScrollState()),
             ) { skeleton() }
 
             needsServer -> Centered {

@@ -1,5 +1,6 @@
 package com.mytube.app.ui.watch
 
+import com.mytube.app.domain.model.ChartRegion
 import com.mytube.app.domain.model.Narration
 import com.mytube.app.domain.model.NarrationStatus
 import com.mytube.app.domain.model.StoryboardState
@@ -54,6 +55,8 @@ internal object InstantPreferences : PreferencesRepository {
     override suspend fun setLastVideoId(id: String) {}
     override suspend fun effects() = true
     override suspend fun setEffects(on: Boolean) {}
+    override suspend fun chartRegion() = ChartRegion.Vietnam
+    override suspend fun setChartRegion(region: ChartRegion) {}
 }
 
 /** Every video plays, from the one HLS address. */

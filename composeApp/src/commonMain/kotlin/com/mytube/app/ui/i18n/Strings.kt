@@ -73,8 +73,23 @@ interface Strings {
     val liveTitle: String
     /** The Charts row on the More page. */
     val chartTitle: String
-    /** Said on the Charts page, which is not built yet. */
-    val chartComingSoon: String
+    /** The chips on the Charts page, one per chart. */
+    val chartTopVideos: String
+    val chartDailyVideos: String
+    val chartTopSongs: String
+    /** The region pill on the Charts page. Each says its own name. */
+    val chartVietnam: String
+    val chartGlobal: String
+    /** Plays a chart from its first row, the rest as up next. */
+    val chartPlayAll: String
+    /** `Updated 2 hours ago`, given the relative phrase. */
+    fun chartChecked(ago: String): String
+    /** A row that was not on the previous chart. */
+    val chartNew: String
+    /** Read aloud for the movement marks, which are glyphs on screen. */
+    fun chartUp(places: Int): String
+    fun chartDown(places: Int): String
+    val chartSame: String
 
     // --- television --------------------------------------------------------
     /** The question a shared screen asks before it knows whose evening it is. */
@@ -398,7 +413,17 @@ object EnglishStrings : Strings {
     override val newsTitle = "News"
     override val liveTitle = "Live"
     override val chartTitle = "Charts"
-    override val chartComingSoon = "Charts are on the way."
+    override val chartTopVideos = "Top videos"
+    override val chartDailyVideos = "Daily"
+    override val chartTopSongs = "Top songs"
+    override val chartVietnam = "Vietnam"
+    override val chartGlobal = "Global"
+    override val chartPlayAll = "Play all"
+    override fun chartChecked(ago: String) = "Updated $ago"
+    override val chartNew = "NEW"
+    override fun chartUp(places: Int) = "Up $places"
+    override fun chartDown(places: Int) = "Down $places"
+    override val chartSame = "No change"
     override val whoIsWatching = "Who's watching?"
     override val shelfRecommended = "Recommended"
     override val description = "Description"
@@ -625,7 +650,17 @@ object VietnameseStrings : Strings {
     override val newsTitle = "Tin tức"
     override val liveTitle = "Live"
     override val chartTitle = "Bảng xếp hạng"
-    override val chartComingSoon = "Bảng xếp hạng sắp ra mắt."
+    override val chartTopVideos = "Top MV"
+    override val chartDailyVideos = "Hằng ngày"
+    override val chartTopSongs = "Top bài hát"
+    override val chartVietnam = "Việt Nam"
+    override val chartGlobal = "Toàn cầu"
+    override val chartPlayAll = "Phát tất cả"
+    override fun chartChecked(ago: String) = "Cập nhật $ago"
+    override val chartNew = "MỚI"
+    override fun chartUp(places: Int) = "Lên $places hạng"
+    override fun chartDown(places: Int) = "Xuống $places hạng"
+    override val chartSame = "Giữ hạng"
     override val whoIsWatching = "Ai đang xem?"
     override val shelfRecommended = "Đề xuất"
     override val description = "Mô tả"

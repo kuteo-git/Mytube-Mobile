@@ -1,5 +1,6 @@
 package com.mytube.app.ui.watch
 
+import com.mytube.app.domain.model.ChartRegion
 import com.mytube.app.StubVideoRepository
 import com.mytube.app.domain.model.Channel
 import com.mytube.app.domain.model.Playlist
@@ -162,5 +163,7 @@ class WatchBufferingTest {
         override suspend fun setLastVideoId(id: String) {}
         override suspend fun effects() = true
         override suspend fun setEffects(on: Boolean) {}
+        override suspend fun chartRegion() = ChartRegion.Vietnam
+        override suspend fun setChartRegion(region: ChartRegion) {}
     }
 }

@@ -90,6 +90,7 @@ import com.mytube.app.ui.home.HomeScreen
 import com.mytube.app.ui.home.HomeViewModel
 import com.mytube.app.ui.home.Size
 import com.mytube.app.ui.more.ChartScreen
+import com.mytube.app.ui.more.ChartsViewModel
 import com.mytube.app.ui.more.MoreContent
 import com.mytube.app.ui.shell.LocalGlassVisible
 import com.mytube.app.ui.cast.CastNotice
@@ -239,7 +240,7 @@ internal sealed interface Route {
     data object News : Route
     /** On-air broadcasts, a feed reached from the More page (a chip page). */
     data object Live : Route
-    /** Charts, not built yet, reached from the More page (a chip page). */
+    /** YouTube's music charts, reached from the More page (a chip page). */
     data object Chart : Route
 }
 
@@ -1654,8 +1655,8 @@ fun App(
 
                 // The pages the More chip page points at. News and Live are
                 // ordinary feeds with a back arrow, so they reuse the home feed
-                // screen in its standalone shape; Charts is a placeholder until
-                // the feature itself lands.
+                // screen in its standalone shape; Charts is its own pager of
+                // three charts.
                 is Route.News -> HomeScreen(
                     viewModel = viewModel(key = "news-$baseUrl-$profileId") {
                         HomeViewModel(container.videoRepository, HomeChips.news)
@@ -1684,7 +1685,20 @@ fun App(
                     onSaveToPlaylist = { openSaveSheet(saveTargetOf(it)) },
                 )
 
-                is Route.Chart -> ChartScreen(onBack = { goBack() })
+                is Route.Chart -> ChartScreen(
+                    viewModel = viewModel(key = "charts-$baseUrl-$profileId") {
+                        ChartsViewModel(
+                            container.chartRepository,
+                            container.preferencesRepository,
+                            container.videoRepository,
+                        )
+                    },
+                    mediaBaseUrl = baseUrl,
+                    onBack = { goBack() },
+                    onOpenSettings = { navigate(Route.Setup) },
+                    // The chart is the queue, so next is the next rank down.
+                    onOpenVideo = { id, queue -> openVideo(id, queue) },
+                )
 
                 // A keyboard on the page beside the results, on a television —
                 // see `TvSearchScreen`. The same ViewModel either way.

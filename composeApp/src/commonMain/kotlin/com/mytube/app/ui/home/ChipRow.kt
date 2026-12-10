@@ -48,6 +48,53 @@ fun ChipRow(
     modifier: Modifier = Modifier,
 ) {
     val strings = LocalStrings.current
+    ChipStrip(
+        chips = chips,
+        selected = selected,
+        onSelect = onSelect,
+        key = { it.key },
+        label = {
+            when (it) {
+                Chip.All -> strings.chipAll
+                Chip.Missed -> strings.chipMissed
+                Chip.Live -> strings.chipLive
+                Chip.More -> strings.chipMore
+                is Chip.Category -> it.label
+            }
+        },
+        modifier = modifier,
+        leading = { chip ->
+            if (chip == Chip.Live) {
+                // A red dot, not an animated one. The web app's note on this
+                // is worth keeping: a blinking dot "takes the word beside it
+                // with it and reads as a fault light, in a row that is
+                // scanned rather than stared at."
+                Box(
+                    Modifier
+                        .size(8.dp)
+                        .clip(CircleShape)
+                        .background(Tokens.brand),
+                )
+                Spacer(Modifier.width(6.dp))
+            }
+        },
+    )
+}
+
+/**
+ * A row of chips with one lit, for any list of choices: Home's feeds, the
+ * Charts page's charts.
+ */
+@Composable
+fun <T : Any> ChipStrip(
+    chips: List<T>,
+    selected: T,
+    onSelect: (T) -> Unit,
+    key: (T) -> Any,
+    label: (T) -> String,
+    modifier: Modifier = Modifier,
+    leading: @Composable (T) -> Unit = {},
+) {
     // The chips are a row of positions with one lit, which is what a selection
     // tick is for — the same feedback the seek bar gives crossing a notch, and
     // the same generator the system's own pickers use.
@@ -87,7 +134,7 @@ fun ChipRow(
         contentPadding = PaddingValues(horizontal = Space.md, vertical = PRESS_INSET),
         horizontalArrangement = Arrangement.spacedBy(Space.sm),
     ) {
-        items(chips, key = { it.key }) { chip ->
+        items(chips, key = key) { chip ->
             val isSelected = chip == selected
             Row(
                 modifier = Modifier
@@ -103,27 +150,9 @@ fun ChipRow(
                     .padding(horizontal = Space.md),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                if (chip == Chip.Live) {
-                    // A red dot, not an animated one. The web app's note on this
-                    // is worth keeping: a blinking dot "takes the word beside it
-                    // with it and reads as a fault light, in a row that is
-                    // scanned rather than stared at."
-                    Box(
-                        Modifier
-                            .size(8.dp)
-                            .clip(CircleShape)
-                            .background(Tokens.brand),
-                    )
-                    Spacer(Modifier.width(6.dp))
-                }
+                leading(chip)
                 Text(
-                    text = when (chip) {
-                        Chip.All -> strings.chipAll
-                        Chip.Missed -> strings.chipMissed
-                        Chip.Live -> strings.chipLive
-                        Chip.More -> strings.chipMore
-                        is Chip.Category -> chip.label
-                    },
+                    text = label(chip),
                     color = if (isSelected) Tokens.invertText else Tokens.text,
                     fontSize = 14.sp,
                     fontWeight = FontWeight.Medium,

@@ -1,51 +1,485 @@
 package com.mytube.app.ui.more
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.material3.Surface
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.PagerState
+import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.vector.path
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import coil3.compose.AsyncImage
+import com.mytube.app.domain.model.Channel
+import com.mytube.app.domain.model.Chart
+import com.mytube.app.domain.model.ChartEntry
+import com.mytube.app.domain.model.ChartKind
+import com.mytube.app.domain.model.ChartRegion
+import com.mytube.app.domain.model.RankMove
+import com.mytube.app.domain.model.Video
+import com.mytube.app.ui.home.ChipStrip
+import com.mytube.app.ui.home.DurationBadge
+import com.mytube.app.ui.home.OpeningOverlay
+import com.mytube.app.ui.home.Radius
+import com.mytube.app.ui.home.Size
+import com.mytube.app.ui.home.Space
+import com.mytube.app.ui.home.formatRelative
+import com.mytube.app.ui.home.imageModel
+import com.mytube.app.ui.home.stroke
 import com.mytube.app.ui.i18n.LocalStrings
+import com.mytube.app.ui.i18n.Strings
 import com.mytube.app.ui.i18n.VietnameseStrings
 import com.mytube.app.ui.shell.DetailBack
-import com.mytube.app.ui.shell.EmptyState
+import com.mytube.app.ui.shell.GlassButton
+import com.mytube.app.ui.shell.GlassPill
+import com.mytube.app.ui.shell.TabScaffold
+import com.mytube.app.ui.shell.detailListBottomPadding
 import com.mytube.app.ui.shell.glassSource
+import com.mytube.app.ui.shell.pressable
+import com.mytube.app.ui.shell.skeletonShade
 import com.mytube.app.ui.theme.MytubeTheme
 import com.mytube.app.ui.theme.Tokens
+import com.mytube.app.ui.watch.QueueItem
+import kotlinx.coroutines.launch
 import org.jetbrains.compose.ui.tooling.preview.Preview
 
 /**
- * Charts, the one new subject the More page points at — not built yet.
- *
- * A placeholder rather than a dead row: the household asked for a Charts page,
- * so there is a page, and it says plainly that the thing itself is on the way.
- * It replaces the row's lie-by-omission with a true "soon".
+ * YouTube's music charts, opened from the More page: one chip per chart, a
+ * pager under them like Home's, and the region in the corner of the title row.
  */
 @Composable
-fun ChartScreen(onBack: () -> Unit) {
-    val strings = LocalStrings.current
+fun ChartScreen(
+    viewModel: ChartsViewModel,
+    mediaBaseUrl: String,
+    onBack: () -> Unit,
+    onOpenSettings: () -> Unit,
+    onOpenVideo: (String, List<QueueItem>) -> Unit,
+) {
+    val state by viewModel.state.collectAsStateWithLifecycle()
+    val opening by viewModel.opening.collectAsStateWithLifecycle()
+    val openFailed by viewModel.openFailed.collectAsStateWithLifecycle()
 
-    Box(Modifier.fillMaxSize().glassSource()) {
-        Surface(color = Tokens.bg, modifier = Modifier.fillMaxSize()) {
-            EmptyState(strings.chartTitle, strings.chartComingSoon)
+    ChartContent(
+        state = state,
+        mediaBaseUrl = mediaBaseUrl,
+        opening = opening,
+        openFailed = openFailed,
+        onBack = onBack,
+        onOpenSettings = onOpenSettings,
+        onSelectRegion = viewModel::selectRegion,
+        onRetry = viewModel::retry,
+        onOpenRow = { video, chart -> viewModel.openVideo(video, chart, onOpenVideo) },
+    )
+}
+
+@Composable
+fun ChartContent(
+    state: ChartsState,
+    mediaBaseUrl: String,
+    opening: String,
+    openFailed: Boolean,
+    onBack: () -> Unit,
+    onOpenSettings: () -> Unit,
+    onSelectRegion: (ChartRegion) -> Unit,
+    onRetry: (ChartKind) -> Unit,
+    onOpenRow: (Video, Chart) -> Unit,
+    pager: PagerState = rememberPagerState { ChartKind.entries.size },
+) {
+    val strings = LocalStrings.current
+    val scope = rememberCoroutineScope()
+    // A region's chart is a different list from the other region's, so it
+    // opens at its own top rather than at the other one's scroll.
+    val lists = remember(state.region) { ChartKind.entries.associateWith { LazyListState() } }
+
+    // Only the pager records. The chips are sampled glass, and a sampled pane
+    // inside the layer it samples overflows the render thread's stack.
+    Box(Modifier.fillMaxSize().background(Tokens.bg)) {
+        Column(Modifier.fillMaxSize()) {
+            Spacer(Modifier.height(WindowInsets.statusBars.asPaddingValues().calculateTopPadding()))
+            Row(
+                Modifier.fillMaxWidth().height(Size.topBar).padding(start = 56.dp, end = Space.md),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = strings.chartTitle,
+                    color = Tokens.text,
+                    fontSize = 20.sp,
+                    lineHeight = 28.sp,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                    modifier = Modifier.weight(1f),
+                )
+                RegionPill(state.region, strings, onSelectRegion)
+            }
+            val current = ChartKind.entries[pager.currentPage]
+            ChipStrip(
+                chips = ChartKind.entries,
+                selected = current,
+                onSelect = { kind ->
+                    scope.launch {
+                        if (kind == current) lists.getValue(kind).animateScrollToItem(0)
+                        else pager.animateScrollToPage(kind.ordinal)
+                    }
+                },
+                key = { it.name },
+                label = { chartLabel(it, strings) },
+            )
+            HorizontalPager(state = pager, modifier = Modifier.fillMaxWidth().weight(1f).glassSource()) { page ->
+                val kind = ChartKind.entries[page]
+                ChartPage(
+                    page = state.page(kind),
+                    listState = lists.getValue(kind),
+                    mediaBaseUrl = mediaBaseUrl,
+                    opening = opening,
+                    openFailed = openFailed,
+                    onOpenSettings = onOpenSettings,
+                    onRetry = { onRetry(kind) },
+                    onOpenRow = onOpenRow,
+                )
+            }
         }
         DetailBack(onBack, strings.back)
     }
 }
 
+fun chartLabel(kind: ChartKind, strings: Strings): String = when (kind) {
+    ChartKind.TopVideos -> strings.chartTopVideos
+    ChartKind.DailyVideos -> strings.chartDailyVideos
+    ChartKind.TopSongs -> strings.chartTopSongs
+}
+
+/** Shows the region in use; a press switches to the other. */
+@Composable
+private fun RegionPill(region: ChartRegion, strings: Strings, onSelect: (ChartRegion) -> Unit) {
+    val other = if (region == ChartRegion.Vietnam) ChartRegion.Global else ChartRegion.Vietnam
+    GlassPill(
+        icon = GlobeIcon,
+        label = if (region == ChartRegion.Vietnam) strings.chartVietnam else strings.chartGlobal,
+        onClick = { onSelect(other) },
+    )
+}
+
+@Composable
+private fun ChartPage(
+    page: ChartPageState,
+    listState: LazyListState,
+    mediaBaseUrl: String,
+    opening: String,
+    openFailed: Boolean,
+    onOpenSettings: () -> Unit,
+    onRetry: () -> Unit,
+    onOpenRow: (Video, Chart) -> Unit,
+) {
+    val strings = LocalStrings.current
+    TabScaffold(
+        loading = page is ChartPageState.Loading,
+        needsServer = page is ChartPageState.NeedsServer,
+        failure = (page as? ChartPageState.Failed)?.message.orEmpty(),
+        noServerTitle = strings.noServerTitle,
+        setTheAddress = strings.setTheAddress,
+        couldNotReach = strings.couldNotReach,
+        tryAgain = strings.tryAgain,
+        onOpenSettings = onOpenSettings,
+        onRetry = onRetry,
+        skeleton = { ChartSkeleton() },
+        skeletonTop = 0.dp,
+    ) {
+        val chart = (page as? ChartPageState.Ready)?.chart ?: return@TabScaffold
+        LazyColumn(
+            state = listState,
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = detailListBottomPadding(),
+        ) {
+            item(key = "header") {
+                Row(
+                    Modifier.fillMaxWidth().padding(horizontal = Space.lg, vertical = Space.sm),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = strings.chartChecked(formatRelative(chart.checkedAt, strings)),
+                        color = Tokens.text2,
+                        fontSize = 13.sp,
+                        modifier = Modifier.weight(1f),
+                    )
+                    chart.entries.firstOrNull()?.let { first ->
+                        GlassButton(strings.chartPlayAll, { onOpenRow(first.video, chart) }, primary = true)
+                    }
+                }
+            }
+            if (openFailed) {
+                item(key = "open-failed") {
+                    Text(
+                        text = strings.youtubeUnreachable,
+                        color = Tokens.text2,
+                        fontSize = 13.sp,
+                        modifier = Modifier.padding(horizontal = Space.lg, vertical = Space.sm),
+                    )
+                }
+            }
+            items(chart.entries, key = { it.video.id }) { entry ->
+                ChartRow(
+                    entry = entry,
+                    mediaBaseUrl = mediaBaseUrl,
+                    opening = opening == entry.video.id,
+                    onClick = { onOpenRow(entry.video, chart) },
+                )
+            }
+        }
+    }
+}
+
+private val RankColumn = 40.dp
+private val ThumbnailWidth = 120.dp
+
+@Composable
+private fun ChartRow(entry: ChartEntry, mediaBaseUrl: String, opening: Boolean, onClick: () -> Unit) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .pressable(enabled = !opening, onClick = onClick)
+            .padding(start = Space.sm, end = Space.lg, top = Space.xs, bottom = Space.xs),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.width(RankColumn), horizontalAlignment = Alignment.CenterHorizontally) {
+            Text(
+                text = entry.rank.toString(),
+                color = Tokens.text,
+                fontSize = 16.sp,
+                lineHeight = 20.sp,
+                fontWeight = FontWeight.Bold,
+                textAlign = TextAlign.Center,
+            )
+            MoveMark(entry.move)
+        }
+        Box(Modifier.width(ThumbnailWidth).aspectRatio(16f / 9f).clip(RoundedCornerShape(Radius.thumbnail / 2))) {
+            AsyncImage(
+                model = imageModel(mediaBaseUrl, entry.video.thumbnailPath),
+                contentDescription = entry.video.title,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize().background(Tokens.surface),
+            )
+            if (entry.video.durationSeconds > 0) DurationBadge(entry.video.durationSeconds)
+            if (opening) OpeningOverlay()
+        }
+        Spacer(Modifier.width(Space.md))
+        Column(Modifier.weight(1f)) {
+            Text(
+                text = entry.video.title,
+                color = Tokens.text,
+                fontSize = 14.sp,
+                lineHeight = 20.sp,
+                fontWeight = FontWeight.Medium,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                text = entry.video.channel.name,
+                color = Tokens.text2,
+                fontSize = 12.sp,
+                lineHeight = 16.sp,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+    }
+}
+
+private val RiseColor = Color(0xFF2BA640)
+
+/** ▲ and ▼ are drawn, not typed: a different shape for each way, a number beside. */
+@Composable
+private fun MoveMark(move: RankMove) {
+    val strings = LocalStrings.current
+    Box(Modifier.heightIn(min = 16.dp), contentAlignment = Alignment.Center) {
+        when (move) {
+            is RankMove.Up -> Movement(UpIcon, move.places, RiseColor, strings.chartUp(move.places))
+            is RankMove.Down -> Movement(DownIcon, move.places, Tokens.brand, strings.chartDown(move.places))
+            RankMove.Same -> Box(
+                Modifier
+                    .size(width = 8.dp, height = 2.dp)
+                    .background(Tokens.text2)
+                    .semantics { contentDescription = strings.chartSame },
+            )
+            RankMove.New -> Text(
+                text = strings.chartNew,
+                color = Tokens.link,
+                fontSize = 10.sp,
+                lineHeight = 12.sp,
+                fontWeight = FontWeight.Bold,
+            )
+            RankMove.Untracked -> Unit
+        }
+    }
+}
+
+@Composable
+private fun Movement(icon: ImageVector, places: Int, color: Color, spoken: String) {
+    Row(
+        Modifier.semantics(mergeDescendants = true) { contentDescription = spoken },
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.Center,
+    ) {
+        Icon(icon, contentDescription = null, tint = color, modifier = Modifier.size(8.dp))
+        Spacer(Modifier.width(2.dp))
+        Text(places.toString(), color = color, fontSize = 11.sp, lineHeight = 12.sp, fontWeight = FontWeight.Medium)
+    }
+}
+
+/** The rows as [ChartRow] lays them out, while the chart is on its way. */
+@Composable
+private fun ChartSkeleton() {
+    val shade = skeletonShade()
+    Column(Modifier.fillMaxWidth().padding(top = Space.sm)) {
+        repeat(8) {
+            Row(
+                Modifier.fillMaxWidth().padding(start = Space.sm, end = Space.lg, top = Space.xs, bottom = Space.xs),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Box(Modifier.width(RankColumn), contentAlignment = Alignment.Center) {
+                    Box(Modifier.size(16.dp).clip(RoundedCornerShape(4.dp)).background(shade))
+                }
+                Box(
+                    Modifier.width(ThumbnailWidth).aspectRatio(16f / 9f)
+                        .clip(RoundedCornerShape(Radius.thumbnail / 2)).background(shade),
+                )
+                Spacer(Modifier.width(Space.md))
+                Column(Modifier.weight(1f)) {
+                    Box(Modifier.fillMaxWidth().height(14.dp).clip(RoundedCornerShape(4.dp)).background(shade))
+                    Spacer(Modifier.height(6.dp))
+                    Box(Modifier.width(96.dp).height(12.dp).clip(RoundedCornerShape(4.dp)).background(shade))
+                }
+            }
+        }
+    }
+}
+
+private val UpIcon: ImageVector by lazy { triangle("Up", pointsUp = true) }
+private val DownIcon: ImageVector by lazy { triangle("Down", pointsUp = false) }
+
+private fun triangle(name: String, pointsUp: Boolean) =
+    ImageVector.Builder(name, 8.dp, 8.dp, 8f, 8f).path(fill = SolidColor(Color.White)) {
+        if (pointsUp) {
+            moveTo(4f, 1f); lineTo(8f, 7f); lineTo(0f, 7f); close()
+        } else {
+            moveTo(0f, 1f); lineTo(8f, 1f); lineTo(4f, 7f); close()
+        }
+    }.build()
+
+/** A globe: a circle, its equator and one meridian's outline. */
+private val GlobeIcon: ImageVector by lazy {
+    stroke("Globe") {
+        moveTo(3f, 12f)
+        curveTo(3f, 7f, 7f, 3f, 12f, 3f); curveTo(17f, 3f, 21f, 7f, 21f, 12f)
+        curveTo(21f, 17f, 17f, 21f, 12f, 21f); curveTo(7f, 21f, 3f, 17f, 3f, 12f); close()
+        moveTo(3f, 12f); lineTo(21f, 12f)
+        moveTo(12f, 3f); curveTo(9.5f, 6f, 9.5f, 18f, 12f, 21f)
+        moveTo(12f, 3f); curveTo(14.5f, 6f, 14.5f, 18f, 12f, 21f)
+    }
+}
+
 // --- previews ---------------------------------------------------------------
 
-@Preview
+private fun sampleVideo(id: String, title: String, artist: String, inLibrary: Boolean = false) = Video(
+    id = id,
+    title = title,
+    channel = Channel(id = "", name = artist, handle = "", avatarPath = ""),
+    durationSeconds = 200,
+    viewCount = 30_000_000,
+    publishedAt = "",
+    thumbnailPath = "https://i.ytimg.com/vi/$id/hqdefault.jpg",
+    sourceUrl = "https://www.youtube.com/watch?v=$id",
+    inLibrary = inLibrary,
+)
+
+private fun sampleChart(kind: ChartKind) = Chart(
+    kind = kind,
+    region = ChartRegion.Vietnam,
+    title = "Top 100 Music Videos Vietnam",
+    checkedAt = "2026-12-10T04:19:32Z",
+    entries = listOf(
+        ChartEntry(1, RankMove.Up(2), sampleVideo("hGu7BVQy5G0", "Như Một Người Rưng | Official M/V", "OSAD Official")),
+        ChartEntry(2, RankMove.Same, sampleVideo("L-m02SZQtTI", "500K NHẠC LỘN XỘN SIÊU PEAK", "Việt Mino")),
+        ChartEntry(3, RankMove.Down(2), sampleVideo("KIvToUOc2Tc", "SON TUNG M-TP | SUPERCAR | OFFICIAL MUSIC VIDEO", "Sơn Tùng M-TP Official", true)),
+        ChartEntry(4, RankMove.New, sampleVideo("hdG28jrzjmU", "TRÚC NHÂN ft. MIN | CHUYỆN TÌNH TỨ CỨ TỪ TỪ TÍNH", "Trúc Nhân")),
+    ),
+)
+
+private fun stateWith(page: (ChartKind) -> ChartPageState) =
+    ChartsState(ChartRegion.Vietnam, ChartKind.entries.associateWith(page))
+
 @Composable
-private fun ChartPreview() = MytubeTheme {
-    ChartScreen(onBack = {})
+private fun preview(state: ChartsState) = MytubeTheme {
+    ChartContent(
+        state = state,
+        mediaBaseUrl = "",
+        opening = "",
+        openFailed = false,
+        onBack = {},
+        onOpenSettings = {},
+        onSelectRegion = {},
+        onRetry = {},
+        onOpenRow = { _, _ -> },
+    )
 }
 
 @Preview
 @Composable
-private fun ChartVietnamesePreview() = MytubeTheme {
+private fun ChartPreview() = preview(stateWith { ChartPageState.Ready(sampleChart(it)) })
+
+@Preview
+@Composable
+private fun ChartLoadingPreview() = preview(stateWith { ChartPageState.Loading })
+
+@Preview
+@Composable
+private fun ChartFailedPreview() = preview(stateWith { ChartPageState.Failed("gateway answered 502") })
+
+@Preview
+@Composable
+private fun ChartNoServerPreview() = preview(stateWith { ChartPageState.NeedsServer })
+
+@Preview
+@Composable
+private fun ChartVietnamesePreview() {
     CompositionLocalProvider(LocalStrings provides VietnameseStrings) {
-        ChartScreen(onBack = {})
+        preview(stateWith { ChartPageState.Ready(sampleChart(it)) })
     }
 }

@@ -1,5 +1,7 @@
 package com.mytube.app.domain.repository
 
+import com.mytube.app.domain.model.ChartRegion
+
 /**
  * What this device remembers about playing a video.
  *
@@ -97,4 +99,8 @@ interface PreferencesRepository {
     suspend fun effects(): Boolean
 
     suspend fun setEffects(on: Boolean)
+
+    /** Which country's charts the Charts page shows. Vietnam until somebody picks. */
+    suspend fun chartRegion(): ChartRegion
+    suspend fun setChartRegion(region: ChartRegion)
 }

@@ -3,12 +3,14 @@ package com.mytube.app
 import com.mytube.app.data.local.SettingsDataSource
 import com.mytube.app.data.remote.GatewayDataSource
 import com.mytube.app.data.repository.CastRepositoryImpl
+import com.mytube.app.data.repository.ChartRepositoryImpl
 import com.mytube.app.data.repository.NarrationRepositoryImpl
 import com.mytube.app.data.repository.PreferencesRepositoryImpl
 import com.mytube.app.data.repository.ServerRepositoryImpl
 import com.mytube.app.data.repository.StoryboardRepositoryImpl
 import com.mytube.app.data.repository.StreamRepositoryImpl
 import com.mytube.app.data.repository.VideoRepositoryImpl
+import com.mytube.app.domain.repository.ChartRepository
 import com.mytube.app.domain.repository.CastRepository
 import com.mytube.app.domain.repository.NarrationRepository
 import com.mytube.app.domain.repository.PreferencesRepository
@@ -99,6 +101,8 @@ class AppContainer(
 
     /** The household's speakers, through the gateway's cast routes. */
     val castRepository: CastRepository = CastRepositoryImpl(gateway, serverRepository)
+
+    val chartRepository: ChartRepository = ChartRepositoryImpl(gateway, serverRepository)
 
     val preferencesRepository: PreferencesRepository = PreferencesRepositoryImpl(settings)
 
