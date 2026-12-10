@@ -1,5 +1,7 @@
 package com.mytube.app.ui.more
 
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -39,7 +41,8 @@ import org.jetbrains.compose.ui.tooling.preview.Preview
  * no back arrow of its own; the chip row's selected "More" is what says where
  * you are. It is a short menu, each row an outlined icon and a label like the
  * More tab on YouTube: News (off the chip row), Live (off it too) and Charts
- * (not built yet) — each opening its own full page.
+ * — each opening its own full page, with one line under its label saying what
+ * is there.
  */
 @Composable
 fun MoreContent(
@@ -58,15 +61,15 @@ fun MoreContent(
             // the chip row rather than under it.
             contentPadding = tabContentPadding(),
         ) {
-            item(key = "news") { MoreRow(NewsIcon, strings.newsTitle, onOpenNews) }
-            item(key = "live") { MoreRow(LiveIcon, strings.liveTitle, onOpenLive) }
-            item(key = "charts") { MoreRow(ChartsIcon, strings.chartTitle, onOpenCharts) }
+            item(key = "news") { MoreRow(NewsIcon, strings.newsTitle, strings.newsSubtitle, onOpenNews) }
+            item(key = "live") { MoreRow(LiveIcon, strings.liveTitle, strings.liveSubtitle, onOpenLive) }
+            item(key = "charts") { MoreRow(ChartsIcon, strings.chartTitle, strings.chartSubtitle, onOpenCharts) }
         }
     }
 }
 
 @Composable
-private fun MoreRow(icon: ImageVector, label: String, onClick: () -> Unit) {
+private fun MoreRow(icon: ImageVector, label: String, subtitle: String, onClick: () -> Unit) {
     Row(
         Modifier
             .fillMaxWidth()
@@ -79,7 +82,17 @@ private fun MoreRow(icon: ImageVector, label: String, onClick: () -> Unit) {
         // its word read as one item.
         Icon(icon, contentDescription = null, tint = Tokens.text, modifier = Modifier.size(24.dp))
         Spacer(Modifier.width(Space.md))
-        Text(label, color = Tokens.text, fontSize = 15.sp, fontWeight = FontWeight.Medium)
+        Column {
+            Text(label, color = Tokens.text, fontSize = 15.sp, lineHeight = 20.sp, fontWeight = FontWeight.Medium)
+            Text(
+                subtitle,
+                color = Tokens.text2,
+                fontSize = 13.sp,
+                lineHeight = 18.sp,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
     }
 }
 

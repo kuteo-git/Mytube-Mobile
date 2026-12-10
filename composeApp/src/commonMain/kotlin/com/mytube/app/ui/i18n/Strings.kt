@@ -73,6 +73,10 @@ interface Strings {
     val liveTitle: String
     /** The Charts row on the More page. */
     val chartTitle: String
+    /** One line under each row of the More page, saying what the row opens. */
+    val newsSubtitle: String
+    val liveSubtitle: String
+    val chartSubtitle: String
     /** The chips on the Charts page, one per chart. */
     val chartTopVideos: String
     val chartDailyVideos: String
@@ -418,6 +422,9 @@ object EnglishStrings : Strings {
     override val newsTitle = "News"
     override val liveTitle = "Live"
     override val chartTitle = "Charts"
+    override val newsSubtitle = "News and politics from the library"
+    override val liveSubtitle = "Broadcasts on air now"
+    override val chartSubtitle = "YouTube's top music videos and songs"
     override val chartTopVideos = "Top videos"
     override val chartDailyVideos = "Daily"
     override val chartTopSongs = "Top songs"
@@ -659,6 +666,9 @@ object VietnameseStrings : Strings {
     override val newsTitle = "Tin tức"
     override val liveTitle = "Live"
     override val chartTitle = "Bảng xếp hạng"
+    override val newsSubtitle = "Tin tức và thời sự trong thư viện"
+    override val liveSubtitle = "Những buổi phát trực tiếp đang diễn ra"
+    override val chartSubtitle = "MV và bài hát hot nhất trên YouTube"
     override val chartTopVideos = "Top MV"
     override val chartDailyVideos = "Hằng ngày"
     override val chartTopSongs = "Top bài hát"
