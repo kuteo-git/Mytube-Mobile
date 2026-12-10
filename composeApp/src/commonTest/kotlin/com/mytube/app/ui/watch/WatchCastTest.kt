@@ -1,5 +1,6 @@
 package com.mytube.app.ui.watch
 
+import com.mytube.app.domain.repository.FeedPage
 import com.mytube.app.StubVideoRepository
 import com.mytube.app.domain.model.Channel
 import com.mytube.app.domain.model.Video
@@ -47,7 +48,9 @@ class WatchCastTest {
     @Test
     fun `a video opened from the feed takes its up next to the speaker`() = runTest(dispatcher) {
         val model = open(RailVideos(rail = listOf("r1", "r2")))
-        assertEquals(listOf("first", "r1", "r2"), model.castQueue())
+        // The suggestion the library lacks goes too: the gateway writes what it
+        // served into the catalogue before the speaker is handed it.
+        assertEquals(listOf("first", "r1", "r2", "upstream"), model.castQueue())
     }
 
     /**
@@ -148,8 +151,8 @@ class WatchCastTest {
 
         override suspend fun video(id: String) = video(id, inLibrary = true)
 
-        override suspend fun upNext(videoId: String, channelId: String) =
-            rail.map { video(it, inLibrary = true) } + video("upstream", inLibrary = false)
+        override suspend fun upNext(videoId: String, channelId: String, pageToken: String) =
+            FeedPage(rail.map { video(it, inLibrary = true) } + video("upstream", inLibrary = false), "")
 
         override suspend fun recordProgress(videoId: String, positionSeconds: Double, watchedFraction: Double) {
             recorded += videoId

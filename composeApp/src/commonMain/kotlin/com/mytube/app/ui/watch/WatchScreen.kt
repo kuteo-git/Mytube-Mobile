@@ -207,6 +207,7 @@ fun WatchScreen(
         hasPrevious = hasPrevious,
         onToggleRail = viewModel::toggleRail,
         onFilterRail = viewModel::filterRail,
+        onMoreUpNext = viewModel::loadMoreUpNext,
         onLoadComments = viewModel::loadComments,
         onOpenVideo = onOpenVideo,
         onOpenChannel = onOpenChannel,
@@ -237,6 +238,8 @@ fun WatchContent(
     hasPrevious: Boolean,
     onToggleRail: () -> Unit,
     onFilterRail: (Boolean) -> Unit,
+    /** The rail has been scrolled to its end: its next page, if it has one. */
+    onMoreUpNext: () -> Unit,
     /** Asked once, when the comments section is opened for the first time. */
     onLoadComments: () -> Unit,
     onOpenVideo: (String) -> Unit,
@@ -860,7 +863,16 @@ fun WatchContent(
                 val upNext = state.upNext
                 val railCollapsed = state.railCollapsed
                 val loadingUpNext = state.loadingUpNext
+                val loadingMoreUpNext = state.loadingMoreUpNext
                 val railChannelOnly = state.railChannelOnly
+                // The rail is the list's last item, so its end is the list's:
+                // reaching it asks for the next page, the way YouTube's own
+                // column keeps going. Read from the list state live, not from a
+                // value captured when this was composed.
+                val atEnd by remember(listState) { derivedStateOf { !listState.canScrollForward } }
+                LaunchedEffect(atEnd, upNext.size, railCollapsed, cast == null) {
+                    if (atEnd && upNext.isNotEmpty() && !railCollapsed && cast == null) onMoreUpNext()
+                }
                 LazyColumn(
                     Modifier.fillMaxSize(),
                     state = listState,
@@ -959,6 +971,7 @@ fun WatchContent(
                             videos = upNext,
                             collapsed = railCollapsed,
                             loading = loadingUpNext,
+                            loadingMore = loadingMoreUpNext,
                             channelOnly = railChannelOnly,
                             mediaBaseUrl = mediaBaseUrl,
                             onToggleCollapsed = onToggleRail,
@@ -1253,6 +1266,7 @@ private fun preview(state: WatchState) {
             hasPrevious = false,
             onToggleRail = {},
             onFilterRail = {},
+            onMoreUpNext = {},
             onLoadComments = {},
             onOpenVideo = {},
             onOpenChannel = {},

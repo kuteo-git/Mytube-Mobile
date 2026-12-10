@@ -726,7 +726,7 @@ fun App(
             val castScope = rememberCoroutineScope()
             val cast = remember {
                 CastStore(container.castRepository, container.preferencesRepository, castScope, upNext = { id ->
-                    container.videoRepository.upNext(id).filter { it.inLibrary }.map { it.id }
+                    container.videoRepository.upNext(id).videos.map { it.id }
                 }) }
             val castState by cast.state.collectAsStateWithLifecycle()
             var castFromWatch: (CastDevice) -> Unit by remember { mutableStateOf({}) }

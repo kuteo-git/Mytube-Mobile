@@ -1,5 +1,6 @@
 package com.mytube.app.ui.watch
 
+import com.mytube.app.domain.repository.FeedPage
 import com.mytube.app.StubVideoRepository
 import com.mytube.app.domain.model.Channel
 import com.mytube.app.domain.model.Narration
@@ -183,6 +184,6 @@ class WatchTranslatedTrackTest {
             )
         }
 
-        override suspend fun upNext(videoId: String, channelId: String) = emptyList<Video>()
+        override suspend fun upNext(videoId: String, channelId: String, pageToken: String) = FeedPage(emptyList(), "")
     }
 }

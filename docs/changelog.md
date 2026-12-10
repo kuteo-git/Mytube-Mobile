@@ -7338,3 +7338,51 @@ grilling session; the server side is in its changelog under the same date.
   seeded previous order, Vietnamese strings. On the TV emulator: the three
   shelves, ranks on the cards, a card opened with the next ranks as up next.
 
+
+## Up next is what YouTube shows beside the video (2026-12-10)
+
+Asked for: "the suggested videos are poor, not like YouTube's". Episode one
+of a drama should be followed by episode two, and a science video by science,
+young people's pop by pop, bolero by bolero.
+
+- **Measured first.** The rail came from the library's ranker, which can only
+  suggest what the library holds: for the first episode of a drama its eight
+  top rows were all half-watched videos (a CEO documentary, a PS5 jailbreak,
+  MixiGaming). YouTube's own watch-next panel, read signed out from Vietnam,
+  put the second episode first for three dramas out of three, and kept a pop
+  song among pop.
+- **The panel reader had been silent for months.** The server already read
+  it (`innertube.Related`, for `ExpandLibrary`), but YouTube had moved the
+  panel to `lockupViewModel` and the parser still looked for
+  `compactVideoRenderer`, so it returned nothing and the error was swallowed.
+- **Decided with the household**:
+  - the panel is the answer on the phone, the television, the speakers and
+    the web, signed out and as Vietnam sees it;
+  - videos only, so no Mix, Short or broadcast;
+  - a video the profile watched through (90%) goes to the end;
+  - the next episode goes first when the page holds it (same channel, same
+    series, one more; watched episodes stepped over, a missing one never
+    skipped past);
+  - a suggestion is written into the library only when it is played, so
+    Home is not filled with them;
+  - the rail pages on as it is scrolled;
+  - the library's ranker stays for "from this channel" and for when YouTube
+    says nothing.
+- **The app's half.**
+  - `VideoDto` carries `inLibrary` (absent means the catalogue's own) and
+    `sourceUrl`.
+  - `upNext` returns a `FeedPage`.
+  - `ensureInCatalogue` reads the rail as well as the queue. A rail row
+    reached by autoplay or a press was asked for by id and would have
+    answered 404.
+  - `loadMoreUpNext` fetches the next page when the list reaches the
+    rail's end, on the phone, or when the remote is three cards from the
+    end, on the TV.
+  - A rail answer for a video already left is dropped.
+  - The speaker's queue sends the whole rail: the gateway writes the
+    suggestions it served into the catalogue before the cast service is
+    handed them.
+- **Verified**: 619 tests, every guard; Android and iOS compile. Before the
+  code, each new rule was broken on purpose and the tests went red. That was
+  14 rules in the gateway and the panel reader, and 5 in the ViewModel. The
+  panel tests read a real YouTube answer, trimmed.

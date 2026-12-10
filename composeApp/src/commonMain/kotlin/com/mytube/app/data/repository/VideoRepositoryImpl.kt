@@ -150,9 +150,13 @@ class VideoRepositoryImpl(
     override suspend fun refreshMetadata(videoId: String) =
         gateway.refreshMetadata(server.requireBaseUrl(), server.profileId(), videoId)
 
-    override suspend fun upNext(videoId: String, channelId: String): List<Video> =
-        gateway.upNext(server.requireBaseUrl(), server.profileId(), videoId, channelId)
-            .videos.map { it.toDomain() }
+    override suspend fun upNext(videoId: String, channelId: String, pageToken: String): FeedPage {
+        val dto = gateway.upNext(server.requireBaseUrl(), server.profileId(), videoId, channelId, pageToken)
+        return FeedPage(
+            videos = dto.videos.map { it.toDomain() },
+            nextPageToken = dto.nextPageToken.orEmpty().trim(),
+        )
+    }
 
     override suspend fun recordProgress(
         videoId: String,

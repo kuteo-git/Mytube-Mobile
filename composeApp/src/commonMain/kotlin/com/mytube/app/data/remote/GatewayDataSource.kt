@@ -225,9 +225,11 @@ class GatewayDataSource(private val client: HttpClient) {
         userId: String,
         videoId: String,
         channelId: String,
+        pageToken: String,
     ): FeedDto = client.get("${baseUrl.trimEnd('/')}/api/videos/$videoId/up-next") {
         identify(userId)
         if (channelId.isNotBlank()) parameter("channel", channelId)
+        if (pageToken.isNotBlank()) parameter("pageToken", pageToken)
     }.orThrow().body()
 
     suspend fun channel(baseUrl: String, userId: String, channelId: String): ChannelDetailDto =

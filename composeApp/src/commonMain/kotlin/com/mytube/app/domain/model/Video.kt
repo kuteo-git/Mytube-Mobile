@@ -47,11 +47,12 @@ data class Video(
      * Whether the catalogue has a row for this, and therefore whether the player
      * can be pointed at it.
      *
-     * True by default because everything else in this app *is* a library video —
-     * the feed, history, a playlist, the saved shelf. It is false only on the
-     * channel page, and that is the whole reason it exists: without it, pressing
-     * an upload the household has never imported navigated to a watch screen
-     * that answered "gateway answered 404 for /api/videos/<id>".
+     * True by default because the feed, history, a playlist and the saved shelf
+     * *are* library videos. It is false for rows read off YouTube — a channel's
+     * uploads, search, a chart, up next — and that is the whole reason it
+     * exists: without it, pressing an upload the household has never imported
+     * navigated to a watch screen that answered "gateway answered 404 for
+     * /api/videos/<id>".
      */
     val inLibrary: Boolean = true,
     /** Whether the household has kept this against the eviction sweep. */

@@ -45,7 +45,7 @@ open class StubVideoRepository : VideoRepository {
     override suspend fun importComments(videoId: String) {}
     override suspend fun refreshMetadata(videoId: String) {}
     override suspend fun spokenLanguage(videoId: String) = SpokenLanguage.Unknown
-    override suspend fun upNext(videoId: String, channelId: String) = emptyList<Video>()
+    override suspend fun upNext(videoId: String, channelId: String, pageToken: String) = FeedPage(emptyList(), "")
     override suspend fun recordProgress(videoId: String, positionSeconds: Double, watchedFraction: Double) {}
     override suspend fun setReaction(videoId: String, reaction: Reaction) {}
     override suspend fun setSaved(videoId: String, saved: Boolean) {}

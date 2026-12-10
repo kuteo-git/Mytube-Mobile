@@ -177,15 +177,17 @@ interface VideoRepository {
      */
     suspend fun spokenLanguage(videoId: String): SpokenLanguage
 
-    /** What to play after this one. */
     /**
-     * What to play after this one, optionally narrowed to one channel.
+     * What to play after this one, a page at a time, optionally narrowed to one
+     * channel.
      *
-     * The channel is sent to the server rather than filtered here, because the
+     * Unnarrowed it is what YouTube shows beside the video, so a row may be one
+     * the catalogue does not hold (`inLibrary` false, with its address). The
+     * channel is sent to the server rather than filtered here, because the
      * endpoint answers with a *different ranking* for it — not a subset of the
      * unfiltered one.
      */
-    suspend fun upNext(videoId: String, channelId: String = ""): List<Video>
+    suspend fun upNext(videoId: String, channelId: String = "", pageToken: String = ""): FeedPage
 
     /**
      * Where the viewer has got to.

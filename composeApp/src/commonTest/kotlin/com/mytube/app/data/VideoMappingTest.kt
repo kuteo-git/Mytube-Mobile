@@ -107,4 +107,33 @@ class VideoMappingTest {
         val fresh = json.decodeFromString<VideoDto>("""{"id":"x"}""").toDomain()
         assertEquals(0.0, fresh.watchedFraction)
     }
+
+    /**
+     * Up next sends a suggestion read off YouTube in the catalogue's shape,
+     * with `inLibrary` false and its address. The body is what the gateway's
+     * `upstreamVideoDTO` serialises (2026-12-10).
+     */
+    @Test
+    fun aSuggestionTheCatalogueLacksIsOpenable() {
+        val body = """
+            {"videos":[{"id":"4mYTvm0kSZQ","title":"[THUYẾT MINH] Cốc Vũ - Tập 02","channel":{"id":"UCGL4rIvKrANb0_t0G-2hY0A","name":"YOUKU Vietnam","handle":"","avatarPath":"","bannerPath":"","subscriberCount":0,"verified":false,"subscribed":false},"durationSeconds":2736,"viewCount":34000,"publishedAt":"","addedAt":"","thumbnailPath":"https://i.ytimg.com/vi/4mYTvm0kSZQ/hqdefault.jpg","description":"","hashtags":[],"topics":[],"mediaState":"ABSENT","mediaPath":"","sizeBytes":0,"pinned":false,"sourceUrl":"https://www.youtube.com/watch?v=4mYTvm0kSZQ","likeCount":0,"subtitles":[],"isLiveNow":false,"inLibrary":false}],"nextPageToken":"yt.4qmFsgKbARIL"}
+        """.trimIndent()
+
+        val feed = json.decodeFromString<FeedDto>(body)
+        val video = feed.videos.single().toDomain()
+
+        assertFalse(video.inLibrary)
+        assertEquals("https://www.youtube.com/watch?v=4mYTvm0kSZQ", video.sourceUrl)
+        assertEquals("https://i.ytimg.com/vi/4mYTvm0kSZQ/hqdefault.jpg", video.thumbnailPath)
+        assertEquals("yt.4qmFsgKbARIL", feed.nextPageToken)
+    }
+
+    /** Every other route in this shape is the catalogue's own and omits the flag. */
+    @Test
+    fun aCatalogueRowWithoutTheFlagIsInTheLibrary() {
+        val video = json.decodeFromString<VideoDto>("""{"id":"LkVLxE0B7P8","title":"t"}""").toDomain()
+
+        assertTrue(video.inLibrary)
+        assertEquals("", video.sourceUrl)
+    }
 }

@@ -1,5 +1,6 @@
 package com.mytube.app.ui.watch
 
+import com.mytube.app.domain.repository.FeedPage
 import com.mytube.app.StubVideoRepository
 import com.mytube.app.domain.model.Channel
 import com.mytube.app.domain.model.Narration
@@ -24,6 +25,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
@@ -459,6 +461,86 @@ class WatchQueueTest {
         assertTrue(model.state.value is WatchState.Playing, "the newer video is what plays")
     }
 
+    /**
+     * Up next is YouTube's panel now, so the row autoplay reaches is often one
+     * the catalogue has never held. Reached from the rail rather than a queue,
+     * it was asked for by id and answered 404.
+     */
+    @Test
+    fun `a suggestion from the rail is written before it plays`() = runTest(dispatcher) {
+        val videos = FakeVideos(
+            catalogue = mutableSetOf("first"),
+            railPages = { _, _ -> FeedPage(listOf(item("suggested").video), "") },
+        )
+        val model = open(videos, queue = emptyList())
+
+        model.advanceTo("suggested", fromTheStart = true)
+        advanceUntilIdle()
+
+        val state = model.state.value
+        assertTrue(state is WatchState.Playing, "expected the suggestion to play, was $state")
+        assertEquals("suggested", state.video.id)
+        assertEquals(listOf("https://www.youtube.com/watch?v=suggested"), videos.ensured)
+    }
+
+    @Test
+    fun `the rail's next page is asked for once and added at its end`() = runTest(dispatcher) {
+        val videos = FakeVideos(
+            catalogue = mutableSetOf("first"),
+            railPages = { _, token ->
+                when (token) {
+                    "" -> FeedPage(listOf(item("a").video, item("b").video), "P2")
+                    "P2" -> FeedPage(listOf(item("b").video, item("c").video), "")
+                    else -> error("asked for page $token")
+                }
+            },
+        )
+        val model = open(videos, queue = emptyList())
+
+        model.loadMoreUpNext()
+        model.loadMoreUpNext()
+        advanceUntilIdle()
+        model.loadMoreUpNext()
+        advanceUntilIdle()
+
+        val state = model.state.value as WatchState.Playing
+        assertEquals(listOf("a", "b", "c"), state.upNext.map { it.id }, "the second page's repeat of b is dropped")
+        assertEquals(listOf("first@", "first@P2"), videos.railAsked, "one request per page, none past the last")
+        assertEquals(false, state.loadingMoreUpNext)
+    }
+
+    /** A slow rail for a video already left would put its rows under the next one. */
+    @Test
+    fun `a rail that answers after its video was left is not shown`() = runTest(dispatcher) {
+        val videos = FakeVideos(
+            catalogue = mutableSetOf("first", "second"),
+            railPages = { videoId, _ -> FeedPage(listOf(item("after-$videoId", inLibrary = true).video), "") },
+            railDelayMillis = { if (it == "first") 5_000 else 0 },
+        )
+        val model = WatchViewModel(
+            videoId = "first",
+            startAtBeginning = true,
+            autoPlay = false,
+            onFinished = {},
+            mediaBaseUrl = "http://mac:8180",
+            videos = videos,
+            streams = FakeStreams,
+            storyboards = NoStoryboards,
+            narration = IdleNarration,
+            preferences = InstantPreferences,
+            openedFrom = emptyList(),
+            maxHeight = PHONE_MAX_HEIGHT,
+            playerFactory = FakePlayerFactory(),
+        )
+        advanceTimeBy(100)
+        model.advanceTo("second", fromTheStart = true)
+        advanceUntilIdle()
+
+        val state = model.state.value as WatchState.Playing
+        assertEquals("second", state.video.id)
+        assertEquals(listOf("after-second"), state.upNext.map { it.id })
+    }
+
     private fun item(id: String, inLibrary: Boolean = false, channelId: String = "c") = Video(
         id = id,
         title = id,
@@ -602,12 +684,23 @@ class WatchQueueTest {
         private val railNeverAnswers: Boolean = false,
         /** Every video with English captions, which narration needs. */
         private val captioned: Boolean = false,
+        /**
+         * Up next as the gateway pages it, by video and token; when set it
+         * stands in for [rail]. [railDelayMillis] is how long each video's
+         * answer takes, so an answer can arrive after its video was left.
+         */
+        private val railPages: ((videoId: String, token: String) -> FeedPage)? = null,
+        private val railDelayMillis: (String) -> Long = { 0 },
     ) : StubVideoRepository() {
         val ensured = mutableListOf<String>()
+        val railAsked = mutableListOf<String>()
 
-        override suspend fun upNext(videoId: String, channelId: String): List<Video> {
+        override suspend fun upNext(videoId: String, channelId: String, pageToken: String): FeedPage {
             if (railNeverAnswers) kotlinx.coroutines.awaitCancellation()
-            return rail.map { row(it) }
+            railAsked += "$videoId@$pageToken"
+            railDelayMillis(videoId).takeIf { it > 0 }?.let { delay(it) }
+            railPages?.let { return it(videoId, pageToken) }
+            return FeedPage(rail.map { row(it) }, "")
         }
 
         override suspend fun video(id: String): Video {

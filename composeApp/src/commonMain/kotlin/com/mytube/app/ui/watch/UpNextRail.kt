@@ -76,6 +76,8 @@ fun UpNextRail(
     channelOnly: Boolean,
     /** The rail's own request is still out. It is fetched after the picture. */
     loading: Boolean,
+    /** Its next page is on its way: the rows it will add are held open below. */
+    loadingMore: Boolean,
     mediaBaseUrl: String,
     onToggleCollapsed: () -> Unit,
     onSelectFilter: (Boolean) -> Unit,
@@ -180,6 +182,7 @@ fun UpNextRail(
                         SuggestionRow(video, mediaBaseUrl, today) { onOpenVideo(video.id) }
                         Spacer(Modifier.height(Space.sm))
                     }
+                    if (loadingMore) UpNextSkeleton()
                 }
             }
         }

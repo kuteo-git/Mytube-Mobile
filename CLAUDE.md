@@ -457,7 +457,7 @@ Everything on the external volume; `source env.sh` before working.
 ## 10. Status (v0.2.7, 2026-12-10)
 
 - **Runs on Android (emulator and phone) and iOS (iPhone 16e simulator and the
-  household's iPhone, release build via AltStore).** 614 tests, eight guards.
+  household's iPhone, release build via AltStore).** 619 tests, eight guards.
 - **Runs on the household's Chromecast with Google TV** (release build over
   `adb`): rail, shelves, the full-screen player with D-pad seeking, search with
   an on-screen keyboard and voice, the profile question. Released in v0.1.12;
@@ -492,6 +492,10 @@ Everything on the external volume; `source env.sh` before working.
   page and through the pull into upright fullscreen, live, dark and blurred, the storyboard still while scrubbing; gone
   from the first pixel of the drag; iOS and Android 12+. Built, not yet heard
   or seen on hardware with the screen locked.
+- **Up next is YouTube's own panel** (server `main` after v0.1.18): the next
+  episode first, the same genre after it, paged as it is scrolled, suggestions
+  written into the library only when played; the library's ranking stays for
+  "from this channel".
 - Background audio, the lock screen and narration have been heard on real
   phones.
 - **Known open items**: an iOS-only one-frame flicker of the watch layer during
@@ -695,6 +699,11 @@ the measurement. Search `docs/changelog.md` for it before arguing with the rule.
 - **Up next is the rest of the list a video was opened from, then the rail**
   (`upNextFrom`), and next is its first card. A queue used only for autoplay
   is a list nobody sees. [Up next is the channel's list]
+- **The rail is YouTube's panel, so its rows may not be in the library**:
+  whatever is reached from it is written in first (`ensureInCatalogue` reads
+  the queue, then the rail), it pages on as it is scrolled
+  (`loadMoreUpNext`), and an answer for a video already left is dropped.
+  [Up next is what YouTube shows beside the video]
 - **AVPlayer's stop is heard, not ticked**: the periodic tick runs on the
   playback clock and saw no end; `isPlaying` is rate and `timeControlStatus`
   together, from `AVPlayerRateDidChangeNotification` too. [The watch page

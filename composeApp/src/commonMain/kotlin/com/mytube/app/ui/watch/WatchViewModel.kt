@@ -25,6 +25,7 @@ import com.mytube.app.domain.repository.StoryboardRepository
 import com.mytube.app.domain.repository.StreamRepository
 import com.mytube.app.domain.repository.VideoPlayer
 import com.mytube.app.domain.repository.VideoPlayerFactory
+import com.mytube.app.domain.repository.FeedPage
 import com.mytube.app.domain.repository.VideoRepository
 import com.mytube.app.ui.home.imageModel
 import kotlinx.coroutines.CancellationException
@@ -193,6 +194,8 @@ sealed interface WatchState {
         val commentsLoaded: Boolean = false,
         /** The rail's request is still out. It is fetched after the picture. */
         val loadingUpNext: Boolean = false,
+        /** A further page of the rail is on its way, asked for by scrolling to its end. */
+        val loadingMoreUpNext: Boolean = false,
         /** The rail is folded away, which is a per-video preference nobody stores. */
         val railCollapsed: Boolean = false,
         /** The rail is filtered to this video's own channel. */
@@ -359,6 +362,16 @@ class WatchViewModel(
      * after it.
      */
     private var queue: List<QueueItem> = openedFrom
+
+    /**
+     * The rail's rows as the server gave them, every page so far, and the token
+     * for the next. Kept past the video they were asked for: the next video is
+     * usually one of these rows, and `ensureInCatalogue` reads its address here
+     * after the screen has already gone to `Loading`.
+     */
+    private var rail: List<Video> = emptyList()
+    private var railToken: String = ""
+    private var railMore: Job? = null
 
     /**
      * Which video this is, and it can change without this object being replaced.
@@ -549,16 +562,18 @@ class WatchViewModel(
 
     /**
      * What a speaker should play: this video, then the rest of the list it was
-     * opened from. Rows the library does not hold yet are left out — the cast
-     * service could not describe them, and would drop them anyway.
+     * opened from. A list's rows the library does not hold yet are left out —
+     * the cast service could not describe them, and would drop them anyway.
      */
     fun castQueue(): List<String> {
         val listed = castQueueOf(videoId, queue)
         if (listed.size > 1) return listed
         // Opened on its own: the rail is what autoplay would have played next,
-        // and without it the speaker falls silent at the end of one song.
+        // and without it the speaker falls silent at the end of one song. All
+        // of it, suggestions too: the gateway writes the ones it served into
+        // the catalogue before the speaker is handed them.
         val rail = (_state.value as? WatchState.Playing)?.upNext.orEmpty()
-        return (listed + rail.filter { it.inLibrary }.map { it.id }).distinct()
+        return (listed + rail.map { it.id }).distinct()
     }
 
     /** Stops here for a speaker to take over, and says where it was. */
@@ -1115,7 +1130,11 @@ class WatchViewModel(
      * cannot play, and that is the message the screen is for.
      */
     private suspend fun ensureInCatalogue(id: String): String {
-        val entry = queue.firstOrNull { it.id == id } ?: return id
+        // A queue row, or a rail row: up next is what YouTube shows beside the
+        // video, so the row autoplay or a press reaches is often not held yet.
+        val entry = queue.firstOrNull { it.id == id }?.video
+            ?: rail.firstOrNull { it.id == id }
+            ?: return id
         if (entry.inLibrary || entry.sourceUrl.isEmpty()) return id
         val written = videos.ensureExternal(entry.sourceUrl)
         if (written.isEmpty()) return id
@@ -1513,19 +1532,52 @@ class WatchViewModel(
      */
     private fun loadUpNext(channelId: String) {
         if (_state.value !is WatchState.Playing) return
+        railMore?.cancel()
         _state.update { c ->
-            if (c is WatchState.Playing) c.copy(loadingUpNext = true) else c
+            if (c is WatchState.Playing) c.copy(loadingUpNext = true, loadingMoreUpNext = false) else c
         }
+        val forVideo = videoId
         viewModelScope.launch {
-            val rail = runCatching { videos.upNext(videoId, channelId) }
-                .getOrDefault(emptyList())
-            _state.update { current ->
-                if (current is WatchState.Playing) {
-                    val shown = upNextFrom(rail, current.railChannelOnly, current.video.channel.id)
-                    current.copy(upNext = shown, nextId = nextId(shown), loadingUpNext = false)
-                } else {
-                    current
-                }
+            val page = runCatching { videos.upNext(forVideo, channelId) }
+                .getOrDefault(FeedPage(emptyList(), ""))
+            // An answer for a video already left is not this one's rail.
+            if (videoId != forVideo) return@launch
+            rail = page.videos.distinctBy { it.id }
+            railToken = page.nextPageToken
+            showRail(loading = false)
+        }
+    }
+
+    /**
+     * The rail's next page, asked for when somebody scrolls to its end. Once
+     * per page: a request out, or no token left, asks nothing. A page that
+     * fails ends the rail where it is rather than showing an error under it.
+     */
+    fun loadMoreUpNext() {
+        val current = _state.value as? WatchState.Playing ?: return
+        if (railToken.isEmpty() || current.loadingUpNext || railMore?.isActive == true) return
+        val forVideo = videoId
+        val token = railToken
+        val channelId = if (current.railChannelOnly) current.video.channel.id else ""
+        _state.value = current.copy(loadingMoreUpNext = true)
+        railMore = viewModelScope.launch {
+            val page = runCatching { videos.upNext(forVideo, channelId, token) }
+                .getOrDefault(FeedPage(emptyList(), ""))
+            if (videoId != forVideo) return@launch
+            val held = rail.mapTo(mutableSetOf()) { it.id }
+            rail = rail + page.videos.filter { held.add(it.id) }
+            railToken = page.nextPageToken
+            showRail(loading = false)
+        }
+    }
+
+    private fun showRail(loading: Boolean) {
+        _state.update { current ->
+            if (current is WatchState.Playing) {
+                val shown = upNextFrom(rail, current.railChannelOnly, current.video.channel.id)
+                current.copy(upNext = shown, nextId = nextId(shown), loadingUpNext = loading, loadingMoreUpNext = false)
+            } else {
+                current
             }
         }
     }

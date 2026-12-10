@@ -55,6 +55,14 @@ data class VideoDto(
      */
     val pinned: Boolean = false,
     val userState: UserStateDto? = null,
+    /** The address to hand back when the catalogue does not hold this. */
+    val sourceUrl: String = "",
+    /**
+     * Whether the catalogue holds this. Absent means it does: every route
+     * answering in this shape is the catalogue's own, except up next, which
+     * sends `false` for a suggestion read off YouTube.
+     */
+    val inLibrary: Boolean = true,
 )
 
 @Serializable
@@ -126,6 +134,8 @@ fun VideoDto.toDomain(): Video = Video(
     viewCount = viewCount,
     publishedAt = publishedAt.orEmpty(),
     thumbnailPath = thumbnailPath,
+    sourceUrl = sourceUrl,
+    inLibrary = inLibrary,
     saved = pinned,
     likeCount = likeCount,
     description = description,

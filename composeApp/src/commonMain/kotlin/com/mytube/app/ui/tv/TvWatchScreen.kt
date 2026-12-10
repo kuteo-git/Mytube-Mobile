@@ -48,6 +48,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
@@ -213,6 +214,7 @@ fun TvWatchScreen(
         },
         onPlayPrevious = onPlayPrevious,
         onLoadComments = viewModel::loadComments,
+        onMoreUpNext = viewModel::loadMoreUpNext,
         onOpenVideo = onOpenVideo,
         onOpenChannel = onOpenChannel,
         onSaveVideo = onSaveVideo,
@@ -246,6 +248,8 @@ fun TvWatchContent(
     onOpenVideo: (String) -> Unit,
     onOpenChannel: (String) -> Unit,
     onSaveVideo: (Video) -> Unit,
+    /** The up-next row is nearly at its end: its next page, if it has one. */
+    onMoreUpNext: () -> Unit,
     /**
      * Hands the app the player's half of Back: a step that takes away whatever
      * is over the picture and says whether there was anything.
@@ -316,6 +320,7 @@ fun TvWatchContent(
                 onOpenVideo = onOpenVideo,
                 onOpenChannel = onOpenChannel,
                 onSaveVideo = onSaveVideo,
+                onMoreUpNext = onMoreUpNext,
                 onBackStep = onBackStep,
             )
         }
@@ -343,6 +348,7 @@ private fun Playing(
     onOpenVideo: (String) -> Unit,
     onOpenChannel: (String) -> Unit,
     onSaveVideo: (Video) -> Unit,
+    onMoreUpNext: () -> Unit,
     onBackStep: (step: () -> Boolean) -> Unit,
 ) {
     val playback = state.playback
@@ -624,6 +630,7 @@ private fun Playing(
                 onOpenVideo = onOpenVideo,
                 onOpenChannel = onOpenChannel,
                 onSaveVideo = onSaveVideo,
+                onMoreUpNext = onMoreUpNext,
             )
         }
 
@@ -705,6 +712,7 @@ private fun Controls(
     onOpenVideo: (String) -> Unit,
     onOpenChannel: (String) -> Unit,
     onSaveVideo: (Video) -> Unit,
+    onMoreUpNext: () -> Unit,
 ) {
     val video = state.video
     val playback = state.playback
@@ -879,6 +887,7 @@ private fun Controls(
                     onFocused = { focusedLabel = "" },
                     onOpenVideo = onOpenVideo,
                     onSaveVideo = onSaveVideo,
+                    onNearEnd = onMoreUpNext,
                 )
             }
         }
@@ -898,7 +907,16 @@ private fun UpNextRow(
     onFocused: () -> Unit,
     onOpenVideo: (String) -> Unit,
     onSaveVideo: (Video) -> Unit,
+    /** The remote is a few cards from the end: the next page, if there is one. */
+    onNearEnd: () -> Unit,
 ) {
+    val nearEnd by remember(memory.scroll) {
+        derivedStateOf {
+            val layout = memory.scroll.layoutInfo
+            (layout.visibleItemsInfo.lastOrNull()?.index ?: -1) >= layout.totalItemsCount - 3
+        }
+    }
+    LaunchedEffect(nearEnd, upNext.size) { if (nearEnd) onNearEnd() }
     Text(
         text = strings.upNext,
         color = Tokens.text,
@@ -1480,7 +1498,7 @@ private fun preview(state: WatchState, vietnamese: Boolean = false) = MytubeThem
         LocalTelevision provides true,
         LocalStrings provides if (vietnamese) VietnameseStrings else LocalStrings.current,
     ) {
-        TvWatchContent(state, null, "", false, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {})
+        TvWatchContent(state, null, "", false, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {})
     }
 }
 
