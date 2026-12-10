@@ -608,11 +608,12 @@ the measurement. Search `docs/changelog.md` for it before arguing with the rule.
   solid black, not glass: the reflection band fades into one known colour.
   [The watch page's ground is black]
 - **The backdrop records `drawRect(Tokens.bg)` first**, or gaps show as holes.
-- **On iOS a sampled pane shows the page as it was when the pane was last
-  drawn**: every backdrop calls `BackdropRecordings.recorded()` as it records,
-  and every sampled pane reads it in its draw, so it is drawn again with the
-  page. The jvm's Skia follows the page by itself and cannot test this.
-  [The miniplayer was clear glass on iOS]
+- **A sampled pane shows the page as it was when the pane was last drawn**,
+  on iOS and Android alike: every backdrop calls `BackdropRecordings.recorded()`
+  as it records, and every sampled pane reads it in its draw, so it is drawn
+  again with the page. The jvm's Skia follows the page by itself and cannot
+  test this. Judge glass by its blur in a crop, never by whether the pixels
+  under it change. [The miniplayer was clear glass on iOS]
 - **Panes that share an edge share height, tint, margin and radius** (`Size.topBar`,
   `GLASS_MARGIN`, `Size.miniGap`, concentric radii). Eight units between two
   stacked panes is a seam people report.

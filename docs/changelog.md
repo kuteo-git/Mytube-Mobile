@@ -7458,3 +7458,14 @@ every control that does something answers with one.
   reach, or say `haptic-guard: <reason>`. It found six on its first run, none
   of them an act: two scrims, a tap-swallower, a field placing its caret, its
   floor, and the tab item whose caller ticks.
+
+**Corrected the same evening.** Android had the fault too. The probe that
+called Android's capsule glass measured whether its pixels changed across
+a scroll. A tint over a sharp page changes as much as glass does, so the
+probe could not tell the two apart: a loop green for the wrong reason. Seen
+in a crop on the emulator, with the miniplayer over a page on alpha03 and on
+2.0.0, the page read sharp through it while the tab bar beside it blurred.
+With the count switched on there too, it blurred on Home and on News after a
+scroll. The platform flag is gone: every backdrop counts, on every platform.
+The television samples nothing (`LocalBackdrop` is null), so it records
+nothing to count.
