@@ -89,18 +89,28 @@ val LocalCollapsingTopInset = compositionLocalOf { 0.dp }
  * header is gone; the downward scroll reaches the list first, and only what it
  * cannot use at its own top brings the header back.
  *
+ * @param strip what pins under the top chrome once the header is gone: the
+ *   channel's [TabStrip], the Charts page's chips.
+ * @param quickReturn whether pulling down anywhere in the list brings the header
+ *   back at once, as YouTube's charts do, rather than only once the list is at
+ *   its top. The header then sits over rows, so it must paint its own ground.
  * @param header the collapsible block, measured to learn how far it may collapse.
+ * @param pagerModifier for the pager alone, where a page records the backdrop:
+ *   the header and strip are drawn over it and may sample it, so they must not
+ *   be inside the recording.
  * @param topInset the fixed chrome above the header (the status inset and the row
  *   [DetailBack]'s arrow sits in); a solid band is drawn over it so the header
  *   vanishes behind it rather than over the status bar.
  */
 @Composable
 fun CollapsingTabPager(
-    tabs: List<String>,
     state: PagerState,
     topInset: Dp,
+    quickReturn: Boolean,
+    strip: @Composable () -> Unit,
     header: @Composable () -> Unit,
     modifier: Modifier = Modifier,
+    pagerModifier: Modifier = Modifier,
     content: @Composable (page: Int) -> Unit,
 ) {
     val density = LocalDensity.current
@@ -115,26 +125,27 @@ fun CollapsingTabPager(
         if (offset > headerPx) offset = headerPx.toFloat()
     }
 
-    val connection = remember {
+    val connection = remember(quickReturn) {
         object : NestedScrollConnection {
-            // Scrolling the list up collapses the header first, consuming the
-            // scroll so the list holds still until the header is spent.
-            override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
-                val dy = available.y
-                if (dy >= 0f) return Offset.Zero
+            fun spend(dy: Float): Offset {
                 val old = offset
                 offset = (old - dy).coerceIn(0f, headerPx.toFloat())
                 return Offset(0f, old - offset)
             }
 
-            // Scrolling back down, the list scrolls to its own top first; only
-            // what it could not use (it is at the top) brings the header back.
+            // Scrolling the list up collapses the header first, consuming the
+            // scroll so the list holds still until the header is spent. With
+            // quick return, scrolling down brings it back first, the same way.
+            override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
+                val dy = available.y
+                return if (dy < 0f || (quickReturn && dy > 0f)) spend(dy) else Offset.Zero
+            }
+
+            // Otherwise the list scrolls to its own top first; only what it
+            // could not use (it is at the top) brings the header back.
             override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset {
                 val dy = available.y
-                if (dy <= 0f) return Offset.Zero
-                val old = offset
-                offset = (old - dy).coerceIn(0f, headerPx.toFloat())
-                return Offset(0f, old - offset)
+                return if (dy > 0f) spend(dy) else Offset.Zero
             }
         }
     }
@@ -148,7 +159,7 @@ fun CollapsingTabPager(
         CompositionLocalProvider(LocalCollapsingTopInset provides listTop) {
             HorizontalPager(
                 state = state,
-                modifier = Modifier.fillMaxSize(),
+                modifier = pagerModifier.fillMaxSize(),
                 // Each page keeps its own vertical scroll and loads its own data,
                 // so the neighbours are not held composed — see [TabPager].
                 beyondViewportPageCount = 0,
@@ -171,7 +182,7 @@ fun CollapsingTabPager(
                 Modifier
                     .background(Tokens.bg)
                     .onSizeChanged { stripPx = it.height },
-            ) { TabStrip(tabs, state) }
+            ) { strip() }
         }
         Box(
             Modifier
@@ -183,8 +194,9 @@ fun CollapsingTabPager(
     }
 }
 
+/** The channel page's strip: labels with the brand red sliding under the current one. */
 @Composable
-private fun TabStrip(tabs: List<String>, state: PagerState) {
+fun TabStrip(tabs: List<String>, state: PagerState) {
     val scope = rememberCoroutineScope()
     val density = LocalDensity.current
     // Each label's left edge and width, in the strip's own pixels, captured as

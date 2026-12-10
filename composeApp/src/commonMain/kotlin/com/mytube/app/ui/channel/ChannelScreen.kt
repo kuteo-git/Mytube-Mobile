@@ -66,6 +66,7 @@ import com.mytube.app.ui.i18n.LocalStrings
 import com.mytube.app.ui.i18n.VietnameseStrings
 import com.mytube.app.ui.shell.glassSource
 import com.mytube.app.ui.shell.CollapsingTabPager
+import com.mytube.app.ui.shell.TabStrip
 import com.mytube.app.ui.shell.rememberTabPagerState
 import com.mytube.app.ui.shell.EmptyState
 import com.mytube.app.ui.shell.FeedSkeleton
@@ -260,9 +261,10 @@ fun ChannelContent(
         }
 
         CollapsingTabPager(
-            tabs = listOf(strings.videosTab, strings.playlists),
             state = pager,
             topInset = detailTopChrome(),
+            quickReturn = false,
+            strip = { TabStrip(listOf(strings.videosTab, strings.playlists), pager) },
             header = {
                 Header(ready.channel, ready.videoCount, mediaBaseUrl, onToggleSubscribed)
             },

@@ -7386,3 +7386,23 @@ young people's pop by pop, bolero by bolero.
   code, each new rule was broken on purpose and the tests went red. That was
   14 rules in the gateway and the panel reader, and 5 in the ViewModel. The
   panel tests read a real YouTube answer, trimmed.
+
+## The Charts title is drawn like every other page's (2026-12-10)
+
+Reported with a screenshot beside News: the Charts title sat in the back
+arrow's row, its region pill was a large button, and Play all a large red
+one, where every other page puts the back arrow alone on its row and the
+title under it.
+
+- **The title is `ScreenTitle` under the arrow**, the region pill beside it at
+  a chip's height and material, and the chips under them.
+- **It folds away as the list scrolls** on `CollapsingTabPager`, the channel
+  page's header, with the chips pinned under the arrow. Asked for: any pull
+  down brings it back at once (`quickReturn`), as YouTube's charts do; the
+  channel page keeps returning only at its top, its header being far taller.
+  Because the header comes back over rows, it paints its own ground.
+- **The pager alone records the backdrop** (`pagerModifier`): the chips and
+  the pill sample it and sit over it, and a sampled pane inside its own
+  recording is a crash. Pinned, a chip shows a tint of the row under it;
+  seen and accepted.
+- **Play all is the playlist page's ▶ pill**, not the red call to action.

@@ -8,16 +8,13 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.aspectRatio
-import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
@@ -58,6 +55,7 @@ import com.mytube.app.domain.model.ChartRegion
 import com.mytube.app.domain.model.RankMove
 import com.mytube.app.domain.model.Video
 import com.mytube.app.ui.home.ChipStrip
+import com.mytube.app.ui.playlist.PlayIcon
 import com.mytube.app.ui.home.DurationBadge
 import com.mytube.app.ui.home.OpeningOverlay
 import com.mytube.app.ui.home.Radius
@@ -70,10 +68,15 @@ import com.mytube.app.ui.i18n.LocalStrings
 import com.mytube.app.ui.i18n.Strings
 import com.mytube.app.ui.i18n.VietnameseStrings
 import com.mytube.app.ui.shell.DetailBack
-import com.mytube.app.ui.shell.GlassButton
+import com.mytube.app.ui.shell.GlassRadius
+import com.mytube.app.ui.shell.pressableLiquidGlass
+import com.mytube.app.ui.shell.detailTopChrome
+import com.mytube.app.ui.shell.collapsingListPadding
+import com.mytube.app.ui.shell.ScreenTitle
+import com.mytube.app.ui.shell.LocalCollapsingTopInset
+import com.mytube.app.ui.shell.CollapsingTabPager
 import com.mytube.app.ui.shell.GlassPill
 import com.mytube.app.ui.shell.TabScaffold
-import com.mytube.app.ui.shell.detailListBottomPadding
 import com.mytube.app.ui.shell.glassSource
 import com.mytube.app.ui.shell.pressable
 import com.mytube.app.ui.shell.skeletonShade
@@ -131,52 +134,54 @@ fun ChartContent(
     // opens at its own top rather than at the other one's scroll.
     val lists = remember(state.region) { ChartKind.entries.associateWith { LazyListState() } }
 
-    // Only the pager records. The chips are sampled glass, and a sampled pane
-    // inside the layer it samples overflows the render thread's stack.
+    // Only the pager records. The chips and the region pill are sampled glass,
+    // and a sampled pane inside the layer it samples overflows the render
+    // thread's stack.
     Box(Modifier.fillMaxSize().background(Tokens.bg)) {
-        Column(Modifier.fillMaxSize()) {
-            Spacer(Modifier.height(WindowInsets.statusBars.asPaddingValues().calculateTopPadding()))
-            Row(
-                Modifier.fillMaxWidth().height(Size.topBar).padding(start = 56.dp, end = Space.md),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(
-                    text = strings.chartTitle,
-                    color = Tokens.text,
-                    fontSize = 20.sp,
-                    lineHeight = 28.sp,
-                    fontWeight = FontWeight.Bold,
-                    maxLines = 1,
-                    modifier = Modifier.weight(1f),
+        val current = ChartKind.entries[pager.currentPage]
+        CollapsingTabPager(
+            state = pager,
+            topInset = detailTopChrome(),
+            quickReturn = true,
+            strip = {
+                ChipStrip(
+                    chips = ChartKind.entries,
+                    selected = current,
+                    onSelect = { kind ->
+                        scope.launch {
+                            if (kind == current) lists.getValue(kind).animateScrollToItem(0)
+                            else pager.animateScrollToPage(kind.ordinal)
+                        }
+                    },
+                    key = { it.name },
+                    label = { chartLabel(it, strings) },
+                    modifier = Modifier.fillMaxWidth(),
                 )
-                RegionPill(state.region, strings, onSelectRegion)
-            }
-            val current = ChartKind.entries[pager.currentPage]
-            ChipStrip(
-                chips = ChartKind.entries,
-                selected = current,
-                onSelect = { kind ->
-                    scope.launch {
-                        if (kind == current) lists.getValue(kind).animateScrollToItem(0)
-                        else pager.animateScrollToPage(kind.ordinal)
-                    }
-                },
-                key = { it.name },
-                label = { chartLabel(it, strings) },
+            },
+            // Its own ground: with quick return it comes back over rows.
+            header = {
+                Row(
+                    Modifier.fillMaxWidth().background(Tokens.bg).padding(end = Space.lg),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    ScreenTitle(strings.chartTitle, Modifier.weight(1f))
+                    RegionPill(state.region, strings, onSelectRegion)
+                }
+            },
+            modifier = Modifier.fillMaxSize(),
+            pagerModifier = Modifier.glassSource(),
+        ) { page ->
+            val kind = ChartKind.entries[page]
+            ChartPage(
+                page = state.page(kind),
+                listState = lists.getValue(kind),
+                mediaBaseUrl = mediaBaseUrl,
+                opening = opening,
+                openFailed = openFailed,
+                onOpenSettings = onOpenSettings,
+                onRetry = { onRetry(kind) },
+                onOpenRow = onOpenRow,
             )
-            HorizontalPager(state = pager, modifier = Modifier.fillMaxWidth().weight(1f).glassSource()) { page ->
-                val kind = ChartKind.entries[page]
-                ChartPage(
-                    page = state.page(kind),
-                    listState = lists.getValue(kind),
-                    mediaBaseUrl = mediaBaseUrl,
-                    opening = opening,
-                    openFailed = openFailed,
-                    onOpenSettings = onOpenSettings,
-                    onRetry = { onRetry(kind) },
-                    onOpenRow = onOpenRow,
-                )
-            }
         }
         DetailBack(onBack, strings.back)
     }
@@ -188,16 +193,27 @@ fun chartLabel(kind: ChartKind, strings: Strings): String = when (kind) {
     ChartKind.TopSongs -> strings.chartTopSongs
 }
 
-/** Shows the region in use; a press opens a menu of the others. */
+/**
+ * Shows the region in use; a press opens a menu of the others. A chip's size
+ * and material, so it reads as one of the choices beside the title rather
+ * than a button louder than it.
+ */
 @Composable
 private fun RegionPill(region: ChartRegion, strings: Strings, onSelect: (ChartRegion) -> Unit) {
     val (anchor, show) = rememberMenuAnchor()
-    GlassPill(
-        icon = GlobeIcon,
-        label = regionLabel(region, strings),
-        onClick = { show(regionChoices(region).map { MenuAction(regionLabel(it, strings)) { onSelect(it) } }) },
-        modifier = anchor,
-    )
+    Row(
+        anchor
+            .height(Size.chip)
+            .pressableLiquidGlass(GlassRadius.control) {
+                show(regionChoices(region).map { MenuAction(regionLabel(it, strings)) { onSelect(it) } })
+            }
+            .padding(horizontal = Space.md),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(GlobeIcon, contentDescription = null, tint = Tokens.text, modifier = Modifier.size(16.dp))
+        Spacer(Modifier.width(Space.xs))
+        Text(regionLabel(region, strings), color = Tokens.text, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+    }
 }
 
 /** Every region but the one on screen, in the order the page knows them: choosing the current one does nothing. */
@@ -232,13 +248,13 @@ private fun ChartPage(
         onOpenSettings = onOpenSettings,
         onRetry = onRetry,
         skeleton = { ChartSkeleton() },
-        skeletonTop = 0.dp,
+        skeletonTop = LocalCollapsingTopInset.current,
     ) {
         val chart = (page as? ChartPageState.Ready)?.chart ?: return@TabScaffold
         LazyColumn(
             state = listState,
             modifier = Modifier.fillMaxSize(),
-            contentPadding = detailListBottomPadding(),
+            contentPadding = collapsingListPadding(),
         ) {
             item(key = "header") {
                 Row(
@@ -252,7 +268,7 @@ private fun ChartPage(
                         modifier = Modifier.weight(1f),
                     )
                     chart.entries.firstOrNull()?.let { first ->
-                        GlassButton(strings.chartPlayAll, { onOpenRow(first.video, chart) }, primary = true)
+                        GlassPill(PlayIcon, strings.chartPlayAll, { onOpenRow(first.video, chart) })
                     }
                 }
             }

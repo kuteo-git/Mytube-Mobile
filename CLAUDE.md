@@ -277,7 +277,10 @@ page, with one grey line under its label saying what is there. **Charts**
 (`ChartScreen`) is YouTube's music charts from the gateway's
 `/api/charts`: top music videos, the day's and top songs as a chip pager like
 Home's (`ChipStrip`), Vietnam, Global or the United States from a pill's menu
-in the title row (remembered per device), rows ranked with their movement (`RankMove`, decided in the
+in the title row (remembered per device; the title and pill are a chip's size
+under the back arrow, like every page's, and fold away as the list scrolls,
+the chips pinned, back at once on any pull down — `CollapsingTabPager`'s
+`quickReturn`), rows ranked with their movement (`RankMove`, decided in the
 mapper); a row plays with the rest of its chart as up next, and Play all
 opens the first. Only the pager records the backdrop: the chips sample it. The feed chips
 filter the catalogue by a category the gateway reads from `feed`'s `topic` param;
