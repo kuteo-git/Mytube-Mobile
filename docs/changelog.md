@@ -7289,3 +7289,44 @@ cloud model on demand, from the place being watched.
   all green. Three ViewModel tests: one request per press however often it
   is pressed, nothing with neither narration nor the subtitles on, and the
   subtitles alone ask without starting the voice (red first).
+
+## YouTube's music charts on the phone, the television and the web (2026-12-10)
+
+Asked for: the charts YouTube shows on its own More tab, in the place the
+phone's Charts placeholder held, on the TV and on the web too. Designed in a
+grilling session; the server side is in its changelog under the same date.
+
+- **The source**: the "YouTube Music Global Charts" channel's playlists, read
+  by the gateway (`GET /api/charts/{chart}?region=`, kept on disk six hours).
+  charts.youtube.com's own API answered 403. Three charts (top music videos,
+  the day's music videos, top songs), two regions (Vietnam, Global). No top
+  artists: it has no playlist.
+- **The phone**: a chip pager like Home's (`ChipStrip`, Home's `ChipRow` made
+  generic), a region pill in the title row remembered per device
+  (`PreferencesRepository.chartRegion`, Vietnam first). Rows show rank and
+  `RankMove` (up, down, same, new, or nothing when the gateway has no earlier
+  order). A row opens through `UpstreamOpener` (written to the catalogue as it
+  is opened) with the rest of its chart as up next; Play all opens the first.
+  Answers are kept per chart and region, so one that lands after the region
+  changed goes to its own region.
+- **The first run crashed**: opening the page took the app down with a
+  SIGSEGV in `RenderNode::prepareTreeImpl` on the render thread. The whole
+  page recorded the backdrop and the chips sample it: §11's "a sampled
+  backdrop inside the recorded layer" once more. Only the pager records now.
+- **The television**: Vietnam's three charts as shelves under Continue
+  watching and Missed, each card with its rank in the picture's corner.
+  Asked for when the remote reaches them, like topic shelves; `AsksOnItsOwn`
+  names both, so catching up keeps them and cancels neither's request in
+  flight. A card YouTube refuses says so under its shelf's heading.
+- **Known limit**: while casting, Play all sends the first song and only the
+  chart's rows already in the library, because `castQueueOf` keeps only
+  catalogue rows; YouTube's rows are written one at a time as they are opened.
+- **Verified**: `jvmTest` (613 tests, every guard), Android and iOS compile.
+  The new tests were each shown to fail against a seeded fault (5 on the
+  phone's ViewModel, 8 on the TV's). On the emulator, against a second
+  gateway at `:8190` and a profile of its own (the household's was casting):
+  the pager swipes, the region pill switches and is stored, a row opens with
+  its chart as up next, Play all opens rank 1, movement marks drawn from a
+  seeded previous order, Vietnamese strings. On the TV emulator: the three
+  shelves, ranks on the cards, a card opened with the next ranks as up next.
+
