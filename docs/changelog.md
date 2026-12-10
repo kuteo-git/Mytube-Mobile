@@ -7339,7 +7339,7 @@ grilling session; the server side is in its changelog under the same date.
   shelves, ranks on the cards, a card opened with the next ranks as up next.
 
 
-## Up next is what YouTube shows beside the video (2026-12-10)
+## Up next is what YouTube shows beside the video (2026-12-10, v0.2.8)
 
 Asked for: "the suggested videos are poor, not like YouTube's". Episode one
 of a drama should be followed by episode two, and a science video by science,
@@ -7387,7 +7387,7 @@ young people's pop by pop, bolero by bolero.
   14 rules in the gateway and the panel reader, and 5 in the ViewModel. The
   panel tests read a real YouTube answer, trimmed.
 
-## The Charts title is drawn like every other page's (2026-12-10)
+## The Charts title is drawn like every other page's (2026-12-10, v0.2.8)
 
 Reported with a screenshot beside News: the Charts title sat in the back
 arrow's row, its region pill was a large button, and Play all a large red
@@ -7407,7 +7407,7 @@ title under it.
   seen and accepted.
 - **Play all is the playlist page's ▶ pill**, not the red call to action.
 
-## The miniplayer was clear glass on iOS (2026-12-10)
+## The miniplayer was clear glass on iOS (2026-12-10, v0.2.8)
 
 Reported from the iPhone: the miniplayer was not glass on News, Live, Charts
 and Profile, nor on Home after the app was closed and opened again.
@@ -7441,7 +7441,7 @@ and Profile, nor on Home after the app was closed and opened again.
   with the fix switched off, both when the page first measured zero and
   when it did not. A test that cannot go red was not kept.
 
-## Every press is felt (2026-12-10)
+## Every press is felt (2026-12-10, v0.2.8)
 
 Reported: the Charts region pill opened its menu with no haptic. Asked for:
 every control that does something answers with one.
@@ -7470,7 +7470,7 @@ scroll. The platform flag is gone: every backdrop counts, on every platform.
 The television samples nothing (`LocalBackdrop` is null), so it records
 nothing to count.
 
-## Backdrop 2.0.0 (2026-12-10)
+## Backdrop 2.0.0 (2026-12-10, v0.2.8)
 
 Asked for: is there a newer glass library. Published: rc01, 2.0.0, 2.0.1
 and 2.0.2 since the alpha03 this project held. None of their release notes

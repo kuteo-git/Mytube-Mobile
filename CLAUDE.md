@@ -459,7 +459,7 @@ Everything on the external volume; `source env.sh` before working.
   elements by label at the moment of the tap, not by remembered coordinates.
 - **When Data2 is not mounted, this project cannot be built.**
 
-## 10. Status (v0.2.7, 2026-12-10)
+## 10. Status (v0.2.8, 2026-12-10)
 
 - **Runs on Android (emulator and phone) and iOS (iPhone 16e simulator and the
   household's iPhone, release build via AltStore).** 620 tests, eight guards.
@@ -497,10 +497,12 @@ Everything on the external volume; `source env.sh` before working.
   page and through the pull into upright fullscreen, live, dark and blurred, the storyboard still while scrubbing; gone
   from the first pixel of the drag; iOS and Android 12+. Built, not yet heard
   or seen on hardware with the screen locked.
-- **Up next is YouTube's own panel** (server `main` after v0.1.18): the next
+- **Up next is YouTube's own panel** (v0.2.8, server v0.1.19): the next
   episode first, the same genre after it, paged as it is scrolled, suggestions
   written into the library only when played; the library's ranking stays for
   "from this channel".
+- **Every press is felt** and the miniplayer is glass on every page (v0.2.8);
+  Backdrop 2.0.0, compileSdk 37.
 - Background audio, the lock screen and narration have been heard on real
   phones.
 - **Known open items**: an iOS-only one-frame flicker of the watch layer during
