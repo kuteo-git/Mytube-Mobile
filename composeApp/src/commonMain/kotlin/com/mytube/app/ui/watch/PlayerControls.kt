@@ -267,6 +267,7 @@ fun PlayerControls(
     // restarts the countdown rather than letting the controls vanish under a
     // finger that is still using them.
     var lastTouch by remember { mutableStateOf(0) }
+    val tick = rememberSelectionTick()
     var scrub by scrubState
     // Let go when the controls are, as the state did when it lived here: a
     // gesture torn down mid-drag would otherwise leave the reflection on a still.
@@ -357,6 +358,7 @@ fun PlayerControls(
                         visible = !visible
                         return
                     }
+                    tick()
                     onSkip(jump)
                     // Only added to while the run is going the same way. A
                     // tap on the other side is a new intention, not twenty

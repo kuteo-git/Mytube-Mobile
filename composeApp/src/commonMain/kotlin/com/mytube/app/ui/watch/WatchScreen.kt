@@ -65,6 +65,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
 import com.kyant.backdrop.backdrops.layerBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
+import com.mytube.app.ui.shell.BackdropRecordings
 import com.mohamedrejeb.calf.ui.progress.AdaptiveCircularProgressIndicator
 import com.mytube.app.domain.model.Channel
 import com.mytube.app.domain.model.NarrationStatus
@@ -417,6 +418,7 @@ fun WatchContent(
     // reading it would frost the feed hiding behind this page rather than the
     // page itself. Everything above the sheet in this screen is inside it.
     val sheetBackdrop = rememberLayerBackdrop {
+        BackdropRecordings.recorded()
         drawRect(Tokens.bg)
         drawContent()
     }

@@ -1,5 +1,6 @@
 package com.mytube.app.ui.watch
 
+import com.mytube.app.ui.shell.rememberSelectionTick
 import androidx.compose.foundation.background
 import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.clickable
@@ -533,13 +534,14 @@ private val BAR_ROW_END =
 private fun BarButton(onClick: () -> Unit, icon: @Composable () -> Unit) {
     val source = remember { MutableInteractionSource() }
     val press = rememberGlassPress(source)
+    val tick = rememberSelectionTick()
     Box(
         Modifier
             .width(BAR_BUTTON_WIDTH)
             .height(BAR_BUTTON_HEIGHT)
             .pressSquish(press)
             .clip(CircleShape)
-            .clickable(interactionSource = source, indication = null, onClick = onClick),
+            .clickable(interactionSource = source, indication = null, onClick = { tick(); onClick() }),
         contentAlignment = Alignment.Center,
     ) {
         icon()

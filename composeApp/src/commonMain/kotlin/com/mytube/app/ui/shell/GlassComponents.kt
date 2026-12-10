@@ -477,6 +477,7 @@ fun GlassButton(
     // happens, not whether the control moves.
     val source = remember { MutableInteractionSource() }
     val press = rememberGlassPress(source)
+    val tick = rememberSelectionTick()
     Box(
         modifier
             .height(BUTTON_HEIGHT)
@@ -506,7 +507,7 @@ fun GlassButton(
                     Modifier.clickable(
                         interactionSource = source,
                         indication = null,
-                        onClick = onClick,
+                        onClick = { tick(); onClick() },
                     )
                 } else {
                     Modifier

@@ -92,6 +92,7 @@ fun BoxScope.GlassAlert(
                 .fillMaxSize()
                 .background(SCRIM)
                 // press-guard: the scrim. The touch is swallowed to dismiss, not answered.
+                // haptic-guard: the scrim; tapping off an alert leaves it, nothing is pressed
                 .clickable(
                     indication = null,
                     interactionSource = remember { MutableInteractionSource() },

@@ -190,7 +190,8 @@ fun SettingsScreen(
 
             item(key = "effects") {
                 val tick = rememberSelectionTick()
-                val toggle = { tick(); onEffectsChange(!effects.on) }
+                // The row ticks for itself; the switch inside it does not.
+                val toggle = { onEffectsChange(!effects.on) }
                 SettingRow(
                     label = strings.settingsEffects,
                     // Why it cannot be pressed, where it cannot.
@@ -206,7 +207,7 @@ fun SettingsScreen(
                     // player's sheet. Unavailable shows off, not as stored.
                     AdaptiveSwitch(
                         checked = effects.on,
-                        onCheckedChange = { toggle() },
+                        onCheckedChange = { tick(); toggle() },
                         enabled = effects != Effects.Unavailable,
                         colors = SwitchDefaults.colors(
                             checkedThumbColor = Color.White,
@@ -253,13 +254,14 @@ private fun SettingRow(
     // fifth — and that is the point: one rule, and the shape decides how much
     // of it it gets.
     val press = rememberGlassPress(interaction)
+    val tick = rememberSelectionTick()
 
     Row(
         Modifier
             .fillMaxWidth()
             .pressSquish(press)
             .background(if (pressed) Tokens.surfaceHover else Color.Transparent)
-            .clickable(enabled = enabled, interactionSource = interaction, indication = null, onClick = onClick)
+            .clickable(enabled = enabled, interactionSource = interaction, indication = null, onClick = { tick(); onClick() })
             .padding(horizontal = Space.lg, vertical = Space.md),
         verticalAlignment = Alignment.CenterVertically,
     ) {

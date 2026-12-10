@@ -253,7 +253,6 @@ fun BoxScope.PlayerSettingsPanel(
 @Composable
 private fun TrackChip(label: String, selected: Boolean, onClick: () -> Unit) {
     // A row of positions with one lit, exactly like the home chips.
-    val tick = rememberSelectionTick()
     Text(
         text = label,
         color = if (selected) Tokens.bg else Tokens.text,
@@ -263,12 +262,7 @@ private fun TrackChip(label: String, selected: Boolean, onClick: () -> Unit) {
             .pressableGlassControl(
                 RoundedCornerShape(percent = 50),
                 selected = selected,
-                onClick = {
-                    // The one already chosen changes nothing, so it says
-                    // nothing. Same rule as the chip row and the tab bar.
-                    if (!selected) tick()
-                    onClick()
-                },
+                onClick = onClick,
             )
             .padding(horizontal = 14.dp, vertical = 7.dp),
     )

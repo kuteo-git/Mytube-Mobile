@@ -578,6 +578,7 @@ private fun SearchField(
             // stop it reaching the results underneath, and a floor that bloomed
             // would be the whole row breathing every time somebody missed the
             // pill.
+            // haptic-guard: swallows taps on the field's own floor; it does nothing
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
                 indication = null,
@@ -640,6 +641,7 @@ private fun SearchField(
                 // finger is the caret arriving and the keyboard coming up, and
                 // a pill that bloomed under a thumb placing a cursor would be
                 // the wrong acknowledgement for the wrong gesture.
+                // haptic-guard: places the caret; the keyboard rising is the answer
                 .clickable(
                     interactionSource = remember { MutableInteractionSource() },
                     indication = null,

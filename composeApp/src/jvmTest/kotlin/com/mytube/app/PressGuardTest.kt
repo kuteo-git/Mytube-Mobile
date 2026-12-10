@@ -97,7 +97,43 @@ class PressGuardTest {
         }
     }
 
+    /**
+     * Every press is felt as well as seen. The press modifiers tick for
+     * themselves; a bare `clickable` has to say so within reach, or say
+     * `haptic-guard: <reason>` (a scrim, a field taking the caret).
+     * Reported: the Charts region pill opened its menu without a tick.
+     */
+    @Test
+    fun everyBareClickableIsFelt() {
+        val offenders = mutableListOf<String>()
+        uiSources().filter { it.name !in PRESS_OWNERS }.forEach { file ->
+            val lines = file.readText().lines()
+            lines.forEachIndexed { index, line ->
+                if (isComment(line) || !BARE_CLICK.containsMatchIn(line)) return@forEachIndexed
+                val near = lines.subList((index - FELT_WINDOW).coerceAtLeast(0), (index + FELT_WINDOW).coerceAtMost(lines.lastIndex) + 1)
+                    .joinToString("\n")
+                if (!FELT.containsMatchIn(near)) offenders += "${file.name}:${index + 1}  ${line.trim()}"
+            }
+        }
+        if (offenders.isNotEmpty()) {
+            fail(
+                buildString {
+                    appendLine("These answer a press without a haptic:")
+                    offenders.forEach { appendLine("  $it") }
+                    appendLine()
+                    appendLine("Use `Modifier.pressable` or a `pressableGlass*` modifier, which")
+                    appendLine("tick for themselves, call `tick()` (rememberSelectionTick) in the")
+                    appendLine("click, or write `haptic-guard: <the reason>` beside it.")
+                },
+            )
+        }
+    }
+
     private companion object {
+        val BARE_CLICK = Regex("""\b(clickable|combinedClickable)\s*[({]""")
+        const val FELT_WINDOW = 12
+        val FELT = Regex("""\btick\(\)|\bknock\(\)|haptic-guard: """)
+
         val CLICKABLE = Regex("""\bclickable\(""")
 
         /**

@@ -1,5 +1,6 @@
 package com.mytube.app.ui.watch
 
+import com.mytube.app.ui.shell.rememberSelectionTick
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -74,6 +75,7 @@ fun DescriptionBox(
     val strings = LocalStrings.current
     // One press for the pane and everything inside it.
     val boxPress = remember { MutableInteractionSource() }
+    val tick = rememberSelectionTick()
     val pressed = rememberGlassPress(boxPress)
 
     Column(
@@ -127,7 +129,7 @@ fun DescriptionBox(
                     Modifier.clickable(
                         interactionSource = boxPress,
                         indication = null,
-                        onClick = onToggleExpanded,
+                        onClick = { tick(); onToggleExpanded() },
                     )
                 },
             )

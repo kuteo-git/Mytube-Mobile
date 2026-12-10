@@ -1,5 +1,6 @@
 package com.mytube.app.ui.watch
 
+import com.mytube.app.ui.shell.rememberSelectionTick
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
@@ -272,11 +273,12 @@ private fun RepliesToggle(count: Int, expanded: Boolean, onClick: () -> Unit) {
     val source = remember { MutableInteractionSource() }
     val press = rememberGlassPress(source)
     val turn by animateFloatAsState(if (expanded) 180f else 0f, label = "replies-chevron")
+    val tick = rememberSelectionTick()
 
     Row(
         Modifier
             .clip(RoundedCornerShape(percent = 50))
-            .clickable(interactionSource = source, indication = null, onClick = onClick)
+            .clickable(interactionSource = source, indication = null, onClick = { tick(); onClick() })
             .padding(horizontal = Space.sm, vertical = 6.dp)
             // Read in a draw lambda, so a press costs a redraw and no
             // recomposition — the reason `pressSquish` takes one too.

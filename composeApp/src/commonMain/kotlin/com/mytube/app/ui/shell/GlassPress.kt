@@ -460,13 +460,14 @@ private fun Modifier.pressableMaterial(
 ): Modifier {
     val source = remember { MutableInteractionSource() }
     val press = rememberGlassPress(source)
+    val tick = rememberSelectionTick()
     return this
         .pressLift(press)
         .clickable(
             interactionSource = source,
             indication = null,
             enabled = enabled,
-            onClick = onClick,
+            onClick = { tick(); onClick() },
         )
         .pressBloom(press, rimShape = shape)
         .material(press)
@@ -515,20 +516,23 @@ fun Modifier.pressable(
     val source = host ?: own
     // `clickable` when there is no long press, so every control that has none
     // — all of them on a phone — answers exactly as it always has.
+    // Every press is felt, not only those that move a selection: asked for
+    // after a pill that opened a menu answered the finger with nothing.
+    val tick = rememberSelectionTick()
     val click = if (onLongClick == null) {
         Modifier.clickable(
             interactionSource = source,
             indication = null,
             enabled = enabled,
-            onClick = onClick,
+            onClick = { tick(); onClick() },
         )
     } else {
         Modifier.combinedClickable(
             interactionSource = source,
             indication = null,
             enabled = enabled,
-            onLongClick = onLongClick,
-            onClick = onClick,
+            onLongClick = { tick(); onLongClick() },
+            onClick = { tick(); onClick() },
         )
     }
     if (host != null) return this.then(click)

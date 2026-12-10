@@ -73,6 +73,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.kyant.backdrop.backdrops.LayerBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
+import com.mytube.app.ui.shell.BackdropRecordings
 import com.mytube.app.AppContainer
 import com.mytube.app.domain.model.DEFAULT_DUCK_LEVEL
 import com.mytube.app.domain.model.DEFAULT_VOICE_LEVEL
@@ -1125,6 +1126,7 @@ fun App(
                 null
             } else {
                 rememberLayerBackdrop {
+                    BackdropRecordings.recorded()
                     drawRect(Tokens.bg)
                     drawContent()
                 }

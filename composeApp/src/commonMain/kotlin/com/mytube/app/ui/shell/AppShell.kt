@@ -240,6 +240,7 @@ fun AppShell(
 // press-guard: the floor of a bar. It takes a touch in order to stop it
 // reaching the feed underneath, and a floor that bloomed would be the bar
 // breathing every time somebody missed a tab.
+// haptic-guard: swallows taps that would fall through the bar; it does nothing
 private fun Modifier.consumeTaps(): Modifier = clickable(
     interactionSource = remember { MutableInteractionSource() },
     indication = null,
@@ -629,11 +630,7 @@ private fun BottomBar(
                             // on the way between them.
                             width = lerp(itemWhole, if (selected) circle else 0.dp, collapse),
                             onClick = {
-                                // Pressing the tab already on scrolls it to the
-                                // top rather than moving anywhere, and a tick
-                                // for that would say the selection changed when
-                                // it did not. Same rule as the chip row.
-                                if (tab != current) tick()
+                                tick()
                                 onSelect(tab)
                             },
                         )
@@ -771,6 +768,7 @@ private fun TabItem(
             // refuses, in the one shape nothing on screen distinguishes.
             .then(
                 if (width > 0.dp) {
+                    // haptic-guard: BottomBar's onClick ticks, for a press and for the tab picked by a drag
                     Modifier.clickable(
                         interactionSource = source,
                         indication = null,

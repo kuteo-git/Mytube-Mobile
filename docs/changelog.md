@@ -7406,3 +7406,55 @@ title under it.
   recording is a crash. Pinned, a chip shows a tint of the row under it;
   seen and accepted.
 - **Play all is the playlist page's ▶ pill**, not the red call to action.
+
+## The miniplayer was clear glass on iOS (2026-12-10)
+
+Reported from the iPhone: the miniplayer was not glass on News, Live, Charts
+and Profile, nor on Home after the app was closed and opened again.
+
+- **What it was.** The pane was not blurring at all. It was a dark tint with
+  the page sharp behind it: on the simulator "CBC News · 8.3K views" could be
+  read through the capsule on News. Android's was glass on every page, measured
+  by diffing the capsule across a scroll.
+- **How it was found.** Four guesses were each broken by one build:
+  - the miniplayer's own video view (`UIKitView`): without it, still clear;
+  - a capsule height of 44.2dp, a fractional pixel at 3x: 44dp and 52dp were
+    still clear;
+  - the close button: without it, still clear;
+  - its width: narrowed by 120dp, still clear.
+  
+  What did change it was collapsing Home's bar and opening it again: the
+  capsule was glass from then on.
+- **The cause** (inferred from that test; the library's source was not
+  read). On iOS a pane sampling the backdrop shows the page as it was when the
+  pane was last drawn. A still pane is not drawn again when the page under it
+  scrolls, and the miniplayer's first draw came before the page had been
+  recorded, on a cold start and on every page reached since. Home's bars hid
+  it by moving with the scroll, which redraws them. Android's pane holds the
+  page's render node, which follows the page by itself.
+- **The fix.** Every backdrop calls `BackdropRecordings.recorded()` as it
+  records. Every sampled pane reads the count in its draw, so it is drawn
+  again with the page. This happens on iOS only (`backdropSamplesASnapshot`).
+  Seen on the simulator: News and a cold-started Home both blur now.
+- **No regression test.** The jvm target, also drawn by Skia, could not be
+  made to fail: a still pane over a page changing colour followed the page
+  with the fix switched off, both when the page first measured zero and
+  when it did not. A test that cannot go red was not kept.
+
+## Every press is felt (2026-12-10)
+
+Reported: the Charts region pill opened its menu with no haptic. Asked for:
+every control that does something answers with one.
+
+- **The press modifiers tick for themselves**: `pressable` (and its long
+  press), the `pressableGlass*` family and `GlassButton`. The bare clickables
+  that act do the same: a menu row, a settings row, the miniplayer's buttons,
+  the replies toggle, the description, and a double-tap seek.
+- **Pressing what is already selected now ticks too**: the lit chip and the
+  current tab lift their page to the top, which is an act. The rule "a tick
+  only when the selection moves" is gone; a track chip already chosen ticks
+  as well.
+- **`PressGuardTest` holds it**: a bare `clickable` must tick or knock within
+  reach, or say `haptic-guard: <reason>`. It found six on its first run, none
+  of them an act: two scrims, a tap-swallower, a field placing its caret, its
+  floor, and the tab item whose caller ticks.

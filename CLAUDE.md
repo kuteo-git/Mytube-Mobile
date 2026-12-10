@@ -379,7 +379,7 @@ Written alongside, not after.
 Guards, each **proven to fail** before it was believed: `ArchitectureGuardTest`
 (dependency direction), `UntranslatedGuardTest` (literals in composables),
 `PressGuardTest` (every `clickable(` answers a finger, or says `press-guard:
-<reason>`), `SkeletonGuardTest` (`skeletonShade()` only inside a `*Skeleton`), `FocusGuardTest` (every pointer gesture has a key handler, or says
+<reason>`; and is felt, or says `haptic-guard: <reason>`), `SkeletonGuardTest` (`skeletonShade()` only inside a `*Skeleton`), `FocusGuardTest` (every pointer gesture has a key handler, or says
 `focus-guard: <reason>`), `ManifestGuardTest` (`MainActivity` is
 `singleTask`), `ScrollRoomGuardTest` (a horizontal scroll row carries padding so a
 press bloom is not clipped), `SubtitleGuardTest` (Media3's `SubtitleView` hidden ⇔
@@ -460,7 +460,7 @@ Everything on the external volume; `source env.sh` before working.
 ## 10. Status (v0.2.7, 2026-12-10)
 
 - **Runs on Android (emulator and phone) and iOS (iPhone 16e simulator and the
-  household's iPhone, release build via AltStore).** 619 tests, eight guards.
+  household's iPhone, release build via AltStore).** 620 tests, eight guards.
 - **Runs on the household's Chromecast with Google TV** (release build over
   `adb`): rail, shelves, the full-screen player with D-pad seeking, search with
   an on-screen keyboard and voice, the profile question. Released in v0.1.12;
@@ -608,6 +608,11 @@ the measurement. Search `docs/changelog.md` for it before arguing with the rule.
   solid black, not glass: the reflection band fades into one known colour.
   [The watch page's ground is black]
 - **The backdrop records `drawRect(Tokens.bg)` first**, or gaps show as holes.
+- **On iOS a sampled pane shows the page as it was when the pane was last
+  drawn**: every backdrop calls `BackdropRecordings.recorded()` as it records,
+  and every sampled pane reads it in its draw, so it is drawn again with the
+  page. The jvm's Skia follows the page by itself and cannot test this.
+  [The miniplayer was clear glass on iOS]
 - **Panes that share an edge share height, tint, margin and radius** (`Size.topBar`,
   `GLASS_MARGIN`, `Size.miniGap`, concentric radii). Eight units between two
   stacked panes is a seam people report.
@@ -626,6 +631,9 @@ the measurement. Search `docs/changelog.md` for it before arguing with the rule.
 
 ### Gestures and press
 
+- **Every press is felt**: the press modifiers tick (`rememberSelectionTick`);
+  a bare `clickable` ticks in its click or says `haptic-guard: <reason>`
+  (`PressGuardTest`). [Every press is felt]
 - **A press moves what is painted.** `Modifier.pressable` everywhere; where the pane
   belongs to a container, the container claims it via `LocalPressHost`. Squash
   modifiers go *outside* `animateContentSize` and outside the painting node.

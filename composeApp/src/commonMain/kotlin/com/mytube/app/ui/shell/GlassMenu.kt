@@ -131,6 +131,7 @@ fun BoxScope.GlassMenu() {
     // target: an `if` around the node removes the thing the exit animates on, so
     // the menu would vanish rather than fade.
     val shown = remember { MutableTransitionState(false) }
+    val tick = rememberSelectionTick()
     shown.targetState = MenuHost.open
     if (!shown.targetState && !shown.currentState) return
 
@@ -264,6 +265,7 @@ fun BoxScope.GlassMenu() {
                                 // it, and the sheet is drawn later in the same
                                 // Box — so it would be a menu on top of the
                                 // thing it opened.
+                                tick()
                                 MenuHost.dismiss()
                                 action.onClick()
                             }

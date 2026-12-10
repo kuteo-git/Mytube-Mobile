@@ -220,7 +220,7 @@ fun GlassBackdrop(
                 // The tint, over the effects rather than inside them. The blur
                 // says the content continues underneath; this is what keeps a
                 // 10sp tab label legible over whatever is passing.
-                onDrawSurface = { drawRect(Tokens.bg.copy(alpha = tint)) },
+                onDrawSurface = { with(BackdropRecordings) { follow() }; drawRect(Tokens.bg.copy(alpha = tint)) },
             ),
         )
         return
@@ -448,6 +448,7 @@ fun Modifier.selectionLens(
         // measurement could not say which of them had done what. Two variables,
         // one step.
         onDrawSurface = {
+            with(BackdropRecordings) { follow() }
             drawRect(Tokens.bg.copy(alpha = TINT_GLASS))
             drawRect(Tokens.text.copy(alpha = PILL_WASH))
         },
@@ -563,7 +564,7 @@ fun Modifier.liquidGlass(
         // The bars' own tone, not one of its own. A chip sits directly under
         // the top bar and above the tab bar, and a third shade in that stack is
         // the seam [TINT_GLASS] exists to remove.
-        onDrawSurface = { drawRect(Tokens.bg.copy(alpha = TINT_GLASS)) },
+        onDrawSurface = { with(BackdropRecordings) { follow() }; drawRect(Tokens.bg.copy(alpha = TINT_GLASS)) },
     )
 }
 
@@ -602,6 +603,6 @@ fun Modifier.pictureGlass(shape: Shape, press: GlassPress? = null): Modifier {
         backdrop = backdrop,
         shape = { corners },
         effects = { controlLens(press) },
-        onDrawSurface = { drawRect(Tokens.bg.copy(alpha = TINT_GLASS)) },
+        onDrawSurface = { with(BackdropRecordings) { follow() }; drawRect(Tokens.bg.copy(alpha = TINT_GLASS)) },
     )
 }
