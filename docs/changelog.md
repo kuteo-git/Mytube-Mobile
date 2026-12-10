@@ -7290,7 +7290,7 @@ cloud model on demand, from the place being watched.
   is pressed, nothing with neither narration nor the subtitles on, and the
   subtitles alone ask without starting the voice (red first).
 
-## YouTube's music charts on the phone, the television and the web (2026-12-10)
+## YouTube's music charts on the phone, the television and the web (2026-12-10, v0.2.7)
 
 Asked for: the charts YouTube shows on its own More tab, in the place the
 phone's Charts placeholder held, on the TV and on the web too. Designed in a
@@ -7318,10 +7318,18 @@ grilling session; the server side is in its changelog under the same date.
   Asked for when the remote reaches them, like topic shelves; `AsksOnItsOwn`
   names both, so catching up keeps them and cancels neither's request in
   flight. A card YouTube refuses says so under its shelf's heading.
+- **The United States**, added the same day: the global charts read as
+  mostly India's (by title and label, about a quarter of each hundred and
+  three or four of each top ten), India being YouTube's largest audience.
+  The household picked one more country; the region pill became a menu of
+  the other regions (`regionChoices`). The channel publishes all three
+  charts for 68 countries, so another is three lines in the gateway's table.
+- **The More page** gained a grey line under each row saying what it opens;
+  three labels over an empty screen read as unfinished.
 - **Known limit**: while casting, Play all sends the first song and only the
   chart's rows already in the library, because `castQueueOf` keeps only
   catalogue rows; YouTube's rows are written one at a time as they are opened.
-- **Verified**: `jvmTest` (613 tests, every guard), Android and iOS compile.
+- **Verified**: `jvmTest` (614 tests, every guard), Android and iOS compile.
   The new tests were each shown to fail against a seeded fault (5 on the
   phone's ViewModel, 8 on the TV's). On the emulator, against a second
   gateway at `:8190` and a profile of its own (the household's was casting):

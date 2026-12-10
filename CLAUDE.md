@@ -273,10 +273,11 @@ scrolls to centre the selected chip as the pager moves; tapping the chip already
 lit lifts that feed to the top. `More` is the last page, like YouTube's own More tab
 (not a route you leave Home for): its page (`MoreContent`) is a menu of News,
 Live (feeds) and Charts, each an outlined icon and a row that opens its own full
-page. **Charts** (`ChartScreen`) is YouTube's music charts from the gateway's
+page, with one grey line under its label saying what is there. **Charts**
+(`ChartScreen`) is YouTube's music charts from the gateway's
 `/api/charts`: top music videos, the day's and top songs as a chip pager like
-Home's (`ChipStrip`), Vietnam or Global on a pill in the title row (remembered
-per device), rows ranked with their movement (`RankMove`, decided in the
+Home's (`ChipStrip`), Vietnam, Global or the United States from a pill's menu
+in the title row (remembered per device), rows ranked with their movement (`RankMove`, decided in the
 mapper); a row plays with the rest of its chart as up next, and Play all
 opens the first. Only the pager records the backdrop: the chips sample it. The feed chips
 filter the catalogue by a category the gateway reads from `feed`'s `topic` param;
@@ -453,10 +454,10 @@ Everything on the external volume; `source env.sh` before working.
   elements by label at the moment of the tap, not by remembered coordinates.
 - **When Data2 is not mounted, this project cannot be built.**
 
-## 10. Status (v0.2.6, 2026-12-08)
+## 10. Status (v0.2.7, 2026-12-10)
 
 - **Runs on Android (emulator and phone) and iOS (iPhone 16e simulator and the
-  household's iPhone, release build via AltStore).** 613 tests, eight guards.
+  household's iPhone, release build via AltStore).** 614 tests, eight guards.
 - **Runs on the household's Chromecast with Google TV** (release build over
   `adb`): rail, shelves, the full-screen player with D-pad seeking, search with
   an on-screen keyboard and voice, the profile question. Released in v0.1.12;
@@ -467,8 +468,9 @@ Everything on the external volume; `source env.sh` before working.
   profile casts on its own (v0.1.21).
 - Built: Home as a fixed chip pager (Missed · All · Gaming · Music · More —
   swipe or tap, the row centring on the selected chip; More is a pager page of
-  News, Live and Charts; no continue-watching rail), Charts (YouTube's music
-  charts, Vietnam or Global, ranked with movement; on the TV as three Vietnam
+  News, Live and Charts, each with a line saying what it opens; no
+  continue-watching rail), Charts (YouTube's music charts, Vietnam, Global or
+  the United States, ranked with movement; on the TV as three Vietnam
   shelves), Search
   (YouTube only, opened by a fade),
   Channel (with a phone-only Videos/Playlists tab row; a playlist opens its

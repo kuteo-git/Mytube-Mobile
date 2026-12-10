@@ -153,8 +153,8 @@ android {
         //
         // `versionCode` is the release count and has to rise for Android to
         // accept an install; `versionName` is the tag without its `v`.
-        versionCode = 32
-        versionName = "0.2.6"
+        versionCode = 33
+        versionName = "0.2.7"
     }
 
     signingConfigs {
