@@ -213,14 +213,17 @@ DELETE /api/videos/{id}/narration            cancel (204 whether or not running)
   the "far enough" threshold (30s) lives on the server only.
 - **Only the close button cancels.** The switch off and the miniplayer leave the
   pass running — it writes lines the next viewing would otherwise pay for again.
-- **The translation can be improved from the player** (`improveTranslation`,
-  `?improve=1`): the background sweep translates with a local model into the
-  cache the player reads, and a pass asks only for lines it lacks, so a
-  wrong line stayed wrong. The spark in the player's pill asks the server to
-  translate every line again with the configured model from the playhead.
-  It is offered while the translation is in use (`readsTranslation`: narrating,
-  or the machine's `vi-x-mt` subtitles chosen). With only the subtitles on,
-  it refreshes them and leaves the voice off.
+- **A video is read in a voice chosen for it** (`TranslationStyle`): Nháp,
+  the background sweep's local-model draft, or the configured model as Chuẩn,
+  Lầy or Bựa. The spark in the player's pill opens a menu of the four (the
+  one in use ticked, one left half done with its share); a red dot on the
+  spark marks a video still in the draft. The choice is the video's, for the
+  whole household, kept by the server (`POST …/narration?style=`,
+  `GET /api/videos/{id}/translation`); voices are kept side by side, and the
+  draft is read under any line the chosen voice lacks. Offered while the
+  translation is in use (`readsTranslation`: narrating, or the machine's
+  `vi-x-mt` subtitles chosen). With only the subtitles on, choosing refreshes
+  them and leaves the voice off.
 - **A broadcast is narrated as simultaneous interpreting**: lines are said in turn
   as they arrive (~30s behind), keyed by `startsAtEpochMillis`; the toggle is
   absent when the stream has no captions (`liveCaptions`), and a remembered
@@ -459,10 +462,10 @@ Everything on the external volume; `source env.sh` before working.
   elements by label at the moment of the tap, not by remembered coordinates.
 - **When Data2 is not mounted, this project cannot be built.**
 
-## 10. Status (v0.2.8, 2026-12-10)
+## 10. Status (v0.2.9, 2026-12-11)
 
 - **Runs on Android (emulator and phone) and iOS (iPhone 16e simulator and the
-  household's iPhone, release build via AltStore).** 620 tests, eight guards.
+  household's iPhone, release build via AltStore).** 634 tests, eight guards.
 - **Runs on the household's Chromecast with Google TV** (release build over
   `adb`): rail, shelves, the full-screen player with D-pad seeking, search with
   an on-screen keyboard and voice, the profile question. Released in v0.1.12;
@@ -501,6 +504,9 @@ Everything on the external volume; `source env.sh` before working.
   episode first, the same genre after it, paged as it is scrolled, suggestions
   written into the library only when played; the library's ranking stays for
   "from this channel".
+- **The translation is read in a voice chosen per video** (v0.2.9, server
+  v0.1.20): Nháp · Chuẩn · Lầy · Bựa from the player's spark, ticked, a
+  half-done voice with its share, a red dot while in the draft.
 - **Every press is felt** and the miniplayer is glass on every page (v0.2.8);
   Backdrop 2.0.0, compileSdk 37.
 - Background audio, the lock screen and narration have been heard on real

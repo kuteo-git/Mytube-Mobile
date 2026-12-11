@@ -7493,3 +7493,48 @@ mention the stale pane fixed above.
 - **Not measured on the television**: it was not connected. It samples
   nothing (`LocalBackdrop` is null), and `compileSdk` does not change what
   runs.
+
+## A voice per video, chosen from the player (2026-12-11, v0.2.9)
+
+Asked for: the "Improve translation" spark, as a choice of voice — the
+household watches plays, stand-up, films and reviews, and wants each read
+the way it is meant. Designed in a grilling session; the server side is in
+its changelog under 0.1.20.
+
+- **Four voices**, `TranslationStyle`: Nháp (the background sweep's
+  local-model draft; the name the household chose for it), and the
+  configured model as Chuẩn, Lầy and Bựa. The prompts are the server's;
+  Lầy and Bựa follow the source's heat and never add to it.
+- **The choice is the video's**, for every profile, the TV and the speakers,
+  and only that video's. Voices are kept side by side on the server, so a
+  voice chosen before is read straight back and one left half done carries
+  on; the draft is read under any line the chosen voice lacks.
+- **The control**: the spark opens a `MenuHost` menu of the four, the one in
+  use ticked (`MenuAction.checked`, a tick beside the label), one left half
+  done as "Lầy · 40%" (`StyleProgress.partialPercent`). Choosing the voice in
+  use with every line asks nothing (`VideoTranslation.choosingAsks`). A red
+  dot on the spark marks a video still in the draft: `BadgeDot` in Compose,
+  and `NativeGlassItem.badgeArgb` for the iOS 26 glass, the colour sent from
+  `Tokens.brand`. The transport discs step aside while a menu is open: on
+  iOS 26 they are drawn above it.
+- **Asked when it matters**: `refreshTranslation` when the translation comes
+  into use (narration started, the machine's subtitles chosen or
+  remembered), when the menu opens, and when a pass ends; an answer for a
+  video already left is dropped, and a choice made while it was on its way
+  wins. A plain start while a choice is still being asked for asks in the
+  chosen voice (the review found the choice lost otherwise).
+- **Measured on the gateway**: the standard voice on aeCZebyhprs, 18 lines
+  in 17 s, 3/18 three seconds in; the real answer of
+  `GET /api/videos/{id}/translation` is the shape `TranslationStyleTest`
+  maps. On a cue that was only ".", the draft's voice had written a whole
+  invented sentence and the standard voice wrote "." — the draft's prompt is
+  the old "goofy" one, which is why Nháp and Lầy can read alike.
+- **Reviewed by a Dev and a QA agent**: six faults fixed before release —
+  the web not reading the lines the phone's pass wrote, the last choice not
+  winning on the web, the web keeping an old voice's lines after another
+  device switched it, the spark never offered with only remembered
+  subtitles, a choice lost to a quick narration start, and a cancelled pass
+  writing its track over its successor's — and tests added for each
+  codebase's edges.
+- **Verified**: `jvmTest` (634 tests, every guard), Android and iOS compile,
+  the iOS simulator build. Not yet seen on a phone.
