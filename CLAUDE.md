@@ -635,7 +635,10 @@ the measurement. Search `docs/changelog.md` for it before arguing with the rule.
 - **A menu over the picture on iOS 26 is the system's** (`GlassItem(menu =)`,
   a SwiftUI `Menu`): a Compose menu there samples a recording without the
   video and sits under the platform's discs. [A menu over the picture on iOS
-  26 is the system's]
+  26 is the system's] It is opened from a clear rectangle above the pane,
+  never from inside its `.glassEffect`: the system holds a pane a menu grew
+  out of in place until the menu has shrunk back. [A system menu is opened
+  from above the glass]
 - **A hand-added `CALayer` animates implicitly** — gesture-driven layers wrap
   frame changes in `withoutImplicitAnimation`. Symptom: the right value, late.
 - **Two `VideoSurface`s on one player steal it**; exactly one holds the surface.

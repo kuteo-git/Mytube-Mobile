@@ -7564,3 +7564,30 @@ was the one Compose-drawn pane among the platform's glass.
   fullscreen disc under it; Draft chosen from it reached the server
   (`style` draft) and Crude chosen back restored it (`bua`).
 
+
+## A system menu is opened from above the glass, not from inside it (2026-12-11)
+
+Reported from the phone with a screen recording: a pull on the page while
+the translation menu stood open left the top-right pill behind. The picture
+moved down; the pill stayed at the top, faded there, and an empty capsule
+showed for a moment.
+
+- **Reproduced on the simulator**, and only with the menu open: the same pull
+  with the menu closed first had the pill follow the picture.
+- **Measured, not guessed**: a tagged probe printed the pill's rectangle as
+  Kotlin pushed it and as SwiftUI's body read it. Both moved every frame
+  (y 55 → 316), and the screen showed the old one. Nothing was late; the
+  system was drawing the pane itself.
+- **The cause**: a `Menu` inside a `.glassEffect` grows out of that glass on
+  iOS 26 and shrinks back into it, and while it does the system holds the
+  whole pane where it stood when the menu opened.
+- **The fix**: the pane draws the spark like any glyph, and the `Menu` is a
+  clear rectangle laid over it, outside the pane's glass
+  (`PlayerGlass.menu`). Measured after: the menu closes where it was and the
+  pill moves with the picture; choosing a voice still reaches the server
+  (Draft, then Crude back).
+- No regression test: the fault is in the system's drawing of a SwiftUI
+  `Menu`, which no jvm render reaches. The simulator recording is the check.
+- Seen while measuring and left alone: on arrival in upright fullscreen the
+  controls show for one frame and fade (Kotlin pushes `visible` true, then
+  false 16ms later). It happens with no menu at all.

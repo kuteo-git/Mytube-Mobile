@@ -76,7 +76,8 @@ struct PlayerGlass: View {
                     ForEach(pane.items, id: \.id) { item in
                         Group {
                             if item.interactive && !item.menu.isEmpty {
-                                menu(item)
+                                // Drawn here, opened from above: see `menu`.
+                                face(item)
                             } else if item.interactive {
                                 Button {
                                     NativeGlassBridge.shared.pressItem(id: item.id)
@@ -133,6 +134,14 @@ struct PlayerGlass: View {
                 .allowsHitTesting(pane.visible)
                 .transition(.opacity)
             }
+            ForEach(panes, id: \.id) { pane in
+                ForEach(pane.items.filter { $0.interactive && !$0.menu.isEmpty }, id: \.id) { item in
+                    menu(item)
+                        .position(x: item.x + item.width / 2, y: item.y + item.height / 2)
+                        .opacity(pane.visible ? 1 : 0)
+                        .allowsHitTesting(pane.visible)
+                }
+            }
         }
         .ignoresSafeArea(.all)
         // The panes fade rather than vanish.
@@ -159,6 +168,15 @@ struct PlayerGlass: View {
     /// menu: the tick at the leading edge, placed by iOS. Opening it presses
     /// the item itself, so Kotlin can ask for fresh rows; the rows on screen
     /// follow, because the panes are pushed again when they change.
+    ///
+    /// **Outside the pane's glass**, over the glyph the pane draws, with a
+    /// clear label. A `Menu` inside a `.glassEffect` grows out of that glass
+    /// and shrinks back into it, and while it does the system holds the whole
+    /// pane where it stood when the menu opened. Reported from the phone as a
+    /// pull on the page with the menu open: the pill stayed behind at the top
+    /// as the picture moved down, then left an empty capsule. Measured on the
+    /// simulator: SwiftUI was handed the new rectangle every frame and drew
+    /// the old one; with the menu closed first, the pill followed.
     @ViewBuilder
     private func menu(_ item: NativeGlassItem) -> some View {
         Menu {
@@ -174,7 +192,9 @@ struct PlayerGlass: View {
             }
             .onAppear { NativeGlassBridge.shared.pressItem(id: item.id) }
         } label: {
-            face(item)
+            Color.clear
+                .frame(width: item.width, height: item.height)
+                .contentShape(Rectangle())
         }
         // In the order Kotlin lists them, not reversed when the menu opens
         // upward: the voices are always read in one order.
