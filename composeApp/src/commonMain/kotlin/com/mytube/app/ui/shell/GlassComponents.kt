@@ -36,6 +36,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -181,6 +182,10 @@ fun GlassSlider(
         // adjustment. Twenty is about a finger's width apart.
         val tick = rememberSelectionTick()
         var notch by remember { mutableStateOf(-1) }
+        // The gestures below start listening at the first touch and keep the
+        // function they started with: read through this, a later drag reports
+        // to the caller as it is now, not as it was at that first touch.
+        val latestOnValueChange by rememberUpdatedState(onValueChange)
 
         fun report(x: Float) {
             val f = (x / widthPx).coerceIn(0f, 1f)
@@ -189,7 +194,7 @@ fun GlassSlider(
                 notch = crossed
                 tick()
             }
-            onValueChange(valueRange.start + f * span)
+            latestOnValueChange(valueRange.start + f * span)
         }
 
         // A remote has no thumb to drag with, so the slider is also a stop for
