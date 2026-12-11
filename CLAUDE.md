@@ -215,9 +215,9 @@ DELETE /api/videos/{id}/narration            cancel (204 whether or not running)
   pass running — it writes lines the next viewing would otherwise pay for again.
 - **A video is read in a voice chosen for it** (`TranslationStyle`): Nháp,
   the background sweep's local-model draft, or the configured model as Chuẩn,
-  Lầy or Bựa. The spark in the player's pill opens a menu of the four (the
+  Lầy or Bựa. The translate glyph (文A) in the player's pill opens a menu of the four (the
   one in use ticked, one left half done with its share); a red dot on the
-  spark marks a video still in the draft. The choice is the video's, for the
+  glyph marks a video still in the draft. The choice is the video's, for the
   whole household, kept by the server (`POST …/narration?style=`,
   `GET /api/videos/{id}/translation`); voices are kept side by side, and the
   draft is read under any line the chosen voice lacks. Offered while the
@@ -505,7 +505,7 @@ Everything on the external volume; `source env.sh` before working.
   written into the library only when played; the library's ranking stays for
   "from this channel".
 - **The translation is read in a voice chosen per video** (v0.2.9, server
-  v0.1.20): Nháp · Chuẩn · Lầy · Bựa from the player's spark, ticked, a
+  v0.1.20): Nháp · Chuẩn · Lầy · Bựa from the player's translate glyph, ticked, a
   half-done voice with its share, a red dot while in the draft.
 - **Every press is felt** and the miniplayer is glass on every page (v0.2.8);
   Backdrop 2.0.0, compileSdk 37.

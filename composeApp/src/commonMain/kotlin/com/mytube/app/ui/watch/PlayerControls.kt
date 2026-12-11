@@ -1455,7 +1455,9 @@ internal fun TranslationStyleItem(
     }
     GlassItem(
         id = "translation-style",
-        symbol = if (restyling) "wand.and.stars.inverse" else "wand.and.stars",
+        // The app's own glyph (`ImproveTranslationIcon`), from the iOS asset
+        // catalog: no SF Symbol draws it.
+        symbol = if (restyling) "asset:TranslateFilled" else "asset:Translate",
         // Where the platform draws this control (iOS 26), it draws the menu
         // too, and opening it presses the item: only the fresh rows are
         // asked for here, and [open]'s Compose menu is never shown.

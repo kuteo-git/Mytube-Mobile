@@ -91,7 +91,11 @@ data class NativeGlassPane(
  */
 data class NativeGlassItem(
     val id: String,
-    /** An SF Symbol name, or empty when this item is [text] or a [dot]. */
+    /**
+     * An SF Symbol name, `asset:<name>` for an image in the iOS asset catalog
+     * (a glyph of the app's own that no symbol draws), or empty when this item
+     * is [text] or a [dot].
+     */
     val symbol: String,
     /** The words, when there is no symbol. */
     val text: String,

@@ -172,6 +172,15 @@ struct PlayerGlass: View {
                     .font(.system(size: item.pointSize, weight: item.bold ? .medium : .regular))
                     .lineLimit(1)
                     .truncationMode(.tail)
+            } else if item.symbol.hasPrefix(Self.assetPrefix) {
+                // A glyph of the app's own, from the asset catalog: drawn on a
+                // 24-unit grid as Lucide's are, so it is sized to the box an SF
+                // Symbol of this point size fills rather than set as text.
+                Image(String(item.symbol.dropFirst(Self.assetPrefix.count)))
+                    .renderingMode(.template)
+                    .resizable()
+                    .scaledToFit()
+                    .frame(width: item.pointSize * 24 / 19, height: item.pointSize * 24 / 19)
             } else {
                 Image(systemName: item.symbol)
                     .font(.system(size: item.pointSize))
@@ -240,6 +249,10 @@ struct PlayerGlass: View {
         )
         .contentShape(Rectangle())
     }
+
+    /// What marks `symbol` as an image in the asset catalog, not an SF Symbol.
+    /// `NativeGlassItem.symbol` on the Kotlin side says the same.
+    private static let assetPrefix = "asset:"
 
     /// White at whatever solidity Kotlin asked for, unless it sent a colour.
     ///

@@ -7625,3 +7625,19 @@ above, was fixed with it.
   stayed open 9.5s, and once it closed the controls hid on their own. Draft
   chosen from it showed the tick and the red dot, and Crude chosen back
   restored it.
+
+## The translation control wears a translate glyph (2026-12-11)
+
+Asked for with a file, `Frame.svg`: the spark becomes a character and a Latin
+A (Lucide's `languages`), on every platform.
+
+- **Compose** (`ImproveTranslationIcon`): the SVG's paths, on the outlined
+  set's 2-unit round stroke. While a voice is being written the A's head is
+  filled (`ImproveTranslationFilledIcon`), a change of kind as the spark's
+  fill was; all white, so `Icon`'s tint cannot flatten it.
+- **iOS 26**: no SF Symbol draws it, so it is two template SVGs in the asset
+  catalog (`Translate`, `TranslateFilled`), named across as
+  `asset:<name>` in `NativeGlassItem.symbol`, and sized to the box an SF
+  Symbol of the item's point size fills.
+- Seen on the simulator: the glyph in the pill beside the speaker, the voice
+  and the gear, at their size.
