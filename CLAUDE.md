@@ -411,7 +411,7 @@ press bloom is not clipped), `SubtitleGuardTest` (Media3's `SubtitleView` hidden
   `rowEntryIndex`, `keptInPlace`, `isWaitingForBytes`, `tapJump`,
   `castPollMillis`, `castQueueOf`, `VolumeFollower`, `contentBounds`,
   `narratesOnOpen`, `showsReflection`, `effectsOf`, `pictureArrival`,
-  `parkingTarget`, `hasMovedOn`, `parkedShort`, `swapIsDue`,
+  `parkingTarget`, `hasMovedOn`, `swapIsDue`, `opened`, `ticked`,
   `interpolatedPlayhead`, `roomShape`, `audioSummary`.
 - **Regression tests go red on the reported symptom first.** Test bodies for wire
   mapping are copied from the running gateway, not invented.
@@ -475,7 +475,7 @@ Everything on the external volume; `source env.sh` before working.
 ## 10. Status (v0.2.10, 2026-12-11)
 
 - **Runs on Android (emulator and phone) and iOS (iPhone 16e simulator and the
-  household's iPhone, release build via AltStore).** 638 tests, eight guards.
+  household's iPhone, release build via AltStore).** 689 tests, eight guards.
 - **Runs on the household's Chromecast with Google TV** (release build over
   `adb`): rail, shelves, the full-screen player with D-pad seeking, search with
   an on-screen keyboard and voice, the profile question. Released in v0.1.12;
@@ -731,10 +731,20 @@ the measurement. Search `docs/changelog.md` for it before arguing with the rule.
 
 - **While the equaliser is on, iOS plays through VLC, and a change of engine
   is a hand-over, never a cut to black**: the next engine is prepared out of
-  sight and swapped in at the frame the other reaches. libVLC reports a seek's
-  target before arriving (`hasMovedOn`); its clock steps once a second
-  (`interpolatedPlayhead`); VLC draws into one view, held by the surface that
-  asked last. [The equaliser plays through VLC on iOS]
+  sight and swapped in at the frame the other reaches, decided in
+  `EngineRoute`. libVLC reports a seek's target before arriving, so VLC is
+  parked only once its clock moves on (`hasMovedOn`), with no deadline; its
+  clock steps once a second (`interpolatedPlayhead`). [The equaliser plays
+  through VLC on iOS]
+- **A video opens on AVPlayer even with the equaliser on**: VLC took up to
+  2.8 s to move where AVPlayer took 0.3 s, so it is made ready behind.
+  AVPlayer's clock is where it was until its seek lands (`avGoingTo`).
+  [The equaliser starts on AVPlayer, and VLC rests in the background]
+- **VLC draws only into a view in a window**: the surface holds its view under
+  AVPlayer's layer from the moment there is one, and swaps by `zPosition`. Its
+  picture is off after 30 s in the background, and black until a keyframe
+  when it comes back. [The equaliser starts on AVPlayer, and VLC rests in the
+  background]
 - **Every `AVPlayerLayer` on the player detaches in the background**
   (`DetachInBackground`), or iOS pauses the video. [The picture is reflected
   under it]

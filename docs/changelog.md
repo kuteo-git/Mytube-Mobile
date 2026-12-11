@@ -7745,3 +7745,76 @@ checked on the iPhone: the curve and the room audible and as on the web; no
 click at the swap; background audio and the lock screen with the screen off on
 VLC; narration ducking through VLC; how long the hand-over takes on the phone's
 wifi.
+
+## The equaliser starts on AVPlayer, and VLC rests in the background (2026-12-12)
+
+Reviewed against what the household asked of the player on the iPhone: it plays
+in the background, answers the lock screen, zooms, keeps every function, and
+does not cost battery or keep anybody waiting at play. Three of those failed on
+the branch as built the night before, measured on the iPhone 16e simulator.
+
+### A video always opens on AVPlayer
+
+With the equaliser on, a video opened straight onto VLC. Pressing play took
+**0.8–1.7 s** to move on VLC (three runs) against **0.31 s** on AVPlayer, and a
+video resumed half-way **2.8 s**: VLC ignores `:start-time` on HLS, so it played
+from zero, muted, and was sent to the resume point once it moved.
+
+Now every video opens on AVPlayer, and VLC is made ready behind it, exactly as
+when the equaliser is switched on mid-video; the first seconds are not shaped.
+A paused video (the miniplayer restored at launch) is handed over while it is
+paused, so play is pressed on a VLC already parked on its frame: the first new
+frame **0.37–0.40 s** after the press (six runs, read where the picture was
+black before the press; content with little motion could not be timed).
+
+### The hand-over is a tested reducer
+
+`AvVideoPlayer` held it as two enums, nine fields and six functions. It is now
+`domain/player/EngineRoute.kt`: a `Route` (`OnAv`, `ToVlc(prep)`, `OnVlc`,
+`ToAv(prep)`) moved by `opened`, `shaped`, `sought` and `ticked(Look)`, each
+answering with the `Act`s for the player to perform. Sixteen tests in
+`EngineRouteTest`, each from a measured case. The player went from 1163 to
+about 950 lines.
+
+### Faults found on the way
+
+- **AVPlayer's clock says where it was until its seek lands.** Opening a video
+  it says zero, so VLC aimed by it parked at 0.3 s of a video resumed half-way.
+  The look now reads where AVPlayer's pending seek is going (`avGoingTo`).
+- **Parking after a fixed wait gave up on a long video.** On a four-hour video
+  VLC took **8.3 s** to open, and a seek fetched a far segment and decoded from
+  the keyframe 6 s before the target; the 1.2 s wait paused it short, sent it
+  back to the same target, and repeated until the 15 s limit, leaving the
+  video unshaped. VLC is now parked only once its clock has moved on from the
+  target, however long that takes, and the limit is 30 s. The same video then
+  swapped **11 ms** apart. `parkedShort` could no longer happen and is gone.
+- **VLC draws nothing into a view out of a window.** A paused hand-over parked
+  VLC on a frame decoded out of sight, and showing it was black until play
+  (recorded: AVPlayer's paused frame, then black for 12 s). `gotoNextFrame`
+  when the view arrived did not draw it. The surface now holds VLC's view from
+  the moment there is one, under AVPlayer's layer, and the swap is the layer's
+  `zPosition`. The black miniplayer noted the night before was this, not the
+  video's opening frame.
+
+### Battery
+
+- **The tick sleeps.** VLC was read every 50 ms for as long as it played. Now
+  every 50 ms only while a hand-over is timed, four times a second while VLC
+  plays (AVPlayer's own observer rate), and not at all when it is paused
+  (`tickSeconds`).
+- **VLC stops decoding the picture after 30 s in the background.** App CPU in
+  the background, 15 s windows: AVPlayer **3.6%**, VLC **16%** before, **14%**
+  with the slower tick, **5.5–5.8%** with the video track off. The rest is
+  VLC's own audio decode and the filters. `currentVideoTrackIndex` read -1
+  while track 3 played, so the track is taken from `videoTrackIndexes`.
+- **Coming back, the picture waits for a keyframe.** Turned back on mid-GOP,
+  VLC's software decoder showed grey smears for over four seconds;
+  `:no-avcodec-corrupted` shows black instead, **1.6 s** in the run measured.
+  Hence the 30 s grace: a return within it was seamless (recorded).
+
+### Not yet seen
+
+The lock screen's controls on VLC (the simulator without a passcode unlocks
+straight into the app; its buttons call the same `play`, `pause` and `seekTo`
+as the miniplayer, which were driven), interruptions such as a call, and every
+number above on the phone, where VLC decodes the picture in hardware.
