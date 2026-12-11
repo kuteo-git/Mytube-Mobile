@@ -4,16 +4,11 @@ import com.mytube.app.domain.player.NarrationHost
 import kotlinx.cinterop.ExperimentalForeignApi
 import platform.AVFoundation.AVPlayer
 import platform.AVFoundation.AVPlayerItem
-import platform.AVFoundation.AVPlayerTimeControlStatusPlaying
-import platform.AVFoundation.currentTime
 import platform.AVFoundation.pause
 import platform.AVFoundation.play
 import platform.AVFoundation.replaceCurrentItemWithPlayerItem
 import platform.AVFoundation.setVolume
-import platform.AVFoundation.timeControlStatus
-import platform.AVFoundation.volume
 import platform.AVFoundation.seekToTime
-import platform.CoreMedia.CMTimeGetSeconds
 import platform.CoreMedia.CMTimeMake
 import platform.Foundation.NSURL
 
@@ -30,7 +25,7 @@ import platform.Foundation.NSURL
  * it again here would interrupt the video to say a line over it.
  */
 @OptIn(ExperimentalForeignApi::class)
-class IosNarrationHost(private val video: AVPlayer) : NarrationHost {
+class IosNarrationHost(private val video: VideoSound) : NarrationHost {
 
     /**
      * Two speakers, used in turn.
@@ -67,14 +62,16 @@ class IosNarrationHost(private val video: AVPlayer) : NarrationHost {
     }
 
     override val videoIsPlaying: Boolean
-        get() = video.timeControlStatus == AVPlayerTimeControlStatusPlaying
+        get() = video.isPlaying
 
     override val videoPositionSeconds: Double
-        get() = CMTimeGetSeconds(video.currentTime())
+        get() = video.positionSeconds
 
     override fun videoVolume(): Float = video.volume
 
-    override fun setVideoVolume(level: Float) = video.setVolume(level)
+    override fun setVideoVolume(level: Float) {
+        video.volume = level
+    }
 
     override fun prepare(url: String) {
         // Silent while it buffers: the item is attached to a real player, and a
@@ -109,3 +106,18 @@ class IosNarrationHost(private val video: AVPlayer) : NarrationHost {
         }
     }
 }
+
+/**
+ * The video's sound as the narrator needs it: whether it plays, where, and how
+ * loud — from whichever engine is playing it.
+ *
+ * Not the `AVPlayer` itself any more: while the sound is shaped the video plays
+ * through VLC (`VlcEngine`), and a narrator that read AVPlayer's clock then
+ * would wait on a paused player and duck one nobody hears.
+ */
+interface VideoSound {
+    val isPlaying: Boolean
+    val positionSeconds: Double
+    var volume: Float
+}
+

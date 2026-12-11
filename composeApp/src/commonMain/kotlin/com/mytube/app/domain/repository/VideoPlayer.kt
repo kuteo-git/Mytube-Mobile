@@ -1,5 +1,6 @@
 package com.mytube.app.domain.repository
 
+import com.mytube.app.domain.model.AudioEffects
 import com.mytube.app.domain.model.NarrationClip
 import kotlinx.coroutines.flow.StateFlow
 
@@ -83,6 +84,23 @@ interface VideoPlayer {
      * dropped on the floor for the first video of every launch.
      */
     fun setNarrationLevels(voice: Float, duck: Float)
+
+    /**
+     * Shape the video's sound with the device's equaliser and room.
+     *
+     * On the player for the reason narration is: only the player holds the
+     * sound. Called whenever Settings changes them — the miniplayer may be
+     * playing underneath — and before `load`, so a video opened with the
+     * equaliser on starts shaped rather than switching a moment in.
+     *
+     * The narrator's voice is not shaped. The web's rule, and the reason: an
+     * equaliser shapes music, and a voice reading the subtitles through a bass
+     * boost is a fault.
+     *
+     * A player whose factory says it cannot ([VideoPlayerFactory.shapesSound])
+     * ignores this; Settings draws no control for it there.
+     */
+    fun shapeSound(effects: AudioEffects)
 
     /**
      * Show one of the tracks handed over at load, or none.
@@ -337,4 +355,12 @@ data class PlayingSubtitle(val url: String, val language: String, val label: Str
  */
 interface VideoPlayerFactory {
     fun create(): VideoPlayer
+
+    /**
+     * Whether the players this builds can shape sound ([VideoPlayer.shapeSound]).
+     *
+     * On the factory because Settings asks it with no video open. True only on
+     * iOS, where the sound is shaped by handing the video to VLC.
+     */
+    val shapesSound: Boolean
 }

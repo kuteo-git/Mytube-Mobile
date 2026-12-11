@@ -1,9 +1,16 @@
 package com.mytube.app.player
 
+import com.mytube.app.domain.model.AudioEffects
 import com.mytube.app.domain.model.DEFAULT_DUCK_LEVEL
 import com.mytube.app.domain.model.DEFAULT_VOICE_LEVEL
 import com.mytube.app.domain.model.NarrationClip
+import com.mytube.app.domain.player.hasLanded
+import com.mytube.app.domain.player.hasMovedOn
+import com.mytube.app.domain.player.parkedShort
 import com.mytube.app.domain.player.isWaitingForBytes
+import com.mytube.app.domain.player.parkedTooLate
+import com.mytube.app.domain.player.parkingTarget
+import com.mytube.app.domain.player.swapIsDue
 import com.mytube.app.domain.player.shouldRecoverStall
 import com.mytube.app.domain.repository.PlaybackState
 import com.mytube.app.domain.repository.PlayingMedia
@@ -47,11 +54,13 @@ import platform.AVFoundation.pause
 import platform.AVFoundation.play
 import platform.AVFoundation.replaceCurrentItemWithPlayerItem
 import platform.AVFoundation.seekToTime
+import platform.AVFoundation.setVolume
 import platform.AVFoundation.timeControlStatus
 import platform.AVFoundation.rate
 import platform.CoreMedia.CMTime
 import platform.CoreMedia.CMTimeRangeGetEnd
 import platform.CoreMedia.CMTimeGetSeconds
+import platform.CoreMedia.CMTimeMake
 import platform.CoreMedia.CMTimeMakeWithSeconds
 import platform.AVFoundation.CMTimeRangeValue
 import platform.AVFoundation.seekableTimeRanges
@@ -63,6 +72,8 @@ import platform.Foundation.NSTimer
 import platform.Foundation.NSURL
 import platform.Foundation.NSValue
 import platform.darwin.dispatch_get_main_queue
+import platform.UIKit.UIView
+import kotlin.math.abs
 
 /**
  * AVPlayer behind the port.
@@ -91,7 +102,10 @@ import platform.darwin.dispatch_get_main_queue
  * the device ceiling travels as `?max=` on the URL instead.
  */
 @OptIn(ExperimentalForeignApi::class)
-class AvVideoPlayer : VideoPlayer {
+class AvVideoPlayer(
+    /** Null where VLC is not linked; the sound is then never shaped. */
+    private val vlcEngines: VlcEngineFactory?,
+) : VideoPlayer {
 
     /**
      * Exposed for the Compose surface to attach an `AVPlayerLayer` to.
@@ -106,6 +120,84 @@ class AvVideoPlayer : VideoPlayer {
     override val state: StateFlow<PlaybackState> = _state.asStateFlow()
 
     private var observer: Any? = null
+
+    /**
+     * Which engine is heard and seen.
+     *
+     * AVPlayer cannot shape an HLS stream's sound, so while the equaliser or
+     * the room is on the video plays through VLC instead (`VlcEngine`). The two
+     * middle states are the hand-overs, in which the engine being left is still
+     * the one heard and the other is prepared out of sight — muted, hidden, and
+     * parked at a frame ahead — so the swap is a cut, not a gap. Measured on
+     * the simulator: no still frame of 200 ms or more at the swap, VLC landing
+     * 0.04–0.2 s ahead. Changelog, "The equaliser plays through VLC on iOS".
+     */
+    private enum class Sound { Av, ToVlc, Vlc, ToAv }
+
+    /** The steps of a hand-over to VLC. */
+    private enum class Prep { Opening, Seeking, Parked }
+
+    private var sound = Sound.Av
+    private var prep = Prep.Opening
+
+    /** The picture is VLC's: the surface shows its view, and the reflection goes. */
+    private val _showsVlc = MutableStateFlow(false)
+    val showsVlc: StateFlow<Boolean> = _showsVlc.asStateFlow()
+
+    /** Built the first time the sound is shaped: most players never need it. */
+    private var vlc: VlcSide? = null
+
+    /** What VLC draws into, once there is a VLC. */
+    val vlcView: UIView? get() = vlc?.engine?.view
+
+    private var effects = AudioEffects.Off
+
+    /** Where the hand-over sent the engine being switched to; NaN until it has. */
+    private var handOverTarget = Double.NaN
+
+    /** When the hand-over started, so one that cannot finish gives up. */
+    private var handOverStarted = 0.0
+
+    /** When the parking seek landed, and the clock reading it landed on. */
+    private var landedAt = Double.NaN
+    private var landedReading = Double.NaN
+
+    /**
+     * A resume position not yet sought. VLC ignores `:start-time` on HLS, so a
+     * video opened straight onto VLC starts at zero, muted, and is sent here
+     * once it plays.
+     */
+    private var pendingStart = 0.0
+    private var startTarget = Double.NaN
+
+    /** Drives the hand-overs and VLC's reports; AVPlayer's tick stops when it pauses. */
+    private var vlcTicker: NSTimer? = null
+
+    /** AVPlayer's seek for the way back has finished, and which seek that was. */
+    private var avArrived = false
+    private var avSeeks = 0
+
+    /** The video's level as the narrator last set it, carried across a swap. */
+    private var videoVolume = 1f
+
+    private val vlcHeard: Boolean get() = sound == Sound.Vlc || sound == Sound.ToAv
+
+    /** The video's sound for the narrator, from whichever engine is heard. */
+    private val videoSound = object : VideoSound {
+        override val isPlaying: Boolean
+            get() = vlc?.takeIf { vlcHeard }?.engine?.isPlaying
+                ?: (av.timeControlStatus == AVPlayerTimeControlStatusPlaying)
+
+        override val positionSeconds: Double
+            get() = vlc?.takeIf { vlcHeard }?.playhead ?: CMTimeGetSeconds(av.currentTime())
+
+        override var volume: Float
+            get() = videoVolume
+            set(value) {
+                videoVolume = value
+                if (vlcHeard) vlc?.engine?.setVolume(value) else av.setVolume(value)
+            }
+    }
 
     /**
      * Hears the clock stop, which the periodic tick cannot be trusted to.
@@ -177,6 +269,16 @@ class AvVideoPlayer : VideoPlayer {
             _state.update { it.copy(error = "bad url") }
             return
         }
+        // Shaped from the first frame, rather than opened on AVPlayer and
+        // handed over a few seconds in.
+        if (effects.isActive && vlcEngines != null) {
+            av.pause()
+            av.replaceCurrentItemWithPlayerItem(null)
+            openOnVlc(media.url, startAtSeconds)
+            nowPlaying.describe(media, _state.value.durationSeconds)
+            return
+        }
+        leaveVlc()
         av.replaceCurrentItemWithPlayerItem(AVPlayerItem(nsUrl))
         // Described with the length it has *now*, which is zero until the item
         // loads. `progress` corrects it on the first tick; describing nothing
@@ -203,7 +305,7 @@ class AvVideoPlayer : VideoPlayer {
             narrator = null
             return
         }
-        val live = narrator ?: Narrator(IosNarrationHost(av)).also { narrator = it }
+        val live = narrator ?: Narrator(IosNarrationHost(videoSound)).also { narrator = it }
         live.setLevels(voiceLevel, duckLevel)
         live.setClips(clips)
     }
@@ -231,7 +333,9 @@ class AvVideoPlayer : VideoPlayer {
      * player renders subtitles exactly when it has a track to render.
      */
     override val rendersSubtitles: Boolean
-        get() = legibleGroup() != null
+        // VLC draws a broadcast's in-manifest captions itself, as AVPlayer
+        // does; a recording's are the watch screen's on either engine.
+        get() = if (_showsVlc.value) isLive else legibleGroup() != null
 
     /**
      * The language the viewer has asked for, applied again once the item is
@@ -342,6 +446,10 @@ class AvVideoPlayer : VideoPlayer {
      * that has to be reopened by hand — which is the thing being fixed.
      */
     private fun recoverIfStalled(position: Double) {
+        if (vlcHeard) {
+            recoverVlcIfStalled()
+            return
+        }
         val media = loaded ?: return
         val item = av.currentItem
         val failed = item == null || item.status == AVPlayerItemStatusFailed
@@ -429,6 +537,7 @@ class AvVideoPlayer : VideoPlayer {
     override fun showSubtitles(language: String) {
         wantedSubtitles = language
         applySubtitles()
+        if (_showsVlc.value) vlc?.engine?.showSubtitles(if (isLive) language else "")
     }
 
     private fun applySubtitles() {
@@ -456,7 +565,9 @@ class AvVideoPlayer : VideoPlayer {
     override fun play() {
         wantsToPlay = true
         movedAt = now()
-        av.play()
+        // During a hand-over to VLC, AVPlayer is still the one heard and VLC
+        // carries on being prepared; during one back, the reverse.
+        if (vlcHeard) vlc?.engine?.play() else av.play()
         // Said now rather than on the next tick: the tick runs on the playback
         // clock, which has not started, so a video opening showed no spinner
         // until it was already playing — black, for as long as the first
@@ -466,11 +577,19 @@ class AvVideoPlayer : VideoPlayer {
 
     override fun pause() {
         wantsToPlay = false
-        av.pause()
+        if (vlcHeard) vlc?.engine?.pause() else av.pause()
         _state.update { it.copy(isBuffering = buffering()) }
     }
 
-    private fun buffering(): Boolean = isWaitingForBytes(
+    private fun buffering(): Boolean {
+        val side = vlc
+        if (vlcHeard && side != null) {
+            return !side.engine.hasFailed && side.stalled(wantsToPlay)
+        }
+        return avBuffering()
+    }
+
+    private fun avBuffering(): Boolean = isWaitingForBytes(
         wantsToPlay = wantsToPlay,
         waitingToPlay = av.timeControlStatus == AVPlayerTimeControlStatusWaitingToPlayAtSpecifiedRate,
         playedSinceLoad = playedSinceLoad,
@@ -478,6 +597,23 @@ class AvVideoPlayer : VideoPlayer {
     )
 
     override fun seekTo(seconds: Double) {
+        val side = vlc
+        if (vlcHeard && side != null) {
+            side.engine.seek(seconds)
+            side.reset()
+            // A seek is a new place to be: any resume still waiting is moot,
+            // and a hand-over back sends AVPlayer to the new place.
+            pendingStart = 0.0
+            if (!startTarget.isNaN()) {
+                startTarget = Double.NaN
+                side.engine.setMuted(false)
+            }
+            if (sound == Sound.ToAv) handOverTarget = Double.NaN
+            _state.update { it.copy(positionSeconds = seconds, isBuffering = buffering()) }
+            return
+        }
+        // A hand-over to VLC parks it ahead of where AVPlayer *was*; park again.
+        if (sound == Sound.ToVlc) reparkVlc()
         // 600 is the timescale Apple's own samples use: it divides evenly by the
         // common frame rates, so a seek lands on a frame boundary rather than
         // between two.
@@ -496,6 +632,7 @@ class AvVideoPlayer : VideoPlayer {
         narrator = null
         nowPlaying.resign()
         nowPlaying.clear()
+        leaveVlc()
         av.pause()
         // Replacing the item with nothing is what clears the Now Playing entry
         // and the lock-screen controls. Pausing alone leaves the session showing
@@ -521,11 +658,353 @@ class AvVideoPlayer : VideoPlayer {
         observer?.let { av.removeTimeObserver(it) }
         observer = null
         NSNotificationCenter.defaultCenter.removeObserver(rateChanges)
+        // VLCKit asserts its player is stopped before it is let go, and this
+        // player is about to be.
+        stopVlcTicker()
+        vlc?.engine?.stop()
         av.pause()
         // Handing the session back, so another app's audio can resume. Holding
         // it after playback ends is how an app becomes the reason music stopped.
         AVAudioSession.sharedInstance().setActive(false, null)
     }
+
+    // region Shaped sound: the hand-over between AVPlayer and VLC
+
+    /**
+     * Take the device's equaliser and room, and move the video to the engine
+     * that can play them: VLC while either is on, AVPlayer otherwise.
+     *
+     * The values reach VLC at once (it takes a new curve while playing, with
+     * no break in the picture — measured); a change of *engine* is a
+     * hand-over, done out of sight so the swap is a cut. Nothing loaded yet:
+     * remembered, and `load` opens on the right engine.
+     */
+    override fun shapeSound(effects: AudioEffects) {
+        this.effects = effects
+        if (vlcEngines == null) return
+        if (effects.isActive || vlc != null) vlcSide().shape(effects)
+        val media = loaded
+        if (effects.isActive) {
+            when (sound) {
+                Sound.Av -> if (media != null) beginToVlc(media)
+                // Switched back on before the way back finished: stay.
+                Sound.ToAv -> {
+                    sound = Sound.Vlc
+                    handOverTarget = Double.NaN
+                }
+                Sound.ToVlc, Sound.Vlc -> Unit
+            }
+        } else {
+            when (sound) {
+                Sound.Vlc -> beginToAv()
+                // Switched off before VLC was heard: AVPlayer never stopped.
+                Sound.ToVlc -> {
+                    vlc?.engine?.stop()
+                    sound = Sound.Av
+                    stopVlcTicker()
+                }
+                Sound.Av, Sound.ToAv -> Unit
+            }
+        }
+    }
+
+    /** Where VLC draws, sized and cropped like the AVPlayer layer beside it. */
+    fun fitVlc(fill: Boolean, width: Double, height: Double) {
+        vlc?.engine?.setFill(fill, width, height)
+    }
+
+    private fun vlcSide(): VlcSide =
+        vlc ?: VlcSide(checkNotNull(vlcEngines).create()).also { vlc = it }
+
+    /** A video opened while the sound is shaped: straight onto VLC. */
+    private fun openOnVlc(url: String, startAtSeconds: Double) {
+        val side = vlcSide()
+        val engine = side.engine
+        engine.stop()
+        pendingStart = if (isLive) 0.0 else startAtSeconds
+        startTarget = Double.NaN
+        // Silent until the resume position is reached: the first second of a
+        // video somebody is half-way through is noise.
+        engine.setMuted(pendingStart > 0)
+        engine.setVolume(videoVolume)
+        side.shape(effects)
+        engine.open(url)
+        engine.showSubtitles(if (isLive) wantedSubtitles else "")
+        side.reset()
+        sound = Sound.Vlc
+        _showsVlc.value = true
+        handOverTarget = Double.NaN
+        if (wantsToPlay) engine.play()
+        startVlcTicker()
+    }
+
+    /** Back to AVPlayer for a new video, or for good. */
+    private fun leaveVlc() {
+        if (sound == Sound.Av && !_showsVlc.value) return
+        vlc?.engine?.stop()
+        sound = Sound.Av
+        _showsVlc.value = false
+        handOverTarget = Double.NaN
+        pendingStart = 0.0
+        startTarget = Double.NaN
+        stopVlcTicker()
+    }
+
+    private fun beginToVlc(media: PlayingMedia) {
+        val side = vlcSide()
+        val engine = side.engine
+        engine.stop()
+        engine.setMuted(true)
+        engine.setVolume(videoVolume)
+        side.shape(effects)
+        engine.open(media.url)
+        engine.play()
+        side.reset()
+        sound = Sound.ToVlc
+        prep = Prep.Opening
+        handOverTarget = Double.NaN
+        handOverStarted = now()
+        startVlcTicker()
+    }
+
+    /** AVPlayer moved: the parked frame is wrong, so VLC is sent again. */
+    private fun reparkVlc() {
+        if (prep == Prep.Opening) return
+        prep = Prep.Seeking
+        handOverTarget = Double.NaN
+    }
+
+    private fun tick() {
+        val side = vlc ?: return
+        side.sample()
+        when (sound) {
+            Sound.Av -> stopVlcTicker()
+            Sound.ToVlc -> stepTowardVlc(side)
+            Sound.Vlc -> {
+                finishResume(side)
+                refreshFromVlc(side)
+            }
+            Sound.ToAv -> {
+                stepTowardAv(side)
+                if (vlcHeard) refreshFromVlc(side)
+            }
+        }
+    }
+
+    private fun stepTowardVlc(side: VlcSide) {
+        val engine = side.engine
+        if (engine.hasFailed || now() - handOverStarted > HAND_OVER_TIMEOUT_SECONDS) {
+            // VLC could not be made ready. AVPlayer never stopped, so the
+            // viewer loses the shaping and nothing else.
+            engine.stop()
+            sound = Sound.Av
+            stopVlcTicker()
+            return
+        }
+        val avPosition = CMTimeGetSeconds(av.currentTime())
+        val avPlaying = av.rate != 0f
+        when (prep) {
+            Prep.Opening -> {
+                if (!side.playedSinceReset) return
+                // A broadcast's two engines share no timebase; both are at
+                // the edge, which is as close as they can be.
+                if (isLive) return swapToVlc(side)
+                prep = Prep.Seeking
+                handOverTarget = Double.NaN
+            }
+            Prep.Seeking -> {
+                if (handOverTarget.isNaN()) {
+                    // A paused AVPlayer is met where it stands; a playing one
+                    // ahead, where it will be by the time VLC is ready.
+                    handOverTarget = if (avPlaying) parkingTarget(avPosition) else avPosition
+                    landedAt = Double.NaN
+                    if (!engine.isPlaying) engine.play()
+                    engine.seek(handOverTarget)
+                    side.reset()
+                    return
+                }
+                if (landedAt.isNaN()) {
+                    if (hasLanded(side.playhead, handOverTarget)) {
+                        landedAt = now()
+                        landedReading = engine.reportedSeconds
+                    }
+                    return
+                }
+                // The clock moving on from where it landed: the frame there
+                // has been decoded, not only addressed.
+                if (hasMovedOn(engine.reportedSeconds, landedReading) || now() - landedAt > LANDED_WAIT_SECONDS) {
+                    engine.pause()
+                    prep = Prep.Parked
+                }
+            }
+            Prep.Parked -> {
+                if (engine.isPlaying) return
+                val parkedAt = engine.reportedSeconds
+                when {
+                    parkedShort(parkedAt, handOverTarget) -> reparkVlc()
+                    avPlaying && parkedTooLate(avPosition, parkedAt) -> reparkVlc()
+                    avPlaying && swapIsDue(avPosition, parkedAt) -> swapToVlc(side)
+                    avPlaying -> Unit
+                    // Paused since VLC was parked ahead: park on the paused frame.
+                    abs(parkedAt - avPosition) > PAUSED_MATCH_SECONDS -> reparkVlc()
+                    else -> swapToVlc(side)
+                }
+            }
+        }
+    }
+
+    private fun swapToVlc(side: VlcSide) {
+        val engine = side.engine
+        av.pause()
+        engine.setVolume(videoVolume)
+        engine.setMuted(false)
+        if (wantsToPlay) engine.play() else engine.pause()
+        engine.showSubtitles(if (isLive) wantedSubtitles else "")
+        sound = Sound.Vlc
+        _showsVlc.value = true
+        handOverTarget = Double.NaN
+        side.restartClock()
+        refreshFromVlc(side)
+    }
+
+    private fun beginToAv() {
+        val media = loaded ?: return leaveVlc()
+        // Opened on VLC, AVPlayer has nothing to go back to yet.
+        if (av.currentItem == null) {
+            val url = NSURL.URLWithString(media.url) ?: return leaveVlc()
+            av.replaceCurrentItemWithPlayerItem(AVPlayerItem(url))
+        }
+        sound = Sound.ToAv
+        handOverTarget = Double.NaN
+        handOverStarted = now()
+        startVlcTicker()
+    }
+
+    private fun stepTowardAv(side: VlcSide) {
+        val engine = side.engine
+        val vlcPosition = side.playhead
+        if (isLive || now() - handOverStarted > HAND_OVER_TIMEOUT_SECONDS) return swapToAv()
+        val vlcPlaying = wantsToPlay && engine.isPlaying
+        if (handOverTarget.isNaN()) {
+            // AVPlayer seeks exactly and buffers while paused, so the way back
+            // needs no parking dance: it waits ahead, or on the paused frame.
+            handOverTarget = if (vlcPlaying) vlcPosition + BACK_LEAD_SECONDS else vlcPosition
+            av.pause()
+            avArrived = false
+            val asked = ++avSeeks
+            // Exactly, not to the nearest keyframe: a swap onto a frame a
+            // second away is the jump the hand-over exists to avoid.
+            av.seekToTime(
+                CMTimeMakeWithSeconds(handOverTarget, 600),
+                toleranceBefore = CMTimeMake(0, 1),
+                toleranceAfter = CMTimeMake(0, 1),
+            ) { finished -> if (finished && asked == avSeeks) avArrived = true }
+            return
+        }
+        when {
+            !vlcPlaying -> swapToAv()
+            // Swapped before AVPlayer's seek has finished, it played from
+            // where it last was: half a second back, measured.
+            parkedTooLate(vlcPosition, handOverTarget) -> handOverTarget = Double.NaN
+            avArrived && swapIsDue(vlcPosition, handOverTarget) -> swapToAv()
+        }
+    }
+
+    private fun swapToAv() {
+        vlc?.engine?.stop()
+        // VLC's audio output lets the session go when it stops; AVPlayer needs
+        // it held.
+        AVAudioSession.sharedInstance().setActive(true, null)
+        av.setVolume(videoVolume)
+        // AVPlayer was sought and buffered while paused; its own waiting
+        // status says if it is not ready, so the spinner needs no second
+        // opinion.
+        playedSinceLoad = true
+        lastTickSeconds = Double.NaN
+        if (wantsToPlay) av.play()
+        sound = Sound.Av
+        _showsVlc.value = false
+        handOverTarget = Double.NaN
+        pendingStart = 0.0
+        startTarget = Double.NaN
+        stopVlcTicker()
+        applySubtitles()
+    }
+
+    /** A video opened on VLC part-way through is sent to its place once it plays. */
+    private fun finishResume(side: VlcSide) {
+        val engine = side.engine
+        if (pendingStart > 0 && side.playedSinceReset) {
+            startTarget = pendingStart
+            pendingStart = 0.0
+            engine.seek(startTarget)
+            side.reset()
+            return
+        }
+        if (!startTarget.isNaN() && hasLanded(side.playhead, startTarget)) {
+            startTarget = Double.NaN
+            engine.setMuted(false)
+        }
+    }
+
+    private fun refreshFromVlc(side: VlcSide) {
+        val engine = side.engine
+        val ended = engine.hasEnded
+        val playing = engine.isPlaying && !ended
+        val duration = engine.durationSeconds
+        val failure = if (engine.hasFailed) "playback failed" else null
+        _state.update {
+            it.copy(
+                hasEnded = ended,
+                // VLC gives no rewind window; a broadcast on VLC draws LIVE
+                // without a bar, which is what it draws before the window
+                // arrives on AVPlayer too.
+                liveStartSeconds = 0.0,
+                liveEndSeconds = 0.0,
+                error = failure ?: if (playing) "" else it.error,
+                positionSeconds = if (startTarget.isNaN() && pendingStart == 0.0) side.playhead else it.positionSeconds,
+                durationSeconds = if (duration > 0) duration else it.durationSeconds,
+                isPlaying = playing,
+                isBuffering = buffering(),
+            )
+        }
+        val now = _state.value
+        nowPlaying.progress(now.positionSeconds, now.isPlaying, now.durationSeconds)
+    }
+
+    /** The watchdog's answer while VLC is heard: the same rule, VLC's clock. */
+    private fun recoverVlcIfStalled() {
+        val side = vlc ?: return
+        val media = loaded ?: return
+        if (!shouldRecoverStall(
+                wantsToPlay = wantsToPlay,
+                hasEnded = side.engine.hasEnded,
+                itemFailed = side.engine.hasFailed,
+                stalledForSeconds = side.stillFor,
+                sinceLastRecoverySeconds = now() - lastRecovery,
+            )
+        ) {
+            return
+        }
+        lastRecovery = now()
+        val at = side.playhead
+        openOnVlc(media.url, if (isLive) 0.0 else at)
+    }
+
+    private fun startVlcTicker() {
+        if (vlcTicker != null) return
+        vlcTicker = NSTimer.scheduledTimerWithTimeInterval(
+            interval = VLC_TICK_SECONDS,
+            repeats = true,
+        ) { tick() }
+    }
+
+    private fun stopVlcTicker() {
+        vlcTicker?.invalidate()
+        vlcTicker = null
+    }
+
+    // endregion
 
     /**
      * A periodic observer rather than a coroutine ticker.
@@ -543,6 +1022,9 @@ class AvVideoPlayer : VideoPlayer {
     }
 
     private fun refresh(time: CValue<CMTime>) {
+        // AVPlayer is paused behind VLC, and a seek made to prepare it for the
+        // hand-over back still ticks: that is AVPlayer's news, not the viewer's.
+        if (vlcHeard) return
         val item = av.currentItem
         val duration = item?.duration?.let { CMTimeGetSeconds(it) } ?: 0.0
         // Both, because `timeControlStatus` lags the rate where a video stops
@@ -641,7 +1123,38 @@ class AvVideoPlayer : VideoPlayer {
  */
 private const val WATCHDOG_INTERVAL_SECONDS = 2.0
 
+/**
+ * How often the hand-over looks, and VLC's state is read: every 50 ms, the
+ * rate the spike swapped at. AVPlayer's clock is exact, so the swap is late by
+ * at most one of these.
+ */
+private const val VLC_TICK_SECONDS = 0.05
 
-class AvVideoPlayerFactory : VideoPlayerFactory {
-    override fun create(): VideoPlayer = AvVideoPlayer()
+/** A hand-over that has not finished in this long will not: stay where the sound is. */
+private const val HAND_OVER_TIMEOUT_SECONDS = 15.0
+
+/** After landing, how long to wait for VLC's clock to step before parking anyway. */
+private const val LANDED_WAIT_SECONDS = 1.2
+
+/**
+ * Paused on both sides: close enough to swap without re-parking. VLC parks a
+ * little past where it was sent (it is paused once its clock has moved on), so
+ * a paused swap shows a frame up to this much ahead — a still, not a jump.
+ */
+private const val PAUSED_MATCH_SECONDS = 1.0
+
+/**
+ * How far ahead AVPlayer waits on the way back. It seeks exactly and says when
+ * it has arrived; a video opened on VLC has no AVPlayer item yet, and opening
+ * one is most of this.
+ */
+private const val BACK_LEAD_SECONDS = 2.0
+
+class AvVideoPlayerFactory(
+    /** VLC, from the Swift side; null builds players that never shape the sound. */
+    private val vlcEngines: VlcEngineFactory?,
+) : VideoPlayerFactory {
+    override fun create(): VideoPlayer = AvVideoPlayer(vlcEngines)
+
+    override val shapesSound: Boolean = vlcEngines != null
 }

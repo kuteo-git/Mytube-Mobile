@@ -32,6 +32,8 @@ set -eu
 
 here=$(cd "$(dirname "$0")/.." && pwd)
 . "$here/env.sh" >/dev/null 2>&1 || exit 1
+# VLC, for the equaliser: linked into the app, kept out of git.
+"$here/tools/vlckit-fetch.sh" >/dev/null
 
 list=$here/ios-devices
 derived=$here/build/ios-device

@@ -3,6 +3,8 @@ package com.mytube.app.ui.watch
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.interop.UIKitView
@@ -61,8 +63,13 @@ import platform.UIKit.UIView
  * origin happens to be zero.
  */
 @OptIn(ExperimentalForeignApi::class, kotlinx.cinterop.BetaInteropApi::class)
-private class VideoContainer(private val playerLayer: AVPlayerLayer) :
-    UIView(frame = CGRectZero.readValue()) {
+private class VideoContainer(
+    private val playerLayer: AVPlayerLayer,
+    private val player: AvVideoPlayer,
+) : UIView(frame = CGRectZero.readValue()) {
+
+    /** Whether this surface crops; read by [layoutSubviews] for VLC's view. */
+    var fill = false
 
     override fun layoutSubviews() {
         super.layoutSubviews()
@@ -70,14 +77,54 @@ private class VideoContainer(private val playerLayer: AVPlayerLayer) :
         // coordinate space, where the origin is always zero.
         //
         // And inside a transaction with actions off, which is not a detail.
-        withoutImplicitAnimation { playerLayer.setFrame(bounds) }
+        withoutImplicitAnimation {
+            playerLayer.setFrame(bounds)
+            val vlcView = player.vlcView
+            if (vlcView != null && vlcView.superview == this) {
+                vlcView.setFrame(bounds)
+                bounds.useContents { player.fitVlc(fill, size.width, size.height) }
+            }
+        }
+    }
+
+    /**
+     * VLC's picture, while VLC plays the video.
+     *
+     * VLC draws into one view, where AVPlayer can feed any number of layers,
+     * so the view goes to the surface that asks last — the miniplayer
+     * composes its surface before the page's disposes, the same order a new
+     * `AVPlayerLayer` arrives in. Over the layer, which keeps the frame it
+     * last showed underneath: the swap is a cut either way.
+     */
+    fun showVlc(shows: Boolean) {
+        val vlcView = player.vlcView ?: return
+        if (shows) {
+            if (vlcView.superview != this) {
+                vlcView.removeFromSuperview()
+                addSubview(vlcView)
+            }
+            vlcView.hidden = false
+            setNeedsLayout()
+        } else if (vlcView.superview == this) {
+            vlcView.removeFromSuperview()
+        }
+    }
+
+    /** Leaving: hand the view back only if it is still this surface's. */
+    fun letGoOfVlc() {
+        val vlcView = player.vlcView ?: return
+        if (vlcView.superview == this) vlcView.removeFromSuperview()
     }
 }
 
 @OptIn(ExperimentalForeignApi::class)
 @Composable
 actual fun VideoSurface(player: VideoPlayer, modifier: Modifier, fill: Boolean) {
-    val av = (player as? AvVideoPlayer)?.av ?: return
+    val avPlayer = player as? AvVideoPlayer ?: return
+    val av = avPlayer.av
+    // Read here, in composition: read inside the `SideEffect` below it would
+    // subscribe nothing, and the surface would never learn VLC had started.
+    val showsVlc = avPlayer.showsVlc.collectAsState().value
 
     // Remembered rather than found again with `sublayers.firstOrNull() as?
     // AVPlayerLayer`. That was a search for something this function had put
@@ -123,14 +170,23 @@ actual fun VideoSurface(player: VideoPlayer, modifier: Modifier, fill: Boolean) 
 
     DetachInBackground(playerLayer, av)
 
+    val container = remember(playerLayer) {
+        VideoContainer(playerLayer, avPlayer).apply {
+            backgroundColor = UIColor.blackColor
+            layer.addSublayer(playerLayer)
+        }
+    }
+    SideEffect {
+        container.fill = fill
+        container.showVlc(showsVlc)
+    }
+    DisposableEffect(container) {
+        onDispose { container.letGoOfVlc() }
+    }
+
     UIKitView(
         modifier = modifier,
-        factory = {
-            VideoContainer(playerLayer).apply {
-                backgroundColor = UIColor.blackColor
-                layer.addSublayer(playerLayer)
-            }
-        },
+        factory = { container },
         onResize = { view: UIView, rect: CValue<CGRect> ->
             withoutImplicitAnimation {
                 view.layer.setFrame(rect)

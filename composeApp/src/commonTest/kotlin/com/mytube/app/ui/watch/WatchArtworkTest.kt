@@ -94,12 +94,14 @@ class WatchArtworkTest {
     private class FakePlayerFactory : VideoPlayerFactory {
         val player = FakePlayer()
         override fun create(): VideoPlayer = player
+        override val shapesSound = false
     }
 
     private class FakePlayer : VideoPlayer {
         var loaded: PlayingMedia? = null
         override val state = MutableStateFlow(PlaybackState()) as StateFlow<PlaybackState>
         override val rendersSubtitles = false
+        override fun shapeSound(effects: com.mytube.app.domain.model.AudioEffects) {}
         override fun load(media: PlayingMedia, startAtSeconds: Double) { loaded = media }
         override fun play() {}
         override fun pause() {}

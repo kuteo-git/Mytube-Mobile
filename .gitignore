@@ -26,6 +26,9 @@ replay_pid*.log
 keystore.properties
 *.jks
 
+# MobileVLCKit, linked here by tools/vlckit-fetch.sh from Data2. 233 MB packed.
+iosApp/Vendor/
+
 # The phones tools/ios-device-install.sh signs for. UDIDs are the household's.
 ios-devices
 

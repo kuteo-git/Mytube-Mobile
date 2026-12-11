@@ -3,6 +3,7 @@ package com.mytube.app.data.repository
 import com.mytube.app.domain.model.MAX_LEVEL
 import com.mytube.app.data.local.SettingsDataSource
 import com.mytube.app.data.local.SettingsKeys
+import com.mytube.app.domain.model.AudioEffects
 import com.mytube.app.domain.model.ChartRegion
 import com.mytube.app.domain.model.DEFAULT_DUCK_LEVEL
 import com.mytube.app.domain.model.DEFAULT_VOICE_LEVEL
@@ -55,6 +56,12 @@ class PreferencesRepositoryImpl(
     override suspend fun effects(): Boolean = settings.get(SettingsKeys.EFFECTS) != "false"
 
     override suspend fun setEffects(on: Boolean) = write(SettingsKeys.EFFECTS, on)
+
+    override suspend fun audioEffects(): AudioEffects =
+        decodeAudioEffects(settings.get(SettingsKeys.AUDIO_EFFECTS).orEmpty())
+
+    override suspend fun setAudioEffects(effects: AudioEffects) =
+        settings.set(SettingsKeys.AUDIO_EFFECTS, encodeAudioEffects(effects))
 
     override suspend fun chartRegion(): ChartRegion =
         ChartRegion.entries.firstOrNull { it.name == settings.get(SettingsKeys.CHART_REGION) } ?: ChartRegion.Vietnam

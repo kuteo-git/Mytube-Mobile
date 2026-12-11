@@ -629,6 +629,7 @@ class WatchQueueTest {
     private class FakePlayerFactory : VideoPlayerFactory {
         val created = mutableListOf<FakePlayer>()
         override fun create(): VideoPlayer = FakePlayer().also { created += it }
+        override val shapesSound = false
     }
 
     private class FakePlayer : VideoPlayer {
@@ -636,6 +637,7 @@ class WatchQueueTest {
         var clips: List<NarrationClip> = emptyList()
         override val state = MutableStateFlow(PlaybackState()) as StateFlow<PlaybackState>
         override val rendersSubtitles = false
+        override fun shapeSound(effects: com.mytube.app.domain.model.AudioEffects) {}
         override fun load(media: PlayingMedia, startAtSeconds: Double) {}
         override fun play() {}
         override fun pause() {}

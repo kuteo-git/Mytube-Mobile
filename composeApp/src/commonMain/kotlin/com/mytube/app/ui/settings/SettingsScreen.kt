@@ -96,6 +96,12 @@ fun SettingsScreen(
     voice: String = "",
     /** Who this device is watching as, or empty before the server has answered. */
     profileName: String = "",
+    /**
+     * What the equaliser and the room are doing, for the row's line; null
+     * where the player cannot shape sound, which draws no row at all.
+     */
+    audio: String?,
+    onOpenAudio: () -> Unit,
 ) {
     val strings = LocalStrings.current
     val listState = rememberLazyListState()
@@ -171,6 +177,18 @@ fun SettingsScreen(
                     value = voice.ifEmpty { strings.voiceNameHint },
                     onClick = onOpenVoice,
                 )
+            }
+
+            // The equaliser and the room, under the voice: both are about how
+            // a video sounds on this device.
+            if (audio != null) {
+                item(key = "audio") {
+                    SettingRow(
+                        label = strings.settingsAudio,
+                        value = audio,
+                        onClick = onOpenAudio,
+                    )
+                }
             }
 
             item(key = "language") {
@@ -310,6 +328,8 @@ private fun SettingsPreview() {
             onOpenServer = {},
             onOpenProfile = {},
             onOpenVoice = {},
+            audio = "Equalizer · Bass Boost",
+            onOpenAudio = {},
             onOpenLanguage = {},
             onOpenSubscriptions = {},
             effects = Effects.On,
@@ -329,6 +349,8 @@ private fun SettingsUnconfiguredPreview() {
             onOpenServer = {},
             onOpenProfile = {},
             onOpenVoice = {},
+            audio = null,
+            onOpenAudio = {},
             onOpenLanguage = {},
             onOpenSubscriptions = {},
             effects = Effects.On,
@@ -348,6 +370,8 @@ private fun SettingsVietnamesePreview() {
                 onOpenServer = {},
             onOpenProfile = {},
                 onOpenVoice = {},
+                audio = null,
+                onOpenAudio = {},
                 onOpenLanguage = {},
                 onOpenSubscriptions = {},
                 effects = Effects.Off,
@@ -369,6 +393,8 @@ private fun SettingsEffectsUnavailablePreview() {
             onOpenServer = {},
             onOpenProfile = {},
             onOpenVoice = {},
+            audio = null,
+            onOpenAudio = {},
             onOpenLanguage = {},
             onOpenSubscriptions = {},
             effects = Effects.Unavailable,

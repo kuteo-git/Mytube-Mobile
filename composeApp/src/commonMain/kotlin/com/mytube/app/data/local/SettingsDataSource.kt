@@ -43,4 +43,5 @@ object SettingsKeys {
     const val LAST_VIDEO = "player.lastVideoId"
     const val EFFECTS = "display.effects"
     const val CHART_REGION = "charts.region"
+    const val AUDIO_EFFECTS = "player.audioEffects"
 }

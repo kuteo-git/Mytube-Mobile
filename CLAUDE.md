@@ -109,6 +109,7 @@ iOS are built together rather than one after the other.
 | background + lock screen | `MediaSessionService` + foreground service, `MediaMetadata` | `AVAudioSessionCategoryPlayback` + `UIBackgroundModes: audio`, `MPNowPlayingInfoCenter` + `MPRemoteCommandCenter` |
 | `ApplyFullscreen`, `KeepScreenOn`, `TabGlyph` | window calls | view controller / `idleTimerDisabled` / SF Symbols |
 | `GlassPane` / `GlassItem` | paints `glassSurface` | SwiftUI `.glassEffect()` over the whole hosting view, iOS 26+ (`LocalNativeGlass`) |
+| `VideoPlayer.shapeSound` (equaliser, room) | none — `shapesSound` false, no row | the video handed to VLC (MobileVLCKit 3.7.5, `VlcEngine.swift`) while either is on, AVPlayer otherwise |
 | `ReflectedVideo` (the band under the picture) | the picture's recording drawn flipped, `BlurEffect`; none below API 31 (`effectsSupported`) | a second `AVPlayerLayer` on the player, flipped, in three rasterized stages |
 
 - **Narration is on `VideoPlayer`, not a second port.** Only the player knows the
@@ -335,9 +336,12 @@ Deliberately absent, with reasons:
 - **Storage, Activity, ranking constants, the proxy** — screens for *fixing the
   server*, and people fix servers sitting at a computer.
 - **Downloading to the phone** — §2.
-- **Equaliser and reverb** — 709 lines of Web Audio with no equivalent on
-  Android. **Narration ducking stays**: without it the voice and the original
-  audio play over each other.
+- **Equaliser and reverb on Android and the TV** — 709 lines of Web Audio with
+  no equivalent there. **On iOS they exist** (2026-12-11): Settings → Sound, the
+  web's ten bands, preamp, presets, four rooms and Dry/Wet, per device, heard
+  at once; the video plays through VLC while either is on. See changelog, "The
+  equaliser plays through VLC on iOS". **Narration ducking stays** everywhere,
+  and the narrator's voice is never shaped.
 - **Adding comments** — the gateway writes them into the household's catalogue,
   never to YouTube; under real YouTube comments it reads as a reply nobody will see.
 
@@ -406,7 +410,9 @@ press bloom is not clipped), `SubtitleGuardTest` (Media3's `SubtitleView` hidden
   `shelfCardWidth`, `asksWhoIsWatching`, `withTone`, `typed`, `caughtUp`,
   `rowEntryIndex`, `keptInPlace`, `isWaitingForBytes`, `tapJump`,
   `castPollMillis`, `castQueueOf`, `VolumeFollower`, `contentBounds`,
-  `narratesOnOpen`, `showsReflection`, `effectsOf`, `pictureArrival`.
+  `narratesOnOpen`, `showsReflection`, `effectsOf`, `pictureArrival`,
+  `parkingTarget`, `hasMovedOn`, `parkedShort`, `swapIsDue`,
+  `interpolatedPlayhead`, `roomShape`, `audioSummary`.
 - **Regression tests go red on the reported symptom first.** Test bodies for wire
   mapping are copied from the running gateway, not invented.
 - **A `jvm` target exists only to run tests.** It does not contradict "no desktop".
@@ -446,6 +452,10 @@ Everything on the external volume; `source env.sh` before working.
   compiles ahead of time: a sideloaded APK runs interpreted until the TV's
   nightly maintenance, and that was half of its jank.
 - **iOS**: `iosApp/iosApp.xcodeproj` is hand-written; the framework is static.
+  **MobileVLCKit** (the equaliser) is a dynamic xcframework, embedded, not in
+  git: `tools/vlckit-fetch.sh` puts it in `iosApp/Vendor/` from
+  `/Volumes/Data2/dev/vlckit`, pinned to 3.7.5. Run it once before an Xcode
+  build; the device and IPA scripts do.
   `tools/ios-ipa.sh` archives and zips the IPA by hand (no `-exportArchive`,
   which embeds the 7-day profile). The household uses a free Apple ID. Since
   September 2026 Apple answers AltServer's sign-in with HTTP 503, so the phones
@@ -511,6 +521,9 @@ Everything on the external volume; `source env.sh` before working.
   文A (v0.2.10, server v0.1.21: abbreviations spoken whole, pronouns kept).
 - **Every press is felt** and the miniplayer is glass on every page (v0.2.8);
   Backdrop 2.0.0, compileSdk 37.
+- **An equaliser and a room on the iPhone** (branch `feat/ios-equalizer`, not
+  released): Settings → Sound, played through VLC while on, handed over
+  seamlessly — measured on the simulator only; not yet heard on the phone.
 - Background audio, the lock screen and narration have been heard on real
   phones.
 - **Known open items**: an iOS-only one-frame flicker of the watch layer during
@@ -716,6 +729,12 @@ the measurement. Search `docs/changelog.md` for it before arguing with the rule.
 
 ### Player
 
+- **While the equaliser is on, iOS plays through VLC, and a change of engine
+  is a hand-over, never a cut to black**: the next engine is prepared out of
+  sight and swapped in at the frame the other reaches. libVLC reports a seek's
+  target before arriving (`hasMovedOn`); its clock steps once a second
+  (`interpolatedPlayhead`); VLC draws into one view, held by the surface that
+  asked last. [The equaliser plays through VLC on iOS]
 - **Every `AVPlayerLayer` on the player detaches in the background**
   (`DetachInBackground`), or iOS pauses the video. [The picture is reflected
   under it]

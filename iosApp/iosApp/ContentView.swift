@@ -62,7 +62,7 @@ private struct ComposeView: UIViewControllerRepresentable {
     let nativeGlass: Bool
 
     func makeUIViewController(context: Context) -> UIViewController {
-        MainViewControllerKt.MainViewController(nativeGlass: nativeGlass)
+        MainViewControllerKt.MainViewController(nativeGlass: nativeGlass, vlcEngines: VlcKitEngines())
     }
 
     func updateUIViewController(_ controller: UIViewController, context: Context) {}

@@ -11,6 +11,10 @@
 		A1000102000000000000001 /* ContentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000202000000000000001 /* ContentView.swift */; };
 		A1000105000000000000001 /* PlayerGlass.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000206000000000000001 /* PlayerGlass.swift */; };
 		A1000106000000000000001 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = A1000207000000000000001 /* Assets.xcassets */; };
+		A1000107000000000000001 /* VlcEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000208000000000000001 /* VlcEngine.swift */; };
+		A1000108000000000000001 /* VlcInternals.m in Sources */ = {isa = PBXBuildFile; fileRef = A1000209000000000000001 /* VlcInternals.m */; };
+		A1000109000000000000001 /* MobileVLCKit.xcframework in Frameworks */ = {isa = PBXBuildFile; fileRef = A100020C000000000000001 /* MobileVLCKit.xcframework */; };
+		A100010A000000000000001 /* MobileVLCKit.xcframework in Embed Frameworks */ = {isa = PBXBuildFile; fileRef = A100020C000000000000001 /* MobileVLCKit.xcframework */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -18,6 +22,11 @@
 		A1000202000000000000001 /* ContentView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContentView.swift; sourceTree = "<group>"; };
 		A1000206000000000000001 /* PlayerGlass.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlayerGlass.swift; sourceTree = "<group>"; };
 		A1000207000000000000001 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		A1000208000000000000001 /* VlcEngine.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VlcEngine.swift; sourceTree = "<group>"; };
+		A1000209000000000000001 /* VlcInternals.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = VlcInternals.m; sourceTree = "<group>"; };
+		A100020A000000000000001 /* VlcInternals.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = VlcInternals.h; sourceTree = "<group>"; };
+		A100020B000000000000001 /* iosApp-Bridging-Header.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = "iosApp-Bridging-Header.h"; sourceTree = "<group>"; };
+		A100020C000000000000001 /* MobileVLCKit.xcframework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.xcframework; path = Vendor/MobileVLCKit.xcframework; sourceTree = SOURCE_ROOT; };
 		A1000203000000000000001 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		A1000301000000000000001 /* Mytube.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Mytube.app; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
@@ -27,16 +36,32 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				A1000109000000000000001 /* MobileVLCKit.xcframework in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 /* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXCopyFilesBuildPhase section */
+		A1000F01000000000000001 /* Embed Frameworks */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 10;
+			files = (
+				A100010A000000000000001 /* MobileVLCKit.xcframework in Embed Frameworks */,
+			);
+			name = "Embed Frameworks";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXGroup section */
 		A1000501000000000000001 = {
 			isa = PBXGroup;
 			children = (
 				A1000502000000000000001 /* iosApp */,
+				A100020C000000000000001 /* MobileVLCKit.xcframework */,
 				A1000503000000000000001 /* Products */,
 			);
 			sourceTree = "<group>";
@@ -47,6 +72,10 @@
 				A1000201000000000000001 /* iOSApp.swift */,
 				A1000202000000000000001 /* ContentView.swift */,
 				A1000206000000000000001 /* PlayerGlass.swift */,
+				A1000208000000000000001 /* VlcEngine.swift */,
+				A100020A000000000000001 /* VlcInternals.h */,
+				A1000209000000000000001 /* VlcInternals.m */,
+				A100020B000000000000001 /* iosApp-Bridging-Header.h */,
 				A1000207000000000000001 /* Assets.xcassets */,
 				A1000203000000000000001 /* Info.plist */,
 			);
@@ -71,6 +100,7 @@
 				A1000801000000000000001 /* Compile Kotlin Framework */,
 				A1000901000000000000001 /* Sources */,
 				A1000401000000000000001 /* Frameworks */,
+				A1000F01000000000000001 /* Embed Frameworks */,
 				A1000A01000000000000001 /* Resources */,
 			);
 			buildRules = (
@@ -151,6 +181,8 @@
 			files = (
 				A1000102000000000000001 /* ContentView.swift in Sources */,
 				A1000105000000000000001 /* PlayerGlass.swift in Sources */,
+				A1000107000000000000001 /* VlcEngine.swift in Sources */,
+				A1000108000000000000001 /* VlcInternals.m in Sources */,
 				A1000101000000000000001 /* iOSApp.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -223,6 +255,7 @@
 				PRODUCT_BUNDLE_IDENTIFIER = com.xtube.com;
 				PRODUCT_NAME = Mytube;
 				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_OBJC_BRIDGING_HEADER = "iosApp/iosApp-Bridging-Header.h";
 				SWIFT_VERSION = 5.0;
 				TARGETED_DEVICE_FAMILY = "1,2";
 			};
@@ -250,6 +283,7 @@
 				PRODUCT_BUNDLE_IDENTIFIER = com.xtube.com;
 				PRODUCT_NAME = Mytube;
 				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_OBJC_BRIDGING_HEADER = "iosApp/iosApp-Bridging-Header.h";
 				SWIFT_VERSION = 5.0;
 				TARGETED_DEVICE_FAMILY = "1,2";
 			};

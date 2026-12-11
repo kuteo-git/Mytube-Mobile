@@ -1,6 +1,8 @@
 package com.mytube.app.ui.watch
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.viewinterop.UIKitInteropProperties
@@ -86,7 +88,13 @@ private fun reflectionView(playerLayer: AVPlayerLayer): UIView {
 @OptIn(ExperimentalForeignApi::class)
 @Composable
 internal actual fun ReflectedVideo(player: VideoPlayer, picture: LayerBackdrop?, modifier: Modifier) {
-    val av = (player as? AvVideoPlayer)?.av ?: return
+    val avPlayer = player as? AvVideoPlayer ?: return
+    // VLC draws into one view, and that is the picture's: while VLC plays
+    // (the equaliser is on) there is nothing to reflect, and an interop view
+    // is disposed rather than faded.
+    val showsVlc by avPlayer.showsVlc.collectAsState()
+    if (showsVlc) return
+    val av = avPlayer.av
     val playerLayer = remember(av) {
         AVPlayerLayer().apply {
             this.player = av

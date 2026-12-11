@@ -3,6 +3,7 @@ package com.mytube.app.ui.watch
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.mytube.app.domain.repository.ServerNotConfigured
+import com.mytube.app.domain.model.AudioEffects
 import com.mytube.app.domain.model.Comment
 import com.mytube.app.domain.model.DEFAULT_DUCK_LEVEL
 import com.mytube.app.domain.model.DEFAULT_VOICE_LEVEL
@@ -747,6 +748,15 @@ class WatchViewModel(
      * otherwise keep the levels it was handed when the video opened, and the
      * change would appear to do nothing until the next video.
      */
+    /**
+     * Apply the equaliser and room chosen in Settings, which may be moved while
+     * this plays in the miniplayer. Apply, not set, as with the levels: Settings
+     * owns and persists them.
+     */
+    fun applyAudioEffects(effects: AudioEffects) {
+        player.shapeSound(effects)
+    }
+
     fun applyNarrationLevels(voice: Float, duck: Float) {
         player.setNarrationLevels(voice, duck)
         _state.update { current ->
@@ -1282,6 +1292,10 @@ class WatchViewModel(
                         // every report back until the playhead got there again.
                         val startAt = if (video.isInProgress) resumeAt else 0.0
                         lastReported = startAt
+                        // The device's equaliser, before the stream is opened:
+                        // on iOS a video opened with it on starts on the engine
+                        // that can shape it, rather than switching a moment in.
+                        player.shapeSound(preferences.audioEffects())
                         player.load(
                             PlayingMedia(
                                 url = stream.url,

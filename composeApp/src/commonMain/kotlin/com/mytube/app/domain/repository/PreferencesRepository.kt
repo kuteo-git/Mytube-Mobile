@@ -1,5 +1,6 @@
 package com.mytube.app.domain.repository
 
+import com.mytube.app.domain.model.AudioEffects
 import com.mytube.app.domain.model.ChartRegion
 
 /**
@@ -99,6 +100,15 @@ interface PreferencesRepository {
     suspend fun effects(): Boolean
 
     suspend fun setEffects(on: Boolean)
+
+    /**
+     * The equaliser and the room. Per device, like the web's: they correct for
+     * the speakers this device plays through. [AudioEffects.Off] when nothing
+     * is stored, or when what is stored cannot be read.
+     */
+    suspend fun audioEffects(): AudioEffects
+
+    suspend fun setAudioEffects(effects: AudioEffects)
 
     /** Which country's charts the Charts page shows. Vietnam until somebody picks. */
     suspend fun chartRegion(): ChartRegion

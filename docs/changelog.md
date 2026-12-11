@@ -7656,3 +7656,92 @@ whole video, the web's subtitles following another voice).
   web's suite: 1001 tests, with one known flake under load ("puts back a
   track the browser switched on by itself"), which fails on 0.1.20 too, 2 of
   6 runs against 5 of 6 here when both run side by side. Not yet looked into.
+
+## The equaliser plays through VLC on iOS (2026-12-11)
+
+The household asked for the web's equaliser and room (reverb) in the app. Settled
+in one sitting, every answer the household's:
+
+- **iOS only**, every iOS version; no row on Android or the television. Settings →
+  Sound, one page: the web's ten bands lying on their sides, its preamp and five
+  presets, its four rooms and Dry/Wet. **Per device** (`player.audioEffects`), as
+  the web keeps it in `localStorage` — an equaliser corrects for the speakers.
+  Nothing said to the speakers when casting.
+- **Heard at once, mid-video, on every tier** (hls, live, local). The narrator's
+  voice is not shaped, as on the web.
+- Charter §6 had it deliberately absent ("709 lines of Web Audio with no
+  equivalent on Android"). Reopened for iOS only, which is what changed.
+
+### Why VLC, and only while it is on
+
+AVPlayer cannot shape an HLS stream's sound. Measured: an `MTAudioProcessingTap`
+on the item's audio mix was called **0 times** in five seconds of the gateway's
+HLS and **73 times** for a local file. iOS 27's `AVPlayerItemSampleBufferOutput`
+does hand over HLS PCM, but only on iOS 27, and the phones are older.
+
+MobileVLCKit 3.7.5 decodes the stream itself and carries an equaliser (libVLC's
+`equalizer`, ISO bands 31 Hz–16 kHz) and Freeverb (`spatializer`). It is used
+**only while the equaliser or the room is on**: with both off the video plays on
+AVPlayer exactly as before, reflection included. The switch between them is a
+hand-over (`AvVideoPlayer`, `Sound.Av/ToVlc/Vlc/ToAv`).
+
+- **The hand-over is a cut, not a gap.** VLC is opened hidden and muted while
+  AVPlayer plays on, sent ahead (`HAND_OVER_LEAD_SECONDS`), paused where it
+  lands, and swapped in when AVPlayer reaches that frame. VLC ignores
+  `:start-time` on HLS and defers a seek made while paused, so it is sought while
+  playing. Measured in the app on the simulator: AVPlayer→VLC **4.0 s** to the
+  swap, the two playheads **7 ms** apart at it; VLC→AVPlayer **1.8 s**, **3–7 ms**
+  apart. A screen recording of off → on → off showed no still that the source
+  video does not have at the same place (the source analysed with the same
+  detector).
+- **libVLC reports a seek's target before it is there.** "Landed" 50 ms after
+  the seek, then paused at 48.8 s for a target of 55.7 s. Arrival is the clock
+  moving on *from* the target (`hasMovedOn`); paused short is parked again
+  (`parkedShort`).
+- **The way back waits for AVPlayer's seek to finish** (its completion handler):
+  swapped before, it played from where it last was, half a second back.
+- **VLC's clock moves in steps of about a second** on HLS (VLCKit's `time` and
+  libVLC's `get_time` alike); the bar, the lock screen and the narrator read it
+  carried forward on the wall clock (`interpolatedPlayhead`), never more than
+  1.5 s past the last step.
+- **The room needs libVLC internals.** A media player creates its own
+  "audio-filter" variable empty and without inheriting the option, and setting
+  the equaliser overwrites it with "equalizer" — so `--audio-filter` and media
+  options never load `spatializer`. `iosApp/iosApp/VlcInternals.m` sets the chain
+  on the player and on its audio output (`var_SetChecked`, found through
+  `vlc_list_children`), and Freeverb's controls are set live the same way.
+  Exported symbols of 3.7.5; the version is pinned by `tools/vlckit-fetch.sh`.
+- **A curve is applied at most every 150 ms** (`VlcEngine.swift`): every curve
+  restarts VLC's filter chain, and a slider sends one per frame.
+
+### Where it lives
+
+- `VideoPlayer.shapeSound(effects)` and `VideoPlayerFactory.shapesSound` (the
+  port; Android's is a no-op and its factory says false, so no row is drawn).
+- `iosMain/player/VlcEngine.kt` is the narrow Kotlin interface; Swift implements
+  it (`iosApp/iosApp/VlcEngine.swift`) because MobileVLCKit is linked into the
+  app, not the Kotlin framework. `MainViewController(nativeGlass:vlcEngines:)`.
+- The framework (233 MB packed, dynamic, embedded) is not in git:
+  `tools/vlckit-fetch.sh` downloads it to `/Volumes/Data2/dev/vlckit`, checks its
+  sha256 and links it to `iosApp/Vendor/` (gitignored). The device and IPA
+  scripts run it.
+- The narrator follows whichever engine is heard (`VideoSound`), and ducks it.
+- **VLC draws into one view**: the surface that asks last holds it, as a new
+  `AVPlayerLayer` does. The reflection is not drawn while VLC plays.
+
+### Faults found on the way, both on the simulator
+
+- **The miniplayer's picture was black on VLC**: `showsVlc` was read inside a
+  `SideEffect`, which subscribes nothing (§11 already said so), so the surface
+  never learned VLC had started.
+- **Opening Settings → Sound crashed (SIGSEGV)**: Home's `ChipStrip` samples the
+  backdrop, and the page is inside `DetailScaffold`'s recording. The page's chips
+  are painted (`pressableGlassControl`).
+
+### Not yet heard
+
+The simulator plays muted at night and cannot say how it sounds. Still to be
+checked on the iPhone: the curve and the room audible and as on the web; no
+click at the swap; background audio and the lock screen with the screen off on
+VLC; narration ducking through VLC; how long the hand-over takes on the phone's
+wifi.

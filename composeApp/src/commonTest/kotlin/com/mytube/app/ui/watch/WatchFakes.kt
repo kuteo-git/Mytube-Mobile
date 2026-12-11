@@ -76,6 +76,8 @@ internal object InstantPreferences : PreferencesRepository {
     override suspend fun setEffects(on: Boolean) {}
     override suspend fun chartRegion() = ChartRegion.Vietnam
     override suspend fun setChartRegion(region: ChartRegion) {}
+    override suspend fun audioEffects() = com.mytube.app.domain.model.AudioEffects.Off
+    override suspend fun setAudioEffects(effects: com.mytube.app.domain.model.AudioEffects) {}
 }
 
 /** Every video plays, from the one HLS address. */
@@ -88,11 +90,13 @@ internal object PlayableStreams : StreamRepository {
 internal class SilentPlayers : VideoPlayerFactory {
     val made = mutableListOf<SilentPlayer>()
     override fun create(): VideoPlayer = SilentPlayer().also { made += it }
+    override val shapesSound = false
 }
 
 internal class SilentPlayer : VideoPlayer {
     override val state = MutableStateFlow(PlaybackState())
     override val rendersSubtitles = false
+    override fun shapeSound(effects: com.mytube.app.domain.model.AudioEffects) {}
     override fun load(media: PlayingMedia, startAtSeconds: Double) {}
     override fun play() {}
     override fun pause() {}

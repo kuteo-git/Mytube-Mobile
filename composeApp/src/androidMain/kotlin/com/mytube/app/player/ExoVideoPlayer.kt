@@ -16,6 +16,7 @@ import androidx.media3.session.SessionToken
 import com.google.common.util.concurrent.MoreExecutors
 import com.mytube.app.domain.model.DEFAULT_DUCK_LEVEL
 import com.mytube.app.domain.model.DEFAULT_VOICE_LEVEL
+import com.mytube.app.domain.model.AudioEffects
 import com.mytube.app.domain.model.NarrationClip
 import com.mytube.app.domain.player.Narrator
 import com.mytube.app.domain.repository.PlaybackState
@@ -326,6 +327,13 @@ class ExoVideoPlayer(private val context: Context) : VideoPlayer {
      */
     override val rendersSubtitles: Boolean = false
 
+    /**
+     * Not on Android, by the household's choice (2026-12-11): the equaliser
+     * was wanted on the iPhone. Media3 could take an `AudioProcessor`; nothing
+     * draws a control for it here, so nothing calls this with anything on.
+     */
+    override fun shapeSound(effects: AudioEffects) = Unit
+
     override fun showSubtitles(language: String) {
         val player = controller ?: return
         player.trackSelectionParameters = player.trackSelectionParameters
@@ -449,4 +457,6 @@ class ExoVideoPlayer(private val context: Context) : VideoPlayer {
 @UnstableApi
 class ExoVideoPlayerFactory(private val context: Context) : VideoPlayerFactory {
     override fun create(): VideoPlayer = ExoVideoPlayer(context)
+
+    override val shapesSound: Boolean = false
 }
