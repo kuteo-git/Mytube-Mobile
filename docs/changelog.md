@@ -7818,3 +7818,24 @@ The lock screen's controls on VLC (the simulator without a passcode unlocks
 straight into the app; its buttons call the same `play`, `pause` and `seekTo`
 as the miniplayer, which were driven), interruptions such as a call, and every
 number above on the phone, where VLC decodes the picture in hardware.
+
+### A call pauses either engine (2026-12-12, later)
+
+Nothing in the app listened for the audio session being taken. AVPlayer pauses
+itself through a call; VLC does not: its audio output (`audiounit_ios`,
+`handleInterruption:` in the binary) only goes quiet, so the video would have
+played on unheard. `AvVideoPlayer` now pauses on an interruption's start and
+plays again at its end when iOS says it may and it was playing. Driven on the
+simulator with the notification posted by hand: paused, then playing again on
+VLC. A real call is still to be tried on the phone.
+
+Also measured that night:
+
+- **Zoom on VLC** follows the gesture: held half-way down the pull, VLC's
+  picture filled its box, cropped, as AVPlayer's does.
+- **Why VLC takes 3-8 s to open**: the gateway answers both playlists in
+  milliseconds, and VLC then spends 0.8 s on the audio playlist and 1.5 s on
+  the 720p one before its next request (a one-hour video, about 775 byte-range
+  segments each). The time grows with the video's length: libVLC's HLS parser.
+  AVPlayer plays meanwhile, so it is the shaping that waits. Longer segments on
+  the server would shorten it; not changed.

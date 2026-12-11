@@ -745,6 +745,9 @@ the measurement. Search `docs/changelog.md` for it before arguing with the rule.
   picture is off after 30 s in the background, and black until a keyframe
   when it comes back. [The equaliser starts on AVPlayer, and VLC rests in the
   background]
+- **An audio interruption pauses the player, and its end resumes it** when iOS
+  says it may: VLC only silences itself through a call. [The equaliser starts
+  on AVPlayer, and VLC rests in the background]
 - **Every `AVPlayerLayer` on the player detaches in the background**
   (`DetachInBackground`), or iOS pauses the video. [The picture is reflected
   under it]

@@ -32,6 +32,12 @@ import kotlinx.coroutines.flow.update
 import com.mytube.app.domain.player.Narrator
 import platform.AVFAudio.AVAudioSession
 import platform.AVFAudio.AVAudioSessionCategoryPlayback
+import platform.AVFAudio.AVAudioSessionInterruptionNotification
+import platform.AVFAudio.AVAudioSessionInterruptionOptionKey
+import platform.AVFAudio.AVAudioSessionInterruptionOptionShouldResume
+import platform.AVFAudio.AVAudioSessionInterruptionTypeBegan
+import platform.AVFAudio.AVAudioSessionInterruptionTypeEnded
+import platform.AVFAudio.AVAudioSessionInterruptionTypeKey
 import platform.AVFAudio.setActive
 import platform.AVFoundation.AVPlayer
 import platform.AVFoundation.AVPlayerRateDidChangeNotification
@@ -71,6 +77,7 @@ import platform.AVFoundation.CMTimeRangeValue
 import platform.AVFoundation.seekableTimeRanges
 import platform.Foundation.NSDate
 import platform.Foundation.NSNotificationCenter
+import platform.Foundation.NSNumber
 import platform.Foundation.NSOperationQueue
 import platform.Foundation.timeIntervalSince1970
 import platform.Foundation.NSTimer
@@ -206,6 +213,40 @@ class AvVideoPlayer(
         // `stop()` empties the player after pausing it; a stopped player has
         // nothing to report and must not refill the lock screen it cleared.
         if (av.currentItem != null) refresh(av.currentTime())
+    }
+
+    /**
+     * A call or an alarm takes the audio session: playback pauses, on either
+     * engine, and carries on afterwards if it was playing and iOS says it may.
+     *
+     * AVPlayer pauses itself; VLC only silences its audio output and plays on,
+     * so a call would have passed the video by unheard. Paused here, both are
+     * paused alike, `wantsToPlay` is false, and the stall watchdog does not
+     * reattach a stream through somebody's call.
+     */
+    private var interruptedWhilePlaying = false
+    private val interruptions: Any = NSNotificationCenter.defaultCenter.addObserverForName(
+        name = AVAudioSessionInterruptionNotification,
+        `object` = AVAudioSession.sharedInstance(),
+        queue = NSOperationQueue.mainQueue,
+    ) { note ->
+        val info = note?.userInfo
+        val type = (info?.get(AVAudioSessionInterruptionTypeKey) as? NSNumber)?.unsignedLongValue
+        val options = (info?.get(AVAudioSessionInterruptionOptionKey) as? NSNumber)?.unsignedLongValue ?: 0uL
+        when (type) {
+            AVAudioSessionInterruptionTypeBegan -> {
+                interruptedWhilePlaying = wantsToPlay
+                if (wantsToPlay) pause()
+            }
+            AVAudioSessionInterruptionTypeEnded -> {
+                val mayResume = options and AVAudioSessionInterruptionOptionShouldResume != 0uL
+                if (interruptedWhilePlaying && mayResume && loaded != null) {
+                    AVAudioSession.sharedInstance().setActive(true, null)
+                    play()
+                }
+                interruptedWhilePlaying = false
+            }
+        }
     }
 
     /** Built on first use: most videos are never narrated. */
@@ -649,6 +690,7 @@ class AvVideoPlayer(
         observer?.let { av.removeTimeObserver(it) }
         observer = null
         NSNotificationCenter.defaultCenter.removeObserver(rateChanges)
+        NSNotificationCenter.defaultCenter.removeObserver(interruptions)
         // VLCKit asserts its player is stopped before it is let go, and this
         // player is about to be.
         ticker?.invalidate()
