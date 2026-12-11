@@ -9,6 +9,8 @@ import com.mytube.app.domain.model.DEFAULT_VOICE_LEVEL
 import com.mytube.app.domain.model.Narration
 import com.mytube.app.domain.model.NarrationStatus
 import com.mytube.app.domain.model.SpokenLanguage
+import com.mytube.app.domain.model.TranslationStyle
+import com.mytube.app.domain.model.VideoTranslation
 import com.mytube.app.domain.model.narratesOnOpen
 import com.mytube.app.domain.model.StoryboardState
 import com.mytube.app.domain.model.SubtitleTrack
@@ -158,10 +160,16 @@ sealed interface WatchState {
         val narrating: Boolean = false,
         val narration: Narration = Narration.Empty,
         /**
-         * A better translation was asked for and the pass retranslating it has
-         * not finished. The control wears it, and a second press asks nothing.
+         * A voice was chosen for the translation and the pass translating into
+         * it has not finished. The control wears it, filled.
          */
-        val improvingTranslation: Boolean = false,
+        val restyling: Boolean = false,
+        /**
+         * The voice this video's translation is read in, and how far each
+         * voice has got: the translation menu's rows. [VideoTranslation.Unknown]
+         * until the server answers.
+         */
+        val translation: VideoTranslation = VideoTranslation.Unknown,
         /** A broadcast on air: no length, no end, and nothing to resume. */
         val isLive: Boolean = false,
         /**
@@ -259,7 +267,7 @@ sealed interface WatchState {
 
         /**
          * The machine's translation is in use: spoken, or shown as the
-         * machine-translated subtitles. What the improve control is offered on.
+         * machine-translated subtitles. What the translation menu is offered on.
          */
         val readsTranslation: Boolean get() =
             canNarrate && (narrating || subtitleLanguage == MACHINE_SUBTITLES)
@@ -418,6 +426,9 @@ class WatchViewModel(
      * about whether the server is still spending on this video.
      */
     private var passAskedFor = ""
+
+    /** The one question about this video's translation voice in flight. */
+    private var translationLoad: Job? = null
 
     /**
      * How the switch was last pressed on this video, here or at the speaker
@@ -597,7 +608,7 @@ class WatchViewModel(
             val wanted = opensNarrated()
             val current = _state.value as? WatchState.Playing ?: return@launch
             when {
-                wanted && !current.narrating && current.canNarrate && !current.isLive -> startNarration(seconds, improve = false)
+                wanted && !current.narrating && current.canNarrate && !current.isLive -> startNarration(seconds, PassVoice.Videos)
                 !wanted && current.narrating -> narrationOff()
             }
         }
@@ -655,6 +666,7 @@ class WatchViewModel(
         _state.value = current.copy(subtitleLanguage = next, subtitleCues = emptyList())
         player.showSubtitles(next)
         loadCues(next)
+        if (next == MACHINE_SUBTITLES) refreshTranslation()
         viewModelScope.launch { runCatching { preferences.setSubtitleLanguage(next) } }
     }
 
@@ -794,26 +806,65 @@ class WatchViewModel(
             return
         }
 
-        startNarration(current.playback.positionSeconds, improve = false)
+        startNarration(current.playback.positionSeconds, PassVoice.Videos)
     }
 
     /**
-     * Retranslate with the configured model from where the video is, and speak
-     * the new lines if the voice is on. The background sweep's local model
-     * writes into the same cache, and its lines are otherwise never asked for
-     * again.
+     * Read this video's translation in [style] from now on, from where the
+     * video is, speaking the new lines if the voice is on.
+     *
+     * Asks nothing for the voice already in use when it has every line, nor
+     * twice for the voice a running pass is already translating into.
      */
-    fun improveTranslation() {
+    fun chooseTranslationStyle(style: TranslationStyle) {
         val current = _state.value as? WatchState.Playing ?: return
-        if (!current.readsTranslation || current.improvingTranslation) return
-        _state.value = current.copy(improvingTranslation = true)
-        startNarration(current.playback.positionSeconds, improve = true)
+        if (!current.readsTranslation) return
+        if (!current.translation.choosingAsks(style)) return
+        if (current.restyling && current.translation.style == style) return
+        // Drawn first: the row is ticked and the spark loses its draft dot at
+        // once, while the pass is still being asked for.
+        _state.value = current.copy(
+            restyling = true,
+            translation = current.translation.copy(style = style),
+        )
+        startNarration(current.playback.positionSeconds, PassVoice.Chosen(style))
+    }
+
+    /**
+     * Ask the server which voice this video is read in, and how far each has
+     * got: when the translation menu opens, when the translation comes into
+     * use, and when a pass ends.
+     */
+    fun refreshTranslation() {
+        val current = _state.value as? WatchState.Playing ?: return
+        if (!current.canNarrate) return
+        val videoId = current.video.id
+        translationLoad?.cancel()
+        translationLoad = viewModelScope.launch {
+            val answer = try {
+                narration.translation(videoId)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                return@launch
+            }
+            _state.update { now ->
+                if (now !is WatchState.Playing || now.video.id != videoId) return@update now
+                // A choice made while the answer was on its way wins: the
+                // server may not have recorded it yet.
+                if (now.restyling && now.translation.style != answer.style) {
+                    now.copy(translation = answer.copy(style = now.translation.style))
+                } else {
+                    now.copy(translation = answer)
+                }
+            }
+        }
     }
 
     /** The switch off: the pass left running, as [toggleNarration] says. */
     private fun narrationOff() {
         (_state.value as? WatchState.Playing)?.let {
-            _state.value = it.copy(narrating = false, improvingTranslation = false)
+            _state.value = it.copy(narrating = false, restyling = false)
         }
         narrationPoll?.cancel()
         narrationPoll = null
@@ -849,11 +900,19 @@ class WatchViewModel(
      * remembered case would have had to flip a boolean it already knew the value
      * of just to reach this code.
      */
-    private fun startNarration(from: Double, improve: Boolean) {
+    private fun startNarration(from: Double, voice: PassVoice) {
         val current = _state.value as? WatchState.Playing ?: return
-        // Improving with only the machine's subtitles on reads the new lines
-        // there and leaves the voice off.
-        _state.value = current.copy(narrating = current.narrating || !improve)
+        // Choosing a voice with only the machine's subtitles on reads the new
+        // lines there and leaves the voice off.
+        _state.value = current.copy(narrating = current.narrating || voice is PassVoice.Videos)
+        // A voice chosen a moment ago may not have reached the server: the
+        // poll cancelled below may be the one still asking for it. Asked for
+        // again rather than lost, or the menu ticks a voice nobody recorded.
+        val asked = if (voice is PassVoice.Videos && current.restyling) {
+            PassVoice.Chosen(current.translation.style)
+        } else {
+            voice
+        }
 
         narrationPoll?.cancel()
         narrationPoll = viewModelScope.launch {
@@ -867,11 +926,16 @@ class WatchViewModel(
             // gateway restart used to end narration silently, with the switch
             // still on.
             val ask: suspend () -> Unit =
-                if (improve) ({ narration.improve(current.video.id, from) }) else ({ narration.start(current.video.id, from) })
+                when (asked) {
+                    is PassVoice.Chosen -> ({ narration.startIn(current.video.id, from, asked.style) })
+                    PassVoice.Videos -> ({ narration.start(current.video.id, from) })
+                }
             while (runCatching { ask() }.isFailure) {
                 delay(NARRATION_POLL_MILLIS)
             }
             passAskedFor = current.video.id
+            // The draft dot and the menu's rows, now the translation is in use.
+            refreshTranslation()
             var askedForTrack = false
             var hasTrack = false
             var linesRead = -1
@@ -915,8 +979,9 @@ class WatchViewModel(
                     }
                     if (!state.isWorking) {
                         _state.update { now ->
-                            if (now is WatchState.Playing) now.copy(improvingTranslation = false) else now
+                            if (now is WatchState.Playing) now.copy(restyling = false) else now
                         }
+                        refreshTranslation()
                         return@launch
                     }
                 }
@@ -1359,7 +1424,13 @@ class WatchViewModel(
             // After the state exists, not beside the track selection above:
             // `loadCues` reads the current Playing state to find the track's
             // URL, and at that point there is not one yet.
-            (_state.value as? WatchState.Playing)?.let { loadCues(it.subtitleLanguage) }
+            (_state.value as? WatchState.Playing)?.let {
+                loadCues(it.subtitleLanguage)
+                // The remembered machine subtitles put the translation in use
+                // with nothing pressed, and the spark is drawn only once the
+                // server has said there is something to translate.
+                if (it.readsTranslation) refreshTranslation()
+            }
             // A remembered preference does not start a broadcast narrating,
             // even one that could be.
             //
@@ -1376,7 +1447,7 @@ class WatchViewModel(
             if (!playsElsewhere && (_state.value as? WatchState.Playing)?.isLive == false && opensNarrated()) {
                 val current = _state.value as? WatchState.Playing
                 if (current != null && !current.narrating) {
-                    startNarration(current.playback.positionSeconds, improve = false)
+                    startNarration(current.playback.positionSeconds, PassVoice.Videos)
                 }
             }
         }
@@ -1670,6 +1741,7 @@ class WatchViewModel(
         _state.value = current.copy(subtitleLanguage = wanted)
         player.showSubtitles(wanted)
         loadCues(wanted)
+        if (wanted == MACHINE_SUBTITLES) refreshTranslation()
     }
 
     private fun asState(error: Throwable): WatchState = when (error) {
@@ -1680,6 +1752,15 @@ class WatchViewModel(
 
 /** The language of the subtitles the server translates into, as it names them. */
 internal const val MACHINE_SUBTITLES = "vi-x-mt"
+
+/** Which voice a pass is asked for in. */
+private sealed interface PassVoice {
+    /** The video's own: whatever was chosen for it before, or the draft. */
+    data object Videos : PassVoice
+
+    /** Newly chosen, and recorded for the video by the asking. */
+    data class Chosen(val style: TranslationStyle) : PassVoice
+}
 
 /** Vietnamese, whoever wrote it: `vi`, or the machine's `vi-x-mt`. */
 private fun String.isVietnamese() = substringBefore('-') == "vi"

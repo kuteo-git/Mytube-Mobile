@@ -2,6 +2,9 @@ package com.mytube.app.ui.watch
 
 import com.mytube.app.domain.repository.FeedPage
 import com.mytube.app.StubVideoRepository
+import com.mytube.app.domain.model.StyleProgress
+import com.mytube.app.domain.model.VideoTranslation
+import com.mytube.app.domain.model.TranslationStyle
 import com.mytube.app.domain.model.Channel
 import com.mytube.app.domain.model.Narration
 import com.mytube.app.domain.model.NarrationClip
@@ -76,21 +79,21 @@ class WatchTranslatedTrackTest {
 
     /**
      * The translation is also read as the machine's Vietnamese subtitles, so
-     * it can be improved with only those on, and improving it then does not
-     * start the voice.
+     * its voice can be chosen with only those on, and choosing it then does
+     * not start the voice.
      */
     @Test
-    fun `improving with only the machine's subtitles on asks the server and stays silent`() = runTest(dispatcher) {
+    fun `choosing a voice with only the machine's subtitles on asks the server and stays silent`() = runTest(dispatcher) {
         val passes = RecordedPasses()
         val model = open(Library { true }, passes, Prefs(narration = false, subtitles = "vi-x-mt"))
         assertTrue(!playing(model).narrating)
 
-        model.improveTranslation()
+        model.chooseTranslationStyle(TranslationStyle.Crude)
         advanceUntilIdle()
 
-        assertEquals(listOf("first"), passes.improved, "the server was not asked")
-        assertTrue(!playing(model).narrating, "improving the subtitles switched the voice on")
-        assertTrue(!playing(model).improvingTranslation, "still improving after the pass was done")
+        assertEquals(listOf("first" to TranslationStyle.Crude), passes.restyled, "the server was not asked")
+        assertTrue(!playing(model).narrating, "choosing a voice for the subtitles switched the voice on")
+        assertTrue(!playing(model).restyling, "still translating after the pass was done")
     }
 
     private fun playing(model: WatchViewModel) = model.state.value as WatchState.Playing
@@ -126,7 +129,8 @@ class WatchTranslatedTrackTest {
         private var polls = 0
         var spoke = false
         override suspend fun start(videoId: String, fromSeconds: Double) {}
-        override suspend fun improve(videoId: String, fromSeconds: Double) {}
+        override suspend fun startIn(videoId: String, fromSeconds: Double, style: TranslationStyle) {}
+        override suspend fun translation(videoId: String) = DraftOnly
         override suspend fun stop(videoId: String) {}
         override suspend fun state(videoId: String): Narration {
             polls++
@@ -145,7 +149,8 @@ class WatchTranslatedTrackTest {
         var polls = 0
         fun written() = batches.take(polls.coerceAtMost(batches.size))
         override suspend fun start(videoId: String, fromSeconds: Double) {}
-        override suspend fun improve(videoId: String, fromSeconds: Double) {}
+        override suspend fun startIn(videoId: String, fromSeconds: Double, style: TranslationStyle) {}
+        override suspend fun translation(videoId: String) = DraftOnly
         override suspend fun stop(videoId: String) {}
         override suspend fun state(videoId: String): Narration {
             polls++

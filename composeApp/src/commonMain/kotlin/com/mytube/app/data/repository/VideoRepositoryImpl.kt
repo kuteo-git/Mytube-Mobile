@@ -3,6 +3,8 @@ package com.mytube.app.data.repository
 import com.mytube.app.domain.repository.ServerNotConfigured
 import com.mytube.app.data.remote.GatewayDataSource
 import com.mytube.app.data.remote.dto.toDomain
+import com.mytube.app.domain.model.TranslationStyle
+import com.mytube.app.domain.model.VideoTranslation
 import com.mytube.app.domain.model.Channel
 import com.mytube.app.domain.model.Topic
 import com.mytube.app.domain.model.Comment
@@ -54,10 +56,13 @@ class NarrationRepositoryImpl(
 ) : NarrationRepository {
 
     override suspend fun start(videoId: String, fromSeconds: Double) =
-        gateway.startNarration(server.requireBaseUrl(), server.profileId(), videoId, fromSeconds, improve = false)
+        gateway.startNarration(server.requireBaseUrl(), server.profileId(), videoId, fromSeconds, style = "")
 
-    override suspend fun improve(videoId: String, fromSeconds: Double) =
-        gateway.startNarration(server.requireBaseUrl(), server.profileId(), videoId, fromSeconds, improve = true)
+    override suspend fun startIn(videoId: String, fromSeconds: Double, style: TranslationStyle) =
+        gateway.startNarration(server.requireBaseUrl(), server.profileId(), videoId, fromSeconds, style = style.wire)
+
+    override suspend fun translation(videoId: String): VideoTranslation =
+        gateway.translation(server.requireBaseUrl(), server.profileId(), videoId).toDomain()
 
     override suspend fun stop(videoId: String) =
         gateway.stopNarration(server.requireBaseUrl(), server.profileId(), videoId)

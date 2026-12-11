@@ -1,5 +1,8 @@
 package com.mytube.app.ui.watch
 
+import com.mytube.app.domain.model.StyleProgress
+import com.mytube.app.domain.model.VideoTranslation
+import com.mytube.app.domain.model.TranslationStyle
 import com.mytube.app.domain.model.ChartRegion
 import com.mytube.app.domain.model.Narration
 import com.mytube.app.domain.model.NarrationStatus
@@ -30,10 +33,26 @@ internal object NoStoryboards : StoryboardRepository {
     override suspend fun storyboard(videoId: String) = StoryboardState.None
 }
 
+/**
+ * A video the background sweep has translated whole and nobody has chosen a
+ * voice for: the draft complete, every voice untouched.
+ */
+internal val DraftOnly = VideoTranslation(
+    style = TranslationStyle.Draft,
+    translates = true,
+    styles = listOf(
+        StyleProgress(TranslationStyle.Draft, translated = 10, total = 10),
+        StyleProgress(TranslationStyle.Standard, translated = 0, total = 10),
+        StyleProgress(TranslationStyle.Playful, translated = 0, total = 10),
+        StyleProgress(TranslationStyle.Crude, translated = 0, total = 10),
+    ),
+)
+
 /** No narration pass, running or finished. */
 internal object IdleNarration : NarrationRepository {
     override suspend fun start(videoId: String, fromSeconds: Double) {}
-    override suspend fun improve(videoId: String, fromSeconds: Double) {}
+    override suspend fun startIn(videoId: String, fromSeconds: Double, style: TranslationStyle) {}
+    override suspend fun translation(videoId: String) = DraftOnly
     override suspend fun stop(videoId: String) {}
     override suspend fun state(videoId: String) =
         Narration(NarrationStatus.Idle, done = 0, total = 0, clips = emptyList())
@@ -89,14 +108,15 @@ internal class SilentPlayer : VideoPlayer {
 internal class RecordedPasses : NarrationRepository {
     val started = mutableListOf<String>()
     val from = mutableListOf<Double>()
-    val improved = mutableListOf<String>()
+    val restyled = mutableListOf<Pair<String, TranslationStyle>>()
     override suspend fun start(videoId: String, fromSeconds: Double) {
         started += videoId
         from += fromSeconds
     }
-    override suspend fun improve(videoId: String, fromSeconds: Double) {
-        improved += videoId
+    override suspend fun startIn(videoId: String, fromSeconds: Double, style: TranslationStyle) {
+        restyled += videoId to style
     }
+    override suspend fun translation(videoId: String) = DraftOnly
     override suspend fun stop(videoId: String) {}
     override suspend fun state(videoId: String) =
         Narration(NarrationStatus.Done, done = 0, total = 0, clips = emptyList())

@@ -1,6 +1,7 @@
 package com.mytube.app.data.remote
 
 import com.mytube.app.data.remote.dto.ChartDto
+import com.mytube.app.data.remote.dto.VideoTranslationDto
 import com.mytube.app.data.remote.dto.wireName
 import com.mytube.app.domain.model.ChartKind
 import com.mytube.app.domain.model.ChartRegion
@@ -337,7 +338,8 @@ class GatewayDataSource(private val client: HttpClient) {
         userId: String,
         videoId: String,
         fromSeconds: Double,
-        improve: Boolean,
+        /** The voice to read it in from now on; empty keeps the video's own. */
+        style: String,
     ) {
         client.post("${baseUrl.trimEnd('/')}/api/videos/$videoId/narration") {
             identify(userId)
@@ -345,9 +347,15 @@ class GatewayDataSource(private val client: HttpClient) {
             // a place in a video and the server rounds to a cue anyway, so
             // sending sixteen decimal places says a precision nobody has.
             parameter("from", wholeSeconds(fromSeconds))
-            if (improve) parameter("improve", "1")
+            if (style.isNotEmpty()) parameter("style", style)
         }.orThrow()
     }
+
+    /** The style this video is read in, and how far each style has got. */
+    suspend fun translation(baseUrl: String, userId: String, videoId: String): VideoTranslationDto =
+        client.get("${baseUrl.trimEnd('/')}/api/videos/$videoId/translation") {
+            identify(userId)
+        }.orThrow().body()
 
     /** Cancel a running pass. Answers 204 whether or not one was running. */
     suspend fun stopNarration(baseUrl: String, userId: String, videoId: String) {

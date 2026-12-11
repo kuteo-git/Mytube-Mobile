@@ -26,6 +26,12 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.Text
+import com.mytube.app.ui.home.stroke
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.material3.Icon
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.Row
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -56,9 +62,11 @@ import kotlin.math.roundToInt
  * One row of an overflow menu.
  *
  * A label and what pressing it does. Nothing about where it is drawn, because
- * the card that offers it does not know — see [MenuHost].
+ * the card that offers it does not know — see [MenuHost]. [checked] marks the
+ * row that is the current choice, in a menu that is a choice of one: a tick
+ * beside it, a change of kind rather than of shade.
  */
-data class MenuAction(val label: String, val onClick: () -> Unit)
+data class MenuAction(val label: String, val checked: Boolean, val onClick: () -> Unit)
 
 /**
  * The one menu that can be open, and where it is anchored.
@@ -272,6 +280,7 @@ fun BoxScope.GlassMenu() {
                             .padding(horizontal = Space.lg),
                         contentAlignment = Alignment.CenterStart,
                     ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(
                             text = action.label,
                             color = Tokens.text,
@@ -287,6 +296,16 @@ fun BoxScope.GlassMenu() {
                             lineHeight = 15.sp,
                             fontWeight = FontWeight.Medium,
                         )
+                        if (action.checked) {
+                            Spacer(Modifier.width(Space.lg))
+                            Icon(
+                                CheckIcon,
+                                contentDescription = null,
+                                tint = Tokens.text,
+                                modifier = Modifier.size(18.dp),
+                            )
+                        }
+                        }
                     }
                 }
             }
@@ -318,6 +337,13 @@ fun rememberMenuAnchor(): Pair<Modifier, (List<MenuAction>) -> Unit> {
 /** The anchor's layout, read when the menu opens — not state: nothing draws from it. */
 private class PlacedAnchor {
     var coordinates: LayoutCoordinates? = null
+}
+
+/** The tick beside the current choice, stroked like every other glyph. */
+private val CheckIcon: ImageVector by lazy {
+    stroke("Check") {
+        moveTo(5f, 12.5f); lineTo(10f, 17.5f); lineTo(19f, 7f)
+    }
 }
 
 /**

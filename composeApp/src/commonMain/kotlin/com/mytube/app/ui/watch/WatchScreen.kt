@@ -67,6 +67,7 @@ import com.kyant.backdrop.backdrops.layerBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import com.mytube.app.ui.shell.BackdropRecordings
 import com.mohamedrejeb.calf.ui.progress.AdaptiveCircularProgressIndicator
+import com.mytube.app.domain.model.TranslationStyle
 import com.mytube.app.domain.model.Channel
 import com.mytube.app.domain.model.NarrationStatus
 import com.mytube.app.domain.model.Reaction
@@ -193,7 +194,8 @@ fun WatchScreen(
         },
         onToggleSubscribed = viewModel::toggleSubscribed,
         onToggleNarration = viewModel::toggleNarration,
-        onImproveTranslation = viewModel::improveTranslation,
+        onChooseTranslationStyle = viewModel::chooseTranslationStyle,
+        onTranslationMenu = viewModel::refreshTranslation,
         onToggleAutoplay = viewModel::toggleAutoplay,
         onSelectSubtitles = viewModel::selectSubtitles,
         // The ViewModel decides what next is, because the answer depends on the
@@ -230,7 +232,8 @@ fun WatchContent(
     onToggleSaved: () -> Unit,
     onToggleSubscribed: () -> Unit,
     onToggleNarration: () -> Unit,
-    onImproveTranslation: () -> Unit,
+    onChooseTranslationStyle: (TranslationStyle) -> Unit,
+    onTranslationMenu: () -> Unit,
     onToggleAutoplay: () -> Unit,
     onSelectSubtitles: (String) -> Unit,
     onPlayNext: () -> Unit,
@@ -717,8 +720,16 @@ fun WatchContent(
                         // captions and autoplay. The rule for when it can be
                         // offered is the sheet's own.
                         onToggleNarration = onToggleNarration,
-                        onImproveTranslation = if (state.readsTranslation) onImproveTranslation else null,
-                        improvingTranslation = state.improvingTranslation,
+                        // Offered while the translation is in use, and once
+                        // the server has said there is something to translate.
+                        onChooseTranslationStyle = if (state.readsTranslation && state.translation.translates) {
+                            onChooseTranslationStyle
+                        } else {
+                            null
+                        },
+                        onTranslationMenu = onTranslationMenu,
+                        translation = state.translation,
+                        restyling = state.restyling,
                         hasNext = state.nextId.isNotEmpty(),
                         hasPrevious = hasPrevious,
                         canNarrate = state.canNarrate,
@@ -1260,7 +1271,8 @@ private fun preview(state: WatchState) {
             onToggleSaved = {},
             onToggleSubscribed = {},
             onToggleNarration = {},
-            onImproveTranslation = {},
+            onChooseTranslationStyle = {},
+            onTranslationMenu = {},
             onToggleAutoplay = {},
             onSelectSubtitles = {},
             onPlayNext = {},

@@ -2,6 +2,9 @@ package com.mytube.app.ui.watch
 
 import com.mytube.app.domain.repository.FeedPage
 import com.mytube.app.StubVideoRepository
+import com.mytube.app.domain.model.StyleProgress
+import com.mytube.app.domain.model.VideoTranslation
+import com.mytube.app.domain.model.TranslationStyle
 import com.mytube.app.domain.model.Channel
 import com.mytube.app.domain.model.Narration
 import com.mytube.app.domain.model.NarrationClip
@@ -254,40 +257,82 @@ class WatchQueueTest {
     }
 
     /**
-     * Asking for a better translation asks the server to retranslate from where
-     * the video is, once, and the player's control reads as working until the
-     * pass is done.
+     * Choosing a voice asks the server to translate into it from where the
+     * video is, once however often it is pressed, and the control reads as
+     * working until the pass is done.
      */
     @Test
-    fun `improving the translation asks the server once, from the playhead`() = runTest(dispatcher) {
+    fun `choosing a voice asks the server once, from the playhead`() = runTest(dispatcher) {
         val videos = FakeVideos(catalogue = mutableSetOf("first"), captioned = true)
         val gateway = ScriptedPasses(running(clip("a")), running(clip("a")), done(clip("a")))
         val model = open(videos, queue = emptyList(), narration = gateway)
         model.toggleNarration()
         testScheduler.advanceTimeBy(100)
 
-        model.improveTranslation()
-        model.improveTranslation()
+        model.chooseTranslationStyle(TranslationStyle.Playful)
+        model.chooseTranslationStyle(TranslationStyle.Playful)
         testScheduler.advanceTimeBy(100)
 
-        assertEquals(1, gateway.improved.size, "the second press while improving asked again")
-        assertTrue((model.state.value as WatchState.Playing).improvingTranslation)
+        assertEquals(listOf(TranslationStyle.Playful), gateway.restyled, "the second press while translating asked again")
+        val playing = model.state.value as WatchState.Playing
+        assertTrue(playing.restyling)
+        assertEquals(TranslationStyle.Playful, playing.translation.style, "the chosen row is not ticked at once")
 
         advanceUntilIdle()
-        assertTrue(!(model.state.value as WatchState.Playing).improvingTranslation, "still improving after the pass was done")
+        assertTrue(!(model.state.value as WatchState.Playing).restyling, "still translating after the pass was done")
     }
 
-    /** With narration off there is nothing to improve. */
+    /** Another voice while one is being translated is a new question. */
     @Test
-    fun `improving does nothing with narration off`() = runTest(dispatcher) {
+    fun `choosing another voice while one is translating asks again`() = runTest(dispatcher) {
+        val videos = FakeVideos(catalogue = mutableSetOf("first"), captioned = true)
+        val gateway = ScriptedPasses(running(clip("a")), running(clip("a")), done(clip("a")))
+        val model = open(videos, queue = emptyList(), narration = gateway)
+        model.toggleNarration()
+        testScheduler.advanceTimeBy(100)
+
+        model.chooseTranslationStyle(TranslationStyle.Playful)
+        testScheduler.advanceTimeBy(100)
+        model.chooseTranslationStyle(TranslationStyle.Crude)
+        testScheduler.advanceTimeBy(100)
+
+        assertEquals(listOf(TranslationStyle.Playful, TranslationStyle.Crude), gateway.restyled)
+    }
+
+    /** The voice in use, with every line, asks nothing. */
+    @Test
+    fun `choosing the voice in use when it is complete asks nothing`() = runTest(dispatcher) {
+        val videos = FakeVideos(catalogue = mutableSetOf("first"), captioned = true)
+        val gateway = ScriptedPasses(done(clip("a")))
+        gateway.translation = DraftOnly.copy(
+            style = TranslationStyle.Standard,
+            styles = DraftOnly.styles.map {
+                if (it.style == TranslationStyle.Standard) it.copy(translated = it.total) else it
+            },
+        )
+        val model = open(videos, queue = emptyList(), narration = gateway)
+        model.toggleNarration()
+        advanceUntilIdle()
+        assertEquals(TranslationStyle.Standard, (model.state.value as WatchState.Playing).translation.style,
+            "the video's voice was not read from the server")
+
+        model.chooseTranslationStyle(TranslationStyle.Standard)
+        advanceUntilIdle()
+
+        assertEquals(emptyList(), gateway.restyled)
+    }
+
+    /** With neither the voice nor the machine's subtitles on, nothing is read. */
+    @Test
+    fun `choosing a voice does nothing with narration off`() = runTest(dispatcher) {
         val videos = FakeVideos(catalogue = mutableSetOf("first"), captioned = true)
         val gateway = ScriptedPasses(done(clip("a")))
         val model = open(videos, queue = emptyList(), narration = gateway)
 
-        model.improveTranslation()
+        model.chooseTranslationStyle(TranslationStyle.Playful)
         advanceUntilIdle()
 
-        assertEquals(0, gateway.improved.size)
+        assertEquals(0, gateway.restyled.size)
     }
 
     /** A start the gateway did not answer is asked again, not given up on. */
@@ -614,7 +659,9 @@ class WatchQueueTest {
         private var failedStarts: Int = 0,
     ) : NarrationRepository {
         val started = mutableListOf<Double>()
-        val improved = mutableListOf<Double>()
+        val restyled = mutableListOf<TranslationStyle>()
+        /** What the gateway says of the video's voices. */
+        var translation = DraftOnly
         private var polls = 0
         override suspend fun start(videoId: String, fromSeconds: Double) {
             if (failedStarts > 0) {
@@ -623,9 +670,10 @@ class WatchQueueTest {
             }
             started += fromSeconds
         }
-        override suspend fun improve(videoId: String, fromSeconds: Double) {
-            improved += fromSeconds
+        override suspend fun startIn(videoId: String, fromSeconds: Double, style: TranslationStyle) {
+            restyled += style
         }
+        override suspend fun translation(videoId: String) = translation
         override suspend fun stop(videoId: String) {}
         override suspend fun state(videoId: String) = answers[minOf(polls++, answers.lastIndex)]
     }
@@ -642,7 +690,8 @@ class WatchQueueTest {
     private class NarratedOnly(private val videoId: String) : NarrationRepository {
         val stopped = mutableListOf<String>()
         override suspend fun start(videoId: String, fromSeconds: Double) {}
-        override suspend fun improve(videoId: String, fromSeconds: Double) {}
+        override suspend fun startIn(videoId: String, fromSeconds: Double, style: TranslationStyle) {}
+        override suspend fun translation(videoId: String) = DraftOnly
         override suspend fun stop(videoId: String) {
             stopped += videoId
         }

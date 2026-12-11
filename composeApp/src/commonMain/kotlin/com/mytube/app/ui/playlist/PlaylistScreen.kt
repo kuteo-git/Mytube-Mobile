@@ -369,8 +369,8 @@ private fun PlaylistMenu(onRename: () -> Unit, onDelete: () -> Unit) {
                 tick()
                 show(
                     listOf(
-                        MenuAction(strings.renamePlaylist, onRename),
-                        MenuAction(strings.deletePlaylist, onDelete),
+                        MenuAction(strings.renamePlaylist, checked = false, onClick = onRename),
+                        MenuAction(strings.deletePlaylist, checked = false, onClick = onDelete),
                     ),
                 )
             }

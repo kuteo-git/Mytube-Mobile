@@ -205,7 +205,7 @@ private fun RegionPill(region: ChartRegion, strings: Strings, onSelect: (ChartRe
         anchor
             .height(Size.chip)
             .pressableLiquidGlass(GlassRadius.control) {
-                show(regionChoices(region).map { MenuAction(regionLabel(it, strings)) { onSelect(it) } })
+                show(regionChoices(region).map { MenuAction(regionLabel(it, strings), checked = false) { onSelect(it) } })
             }
             .padding(horizontal = Space.md),
         verticalAlignment = Alignment.CenterVertically,

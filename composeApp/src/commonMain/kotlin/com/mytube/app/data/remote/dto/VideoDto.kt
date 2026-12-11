@@ -5,6 +5,9 @@ import com.mytube.app.domain.model.ChannelPlaylist
 import com.mytube.app.domain.model.Comment
 import com.mytube.app.domain.model.SubtitleTrack
 import com.mytube.app.domain.model.Narration
+import com.mytube.app.domain.model.StyleProgress
+import com.mytube.app.domain.model.TranslationStyle
+import com.mytube.app.domain.model.VideoTranslation
 import com.mytube.app.domain.model.NarrationClip
 import com.mytube.app.domain.model.NarrationStatus
 import com.mytube.app.domain.model.Playlist
@@ -242,6 +245,35 @@ data class NarrationDto(
     val error: String = "",
     /** Named `cues` on the wire; they are clips by the time they arrive here. */
     val cues: List<NarrationClipDto> = emptyList(),
+)
+
+/** `GET /api/videos/{id}/translation`. Absent fields are the wire's to omit. */
+@Serializable
+data class VideoTranslationDto(
+    val style: String? = null,
+    val translates: Boolean? = null,
+    val styles: List<StyleProgressDto>? = null,
+)
+
+@Serializable
+data class StyleProgressDto(
+    val id: String? = null,
+    val translated: Int? = null,
+    val total: Int? = null,
+)
+
+/**
+ * The style and its progress, read at the edge. A row naming a style this
+ * build does not know is left out rather than read as the draft, or the menu
+ * would show the draft twice.
+ */
+fun VideoTranslationDto.toDomain(): VideoTranslation = VideoTranslation(
+    style = TranslationStyle.fromWire(style.orEmpty()),
+    translates = translates == true,
+    styles = styles.orEmpty().mapNotNull { row ->
+        val known = TranslationStyle.entries.firstOrNull { it.wire == row.id } ?: return@mapNotNull null
+        StyleProgress(known, translated = row.translated ?: 0, total = row.total ?: 0)
+    },
 )
 
 @Serializable

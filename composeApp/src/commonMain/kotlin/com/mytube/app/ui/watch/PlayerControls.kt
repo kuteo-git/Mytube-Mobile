@@ -1,5 +1,13 @@
 package com.mytube.app.ui.watch
 
+import androidx.compose.foundation.layout.offset
+import androidx.compose.ui.graphics.toArgb
+import com.mytube.app.ui.i18n.Strings
+import com.mytube.app.ui.shell.MenuAction
+import com.mytube.app.ui.shell.MenuHost
+import com.mytube.app.ui.shell.rememberMenuAnchor
+import com.mytube.app.domain.model.TranslationStyle
+import com.mytube.app.domain.model.VideoTranslation
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.tween
@@ -220,11 +228,16 @@ fun PlayerControls(
     /** Narration on or off — the Vietnamese voice, a press from the picture. */
     onToggleNarration: () -> Unit,
     /**
-     * Retranslate the narration with the better model, from here. Null draws
-     * no control: offered only while a recorded video is narrated.
+     * Read the translation in another voice, from here. Null draws no control:
+     * offered only while a recorded video's translation is in use.
      */
-    onImproveTranslation: (() -> Unit)?,
-    improvingTranslation: Boolean,
+    onChooseTranslationStyle: ((TranslationStyle) -> Unit)?,
+    /** The menu is about to open: ask the server how far each voice has got. */
+    onTranslationMenu: () -> Unit,
+    /** The voice in use and each voice's progress: the menu's rows. */
+    translation: VideoTranslation,
+    /** A pass is translating into a newly chosen voice: the control is filled. */
+    restyling: Boolean,
     hasNext: Boolean,
     hasPrevious: Boolean,
     /**
@@ -569,19 +582,13 @@ fun PlayerControls(
                     if (canNarrate) {
                         NarrationItem("narration", narrating, onToggle = { onToggleNarration(); lastTouch++ })
                     }
-                    if (onImproveTranslation != null) {
-                        val improve: () -> Unit = { onImproveTranslation(); lastTouch++ }
-                        GlassItem(
-                            id = "improve-translation",
-                            symbol = if (improvingTranslation) "wand.and.stars.inverse" else "wand.and.stars",
-                            onPress = improve,
-                        ) {
-                            ControlButton(
-                                icon = if (improvingTranslation) ImproveTranslationFilledIcon else ImproveTranslationIcon,
-                                label = strings.improveTranslation,
-                                onClick = improve,
-                            )
-                        }
+                    if (onChooseTranslationStyle != null) {
+                        TranslationStyleItem(
+                            translation = translation,
+                            restyling = restyling,
+                            onOpen = { onTranslationMenu(); lastTouch++ },
+                            onChoose = { onChooseTranslationStyle(it); lastTouch++ },
+                        )
                     }
                     GlassItem(
                         id = "gear",
@@ -614,7 +621,10 @@ fun PlayerControls(
                 // button's place is taken by the spinner on YouTube; the top
                 // row stays, so there is still a way out of a video that never
                 // starts.
-                val showTransport = !playback.isBuffering
+                // Nor while a menu is open: on iOS 26 the discs are drawn
+                // above every Compose pixel, and the translation menu hangs
+                // from the top right into the middle of an upright picture.
+                val showTransport = !playback.isBuffering && !MenuHost.open
                 CompositionLocalProvider(
                     LocalGlassVisible provides (LocalGlassVisible.current && showTransport),
                 ) {
@@ -1386,6 +1396,93 @@ internal fun NarrationItem(id: String, narrating: Boolean, onToggle: () -> Unit,
             label = LocalStrings.current.narration, width = width, onClick = onToggle,
         )
     }
+}
+
+/**
+ * The translation control: a spark that opens a menu of the four voices, the
+ * one in use ticked and one left half done saying how far it got. A red dot
+ * marks a video still read in the draft, the local model's work.
+ */
+@Composable
+internal fun TranslationStyleItem(
+    translation: VideoTranslation,
+    restyling: Boolean,
+    onOpen: () -> Unit,
+    onChoose: (TranslationStyle) -> Unit,
+) {
+    val strings = LocalStrings.current
+    val (anchor, show) = rememberMenuAnchor()
+    val draft = translation.style == TranslationStyle.Draft
+    // Whether the menu standing open is this one: the answer the press asked
+    // for lands after it opened, and its rows are a copy taken at the press.
+    var showing by remember { mutableStateOf(false) }
+    val open: () -> Unit = {
+        onOpen()
+        showing = true
+        show(translationMenu(translation, strings, onChoose))
+    }
+    LaunchedEffect(translation, MenuHost.open) {
+        if (!MenuHost.open) showing = false
+        else if (showing) show(translationMenu(translation, strings, onChoose))
+    }
+    GlassItem(
+        id = "translation-style",
+        symbol = if (restyling) "wand.and.stars.inverse" else "wand.and.stars",
+        onPress = open,
+        modifier = anchor,
+        badgeArgb = if (draft) Tokens.brand.toArgb().toLong() and 0xFFFFFFFFL else 0L,
+    ) {
+        Box {
+            ControlButton(
+                icon = if (restyling) ImproveTranslationFilledIcon else ImproveTranslationIcon,
+                label = strings.translationStyle,
+                onClick = open,
+            )
+            if (draft) BadgeDot(Modifier.align(Alignment.Center))
+        }
+    }
+}
+
+/** The menu's rows, in the order the voices are listed everywhere. */
+internal fun translationMenu(
+    translation: VideoTranslation,
+    strings: Strings,
+    onChoose: (TranslationStyle) -> Unit,
+): List<MenuAction> = TranslationStyle.entries.map { style ->
+    MenuAction(
+        label = styleRowLabel(style, translation.progressOf(style).partialPercent, strings),
+        checked = style == translation.style,
+        onClick = { onChoose(style) },
+    )
+}
+
+/** "Lầy · 40%" for a voice left half done, the bare name otherwise. */
+internal fun styleRowLabel(style: TranslationStyle, partialPercent: Int, strings: Strings): String {
+    val name = styleName(style, strings)
+    return if (partialPercent > 0) "$name · $partialPercent%" else name
+}
+
+internal fun styleName(style: TranslationStyle, strings: Strings): String = when (style) {
+    TranslationStyle.Draft -> strings.styleDraft
+    TranslationStyle.Standard -> strings.styleStandard
+    TranslationStyle.Playful -> strings.stylePlayful
+    TranslationStyle.Crude -> strings.styleCrude
+}
+
+/**
+ * The draft's mark, beside the glyph rather than in it: a tint repaints every
+ * path (§11), so a two-tone glyph is not an option. Placed where the iOS 26
+ * glass draws its own (`PlayerGlass.swift`, `badgeArgb`).
+ */
+@Composable
+private fun BadgeDot(modifier: Modifier) {
+    Box(
+        modifier
+            .offset(x = 10.dp, y = (-9).dp)
+            .size(7.dp)
+            .clip(CircleShape)
+            .background(Tokens.brand),
+    )
 }
 
 @Composable

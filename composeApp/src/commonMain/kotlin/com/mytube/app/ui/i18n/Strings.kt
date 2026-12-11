@@ -199,8 +199,13 @@ interface Strings {
     // --- narration ---------------------------------------------------------
     val narration: String
 
-    /** The player's control that retranslates the narration with the better model. */
-    val improveTranslation: String
+    /** The translation control's name: the voice the translation is read in. */
+    val translationStyle: String
+    /** The background sweep's translation, by a local model. */
+    val styleDraft: String
+    val styleStandard: String
+    val stylePlayful: String
+    val styleCrude: String
     /** "Preparing 27/242" — the count is filled in by the caller. */
     fun narrationPreparing(done: Int, total: Int): String
     /** On the speaker's remote while the song plays as it is and its narration is made. */
@@ -493,7 +498,11 @@ object EnglishStrings : Strings {
     override val youtubeUnreachable = "Could not reach YouTube"
 
     override val narration = "Vietnamese voice"
-    override val improveTranslation = "Improve translation"
+    override val translationStyle = "Translation"
+    override val styleDraft = "Draft"
+    override val styleStandard = "Standard"
+    override val stylePlayful = "Playful"
+    override val styleCrude = "Crude"
     override fun narrationPreparing(done: Int, total: Int) = "Preparing $done/$total"
     override val castNarrationPreparing = "Preparing the Vietnamese voice…"
     override val castNarrationUnavailable = "No Vietnamese voice for this one"
@@ -734,7 +743,11 @@ object VietnameseStrings : Strings {
     override val youtubeUnreachable = "Không tới được YouTube"
 
     override val narration = "Thuyết minh"
-    override val improveTranslation = "Cải thiện bản dịch"
+    override val translationStyle = "Bản dịch"
+    override val styleDraft = "Nháp"
+    override val styleStandard = "Chuẩn"
+    override val stylePlayful = "Lầy"
+    override val styleCrude = "Bựa"
     override fun narrationPreparing(done: Int, total: Int) = "Đang chuẩn bị $done/$total"
     override val castNarrationPreparing = "Đang chuẩn bị thuyết minh…"
     override val castNarrationUnavailable = "Bài này không có thuyết minh"

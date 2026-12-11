@@ -354,11 +354,12 @@ internal fun videoMenu(
                 // playlist page the row is the way *off* the list, which is
                 // a different sentence.
                 label = saveLabel.ifEmpty { strings.saveToPlaylist },
+                checked = false,
                 onClick = onSave,
             ),
         )
     }
-    if (onNotInterested != null) add(MenuAction(strings.notInterested, onNotInterested))
+    if (onNotInterested != null) add(MenuAction(strings.notInterested, checked = false, onClick = onNotInterested))
 }
 
 /**

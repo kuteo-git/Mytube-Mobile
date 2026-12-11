@@ -117,6 +117,13 @@ data class NativeGlassItem(
     /** A filled circle instead of a glyph: the live badge, and nothing else. */
     val dot: Boolean,
     /**
+     * A small dot at the glyph's top right in this colour (`0xAARRGGBB`), or 0
+     * for none: something about this control wants a look. The translation
+     * control wears it, in the brand red, while the video is read in the draft.
+     * A colour rather than a flag for the reason [tintArgb] is one.
+     */
+    val badgeArgb: Long,
+    /**
      * Put this text at the **left** of its rectangle rather than the middle.
      *
      * The rectangle is the one Compose measured, in Compose's font metrics, and

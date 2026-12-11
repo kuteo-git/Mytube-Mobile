@@ -1,6 +1,8 @@
 package com.mytube.app.domain.repository
 
 import com.mytube.app.domain.model.Narration
+import com.mytube.app.domain.model.TranslationStyle
+import com.mytube.app.domain.model.VideoTranslation
 
 /**
  * Narration for one video, as the server prepares it.
@@ -28,14 +30,18 @@ interface NarrationRepository {
     suspend fun start(videoId: String, fromSeconds: Double)
 
     /**
-     * Retranslate this video's lines with the configured model, from where the
-     * viewer is, and speak them again.
+     * Read this video in [style] from now on, for everyone who opens it, and
+     * begin a pass in it from where the viewer is.
      *
-     * The background sweep translates with a local model into the same cache,
-     * and a pass only asks for lines the cache lacks, so without this a line
-     * the local model got wrong stays wrong.
+     * The background sweep's draft is a local model's work, and a pass only
+     * asks for lines it lacks, so without this a line the local model got
+     * wrong stays wrong. A voice chosen before is read back, and one left half
+     * done carries on, the draft under whatever it lacks.
      */
-    suspend fun improve(videoId: String, fromSeconds: Double)
+    suspend fun startIn(videoId: String, fromSeconds: Double, style: TranslationStyle)
+
+    /** The style this video is read in, and how far each style has got. */
+    suspend fun translation(videoId: String): VideoTranslation
 
     /** What is ready so far. */
     /**

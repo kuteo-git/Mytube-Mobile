@@ -185,6 +185,18 @@ struct PlayerGlass: View {
                 }
                 .padding(.bottom, 8)
             }
+
+            // A mark beside the glyph, for the same reason as the underline:
+            // the translation control while the video is read in the draft.
+            // Compose draws the same dot (`BadgeDot`), at the same place, and
+            // the colour is Kotlin's (`Tokens.brand`), for the reason `tint`
+            // gives.
+            if item.badgeArgb != 0 {
+                Circle()
+                    .fill(argbColor(item.badgeArgb, opacity: 1))
+                    .frame(width: 7, height: 7)
+                    .offset(x: 10, y: -9)
+            }
         }
         // **Where the surplus goes, and Kotlin decides.**
         //
@@ -225,13 +237,18 @@ struct PlayerGlass: View {
     /// can be wrong.
     private func tint(_ item: NativeGlassItem) -> Color {
         guard item.tintArgb != 0 else { return .white.opacity(item.opacity) }
-        let argb = UInt32(truncatingIfNeeded: item.tintArgb)
+        return argbColor(item.tintArgb, opacity: item.opacity)
+    }
+
+    /// `0xAARRGGBB` as a colour, its alpha scaled by `opacity`.
+    private func argbColor(_ value: Int64, opacity: Double) -> Color {
+        let argb = UInt32(truncatingIfNeeded: value)
         return Color(
             .sRGB,
             red: Double((argb >> 16) & 0xFF) / 255,
             green: Double((argb >> 8) & 0xFF) / 255,
             blue: Double(argb & 0xFF) / 255,
-            opacity: Double((argb >> 24) & 0xFF) / 255 * item.opacity
+            opacity: Double((argb >> 24) & 0xFF) / 255 * opacity
         )
     }
 

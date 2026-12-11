@@ -189,6 +189,8 @@ fun GlassItem(
     opacity: Double = 1.0,
     /** A filled circle rather than a glyph — the live badge. */
     dot: Boolean = false,
+    /** A small dot at the glyph's top right, or 0; see [NativeGlassItem.badgeArgb]. */
+    badgeArgb: Long = 0L,
     /**
      * Draw the words from the left of their rectangle instead of the middle.
      *
@@ -231,6 +233,7 @@ fun GlassItem(
                 opacity = opacity,
                 interactive = onPress != null,
                 dot = dot,
+                badgeArgb = badgeArgb,
                 alignStart = alignStart,
                 tintArgb = tintArgb,
             )
@@ -242,9 +245,9 @@ fun GlassItem(
     // key. A rectangle that has not moved fires no `onGloballyPositioned`, so a
     // clock whose text changed each second — and it does — would otherwise show
     // the time it had when the controls appeared.
-    LaunchedEffect(placed, on, symbol, text, opacity) {
+    LaunchedEffect(placed, on, symbol, text, opacity, badgeArgb) {
         if (placed.width > 0.0) {
-            sink[id] = placed.copy(on = on, symbol = symbol, text = text, opacity = opacity)
+            sink[id] = placed.copy(on = on, symbol = symbol, text = text, opacity = opacity, badgeArgb = badgeArgb)
         }
     }
 
@@ -325,6 +328,7 @@ private val EMPTY_ITEM = NativeGlassItem(
     opacity = 1.0,
     interactive = false,
     dot = false,
+    badgeArgb = 0L,
     alignStart = false,
     tintArgb = 0L,
 )
