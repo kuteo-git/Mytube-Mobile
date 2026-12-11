@@ -30,6 +30,11 @@ final class VlcKitEngine: NSObject, VlcEngine, VLCMediaPlayerDelegate {
 
     private var cropKey = ""
 
+    /// libVLC is `.ended` for an instant and `.stopped` straight after
+    /// (measured), so a state read on a tick never saw the end: kept here
+    /// until something else is asked of the player.
+    private var ended = false
+
     /// The video track turned off while the app is in the background, to turn
     /// back on; -1 when none is off.
     private var pictureTrack: Int32 = -1
@@ -52,6 +57,7 @@ final class VlcKitEngine: NSObject, VlcEngine, VLCMediaPlayerDelegate {
     func open(url: String) {
         guard let address = URL(string: url) else { return }
         pictureTrack = -1
+        ended = false
         let media = VLCMedia(url: address)
         // A decoder that starts between keyframes, as it does when the picture
         // comes back from the background, otherwise shows grey smears for
@@ -74,6 +80,7 @@ final class VlcKitEngine: NSObject, VlcEngine, VLCMediaPlayerDelegate {
     }
 
     func seek(seconds: Double) {
+        ended = false
         player.time = VLCTime(number: NSNumber(value: Int(max(0, seconds) * 1000)))
     }
 
@@ -86,7 +93,7 @@ final class VlcKitEngine: NSObject, VlcEngine, VLCMediaPlayerDelegate {
 
     var isPlaying: Bool { player.isPlaying }
 
-    var hasEnded: Bool { player.state == .ended }
+    var hasEnded: Bool { ended }
 
     var hasFailed: Bool { player.state == .error }
 
@@ -217,6 +224,7 @@ final class VlcKitEngine: NSObject, VlcEngine, VLCMediaPlayerDelegate {
 
     /// A video opened in the background chooses its tracks as it starts.
     func mediaPlayerStateChanged(_ aNotification: Notification) {
+        if player.state == .ended { ended = true }
         if pictureOff { stopDecodingPicture() }
     }
 
