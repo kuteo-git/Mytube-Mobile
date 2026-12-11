@@ -632,6 +632,10 @@ the measurement. Search `docs/changelog.md` for it before arguing with the rule.
   Check error/empty/fresh-install states — they are where Material survived.
 - **Only one place paints the status bar region**, last child of the root Box;
   `SystemBarStyle` names the background, not the glyphs.
+- **A menu over the picture on iOS 26 is the system's** (`GlassItem(menu =)`,
+  a SwiftUI `Menu`): a Compose menu there samples a recording without the
+  video and sits under the platform's discs. [A menu over the picture on iOS
+  26 is the system's]
 - **A hand-added `CALayer` animates implicitly** — gesture-driven layers wrap
   frame changes in `withoutImplicitAnimation`. Symptom: the right value, late.
 - **Two `VideoSurface`s on one player steal it**; exactly one holds the surface.

@@ -18,6 +18,8 @@
 	     file and with the git tag. All four had drifted; this one being stuck
 	     at 1.0 is why a build on the phone could not be told from the one
 	     before it. -->
+	<key>UIUserInterfaceStyle</key>
+	<string>Dark</string>
 	<key>CFBundleShortVersionString</key>
 	<string>0.2.9</string>
 	<key>CFBundleVersion</key>

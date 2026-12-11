@@ -7538,3 +7538,29 @@ its changelog under 0.1.20.
   codebase's edges.
 - **Verified**: `jvmTest` (634 tests, every guard), Android and iOS compile,
   the iOS simulator build. Not yet seen on a phone.
+
+## A menu over the picture on iOS 26 is the system's (2026-12-11)
+
+Reported from the phone with a screenshot: the translation menu was "not
+right, the glass on iOS". Three faults in one picture: its glass showed a
+purple smear, not the video; the fullscreen disc sat on its corner; and it
+was the one Compose-drawn pane among the platform's glass.
+
+- **The smear**: `GlassMenu` samples the shell's recording, and on iOS the
+  picture is an `AVPlayerLayer`, which the recording never holds. The glass
+  showed whatever Compose had under the watch layer.
+- **The disc**: every pane `PlayerGlass.swift` draws sits above the whole
+  Compose scene, so no Compose menu can be drawn over one.
+- **The fix**: where the platform draws the control, it draws the menu.
+  `GlassItem(menu = …)` hands its rows across (`NativeGlassItem.menu`), and
+  Swift draws a SwiftUI `Menu` of `Toggle`s: the system's glass over the real
+  picture, in a layer above every pane, the tick placed by iOS. Opening it
+  presses the item, so Kotlin asks for fresh rows; a row presses
+  `<item>/menu/<i>`. Android and iOS before 26 keep `MenuHost`.
+- **`UIUserInterfaceStyle` is `Dark`**: the app is dark everywhere, and the
+  system's menu followed the phone's light mode, a white slab over a dark
+  player. Keyboards and system sheets follow too, as they should have.
+- Measured on the simulator: the menu opens over the video blurred, the
+  fullscreen disc under it; Draft chosen from it reached the server
+  (`style` draft) and Crude chosen back restored it (`bua`).
+

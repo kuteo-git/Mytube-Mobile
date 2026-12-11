@@ -201,12 +201,25 @@ fun GlassItem(
     alignStart: Boolean = false,
     /** `0xAARRGGBB`, or 0 for white. */
     tintArgb: Long = 0L,
+    /**
+     * A menu the platform opens from this control, or empty for none. Read only
+     * where the platform draws the glass; elsewhere `content` opens its own
+     * ([MenuHost]). See [NativeGlassItem.menu].
+     */
+    menu: List<MenuAction> = emptyList(),
     content: @Composable () -> Unit,
 ) {
     val sink = LocalGlassItems.current
     if (sink == null) {
         Box(modifier, content = { content() })
         return
+    }
+
+    // Each row presses an id of its own, in the same registry as the item.
+    val rows = menu.mapIndexed { i, action ->
+        val rowId = "$id/menu/$i"
+        NativeGlassRegistry.presses[rowId] = action.onClick
+        NativeGlassMenuRow(id = rowId, label = action.label, checked = action.checked)
     }
 
     // Re-registered on every recomposition, because the lambda is usually a new
@@ -236,6 +249,7 @@ fun GlassItem(
                 badgeArgb = badgeArgb,
                 alignStart = alignStart,
                 tintArgb = tintArgb,
+                menu = rows,
             )
         },
         content = { content() },
@@ -245,9 +259,12 @@ fun GlassItem(
     // key. A rectangle that has not moved fires no `onGloballyPositioned`, so a
     // clock whose text changed each second — and it does — would otherwise show
     // the time it had when the controls appeared.
-    LaunchedEffect(placed, on, symbol, text, opacity, badgeArgb) {
+    LaunchedEffect(placed, on, symbol, text, opacity, badgeArgb, rows) {
         if (placed.width > 0.0) {
-            sink[id] = placed.copy(on = on, symbol = symbol, text = text, opacity = opacity, badgeArgb = badgeArgb)
+            sink[id] = placed.copy(
+                on = on, symbol = symbol, text = text, opacity = opacity,
+                badgeArgb = badgeArgb, menu = rows,
+            )
         }
     }
 
@@ -255,6 +272,7 @@ fun GlassItem(
         onDispose {
             sink.remove(id)
             NativeGlassRegistry.presses.remove(id)
+            NativeGlassRegistry.presses.keys.removeAll { it.startsWith("$id/menu/") }
         }
     }
 }
@@ -331,4 +349,5 @@ private val EMPTY_ITEM = NativeGlassItem(
     badgeArgb = 0L,
     alignStart = false,
     tintArgb = 0L,
+    menu = emptyList(),
 )

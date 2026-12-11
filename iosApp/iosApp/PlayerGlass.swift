@@ -75,7 +75,9 @@ struct PlayerGlass: View {
                     Color.clear.allowsHitTesting(false)
                     ForEach(pane.items, id: \.id) { item in
                         Group {
-                            if item.interactive {
+                            if item.interactive && !item.menu.isEmpty {
+                                menu(item)
+                            } else if item.interactive {
                                 Button {
                                     NativeGlassBridge.shared.pressItem(id: item.id)
                                 } label: {
@@ -144,6 +146,40 @@ struct PlayerGlass: View {
         // is playing (the clock is a pane's width) and animating on those would
         // slide every control every second.
         .animation(.easeInOut(duration: 0.2), value: panes.map(\.id))
+    }
+
+    /// A control that opens a menu, drawn by the system.
+    ///
+    /// The system's menu rather than one Compose draws: it sits in a layer of
+    /// its own above every pane here, in the system's glass over the real
+    /// picture. A Compose menu sampled a recording the video is not in, and
+    /// the fullscreen disc covered its corner (`NativeGlassItem.menu`).
+    ///
+    /// A row is a `Toggle`, which is how a choice of one is drawn in a system
+    /// menu: the tick at the leading edge, placed by iOS. Opening it presses
+    /// the item itself, so Kotlin can ask for fresh rows; the rows on screen
+    /// follow, because the panes are pushed again when they change.
+    @ViewBuilder
+    private func menu(_ item: NativeGlassItem) -> some View {
+        Menu {
+            Group {
+                ForEach(item.menu, id: \.id) { row in
+                    Toggle(isOn: Binding(
+                        get: { row.checked },
+                        set: { _ in NativeGlassBridge.shared.pressItem(id: row.id) }
+                    )) {
+                        Text(row.label)
+                    }
+                }
+            }
+            .onAppear { NativeGlassBridge.shared.pressItem(id: item.id) }
+        } label: {
+            face(item)
+        }
+        // In the order Kotlin lists them, not reversed when the menu opens
+        // upward: the voices are always read in one order.
+        .menuOrder(.fixed)
+        .environment(\.colorScheme, .dark)
     }
 
     /// A glyph, a word, or a dot — whichever this item is.

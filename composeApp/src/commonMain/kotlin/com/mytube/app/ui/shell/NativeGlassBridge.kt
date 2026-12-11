@@ -154,6 +154,28 @@ data class NativeGlassItem(
      * copy of it is a second place it can be wrong.
      */
     val tintArgb: Long,
+    /**
+     * The rows of a menu this control opens, or empty for a plain button.
+     *
+     * The platform draws the menu, not Compose. A Compose menu over the picture
+     * on iOS 26 was wrong twice over: the glass sampled the shell's recording,
+     * which does not hold the video (an `AVPlayerLayer` is not Compose's to
+     * record), so it showed a smear of something else; and the discs this
+     * layer draws sit above the whole Compose scene, so the fullscreen button
+     * covered the menu's corner. The system's menu is drawn in its own layer
+     * above both, in the system's glass, over the real picture.
+     *
+     * Opening it presses the item itself ([NativeGlassBridge.pressItem] with
+     * [id]), so the control can ask for fresh rows; a row presses its own id.
+     */
+    val menu: List<NativeGlassMenuRow>,
+)
+
+/** One row of a platform-drawn menu: what it says, and whether it is the choice. */
+data class NativeGlassMenuRow(
+    val id: String,
+    val label: String,
+    val checked: Boolean,
 )
 
 /**

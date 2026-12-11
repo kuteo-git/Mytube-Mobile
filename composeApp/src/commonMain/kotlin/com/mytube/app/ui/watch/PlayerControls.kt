@@ -1428,9 +1428,13 @@ internal fun TranslationStyleItem(
     GlassItem(
         id = "translation-style",
         symbol = if (restyling) "wand.and.stars.inverse" else "wand.and.stars",
-        onPress = open,
+        // Where the platform draws this control (iOS 26), it draws the menu
+        // too, and opening it presses the item: only the fresh rows are
+        // asked for here, and [open]'s Compose menu is never shown.
+        onPress = onOpen,
         modifier = anchor,
         badgeArgb = if (draft) Tokens.brand.toArgb().toLong() and 0xFFFFFFFFL else 0L,
+        menu = translationMenu(translation, strings, onChoose),
     ) {
         Box {
             ControlButton(
