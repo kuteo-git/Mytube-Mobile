@@ -79,7 +79,7 @@ private class VideoContainer(
         // And inside a transaction with actions off, which is not a detail.
         withoutImplicitAnimation {
             playerLayer.setFrame(bounds)
-            val vlcView = player.vlcView
+            val vlcView = player.vlcView.value
             if (vlcView != null && vlcView.superview == this) {
                 vlcView.setFrame(bounds)
                 bounds.useContents { player.fitVlc(fill, size.width, size.height) }
@@ -88,31 +88,28 @@ private class VideoContainer(
     }
 
     /**
-     * VLC's picture, while VLC plays the video.
+     * VLC's view, held under the AVPlayer layer and brought over it while VLC
+     * plays: VLC draws only into a view in a window, so it is made ready in
+     * one, out of sight, and the swap is a change of order.
      *
      * VLC draws into one view, where AVPlayer can feed any number of layers,
      * so the view goes to the surface that asks last — the miniplayer
      * composes its surface before the page's disposes, the same order a new
-     * `AVPlayerLayer` arrives in. Over the layer, which keeps the frame it
-     * last showed underneath: the swap is a cut either way.
+     * `AVPlayerLayer` arrives in.
      */
-    fun showVlc(shows: Boolean) {
-        val vlcView = player.vlcView ?: return
-        if (shows) {
-            if (vlcView.superview != this) {
-                vlcView.removeFromSuperview()
-                addSubview(vlcView)
-            }
-            vlcView.hidden = false
-            setNeedsLayout()
-        } else if (vlcView.superview == this) {
+    fun holdVlc(vlcView: UIView?, inFront: Boolean) {
+        if (vlcView == null) return
+        if (vlcView.superview != this) {
             vlcView.removeFromSuperview()
+            addSubview(vlcView)
+            setNeedsLayout()
         }
+        withoutImplicitAnimation { playerLayer.zPosition = if (inFront) -1.0 else 1.0 }
     }
 
     /** Leaving: hand the view back only if it is still this surface's. */
     fun letGoOfVlc() {
-        val vlcView = player.vlcView ?: return
+        val vlcView = player.vlcView.value ?: return
         if (vlcView.superview == this) vlcView.removeFromSuperview()
     }
 }
@@ -125,6 +122,7 @@ actual fun VideoSurface(player: VideoPlayer, modifier: Modifier, fill: Boolean) 
     // Read here, in composition: read inside the `SideEffect` below it would
     // subscribe nothing, and the surface would never learn VLC had started.
     val showsVlc = avPlayer.showsVlc.collectAsState().value
+    val vlcView = avPlayer.vlcView.collectAsState().value
 
     // Remembered rather than found again with `sublayers.firstOrNull() as?
     // AVPlayerLayer`. That was a search for something this function had put
@@ -178,7 +176,7 @@ actual fun VideoSurface(player: VideoPlayer, modifier: Modifier, fill: Boolean) 
     }
     SideEffect {
         container.fill = fill
-        container.showVlc(showsVlc)
+        container.holdVlc(vlcView, inFront = showsVlc)
     }
     DisposableEffect(container) {
         onDispose { container.letGoOfVlc() }

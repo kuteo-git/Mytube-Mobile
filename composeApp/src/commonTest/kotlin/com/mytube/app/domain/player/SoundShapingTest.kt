@@ -22,14 +22,6 @@ class SoundShapingTest {
         assertTrue(hasMovedOn(reading = 55.75, landedAt = 55.68))
     }
 
-    // The measured fault: parked at 48.8 s for a target of 55.7 s.
-    @Test
-    fun parkedShortOfTheTargetParksAgain() {
-        assertTrue(parkedShort(parkedAt = 48.78, target = 55.68))
-        assertFalse(parkedShort(parkedAt = 55.70, target = 55.68))
-        assertFalse(parkedShort(parkedAt = 55.50, target = 55.68), "within the slack")
-    }
-
     @Test
     fun aSeekHasLandedOnlyNearItsTarget() {
         assertFalse(hasLanded(playhead = 3.0, target = 14.0), "still where it opened")

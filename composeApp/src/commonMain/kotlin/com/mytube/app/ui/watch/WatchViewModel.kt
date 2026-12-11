@@ -1293,8 +1293,8 @@ class WatchViewModel(
                         val startAt = if (video.isInProgress) resumeAt else 0.0
                         lastReported = startAt
                         // The device's equaliser, before the stream is opened:
-                        // on iOS a video opened with it on starts on the engine
-                        // that can shape it, rather than switching a moment in.
+                        // on iOS the engine that can shape it is made ready
+                        // from the first frame, behind the one that starts.
                         player.shapeSound(preferences.audioEffects())
                         player.load(
                             PlayingMedia(

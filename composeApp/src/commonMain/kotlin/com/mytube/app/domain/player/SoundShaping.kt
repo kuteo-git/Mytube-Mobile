@@ -47,9 +47,6 @@ fun hasLanded(playhead: Double, target: Double): Boolean =
  */
 fun hasMovedOn(reading: Double, landedAt: Double): Boolean = reading > landedAt + MOVED_ON_SECONDS
 
-/** Paused short of where it was sent: the seek had not arrived. Park again. */
-fun parkedShort(parkedAt: Double, target: Double): Boolean = parkedAt < target - LANDING_SLACK_SECONDS
-
 /**
  * The picture being left has reached the frame the next engine is holding.
  *
