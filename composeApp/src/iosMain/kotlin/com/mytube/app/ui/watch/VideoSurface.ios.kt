@@ -68,8 +68,17 @@ private class VideoContainer(
     private val player: AvVideoPlayer,
 ) : UIView(frame = CGRectZero.readValue()) {
 
-    /** Whether this surface crops; read by [layoutSubviews] for VLC's view. */
+    /**
+     * Whether this surface crops; read by [layoutSubviews] for VLC's view.
+     * A pinch changes it without changing the bounds, so a change asks for a
+     * layout of its own, or VLC would keep the crop it had.
+     */
     var fill = false
+        set(value) {
+            if (field == value) return
+            field = value
+            setNeedsLayout()
+        }
 
     override fun layoutSubviews() {
         super.layoutSubviews()
