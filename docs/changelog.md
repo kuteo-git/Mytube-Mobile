@@ -7839,3 +7839,51 @@ Also measured that night:
   segments each). The time grows with the video's length: libVLC's HLS parser.
   AVPlayer plays meanwhile, so it is the shaping that waits. Longer segments on
   the server would shorten it; not changed.
+
+## The equaliser's faders put each other back, and three more from the iPhone (2026-12-12)
+
+Heard on the iPhone the morning after the branch was installed, with a screen
+recording. Six reports; four are fixed here, measured on the simulator.
+
+- **"equalizer bị auto reset", "chỉnh eq thì room auto tắt".** In the
+  recording, dragging 250 Hz moved 32, 64 and 125 Hz in the same frame back to
+  values set minutes earlier. `GlassSlider` listens with `pointerInput(Unit)`,
+  and Compose restarts that only for a new key or a new lambda *class*
+  (disassembled `SuspendingPointerInputModifierNodeImpl.update`): the gesture
+  started at a fader's first touch kept that moment's `onValueChange`, and the
+  sound page's callback is `effects.withBand(…)` on the `effects` it closed
+  over. So every later drag wrote the whole page as it was at that first touch,
+  room included. `GlassSliderCallbackTest` drives two faders by pointer; it
+  went red only once the second fader had been touched before the first moved
+  (green before that, which is how the first version of the test missed it).
+  Fixed in the component with `rememberUpdatedState`.
+- **"video ko play next song đc".** libVLC is `.ended` for an instant and
+  `.stopped` straight after (logged), so the 0.25 s tick never saw the end:
+  `hasEnded` stayed false, and the stall watchdog reopened the same video at
+  its last seconds, ended again, and only reached the next one by accident.
+  The engine now keeps the end until it is opened or sought; the next video
+  opened once, right after the end was reported.
+- **"zoom mode chỉ show stretch… pin 2 ngón… ko work".** A pinch changes the
+  surface's `fill` without changing its bounds, and VLC's crop was applied only
+  in `layoutSubviews`: VLC never heard a pinch, and kept the crop it had when
+  the page was last resized (a pull sets it, the spring back does not clear
+  it). `fill` now asks for a layout. Logged: before, toggling `fill` reached
+  VLC zero times; after, every time. VLC's crop itself is a crop, not a
+  stretch (a forced square crop showed a centred square with black sides, and
+  cleared back to 16:9).
+
+Not fixed yet:
+
+- **Sound gone for 0.5-1 s after the cut to VLC.** Captured from the
+  simulator's audio output (ScreenCaptureKit, with the Mac muted): 1.20-1.22 s
+  of silence right after the swap, three runs. VLC's clock runs through it, so
+  the content is skipped, not delayed. Playing VLC muted for 1.5 s before the
+  swap did not shorten it (logged: the play landed 1.5 s ahead), which rules
+  out the audio unit starting late. The next hypothesis is that libVLC's mute
+  is applied as samples enter the audio unit's buffer, so ~1.2 s of muted
+  samples drain after an unmute; untested when the session stopped, because a
+  cast to the kitchen speaker started on the same profile and the simulator
+  became its remote.
+- **No reflection under the picture on VLC.** The band is a second
+  `AVPlayerLayer`; VLC draws into one view and has nothing to mirror. Not
+  started.

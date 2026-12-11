@@ -475,7 +475,7 @@ Everything on the external volume; `source env.sh` before working.
 ## 10. Status (v0.2.10, 2026-12-11)
 
 - **Runs on Android (emulator and phone) and iOS (iPhone 16e simulator and the
-  household's iPhone, release build via AltStore).** 689 tests, eight guards.
+  household's iPhone, release build via AltStore).** 690 tests, eight guards.
 - **Runs on the household's Chromecast with Google TV** (release build over
   `adb`): rail, shelves, the full-screen player with D-pad seeking, search with
   an on-screen keyboard and voice, the profile question. Released in v0.1.12;
@@ -674,6 +674,9 @@ the measurement. Search `docs/changelog.md` for it before arguing with the rule.
   belongs to a container, the container claims it via `LocalPressHost`. Squash
   modifiers go *outside* `animateContentSize` and outside the painting node.
   A press blooms by `PRESS_INSET`, and scroll rows leave that much room.
+- **A `pointerInput(Unit)` keeps the callbacks of its first touch** — Compose
+  restarts it only for a new key or a new lambda class. Read callbacks there
+  through `rememberUpdatedState`. [The equaliser's faders put each other back]
 - **Two gestures that differ get two `pointerInput`s; one gesture read two ways
   gets one recogniser** (tap/double-tap). Consume only once the gesture is
   certainly yours (pinch waits for a second pointer).
