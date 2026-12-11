@@ -9,7 +9,7 @@ import ComposeApp
 ///
 /// Swift rather than Kotlin because MobileVLCKit is linked into the app, not
 /// the Kotlin framework, and the room needs libVLC internals (`VlcInternals.m`).
-final class VlcKitEngine: NSObject, VlcEngine {
+final class VlcKitEngine: NSObject, VlcEngine, VLCMediaPlayerDelegate {
     private let player = VLCMediaPlayer()
     private let surface = UIView()
 
@@ -30,18 +30,34 @@ final class VlcKitEngine: NSObject, VlcEngine {
 
     private var cropKey = ""
 
+    /// The video track turned off while the app is in the background, to turn
+    /// back on; -1 when none is off.
+    private var pictureTrack: Int32 = -1
+    private var pictureOff = false
+    private var pictureOffDue: Timer?
+
     override init() {
         super.init()
         surface.backgroundColor = .black
         surface.isUserInteractionEnabled = false
         player.drawable = surface
+        player.delegate = self
+        let center = NotificationCenter.default
+        center.addObserver(self, selector: #selector(leftForeground), name: UIApplication.didEnterBackgroundNotification, object: nil)
+        center.addObserver(self, selector: #selector(returnedToForeground), name: UIApplication.willEnterForegroundNotification, object: nil)
     }
 
     var view: UIView { surface }
 
     func open(url: String) {
         guard let address = URL(string: url) else { return }
-        player.media = VLCMedia(url: address)
+        pictureTrack = -1
+        let media = VLCMedia(url: address)
+        // A decoder that starts between keyframes, as it does when the picture
+        // comes back from the background, otherwise shows grey smears for
+        // seconds (measured); without them it shows black until the next one.
+        media.addOption(":no-avcodec-corrupted")
+        player.media = media
         // The chain belongs to the player and is inherited by the audio
         // output the next play builds.
         applyChain(force: true)
@@ -177,6 +193,46 @@ final class VlcKitEngine: NSObject, VlcEngine {
         runningChain = chain
     }
 
+    /// Nobody sees the picture in the background, and decoding it was most of
+    /// what VLC cost there: 14% of a core against 5.5% without it, AVPlayer
+    /// 3.6% (simulator). Turned off only after a while: coming back, the
+    /// picture is black until the next keyframe, and a glance at another app
+    /// should not cost that.
+    @objc private func leftForeground() {
+        pictureOffDue = Timer.scheduledTimer(withTimeInterval: Self.pictureGrace, repeats: false) { [weak self] _ in
+            self?.pictureOff = true
+            self?.stopDecodingPicture()
+        }
+    }
+
+    @objc private func returnedToForeground() {
+        pictureOffDue?.invalidate()
+        pictureOffDue = nil
+        pictureOff = false
+        if pictureTrack >= 0 {
+            player.currentVideoTrackIndex = pictureTrack
+            pictureTrack = -1
+        }
+    }
+
+    /// A video opened in the background chooses its tracks as it starts.
+    func mediaPlayerStateChanged(_ aNotification: Notification) {
+        if pictureOff { stopDecodingPicture() }
+    }
+
+    /// The track is taken from the list: `currentVideoTrackIndex` read -1
+    /// while track 3 played (measured).
+    private func stopDecodingPicture() {
+        guard pictureTrack < 0,
+              let track = player.videoTrackIndexes
+                .compactMap({ ($0 as? NSNumber)?.int32Value })
+                .first(where: { $0 >= 0 })
+        else { return }
+        pictureTrack = track
+        player.currentVideoTrackIndex = -1
+    }
+
+    private static let pictureGrace: TimeInterval = 30
     private static let curveInterval: CFTimeInterval = 0.15
 }
 
