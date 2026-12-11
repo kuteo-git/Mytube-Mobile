@@ -7641,3 +7641,18 @@ A (Lucide's `languages`), on every platform.
   Symbol of the item's point size fills.
 - Seen on the simulator: the glyph in the pill beside the speaker, the voice
   and the gear, at their size.
+
+## Release 0.2.10 (2026-12-11)
+
+The voice menu settled on iOS 26 and a translate glyph everywhere; the server
+side is 0.1.21 (abbreviations said whole, each voice's pronouns kept for the
+whole video, the web's subtitles following another voice).
+
+- In this release: "A menu over the picture on iOS 26 is the system's", "A
+  system menu is opened from above the glass", "The menu goes when the page
+  is pulled", "The translation control wears a translate glyph", above.
+- **Verified**: `jvmTest` (638 tests, every guard), Android and iOS compile,
+  the simulator, and the household's iPhone 16e (installed by Xcode). The
+  web's suite: 1001 tests, with one known flake under load ("puts back a
+  track the browser switched on by itself"), which fails on 0.1.20 too, 2 of
+  6 runs against 5 of 6 here when both run side by side. Not yet looked into.

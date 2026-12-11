@@ -462,10 +462,10 @@ Everything on the external volume; `source env.sh` before working.
   elements by label at the moment of the tap, not by remembered coordinates.
 - **When Data2 is not mounted, this project cannot be built.**
 
-## 10. Status (v0.2.9, 2026-12-11)
+## 10. Status (v0.2.10, 2026-12-11)
 
 - **Runs on Android (emulator and phone) and iOS (iPhone 16e simulator and the
-  household's iPhone, release build via AltStore).** 634 tests, eight guards.
+  household's iPhone, release build via AltStore).** 638 tests, eight guards.
 - **Runs on the household's Chromecast with Google TV** (release build over
   `adb`): rail, shelves, the full-screen player with D-pad seeking, search with
   an on-screen keyboard and voice, the profile question. Released in v0.1.12;
@@ -506,7 +506,9 @@ Everything on the external volume; `source env.sh` before working.
   "from this channel".
 - **The translation is read in a voice chosen per video** (v0.2.9, server
   v0.1.20): Nháp · Chuẩn · Lầy · Bựa from the player's translate glyph, ticked, a
-  half-done voice with its share, a red dot while in the draft.
+  half-done voice with its share, a red dot while in the draft. On iOS 26
+  the menu is the system's and goes when the page is pulled; the glyph is
+  文A (v0.2.10, server v0.1.21: abbreviations spoken whole, pronouns kept).
 - **Every press is felt** and the miniplayer is glass on every page (v0.2.8);
   Backdrop 2.0.0, compileSdk 37.
 - Background audio, the lock screen and narration have been heard on real
