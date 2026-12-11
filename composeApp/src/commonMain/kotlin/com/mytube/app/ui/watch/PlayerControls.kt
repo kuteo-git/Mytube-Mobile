@@ -120,6 +120,17 @@ internal fun pictureArrival(videoId: String, fullscreen: Boolean, drag: Float) =
     PictureArrival(videoId, fullscreen, expanded = drag == 0f)
 
 /**
+ * Whether the controls go away on their own after [HIDE_AFTER_MILLIS].
+ *
+ * Not while paused (a still frame with no sign of the app), and not while a
+ * menu opened from them stands open: on iOS 26 that menu is the system's,
+ * drawn only while its pane is, so hiding the controls would close it under
+ * somebody reading it.
+ */
+internal fun hidesOnItsOwn(visible: Boolean, playing: Boolean, menuOpen: Boolean) =
+    visible && playing && !menuOpen
+
+/**
  * How long the controls take to come and go.
  *
  * Explicit rather than the default spring, because **`PlayerGlass.swift` runs
@@ -275,7 +286,19 @@ fun PlayerControls(
 ) {
     val strings = LocalStrings.current
     var visible by remember { mutableStateOf(false) }
-    LaunchedEffect(arrival) { visible = false }
+    // A menu opened from the controls, standing open; see [hidesOnItsOwn].
+    var menuOpen by remember { mutableStateOf(false) }
+    // Hidden in the composition that sees the new arrival, not by an effect:
+    // an effect runs after that frame, and in it the controls were still up —
+    // on iOS 26 the platform's panes showed for one frame on arriving in
+    // upright fullscreen. The same state objects throughout, because the tap
+    // handler below (`pointerInput(Unit)`) holds on to the first ones.
+    var arrivedAs by remember { mutableStateOf(arrival) }
+    if (arrivedAs != arrival) {
+        arrivedAs = arrival
+        visible = false
+        menuOpen = false
+    }
     // Bumped on every interaction. The timer keys on it, so touching anything
     // restarts the countdown rather than letting the controls vanish under a
     // finger that is still using them.
@@ -321,11 +344,11 @@ fun PlayerControls(
     val safeStart = sides.calculateStartPadding(direction)
     val safeEnd = sides.calculateEndPadding(direction)
 
-    LaunchedEffect(visible, lastTouch, playback.isPlaying) {
+    LaunchedEffect(visible, lastTouch, playback.isPlaying, menuOpen) {
         // A paused video keeps its controls. Hiding them leaves a still frame
         // with no sign the app is even running, and the one thing somebody
         // paused for is usually the button to start again.
-        if (!visible || !playback.isPlaying) return@LaunchedEffect
+        if (!hidesOnItsOwn(visible, playback.isPlaying, menuOpen)) return@LaunchedEffect
         kotlinx.coroutines.delay(HIDE_AFTER_MILLIS)
         visible = false
     }
@@ -586,7 +609,8 @@ fun PlayerControls(
                         TranslationStyleItem(
                             translation = translation,
                             restyling = restyling,
-                            onOpen = { onTranslationMenu(); lastTouch++ },
+                            onOpen = { onTranslationMenu(); menuOpen = true; lastTouch++ },
+                            onClosed = { menuOpen = false; lastTouch++ },
                             onChoose = { onChooseTranslationStyle(it); lastTouch++ },
                         )
                     }
@@ -1408,6 +1432,8 @@ internal fun TranslationStyleItem(
     translation: VideoTranslation,
     restyling: Boolean,
     onOpen: () -> Unit,
+    /** The menu closed, however it closed. */
+    onClosed: () -> Unit,
     onChoose: (TranslationStyle) -> Unit,
 ) {
     val strings = LocalStrings.current
@@ -1422,8 +1448,10 @@ internal fun TranslationStyleItem(
         show(translationMenu(translation, strings, onChoose))
     }
     LaunchedEffect(translation, MenuHost.open) {
-        if (!MenuHost.open) showing = false
-        else if (showing) show(translationMenu(translation, strings, onChoose))
+        if (!MenuHost.open && showing) {
+            showing = false
+            onClosed()
+        } else if (showing) show(translationMenu(translation, strings, onChoose))
     }
     GlassItem(
         id = "translation-style",
@@ -1435,6 +1463,7 @@ internal fun TranslationStyleItem(
         modifier = anchor,
         badgeArgb = if (draft) Tokens.brand.toArgb().toLong() and 0xFFFFFFFFL else 0L,
         menu = translationMenu(translation, strings, onChoose),
+        onMenuClosed = onClosed,
     ) {
         Box {
             ControlButton(

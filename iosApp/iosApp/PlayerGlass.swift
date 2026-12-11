@@ -76,7 +76,7 @@ struct PlayerGlass: View {
                     ForEach(pane.items, id: \.id) { item in
                         Group {
                             if item.interactive && !item.menu.isEmpty {
-                                // Drawn here, opened from above: see `menu`.
+                                // Drawn here, opened from above: see `SystemMenu`.
                                 face(item)
                             } else if item.interactive {
                                 Button {
@@ -134,12 +134,12 @@ struct PlayerGlass: View {
                 .allowsHitTesting(pane.visible)
                 .transition(.opacity)
             }
+            // The menus, over the glyphs their panes draw. See `SystemMenu`.
             ForEach(panes, id: \.id) { pane in
                 ForEach(pane.items.filter { $0.interactive && !$0.menu.isEmpty }, id: \.id) { item in
-                    menu(item)
+                    SystemMenu(item: item, shown: pane.visible)
+                        .frame(width: item.width, height: item.height)
                         .position(x: item.x + item.width / 2, y: item.y + item.height / 2)
-                        .opacity(pane.visible ? 1 : 0)
-                        .allowsHitTesting(pane.visible)
                 }
             }
         }
@@ -155,51 +155,6 @@ struct PlayerGlass: View {
         // is playing (the clock is a pane's width) and animating on those would
         // slide every control every second.
         .animation(.easeInOut(duration: 0.2), value: panes.map(\.id))
-    }
-
-    /// A control that opens a menu, drawn by the system.
-    ///
-    /// The system's menu rather than one Compose draws: it sits in a layer of
-    /// its own above every pane here, in the system's glass over the real
-    /// picture. A Compose menu sampled a recording the video is not in, and
-    /// the fullscreen disc covered its corner (`NativeGlassItem.menu`).
-    ///
-    /// A row is a `Toggle`, which is how a choice of one is drawn in a system
-    /// menu: the tick at the leading edge, placed by iOS. Opening it presses
-    /// the item itself, so Kotlin can ask for fresh rows; the rows on screen
-    /// follow, because the panes are pushed again when they change.
-    ///
-    /// **Outside the pane's glass**, over the glyph the pane draws, with a
-    /// clear label. A `Menu` inside a `.glassEffect` grows out of that glass
-    /// and shrinks back into it, and while it does the system holds the whole
-    /// pane where it stood when the menu opened. Reported from the phone as a
-    /// pull on the page with the menu open: the pill stayed behind at the top
-    /// as the picture moved down, then left an empty capsule. Measured on the
-    /// simulator: SwiftUI was handed the new rectangle every frame and drew
-    /// the old one; with the menu closed first, the pill followed.
-    @ViewBuilder
-    private func menu(_ item: NativeGlassItem) -> some View {
-        Menu {
-            Group {
-                ForEach(item.menu, id: \.id) { row in
-                    Toggle(isOn: Binding(
-                        get: { row.checked },
-                        set: { _ in NativeGlassBridge.shared.pressItem(id: row.id) }
-                    )) {
-                        Text(row.label)
-                    }
-                }
-            }
-            .onAppear { NativeGlassBridge.shared.pressItem(id: item.id) }
-        } label: {
-            Color.clear
-                .frame(width: item.width, height: item.height)
-                .contentShape(Rectangle())
-        }
-        // In the order Kotlin lists them, not reversed when the menu opens
-        // upward: the voices are always read in one order.
-        .menuOrder(.fixed)
-        .environment(\.colorScheme, .dark)
     }
 
     /// A glyph, a word, or a dot — whichever this item is.
@@ -389,5 +344,92 @@ private struct PaneTouchStyle: ButtonStyle {
             .onChange(of: configuration.isPressed) { _, isPressed in
                 pressed = isPressed ? paneId : (pressed == paneId ? nil : pressed)
             }
+    }
+}
+
+/// A control that opens a menu, drawn by the system.
+///
+/// The system's menu rather than one Compose draws: it sits in a layer of its
+/// own above every pane, in the system's glass over the real picture. A
+/// Compose menu sampled a recording the video is not in, and the fullscreen
+/// disc covered its corner (`NativeGlassItem.menu`). A row is an action with
+/// its state on or off, the tick placed by iOS.
+///
+/// # A clear button over the glyph, outside the pane's glass
+///
+/// A menu inside a `.glassEffect` grows out of that glass on iOS 26 and shrinks
+/// back into it, and while it does the system holds the whole pane where it
+/// stood when the menu opened. Reported from the phone: a pull on the page with
+/// the menu open left the pill at the top as the picture moved down. So the
+/// pane draws the glyph and this lies over it, clear.
+///
+/// # UIKit, not SwiftUI's `Menu`
+///
+/// SwiftUI's `Menu` says when it opens and never when it closes (its content's
+/// `onDisappear` does not fire; measured), and cannot be closed from outside.
+/// Both are needed: the menu goes with the controls, at the first frame of a
+/// drag (`shown`), and Kotlin holds the controls up while it is open, so their
+/// own timer never takes it from somebody reading it (`hidesOnItsOwn`). A
+/// `UIButton` showing its menu as its primary action says both and can be
+/// told to close.
+@available(iOS 26.0, *)
+private struct SystemMenu: UIViewRepresentable {
+    let item: NativeGlassItem
+    /// The pane is showing. When it stops, the menu closes.
+    let shown: Bool
+
+    func makeUIView(context: Context) -> SystemMenuButton {
+        let button = SystemMenuButton(type: .custom)
+        button.showsMenuAsPrimaryAction = true
+        // In the order Kotlin lists them, not reversed when the menu opens
+        // upward: the voices are always read in one order.
+        button.preferredMenuElementOrder = .fixed
+        return button
+    }
+
+    func updateUIView(_ button: SystemMenuButton, context: Context) {
+        button.itemId = item.id
+        let menu = UIMenu(children: item.menu.map { row in
+            UIAction(title: row.label, state: row.checked ? .on : .off) { _ in
+                NativeGlassBridge.shared.pressItem(id: row.id)
+            }
+        })
+        // Opening presses the item, so Kotlin asks for fresh rows; they land
+        // here while the menu is open and replace the ones on screen.
+        if button.isOpen {
+            button.contextMenuInteraction?.updateVisibleMenu { _ in menu }
+        }
+        button.menu = menu
+        button.isUserInteractionEnabled = shown
+        if !shown && button.isOpen {
+            button.contextMenuInteraction?.dismissMenu()
+        }
+    }
+}
+
+@available(iOS 26.0, *)
+final class SystemMenuButton: UIButton {
+    var itemId = ""
+    private(set) var isOpen = false
+
+    override func contextMenuInteraction(
+        _ interaction: UIContextMenuInteraction,
+        willDisplayMenuFor configuration: UIContextMenuConfiguration,
+        animator: (any UIContextMenuInteractionAnimating)?
+    ) {
+        super.contextMenuInteraction(interaction, willDisplayMenuFor: configuration, animator: animator)
+        isOpen = true
+        NativeGlassBridge.shared.pressItem(id: itemId)
+    }
+
+    override func contextMenuInteraction(
+        _ interaction: UIContextMenuInteraction,
+        willEndFor configuration: UIContextMenuConfiguration,
+        animator: (any UIContextMenuInteractionAnimating)?
+    ) {
+        super.contextMenuInteraction(interaction, willEndFor: configuration, animator: animator)
+        isOpen = false
+        // `GlassItem(onMenuClosed =)` on the Kotlin side.
+        NativeGlassBridge.shared.pressItem(id: "\(itemId)/menu/closed")
     }
 }

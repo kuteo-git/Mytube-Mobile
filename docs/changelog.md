@@ -7591,3 +7591,37 @@ showed for a moment.
 - Seen while measuring and left alone: on arrival in upright fullscreen the
   controls show for one frame and fade (Kotlin pushes `visible` true, then
   false 16ms later). It happens with no menu at all.
+
+## The menu goes when the page is pulled (2026-12-11)
+
+Asked for after the entry above: when a pull on the page starts, everything
+over the picture goes at once, the translation menu included. And the
+controls' one-frame flash on arriving in upright fullscreen, left alone
+above, was fixed with it.
+
+- **SwiftUI's `Menu` could not do it.** It cannot be closed from outside, and
+  it never says it closed: its content's `onAppear` fired on opening, its
+  `onDisappear` never fired (tagged probe). So the menu is now a clear
+  `UIButton` showing its menu as its primary action (`SystemMenu` in
+  `PlayerGlass.swift`), still over the glyph and outside the pane's glass.
+  UIKit says when it displays and when it ends, and
+  `contextMenuInteraction.dismissMenu()` closes it: it closes when its pane
+  stops showing, which a drag or a pull does at its first frame.
+- **The controls' timer waits while the menu is open** (`hidesOnItsOwn`).
+  Otherwise, with the video playing, the timer would hide the controls five
+  seconds in and take the menu with them. Closing it reports back
+  (`GlassItem(onMenuClosed =)`, pressed as `<item>/menu/closed`). On Android
+  the same wait holds while the Compose menu is open, closed when
+  `MenuHost.open` goes false.
+- **The flash**: `LaunchedEffect(arrival) { visible = false }` ran after the
+  frame in which the pull had ended, and in that frame the controls were up,
+  so the platform's panes were pushed `visible` for one frame. The controls
+  are now hidden in the composition that sees the new arrival. Not with
+  `remember(arrival)`: the tap handler is a `pointerInput(Unit)` holding the
+  first state object, and a new one would leave the taps toggling the old.
+- Measured on the simulator: with the menu open, a pull took the menu away at
+  the first frame and the pill moved down with the picture, and arriving in
+  upright fullscreen showed no controls. With the video playing, the menu
+  stayed open 9.5s, and once it closed the controls hid on their own. Draft
+  chosen from it showed the tick and the red dot, and Crude chosen back
+  restored it.

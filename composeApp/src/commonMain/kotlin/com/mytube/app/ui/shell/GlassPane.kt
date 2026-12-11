@@ -207,6 +207,12 @@ fun GlassItem(
      * ([MenuHost]). See [NativeGlassItem.menu].
      */
     menu: List<MenuAction> = emptyList(),
+    /**
+     * Called when the platform's [menu] closes, however it closed: a row
+     * chosen, a tap outside, or the item leaving the screen. Opening it is
+     * [onPress].
+     */
+    onMenuClosed: (() -> Unit)? = null,
     content: @Composable () -> Unit,
 ) {
     val sink = LocalGlassItems.current
@@ -225,6 +231,7 @@ fun GlassItem(
     // Re-registered on every recomposition, because the lambda is usually a new
     // object each time and the stale one closes over stale state.
     if (onPress != null) NativeGlassRegistry.presses[id] = onPress
+    if (onMenuClosed != null) NativeGlassRegistry.presses["$id/menu/closed"] = onMenuClosed
 
     val density = LocalDensity.current.density
     var placed by remember { mutableStateOf(EMPTY_ITEM) }
