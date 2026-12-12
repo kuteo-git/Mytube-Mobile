@@ -26,9 +26,9 @@ data class AudioEffects(
         return copy(equalizer = equalizer.copy(on = true, gainsDb = gains))
     }
 
-    /** The boost is the equaliser's: moving it is wanting the equaliser too. */
+    /** The boost stands apart from the switch, as on the R1: moving it leaves the equaliser as it is. */
     fun withBoost(db: Float): AudioEffects =
-        copy(equalizer = equalizer.copy(on = true, boostDb = clampBoost(db)))
+        copy(equalizer = equalizer.copy(boostDb = clampBoost(db)))
 
     fun withEqualizer(on: Boolean): AudioEffects = copy(equalizer = equalizer.copy(on = on))
 
@@ -45,8 +45,9 @@ data class Equalizer(
     /** One gain per entry in [EQ_BANDS_HZ], in decibels. */
     val gainsDb: List<Float>,
     /**
-     * Everything made louder, in decibels, heard only while the equaliser is
-     * on (the household's choice: unlike the R1's, it goes with the switch).
+     * Everything made louder, in decibels, heard whether the equaliser is on
+     * or off, as on the R1 (the household's choice, after first asking for it
+     * to go with the switch).
      */
     val boostDb: Float,
 ) {

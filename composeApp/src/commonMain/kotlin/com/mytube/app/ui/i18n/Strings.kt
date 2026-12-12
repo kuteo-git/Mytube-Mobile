@@ -332,7 +332,7 @@ interface Strings {
     val settingsAudio: String
     val equalizer: String
     val boost: String
-    /** Under the boost: that it goes with the equaliser, and what too much does. */
+    /** Under the boost: what it does, and what too much does. */
     val boostNote: String
     /** Under the bands: what is and is not shaped. */
     val audioNote: String
@@ -607,8 +607,8 @@ object EnglishStrings : Strings {
     override val settingsAudio = "Sound"
     override val equalizer = "Equalizer (EQ)"
     override val boost = "Boost"
-    override val boostNote = "Makes quiet sound louder, while the equalizer is on. Above +6 dB the phone's " +
-        "own speaker may crackle; a Bluetooth speaker takes more."
+    override val boostNote = "Makes quiet sound louder, with the equalizer on or off. Above +6 dB the " +
+        "phone's own speaker may crackle; a Bluetooth speaker takes more."
     override val audioNote = "Shapes the video's sound on this phone. The narrator's voice is left as it is."
     override val languageEnglish = "English"
     override val languageVietnamese = "Tiếng Việt"
@@ -854,8 +854,8 @@ object VietnameseStrings : Strings {
     override val settingsAudio = "Âm thanh"
     override val equalizer = "Bộ chỉnh âm (EQ)"
     override val boost = "Tăng độ to"
-    override val boostNote = "Làm tiếng nhỏ to hơn, khi bộ chỉnh âm đang bật. Trên +6 dB loa trong máy có thể " +
-        "bị rè; loa Bluetooth chịu được nhiều hơn."
+    override val boostNote = "Làm tiếng nhỏ to hơn, dù bộ chỉnh âm bật hay tắt. Trên +6 dB loa trong máy có " +
+        "thể bị rè; loa Bluetooth chịu được nhiều hơn."
     override val audioNote = "Chỉnh âm thanh của video trên điện thoại này. Giọng đọc lồng tiếng giữ nguyên."
     // Each language is named in its own words, always. Somebody who pressed the
     // wrong row is looking at an interface they cannot read, and "English"

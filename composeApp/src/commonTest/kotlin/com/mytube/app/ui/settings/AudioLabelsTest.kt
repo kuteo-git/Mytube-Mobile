@@ -33,12 +33,16 @@ class AudioLabelsTest {
     @Test
     fun theRowSaysWhatIsOn() {
         assertEquals("Equalizer (EQ)", audioSummary(AudioEffects.Off.withBand(0, 6f), EnglishStrings))
-        assertEquals("Bộ chỉnh âm (EQ) · +5 dB", audioSummary(AudioEffects.Off.withBoost(5f), VietnameseStrings))
+        assertEquals(
+            "Bộ chỉnh âm (EQ) · +5 dB",
+            audioSummary(AudioEffects.Off.withEqualizer(true).withBoost(5f), VietnameseStrings),
+        )
     }
 
-    // The boost is not heard with the equaliser off, so the row does not claim it.
+    // The boost is heard with the equaliser off, so the row says so.
     @Test
-    fun aBoostWithTheEqualiserOffIsOff() {
-        assertEquals("Off", audioSummary(AudioEffects.Off.withBoost(5f).withEqualizer(false), EnglishStrings))
+    fun aBoostWithTheEqualiserOffIsTheBoost() {
+        assertEquals("Boost · +5 dB", audioSummary(AudioEffects.Off.withBoost(5f), EnglishStrings))
+        assertEquals("Tăng độ to · +5 dB", audioSummary(AudioEffects.Off.withBoost(5f), VietnameseStrings))
     }
 }

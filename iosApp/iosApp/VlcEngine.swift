@@ -101,10 +101,11 @@ final class VlcKitEngine: NSObject, VlcEngine, VLCMediaPlayerDelegate {
         player.audio?.volume = Int32(max(0, min(2, level)) * 100)
     }
 
-    /// Off is a flat curve at unity rather than no equaliser: see `init`.
+    /// Off is a flat curve rather than no equaliser: see `init`. The boost is
+    /// heard either way.
     func setEqualizer(on: Bool, boostDb: Float, gainsDb: KotlinFloatArray) {
         let gains = (0..<gainsDb.size).map { on ? gainsDb.get(index: $0) : 0 }
-        let preamp = Self.unityPreamp + (on ? boostDb : 0)
+        let preamp = Self.unityPreamp + boostDb
         let bands = gains.map { String(format: "%.1f", locale: Locale(identifier: "en_US_POSIX"), $0) }
             .joined(separator: " ")
         let curve = "\(preamp) \(bands)"

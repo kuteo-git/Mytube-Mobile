@@ -338,8 +338,8 @@ Deliberately absent, with reasons:
 - **Downloading to the phone** — §2.
 - **Equaliser on Android and the TV** — 709 lines of Web Audio with no
   equivalent there. **On iOS it exists** (2026-12-11): Settings → Sound, laid
-  out like the household's R1 speaker app (a boost up to +8 dB that goes
-  with the switch, five bands at the R1's frequencies, no presets), per
+  out like the household's R1 speaker app (a boost up to +8 dB, heard with
+  the switch on or off as on the R1, five bands at the R1's frequencies, no presets), per
   device, heard at once with no break, a notch felt at every decibel, the
   switch also on the player's sheet; every iOS video plays on VLC. See changelog, "The iPhone plays every video through
   VLC". **Narration ducking stays** everywhere, and the narrator's voice is

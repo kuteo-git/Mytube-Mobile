@@ -24,12 +24,13 @@ class AudioEffectsTest {
         assertEquals(3f, moved.equalizer.gainsDb[4])
     }
 
-    // The boost is heard only with the equaliser on, so moving it is wanting it.
+    // The boost is heard with the equaliser off too, as on the R1.
     @Test
-    fun movingTheBoostWantsTheEqualiser() {
+    fun movingTheBoostLeavesTheSwitchAlone() {
         val boosted = AudioEffects.Off.withBoost(5f)
-        assertTrue(boosted.equalizer.on)
+        assertFalse(boosted.equalizer.on)
         assertEquals(5f, boosted.equalizer.boostDb)
+        assertTrue(AudioEffects.Off.withEqualizer(true).withBoost(5f).equalizer.on)
     }
 
     @Test

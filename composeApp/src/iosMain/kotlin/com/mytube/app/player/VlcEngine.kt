@@ -63,7 +63,8 @@ interface VlcEngine {
 
     /**
      * VLC's ten bands, in decibels, at [VLC_BANDS_HZ], and the boost over the
-     * sound as recorded. Changed in place, heard at once; off is flat.
+     * sound as recorded. Changed in place, heard at once; off is flat, and
+     * the boost is heard on or off.
      */
     fun setEqualizer(on: Boolean, boostDb: Float, gainsDb: FloatArray)
 

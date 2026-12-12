@@ -8026,3 +8026,11 @@ Reported after a morning on the VLC build.
 - Measuring on the simulator: the switch and the pill's buttons are UIKit
   views that `sim-touch`'s events do not reach, and its first touch after a
   pause is lost; `idb ui tap` reaches both, every time.
+
+### The boost stands apart from the switch (same day)
+
+Asked once the page was in hand: the boost is heard whether the equaliser is
+on or off, as on the R1. Off, the bands are flat and dimmed and the boost
+stays lit; moving the boost leaves the switch alone; the Settings row says
+"Boost · +5 dB" with the switch off. The engine was already built for it:
+the preamp is VLC's unity plus the boost either way.

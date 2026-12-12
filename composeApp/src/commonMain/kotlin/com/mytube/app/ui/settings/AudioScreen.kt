@@ -46,9 +46,10 @@ import kotlin.math.roundToInt
  * app's material. Every change is heard at once; there is no Apply, and every
  * decibel crossed under a finger is felt.
  *
- * The boost belongs to the equaliser: off, neither is heard, and both are
- * dimmed. Moving either is wanting it (`AudioEffects.with…`), so a dimmed
- * slider still answers; the switch is how to turn them off.
+ * The boost stands apart, heard with the equaliser on or off, as on the R1.
+ * The switch is the bands': off, they are not heard and are dimmed. Moving a
+ * band is wanting them (`AudioEffects.withBand`), so a dimmed slider still
+ * answers.
  */
 @Composable
 fun AudioScreen(
@@ -61,7 +62,7 @@ fun AudioScreen(
     val shade = if (eq.on) 1f else OFF_ALPHA
 
     DetailScaffold(strings.settingsAudio, onBack, strings.back) {
-        Column(Modifier.alpha(shade).padding(horizontal = Space.lg, vertical = Space.md)) {
+        Column(Modifier.padding(horizontal = Space.lg, vertical = Space.md)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     strings.boost,
@@ -196,10 +197,12 @@ private val FADER_READOUT_WIDTH = 72.dp
  */
 internal fun audioSummary(effects: AudioEffects, strings: Strings): String {
     val eq = effects.equalizer
+    val boost = if (eq.boostDb > 0f) dbLabel(eq.boostDb) else ""
     return when {
-        !eq.on -> strings.off
-        eq.boostDb > 0f -> "${strings.equalizer} · ${dbLabel(eq.boostDb)}"
-        else -> strings.equalizer
+        eq.on && boost.isNotEmpty() -> "${strings.equalizer} · $boost"
+        eq.on -> strings.equalizer
+        boost.isNotEmpty() -> "${strings.boost} · $boost"
+        else -> strings.off
     }
 }
 
