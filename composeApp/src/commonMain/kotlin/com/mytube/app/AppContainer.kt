@@ -1,6 +1,8 @@
 package com.mytube.app
 
 import com.mytube.app.data.local.SettingsDataSource
+import com.mytube.app.ui.i18n.Language
+import com.mytube.app.ui.i18n.deviceLanguage
 import com.mytube.app.data.remote.GatewayDataSource
 import com.mytube.app.data.repository.CastRepositoryImpl
 import com.mytube.app.data.repository.ChartRepositoryImpl
@@ -107,7 +109,9 @@ class AppContainer(
     val chartRepository: ChartRepository = ChartRepositoryImpl(gateway, serverRepository)
 
     /** The household's Plex, through the gateway's film routes. */
-    val filmRepository: FilmRepository = FilmRepositoryImpl(gateway, serverRepository)
+    val filmRepository: FilmRepository = FilmRepositoryImpl(gateway, serverRepository) {
+        serverRepository.language().ifEmpty { deviceLanguage().code }.let { Language.forTag(it).code }
+    }
 
     val preferencesRepository: PreferencesRepository = PreferencesRepositoryImpl(settings)
 

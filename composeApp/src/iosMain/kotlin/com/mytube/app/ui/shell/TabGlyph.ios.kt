@@ -72,7 +72,6 @@ private fun Tab.symbol(selected: Boolean): String = when (this) {
     Tab.History -> "clock.arrow.circlepath"
     // Lines with a music note. No filled pair, so the colour and the pill mark
     // the chosen one. (Was `list.triangle`; the household picked this.)
-    Tab.Playlists -> "music.note.list"
     // A cog. `gearshape` rather than `gear`, which is the older heavier one.
     Tab.Settings -> if (selected) "gearshape.fill" else "gearshape"
 }

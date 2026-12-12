@@ -151,7 +151,7 @@ fun BoxScope.PlayerSettingsPanel(
             // already in.
             if (film is FilmPlaying.Film) {
                 ChipSection(strings.filmQuality) {
-                    FilmQuality.entries.forEach { quality ->
+                    film.qualities.forEach { quality ->
                         TrackChip(qualityLabel(quality, strings), film.quality == quality) { onPickQuality(quality) }
                     }
                 }

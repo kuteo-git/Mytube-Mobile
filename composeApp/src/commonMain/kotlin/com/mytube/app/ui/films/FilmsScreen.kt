@@ -39,7 +39,6 @@ import com.mytube.app.ui.i18n.Strings
 import com.mytube.app.ui.i18n.VietnameseStrings
 import com.mytube.app.ui.shell.EmptyState
 import com.mytube.app.ui.shell.PRESS_INSET
-import com.mytube.app.ui.shell.ScreenTitle
 import com.mytube.app.ui.shell.TabRefreshIndicator
 import com.mytube.app.ui.shell.TabScaffold
 import com.mytube.app.ui.shell.glassSource
@@ -62,7 +61,7 @@ fun FilmsScreen(
     listState: LazyListState,
     onOpenSettings: () -> Unit,
     onPlay: (String, List<QueueItem>) -> Unit,
-    onOpenFilm: (String) -> Unit,
+    onOpenShow: (String) -> Unit,
     onOpenShelf: (FilmShelf) -> Unit,
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -74,7 +73,7 @@ fun FilmsScreen(
         onRefresh = viewModel::refresh,
         onRetry = viewModel::retry,
         onPlay = onPlay,
-        onOpenFilm = onOpenFilm,
+        onOpenShow = onOpenShow,
         onOpenShelf = onOpenShelf,
     )
 }
@@ -88,7 +87,7 @@ fun FilmsContent(
     onRefresh: () -> Unit,
     onRetry: () -> Unit,
     onPlay: (String, List<QueueItem>) -> Unit,
-    onOpenFilm: (String) -> Unit,
+    onOpenShow: (String) -> Unit,
     onOpenShelf: (FilmShelf) -> Unit,
     listState: LazyListState = rememberLazyListState(),
 ) {
@@ -121,7 +120,6 @@ fun FilmsContent(
                     modifier = Modifier.fillMaxSize(),
                     contentPadding = tabContentPadding(),
                 ) {
-                    item(key = "title") { ScreenTitle(strings.navFilms) }
                     when {
                         state is FilmsState.NoLibrary -> item(key = "none") {
                             EmptyState(strings.filmsNoLibrary, strings.filmsNoLibraryDetail)
@@ -136,7 +134,7 @@ fun FilmsContent(
                                     mediaBaseUrl = mediaBaseUrl,
                                     strings = strings,
                                     onPlay = onPlay,
-                                    onOpenFilm = onOpenFilm,
+                                    onOpenShow = onOpenShow,
                                     onOpenShelf = { onOpenShelf(shelf) },
                                 )
                             }
@@ -151,10 +149,13 @@ fun FilmsContent(
 /** A shelf's title in the household's language, or Plex's word for a library or genre. */
 internal fun shelfTitle(kind: FilmShelfKind, strings: Strings): String = when (kind) {
     FilmShelfKind.ContinueWatching -> strings.filmsContinue
-    is FilmShelfKind.Movies -> kind.title
-    is FilmShelfKind.Shows -> kind.title
-    is FilmShelfKind.Genre -> kind.title
+    FilmShelfKind.Movies -> strings.filmsMovies
+    FilmShelfKind.Shows -> strings.filmsShows
 }
+
+/** Whether a shelf's title opens its page: a library's always, for its search. */
+internal fun opensItsPage(shelf: FilmShelf): Boolean =
+    shelf.kind != FilmShelfKind.ContinueWatching || shelf.hasMore
 
 @Composable
 private fun Shelf(
@@ -162,18 +163,19 @@ private fun Shelf(
     mediaBaseUrl: String,
     strings: Strings,
     onPlay: (String, List<QueueItem>) -> Unit,
-    onOpenFilm: (String) -> Unit,
+    onOpenShow: (String) -> Unit,
     onOpenShelf: () -> Unit,
 ) {
     val title = shelfTitle(shelf.kind, strings)
     Spacer(Modifier.height(Space.md))
-    // The whole title is the way to the rest, and only when there is a rest:
-    // an arrow over a shelf already shown whole leads to the same posters.
+    // The whole title opens the shelf's page, where it is also searched: a
+    // library's always, Continue watching only when there is more of it.
+    val opens = opensItsPage(shelf)
     val header = Modifier
         .padding(horizontal = Space.lg)
         .height(40.dp)
     Row(
-        if (shelf.hasMore) header.pressable(onClick = onOpenShelf) else header,
+        if (opens) header.pressable(onClick = onOpenShelf) else header,
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
@@ -186,7 +188,7 @@ private fun Shelf(
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f, fill = false),
         )
-        if (shelf.hasMore) {
+        if (opens) {
             Icon(
                 imageVector = ShelfChevron,
                 contentDescription = strings.filmsSeeAll,
@@ -204,12 +206,11 @@ private fun Shelf(
                 card = card,
                 mediaBaseUrl = mediaBaseUrl,
                 strings = strings,
-                // Continue watching is for carrying on: its posters play, with
-                // the rest of the shelf after them. Every other poster opens
-                // its page, where the film is chosen.
                 onClick = {
-                    if (shelf.kind == FilmShelfKind.ContinueWatching) onPlay(card.id, filmQueue(shelf.cards))
-                    else onOpenFilm(filmPage(card))
+                    when (val press = posterPress(card, shelf.cards)) {
+                        is PosterPress.Play -> onPlay(press.id, press.queue)
+                        is PosterPress.OpenShow -> onOpenShow(press.id)
+                    }
                 },
             )
         }
@@ -228,7 +229,7 @@ private val sampleShelves = listOf(
     ),
     FilmShelf(
         key = "section-1",
-        kind = FilmShelfKind.Movies("Phim ảnh"),
+        kind = FilmShelfKind.Movies,
         cards = listOf(
             FilmCard.Movie("plex-923", "Mật Danh: Kế Toán 2", 2025, "", 0f, "", 7900),
             FilmCard.Movie("plex-863", "Hail Mary", 2026, "", 0f, "", 9382),
@@ -238,7 +239,7 @@ private val sampleShelves = listOf(
     ),
     FilmShelf(
         key = "section-2",
-        kind = FilmShelfKind.Shows("Chương trình TV"),
+        kind = FilmShelfKind.Shows,
         cards = listOf(FilmCard.Show("plex-284", "Trò Chơi Vương Quyền", 2011, "", 7, 63, 61)),
         total = 1,
     ),
@@ -246,7 +247,7 @@ private val sampleShelves = listOf(
 
 @Composable
 private fun preview(state: FilmsState<List<FilmShelf>>) = MytubeTheme {
-    FilmsContent(state, "", onOpenSettings = {}, onRefresh = {}, onRetry = {}, onPlay = { _, _ -> }, onOpenFilm = {}, onOpenShelf = {})
+    FilmsContent(state, "", onOpenSettings = {}, onRefresh = {}, onRetry = {}, onPlay = { _, _ -> }, onOpenShow = {}, onOpenShelf = {})
 }
 
 @Preview

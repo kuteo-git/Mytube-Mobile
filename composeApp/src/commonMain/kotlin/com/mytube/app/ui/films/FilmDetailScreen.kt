@@ -144,17 +144,7 @@ private fun Detail(
         item(key = "head") { Head(detail, strings, onPlay, onSetWatched) }
         if (detail.ratings.isNotEmpty()) item(key = "ratings") { Ratings(detail.ratings, strings) }
         if (detail.summary.isNotEmpty() || detail.tagline.isNotEmpty()) item(key = "summary") { Summary(detail) }
-        if (detail.directors.isNotEmpty()) {
-            item(key = "directors") {
-                Text(
-                    text = "${strings.filmDirectedBy} ${detail.directors.joinToString(", ")}",
-                    color = Tokens.text2,
-                    fontSize = 13.sp,
-                    lineHeight = 18.sp,
-                    modifier = Modifier.padding(horizontal = Space.lg, vertical = Space.xs),
-                )
-            }
-        }
+        if (detail.directors.isNotEmpty()) item(key = "directors") { Directors(detail.directors, strings) }
         if (detail.seasons.isNotEmpty() && shown != null) {
             item(key = "seasons") {
                 SectionTitle(strings.filmSeasons(detail.seasons.size))
@@ -175,17 +165,7 @@ private fun Detail(
                 }
             }
         }
-        if (detail.cast.isNotEmpty()) {
-            item(key = "cast") {
-                SectionTitle(strings.filmCast)
-                LazyRow(
-                    contentPadding = PaddingValues(horizontal = Space.lg, vertical = PRESS_INSET),
-                    horizontalArrangement = Arrangement.spacedBy(Space.md),
-                ) {
-                    items(detail.cast, key = { "${it.name}-${it.role}" }) { Person(it) }
-                }
-            }
-        }
+        if (detail.cast.isNotEmpty()) item(key = "cast") { CastRow(detail.cast, strings) }
         if (!detail.tracks.isEmpty) item(key = "technical") { Technical(detail.tracks, strings) }
     }
 }
@@ -244,17 +224,6 @@ private fun Head(
                 primary = true,
                 modifier = Modifier.fillMaxWidth(),
             )
-            if (play.resumes && play.durationSeconds > 0) {
-                Spacer(Modifier.height(Space.xs))
-                Box(Modifier.fillMaxWidth().height(3.dp).clip(CircleShape).background(Tokens.surface)) {
-                    Box(
-                        Modifier
-                            .fillMaxWidth((play.resumeAtSeconds.toFloat() / play.durationSeconds).coerceIn(0f, 1f))
-                            .fillMaxHeight()
-                            .background(Tokens.brand),
-                    )
-                }
-            }
             Spacer(Modifier.height(Space.sm))
         }
         GlassButton(
@@ -302,7 +271,7 @@ private fun ratingSourceLabel(source: RatingSource, strings: Strings): String = 
 }
 
 @Composable
-private fun Ratings(ratings: List<FilmRating>, strings: Strings) {
+internal fun Ratings(ratings: List<FilmRating>, strings: Strings) {
     Row(
         Modifier.fillMaxWidth().padding(horizontal = Space.lg, vertical = Space.xs),
         horizontalArrangement = Arrangement.spacedBy(Space.lg),
@@ -329,7 +298,7 @@ private fun Ratings(ratings: List<FilmRating>, strings: Strings) {
 }
 
 @Composable
-private fun Summary(detail: FilmDetail) {
+internal fun Summary(detail: FilmDetail) {
     Column(Modifier.padding(horizontal = Space.lg, vertical = Space.sm)) {
         if (detail.tagline.isNotEmpty()) {
             Text(
@@ -348,7 +317,7 @@ private fun Summary(detail: FilmDetail) {
 }
 
 @Composable
-private fun SectionTitle(text: String) {
+internal fun SectionTitle(text: String) {
     Text(
         text = text,
         color = Tokens.text,
@@ -450,6 +419,30 @@ internal fun EpisodeRow(
 }
 
 @Composable
+internal fun Directors(directors: List<String>, strings: Strings) {
+    Text(
+        text = "${strings.filmDirectedBy} ${directors.joinToString(", ")}",
+        color = Tokens.text2,
+        fontSize = 13.sp,
+        lineHeight = 18.sp,
+        modifier = Modifier.padding(horizontal = Space.lg, vertical = Space.xs),
+    )
+}
+
+@Composable
+internal fun CastRow(cast: List<FilmPerson>, strings: Strings) {
+    Column {
+        SectionTitle(strings.filmCast)
+        LazyRow(
+            contentPadding = PaddingValues(horizontal = Space.lg, vertical = PRESS_INSET),
+            horizontalArrangement = Arrangement.spacedBy(Space.md),
+        ) {
+            items(cast, key = { "${it.name}-${it.role}" }) { Person(it) }
+        }
+    }
+}
+
+@Composable
 private fun Person(person: FilmPerson) {
     Column(Modifier.width(84.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         Box(Modifier.size(72.dp).clip(CircleShape).background(Tokens.surface)) {
@@ -485,7 +478,7 @@ private fun Person(person: FilmPerson) {
 }
 
 @Composable
-private fun Technical(tracks: FilmTracks, strings: Strings) {
+internal fun Technical(tracks: FilmTracks, strings: Strings) {
     Column(Modifier.fillMaxWidth()) {
         SectionTitle(strings.filmTechnical)
         TechnicalRow(strings.filmVideoTrack, listOf(tracks.video).filter { it.isNotEmpty() })

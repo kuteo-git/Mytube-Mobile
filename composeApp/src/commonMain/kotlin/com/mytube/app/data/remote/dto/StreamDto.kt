@@ -45,6 +45,7 @@ data class FilmAudioDto(
     val position: Int = 0,
     val language: String = "",
     val label: String = "",
+    val codec: String = "",
 )
 
 @Serializable
@@ -121,7 +122,7 @@ private fun capQuery(url: String, maxHeight: Int): String =
     if (maxHeight <= 0) "" else (if (url.contains('?')) "&" else "?") + "max=$maxHeight"
 
 fun FilmStreamDto.toDomain(baseUrl: String, originalUrl: String): FilmSource {
-    val tracks = audio.map { FilmAudioTrack(it.id, it.position, it.language, it.label) }
+    val tracks = audio.map { FilmAudioTrack(it.id, it.position, it.language, it.label, it.codec) }
     val opening = tracks.firstOrNull { it.id == audioId }
     return FilmSource.Plex(
         originalUrl = originalUrl,

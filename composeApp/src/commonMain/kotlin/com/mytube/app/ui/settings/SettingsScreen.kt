@@ -86,6 +86,7 @@ fun SettingsScreen(
     language: Language,
     onOpenServer: () -> Unit,
     onOpenProfile: () -> Unit,
+    onOpenPlaylists: () -> Unit,
     onOpenSubscriptions: () -> Unit,
     onOpenVoice: () -> Unit,
     onOpenLanguage: () -> Unit,
@@ -139,6 +140,17 @@ fun SettingsScreen(
                     label = strings.settingsProfile,
                     value = profileName.ifEmpty { strings.profileTitle },
                     onClick = onOpenProfile,
+                )
+            }
+
+            // The playlists, a tab until the Films tab took its place: opened
+            // far less than Home, Films or History, so a row under who is
+            // watching, whose playlists they are.
+            item(key = "playlists") {
+                SettingRow(
+                    label = strings.playlists,
+                    value = strings.playlistsDetail,
+                    onClick = onOpenPlaylists,
                 )
             }
 
@@ -327,6 +339,7 @@ private fun SettingsPreview() {
             language = Language.English,
             onOpenServer = {},
             onOpenProfile = {},
+            onOpenPlaylists = {},
             onOpenVoice = {},
             audio = "Equalizer · Bass Boost",
             onOpenAudio = {},
@@ -348,6 +361,7 @@ private fun SettingsUnconfiguredPreview() {
             language = Language.English,
             onOpenServer = {},
             onOpenProfile = {},
+            onOpenPlaylists = {},
             onOpenVoice = {},
             audio = null,
             onOpenAudio = {},
@@ -369,6 +383,7 @@ private fun SettingsVietnamesePreview() {
                 language = Language.Vietnamese,
                 onOpenServer = {},
             onOpenProfile = {},
+            onOpenPlaylists = {},
                 onOpenVoice = {},
                 audio = null,
                 onOpenAudio = {},
@@ -392,6 +407,7 @@ private fun SettingsEffectsUnavailablePreview() {
             language = Language.English,
             onOpenServer = {},
             onOpenProfile = {},
+            onOpenPlaylists = {},
             onOpenVoice = {},
             audio = null,
             onOpenAudio = {},

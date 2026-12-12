@@ -370,6 +370,8 @@ fun SearchContent(
             // screen**. It moved; it did not go.
             SearchField(
                 query = query,
+                hint = LocalStrings.current.searchHint,
+                focusOnArrival = true,
                 asking = asking,
                 onType = onType,
                 onClear = onClear,
@@ -513,8 +515,12 @@ private val SEARCH_FIELD_GAP = GLASS_MARGIN
 internal val SEARCH_FIELD_ROW = SEARCH_FIELD_GAP + SEARCH_FIELD_HEIGHT
 
 @Composable
-private fun SearchField(
+internal fun SearchField(
     query: String,
+    /** What the empty field says it searches. */
+    hint: String,
+    /** Whether the keyboard comes up as the page arrives: yes on a page that is for searching. */
+    focusOnArrival: Boolean,
     /** A question is out: the clear button turns into a spinner, and still clears. */
     asking: Boolean,
     onType: (String) -> Unit,
@@ -531,7 +537,7 @@ private fun SearchField(
     // The keyboard comes up on arrival. Somebody who pressed a search button
     // meant to type; making them press a second time is a tap this screen exists
     // to save them.
-    LaunchedEffect(Unit) { focus.requestFocus() }
+    LaunchedEffect(Unit) { if (focusOnArrival) focus.requestFocus() }
 
     // **The caret goes to the end of a query that is already there.**
     //
@@ -689,7 +695,7 @@ private fun SearchField(
                     modifier = Modifier.fillMaxWidth().focusRequester(focus),
                 )
                 if (query.isEmpty()) {
-                    Text(strings.searchHint, color = Tokens.text2, fontSize = 14.sp)
+                    Text(hint, color = Tokens.text2, fontSize = 14.sp)
                 }
             }
         if (query.isNotEmpty()) {

@@ -50,6 +50,5 @@ private fun Tab.drawable(selected: Boolean): Int = when (this) {
     // mark it, as `list.triangle` is marked.
     Tab.History -> R.drawable.ic_tab_clock_arrow
     // `music.note.list` has no filled pair, so the colour and the pill mark it.
-    Tab.Playlists -> R.drawable.ic_tab_music_note_list
     Tab.Settings -> if (selected) R.drawable.ic_tab_gearshape_fill else R.drawable.ic_tab_gearshape
 }

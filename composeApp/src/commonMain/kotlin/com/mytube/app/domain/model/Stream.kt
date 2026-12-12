@@ -88,8 +88,12 @@ sealed interface FilmSource {
         /** The address that plays [quality] with the track at [audio]. */
         fun urlFor(quality: FilmQuality, audio: AudioPick): String {
             if (quality == FilmQuality.Original) return originalUrl
-            val track = (audio as? AudioPick.Track)?.let { pick -> this.audio.firstOrNull { it.position == pick.position } }
+            val track = trackAt(audio)
             return transcodeUrl + "?height=${quality.height}" + (track?.let { "&audio=${it.id}" } ?: "")
         }
+
+        /** The track [pick] names; none for the file's own choice or a place the file lacks. */
+        fun trackAt(pick: AudioPick): FilmAudioTrack? =
+            (pick as? AudioPick.Track)?.let { p -> audio.firstOrNull { it.position == p.position } }
     }
 }

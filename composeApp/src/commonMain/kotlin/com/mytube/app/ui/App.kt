@@ -263,6 +263,8 @@ internal sealed interface Route {
     data object Chart : Route
     data class FilmShelf(val key: String) : Route
     data object FilmSearch : Route
+    /** The household's playlists and Saved, a row in Settings. */
+    data object Playlists : Route
     data class Film(val id: String) : Route
 }
 
@@ -396,7 +398,7 @@ private fun depth(route: Route): Int = when (route) {
     is Route.FilmShelf, is Route.FilmSearch -> 1
     is Route.Film -> 2
     // Opened from Settings.
-    is Route.Profile -> 1
+    is Route.Profile, is Route.Playlists -> 1
     // Opened from Settings, which is a tab — so one level in, the same as the
     // saved shelf beside them in that menu.
     is Route.Voice, is Route.Language, is Route.Audio -> 1
@@ -527,6 +529,8 @@ fun App(
             // screen dies with it, which is why every trip to another tab and
             // back put the feed at the top again.
             val tabScroll = Tab.entries.associateWith { rememberLazyListState() }
+            // Kept above the route, so a playlist opened from the page comes back to where it was.
+            val playlistsScroll = rememberLazyListState()
             // Home is a horizontal pager over the fixed chip row (More is its
             // last page, like YouTube's), so its state and one scroll position
             // per chip are owned here for the same reason the tab scrolls are: a
@@ -1010,7 +1014,7 @@ fun App(
             // outlives the route — so without being told, the deleted row stayed
             // on the page, opened nothing, and was gone only after a restart.
             // Reported exactly that way.
-            val films = viewModel(key = "films-$baseUrl-$profileId") { FilmsViewModel(container.filmRepository) }
+            val films = viewModel(key = "films-$baseUrl-$profileId-${chosen.code}") { FilmsViewModel(container.filmRepository) }
             val playlists = viewModel(key = "playlists-$baseUrl-$profileId") {
                 PlaylistsViewModel(container.videoRepository)
             }
@@ -1184,18 +1188,6 @@ fun App(
                     // The two tabs a television draws exactly as a phone does —
                     // they are lists of rows, which a remote moves through like
                     // any other list. Only Home is drawn differently there.
-                    val playlistsTab: @Composable () -> Unit = {
-                        PlaylistsScreen(
-                            viewModel = playlists,
-                            mediaBaseUrl = baseUrl,
-                            listState = tabScroll.getValue(Tab.Playlists),
-                            onBack = null,
-                            onOpenSettings = { navigate(Route.Setup) },
-                            onOpenSaved = { navigate(Route.Saved) },
-                            onOpenPlaylist = { navigate(Route.Playlist(it)) },
-                            edits = playlistEdits,
-                        )
-                    }
                     val historyTab: @Composable () -> Unit = {
                         HistoryScreen(
                             viewModel = viewModel(key = "history-$baseUrl-$profileId") {
@@ -1221,7 +1213,7 @@ fun App(
                             listState = tabScroll.getValue(Tab.Films),
                             onOpenSettings = { navigate(Route.Setup) },
                             onPlay = { id, queue -> openVideo(id, queue) },
-                            onOpenFilm = { navigate(Route.Film(it)) },
+                            onOpenShow = { navigate(Route.Film(it)) },
                             onOpenShelf = { navigate(Route.FilmShelf(it.key)) },
                         )
                     }
@@ -1231,6 +1223,7 @@ fun App(
                             language = chosen,
                             onOpenServer = { navigate(Route.Setup) },
                             onOpenProfile = { navigate(Route.Profile) },
+                            onOpenPlaylists = { navigate(Route.Playlists) },
                             onOpenSubscriptions = { navigate(Route.Subscriptions) },
                             profileName = currentProfile?.name.orEmpty(),
                             voice = voice,
@@ -1282,14 +1275,6 @@ fun App(
                                 // margin like the two tabs below it.
                                 Tab.History -> Box(Modifier.padding(end = TV_SAFE_HORIZONTAL)) {
                                     historyTab()
-                                }
-
-                                // The overscan margin on the right, which the
-                                // shelves do without: the playlists tab's add
-                                // button sat flush against the screen's edge on
-                                // the first build.
-                                Tab.Playlists -> Box(Modifier.padding(end = TV_SAFE_HORIZONTAL)) {
-                                    playlistsTab()
                                 }
 
                                 Tab.Settings -> Box(Modifier.padding(end = TV_SAFE_HORIZONTAL)) {
@@ -1420,18 +1405,6 @@ fun App(
                                 Tab.Films -> filmsTab()
 
                                 Tab.History -> historyTab()
-
-                                // Collections are a tab now, where subscriptions
-                                // used to be. Both are lists somebody scans for
-                                // one name; the difference is how often, and a
-                                // household reaches for its own playlists far
-                                // more than for the list of who it follows —
-                                // which is why that one moved into Settings.
-                                //
-                                // `onBack = null`: a tab is not reached from
-                                // anywhere, so an arrow on it would lead
-                                // nowhere. Same rule as the setup screen's.
-                                Tab.Playlists -> playlistsTab()
 
                                 Tab.Settings -> settingsTab()
                             }
@@ -1716,6 +1689,17 @@ fun App(
                         },
                     )
 
+                    is Route.Playlists -> PlaylistsScreen(
+                        viewModel = playlists,
+                        mediaBaseUrl = baseUrl,
+                        listState = playlistsScroll,
+                        onBack = { goBack() },
+                        onOpenSettings = { navigate(Route.Setup) },
+                        onOpenSaved = { navigate(Route.Saved) },
+                        onOpenPlaylist = { navigate(Route.Playlist(it)) },
+                        edits = playlistEdits,
+                    )
+
                     is Route.Saved -> SavedScreen(
                     viewModel = viewModel(key = "saved-$baseUrl-$profileId") {
                         SavedViewModel(container.videoRepository)
@@ -1763,27 +1747,28 @@ fun App(
                 )
 
                 is Route.FilmShelf -> FilmShelfScreen(
-                    viewModel = viewModel(key = "film-shelf-${current.key}-$baseUrl-$profileId") {
+                    viewModel = viewModel(key = "film-shelf-${current.key}-$baseUrl-$profileId-${chosen.code}") {
                         FilmShelfViewModel(container.filmRepository, current.key)
                     },
                     mediaBaseUrl = baseUrl,
                     onBack = { goBack() },
                     onOpenSettings = { navigate(Route.Setup) },
-                    onOpenFilm = { navigate(Route.Film(it)) },
+                    onPlay = { id, queue -> openVideo(id, queue) },
+                    onOpenShow = { navigate(Route.Film(it)) },
                 )
 
                 is Route.FilmSearch -> FilmSearchScreen(
-                    viewModel = viewModel(key = "film-search-$baseUrl-$profileId") {
+                    viewModel = viewModel(key = "film-search-$baseUrl-$profileId-${chosen.code}") {
                         FilmSearchViewModel(container.filmRepository)
                     },
                     mediaBaseUrl = baseUrl,
                     onBack = { goBack() },
-                    onOpenSettings = { navigate(Route.Setup) },
-                    onOpenFilm = { navigate(Route.Film(it)) },
+                    onPlay = { id, queue -> openVideo(id, queue) },
+                    onOpenShow = { navigate(Route.Film(it)) },
                 )
 
                 is Route.Film -> {
-                    val film = viewModel(key = "film-${current.id}-$baseUrl-$profileId") {
+                    val film = viewModel(key = "film-${current.id}-$baseUrl-$profileId-${chosen.code}") {
                         FilmDetailViewModel(container.filmRepository, current.id)
                     }
                     // Where it was left moves while it plays: read again as
@@ -1920,7 +1905,7 @@ fun App(
             // owns Home's, so the term differs by route — and both the bar's
             // padding and the drag's landing point are built from this one
             // value. See [miniPlayerBottomInset].
-            val fieldRow = if (route is Route.Search) SEARCH_FIELD_ROW else 0.dp
+            val fieldRow = if (route is Route.Search || route is Route.FilmShelf || route is Route.FilmSearch) SEARCH_FIELD_ROW else 0.dp
             val miniBottomInset = with(density) {
                 miniPlayerBottomInset(
                     navigationInset = navigationInsetPx,
@@ -1948,7 +1933,7 @@ fun App(
                 route is Route.Channel || route is Route.ChannelPlaylist ||
                 route is Route.News || route is Route.Live || route is Route.Chart ||
                 route is Route.FilmShelf || route is Route.FilmSearch || route is Route.Film ||
-                route is Route.Saved ||
+                route is Route.Saved || route is Route.Playlists ||
                 route is Route.Subscriptions || route is Route.Playlist ||
                 route is Route.Voice || route is Route.Language ||
                 route is Route.Audio || route is Route.Profile

@@ -2,9 +2,13 @@ package com.mytube.app.data
 
 import com.mytube.app.data.remote.dto.FilmDetailDto
 import com.mytube.app.data.remote.dto.FilmHomeDto
+import com.mytube.app.data.remote.dto.StreamDto
 import com.mytube.app.data.remote.dto.VideoDto
 import com.mytube.app.data.remote.dto.toDomain
+import com.mytube.app.domain.model.AudioPick
 import com.mytube.app.domain.model.FilmCard
+import com.mytube.app.domain.model.FilmSource
+import com.mytube.app.domain.model.Stream
 import com.mytube.app.domain.model.FilmPlay
 import com.mytube.app.domain.model.FilmShelfKind
 import com.mytube.app.domain.model.RatingSource
@@ -35,7 +39,7 @@ class FilmMappingTest {
         ).toDomain()
 
         val shelf = shelves.single()
-        assertEquals(FilmShelfKind.Movies("Phim ảnh"), shelf.kind)
+        assertEquals(FilmShelfKind.Movies, shelf.kind)
         assertTrue(shelf.hasMore)
         val movie = assertIs<FilmCard.Movie>(shelf.cards.single())
         assertEquals("plex-973/backdrop.jpg", movie.thumbnailPath)
@@ -92,5 +96,21 @@ class FilmMappingTest {
         assertTrue(isFilmId("plex-868"))
         assertFalse(isFilmId("sZrIbpwjTwk"))
         assertFalse(isFilmId(""))
+    }
+
+    /** Tiêu Nhân's stream, from the running gateway: two TrueHD tracks and the household's Vietnamese. */
+    @Test
+    fun aFilmsTracksSayWhichOnesThePlayerDecodes() {
+        val stream = json.decodeFromString<StreamDto>(
+            """{"local":{"url":"/api/films/plex-973/file","mimeType":"video/x-matroska","seekable":true},
+             "film":{"transcode":"/api/films/plex-973/hls/start.m3u8","audio":[
+              {"id":8625,"position":0,"language":"zh","label":"国语 TrueHD 7.1","codec":"truehd"},
+              {"id":8626,"position":1,"language":"zh","label":"粤语 TrueHD 5.1","codec":"truehd"},
+              {"id":8639,"position":2,"language":"vi","label":"Thuyết minh (TTS)","codec":"opus"}],"audioId":8639}}""",
+        ).toDomain("http://mac:8180", maxHeight = 720)
+
+        val film = assertIs<FilmSource.Plex>(assertIs<Stream.Playable>(stream).film)
+        assertEquals(listOf(false, false, true), film.audio.map { it.playsFromFile })
+        assertEquals(AudioPick.Track(2), film.opening)
     }
 }

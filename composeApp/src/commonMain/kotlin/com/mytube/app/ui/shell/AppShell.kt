@@ -73,7 +73,7 @@ import kotlin.math.roundToInt
  * Settings"* — and gives the rule that decides which of them survive here:
  * *"what earns a place there is what you move between while browsing."*
  *
- * Home, History, Playlists and Settings, in that order, with Search beside them.
+ * Home, Films, History and Settings, in that order, with Search beside them.
  * History earned its place back at the household's word: it is the shelf they
  * reach for most after Home, so paying for it with a tab rather than a dig
  * through Settings is the trade they asked for. Four fit now where three did
@@ -82,7 +82,7 @@ import kotlin.math.roundToInt
  * capsule sits as a fifth cell the way Facebook's does.
  */
 enum class Tab {
-    Home, Films, History, Playlists, Settings;
+    Home, Films, History, Settings;
 
     /** The television's rail. Films are the phone's first: the TV's turn is next. */
     val onTelevision: Boolean get() = this != Films

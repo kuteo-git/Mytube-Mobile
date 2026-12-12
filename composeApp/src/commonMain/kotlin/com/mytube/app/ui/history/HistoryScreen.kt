@@ -63,7 +63,7 @@ import org.jetbrains.compose.ui.tooling.preview.Preview
  * ## A tab, and a page when it is not
  *
  * It is the second tab now — the shelf the household reaches for most after Home
- * — so it is drawn as a tab: a [ScreenTitle] at the top, the tab chrome's
+ * — so it is drawn as a tab: no title (its glyph names it), the tab chrome's
  * padding, its scroll hoisted in `App.kt` so it keeps its place while another
  * tab is visited, and no back arrow. Like [com.mytube.app.ui.playlist.PlaylistsScreen],
  * it keeps the page shape too: pass a non-null `onBack` and it is a page with
@@ -175,8 +175,8 @@ fun HistoryContent(
                 // the back arrow) when a menu opened it as a page.
                 contentPadding = if (onBack == null) tabContentPadding() else detailContentPadding(),
             ) {
-                item(key = "title") { ScreenTitle(strings.historyTitle) }
-
+                // A tab says what it is with its glyph; a page opened from a
+                // menu has its back arrow's row. No title over the list either way.
                 if (ready.videos.isEmpty()) {
                     item(key = "empty") {
                         EmptyState(strings.noHistory, strings.noHistoryDetail)

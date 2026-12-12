@@ -8284,3 +8284,48 @@ web are the next two releases.
 - **Not fixed here**: the gateway labels Plex's one Vietnamese track
   "Tiếng Việt Forced" in the page's technical list, because Plex marks it
   forced though it is the whole translation.
+
+## Films, the second round: ten things from the iPhone (2026-12-13)
+
+v0.3.1, server v0.1.23. Ten reports from a first evening with v0.3.0 on the
+household's iPhone, all decided without a round of questions.
+
+- **Narration read nothing for the first hour of a film.** Plex writes a cue
+  under an hour as `MM:SS.mmm`; the gateway's VTT parser wanted hours and
+  dropped those cues. Fixed in the server (a two-part timestamp is minutes and
+  seconds), measured with a curl loop on a running pass: 1,433 cues from 75 s
+  where there had been none before 1:00:00.
+- **A film opens as it was left, on this device** (`FilmChoice`,
+  `film.choice.<id>`): quality, audio track, subtitles and narration, kept
+  together on every change and read before the first load. A remembered
+  track the file no longer has is forgotten. Previously the server's default
+  (the Vietnamese track, the TTS) came back on every opening.
+- **A TrueHD track was silent.** MobileVLCKit 3.7.5 ships the `mlp`
+  packetizer and no decoder; measured with desktop VLC's `volumedetect` and
+  the simulator's VLC log. The server now sends each track's `codec`, and the
+  app plays an undecodable track through Plex's transcoder at 1080p, which
+  hands back AAC (`playableQuality`); Original is not offered while the file
+  has no track the player decodes (`FilmPlaying.Film.qualities`).
+- **A movie's poster plays at once** (`posterPress`): the watch page is its
+  page — the facts, Save and Mark watched side by side, scores, tagline and
+  summary, director, cast & crew, tracks — drawn from the pieces of the film
+  page (`Ratings`, `Summary`, `Directors`, `CastRow`, `Technical`). A movie
+  marked watched while it plays reports no progress over the mark. A show's
+  poster still opens its page of seasons.
+- **The tab is three shelves**: Continue watching, Movies, TV shows, titled
+  in the app's language (`FilmShelfKind` lost its titles and its genres).
+  A shelf's title opens its grid, searched from a field at the bottom drawn
+  by Search's own `SearchField`: the server's film search decides what
+  matches (either language, accents or not), the shelf keeps its order.
+- **An English app read a Vietnamese library.** Every films call carries
+  `Accept-Language`; the server answers from English metadata fetched from
+  Plex's provider. The watch page takes its title and genres from the page
+  once it arrives (`inPageLanguage`, in the view model, so the miniplayer
+  follows). Still Vietnamese: the lock screen, set at load before the page
+  is here, and the catalogue's rows in History, Saved and playlists.
+- **No titles on the Films and History tabs**, the shows page has no resume
+  bar, and **Playlists moved to Settings, under Profile** (`Route.Playlists`,
+  with a back arrow): the phone's bar is Home · Films · History · Settings.
+- **The server's own fault on the way**: Plex sends `guid` and `Guid` on one
+  item and Go's decoder matches without case. Every film page answered 502 for
+  three minutes, until `Guid` had its own field (server charter).

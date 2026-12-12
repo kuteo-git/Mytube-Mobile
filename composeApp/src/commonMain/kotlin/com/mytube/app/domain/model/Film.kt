@@ -51,15 +51,17 @@ sealed interface FilmCard {
     ) : FilmCard
 }
 
-/** What a shelf holds, which decides its title. */
+/**
+ * What a shelf holds, which decides its title, in the app's language: Plex
+ * names its libraries in its own. The tab is these three and no more; the
+ * server's genre shelves are left out.
+ */
 sealed interface FilmShelfKind {
     data object ContinueWatching : FilmShelfKind
-    /** One Plex library of movies, titled by Plex ("Phim ảnh"). */
-    data class Movies(val title: String) : FilmShelfKind
-    /** One Plex library of shows. */
-    data class Shows(val title: String) : FilmShelfKind
-    /** A genre, titled by Plex in the library's language. */
-    data class Genre(val title: String) : FilmShelfKind
+    /** A Plex library of movies. */
+    data object Movies : FilmShelfKind
+    /** A Plex library of shows. */
+    data object Shows : FilmShelfKind
 }
 
 data class FilmShelf(
@@ -162,7 +164,45 @@ data class FilmAudioTrack(
     /** BCP-47 ("vi", "en"); empty when the file does not say. */
     val language: String,
     val label: String,
-)
+    /** Plex's name for it ("truehd", "eac3", "opus"); empty when unknown. */
+    val codec: String,
+) {
+    /**
+     * Whether the player decodes this track from the file itself. The phone's
+     * VLC has no TrueHD decoder (MobileVLCKit 3.7.5 logs "Codec `trhd' is not
+     * supported" and plays nothing), so such a track is heard only through
+     * the server's conversion.
+     */
+    val playsFromFile: Boolean get() = codec.lowercase() !in UNDECODED_CODECS
+}
+
+private val UNDECODED_CODECS = setOf("truehd", "mlp")
+
+/**
+ * The quality a film can play at in [track]: what was [wanted], unless that
+ * is its own file and the player cannot decode the track, when it is the
+ * server's conversion at the file's full size instead. Silence is never a
+ * quality.
+ */
+fun playableQuality(wanted: FilmQuality, track: FilmAudioTrack?): FilmQuality =
+    if (wanted == FilmQuality.Original && track?.playsFromFile == false) FilmQuality.P1080 else wanted
+
+/**
+ * What somebody last chose for one film on this device, read back when it
+ * opens again: its quality, its audio track, its subtitles and its voice.
+ * Written whenever one of them is changed on it, all four together.
+ */
+sealed interface FilmChoice {
+    data object Unchosen : FilmChoice
+
+    data class Chosen(
+        val quality: FilmQuality,
+        val audio: AudioPick,
+        /** The subtitles' language; empty when they were off. */
+        val subtitles: String,
+        val narrating: Boolean,
+    ) : FilmChoice
+}
 
 /**
  * How a film may be played: its own file, at its own quality, or converted by

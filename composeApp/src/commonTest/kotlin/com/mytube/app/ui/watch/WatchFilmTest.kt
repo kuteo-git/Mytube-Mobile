@@ -4,6 +4,7 @@ import com.mytube.app.StubVideoRepository
 import com.mytube.app.domain.model.AudioPick
 import com.mytube.app.domain.model.Channel
 import com.mytube.app.domain.model.FilmAudioTrack
+import com.mytube.app.domain.model.FilmChoice
 import com.mytube.app.domain.model.FilmDetail
 import com.mytube.app.domain.model.FilmEpisode
 import com.mytube.app.domain.model.FilmPlay
@@ -128,14 +129,6 @@ class WatchFilmTest {
     }
 
     @Test
-    fun `a movie asks for no show`() = runTest(dispatcher) {
-        val films = ShowFilms()
-        open("plex-863", RecordingPlayers(), films = films)
-
-        assertTrue(films.asked.isEmpty())
-    }
-
-    @Test
     fun `a film with its own Vietnamese subtitles offers no voice to choose`() = runTest(dispatcher) {
         open("plex-863", RecordingPlayers(), preferences = NarratingPreferences)
 
@@ -156,6 +149,104 @@ class WatchFilmTest {
         assertTrue(players.player.loads.last().first.url.contains("height=720"), "the next episode went back to the original")
     }
 
+    @Test
+    fun `a film opens as it was left on this device`() = runTest(dispatcher) {
+        val players = RecordingPlayers()
+        val kept = KeptChoices()
+        kept.choices["plex-863"] = FilmChoice.Chosen(FilmQuality.P720, AudioPick.Track(0), subtitles = "en", narrating = false)
+        open("plex-863", players, preferences = kept)
+
+        assertEquals("http://mac:8180/api/films/plex-863/hls/start.m3u8?height=720&audio=6501", players.player.loads.single().first.url)
+        assertEquals("en", playing().subtitleLanguage)
+    }
+
+    @Test
+    fun `a film left with its subtitles off opens with them off`() = runTest(dispatcher) {
+        val players = RecordingPlayers()
+        val kept = object : com.mytube.app.domain.repository.PreferencesRepository by KeptChoices() {
+            override suspend fun subtitleLanguage() = "vi"
+            override suspend fun filmChoice(id: String): FilmChoice =
+                FilmChoice.Chosen(FilmQuality.Original, AudioPick.Track(1), subtitles = "", narrating = false)
+        }
+        open("plex-863", players, preferences = kept)
+        advanceUntilIdle()
+
+        assertEquals("", playing().subtitleLanguage)
+    }
+
+    @Test
+    fun `every choice made on a film is kept for it, all together`() = runTest(dispatcher) {
+        val players = RecordingPlayers()
+        val kept = KeptChoices()
+        val model = open("plex-863", players, preferences = kept)
+
+        model.pickFilmAudio(0)
+        model.selectSubtitles("en")
+        advanceUntilIdle()
+
+        assertEquals(
+            FilmChoice.Chosen(FilmQuality.Original, AudioPick.Track(0), subtitles = "en", narrating = false),
+            kept.choices["plex-863"],
+        )
+    }
+
+    @Test
+    fun `a TrueHD track is heard through the conversion, from where the film was`() = runTest(dispatcher) {
+        val players = RecordingPlayers()
+        val model = open("plex-863", players)
+        players.player.state.value = PlaybackState(isPlaying = true, positionSeconds = 600.0, durationSeconds = 9000.0)
+
+        model.pickFilmAudio(2)
+
+        val (media, at) = players.player.loads.last()
+        assertEquals("http://mac:8180/api/films/plex-863/hls/start.m3u8?height=1080&audio=8625", media.url)
+        assertEquals(600.0, at)
+        assertTrue(players.player.picked.isEmpty(), "the file's own TrueHD track was picked, which plays nothing")
+    }
+
+    @Test
+    fun `the file itself plays in a track the player decodes`() = runTest(dispatcher) {
+        val players = RecordingPlayers()
+        val model = open("plex-863", players)
+        model.pickFilmAudio(2)
+
+        model.pickFilmQuality(FilmQuality.Original)
+
+        val media = players.player.loads.last().first
+        assertEquals("http://mac:8180/api/films/plex-863/file", media.url)
+        assertEquals(AudioPick.Track(1), media.audio)
+    }
+
+    @Test
+    fun `a movie shows its own page under the picture`() = runTest(dispatcher) {
+        val films = ShowFilms()
+        open("plex-863", RecordingPlayers(), films = films)
+
+        assertEquals(listOf("plex-863"), films.asked)
+        assertIs<FilmPage.Known>((playing().film as FilmPlaying.Film).page)
+        // The miniplayer reads the video: it takes the page's title, in the app's language.
+        assertEquals("Project Hail Mary", playing().video.title)
+    }
+
+    @Test
+    fun `a movie marked watched while it plays reports no progress over the mark`() = runTest(dispatcher) {
+        val films = ShowFilms()
+        val videos = RecordingProgress()
+        val players = RecordingPlayers()
+        val model = open("plex-863", players, films = films, videos = videos)
+
+        model.setFilmWatched(true)
+        advanceUntilIdle()
+        players.player.state.value = PlaybackState(isPlaying = true, positionSeconds = 4000.0, durationSeconds = 9000.0)
+        advanceUntilIdle()
+        model.close()
+        advanceUntilIdle()
+
+        assertEquals(listOf("plex-863" to true), films.marked)
+        assertTrue(videos.reported.isEmpty(), "progress was reported over the mark: ${videos.reported}")
+        assertTrue(((playing().film as FilmPlaying.Film).page as FilmPage.Known).detail.watched)
+    }
+
     private lateinit var model: WatchViewModel
 
     private fun playing() = model.state.value as WatchState.Playing
@@ -166,6 +257,7 @@ class WatchFilmTest {
         streams: StreamRepository = FilmStreams,
         films: FilmRepository = NoFilms,
         preferences: com.mytube.app.domain.repository.PreferencesRepository = InstantPreferences,
+        videos: com.mytube.app.domain.repository.VideoRepository = Films,
     ): WatchViewModel {
         model = WatchViewModel(
             videoId = id,
@@ -173,7 +265,7 @@ class WatchFilmTest {
             autoPlay = true,
             onFinished = {},
             mediaBaseUrl = "http://mac:8180",
-            videos = Films,
+            videos = videos,
             streams = streams,
             storyboards = NoStoryboards,
             narration = RecordedPasses(),
@@ -196,8 +288,9 @@ class WatchFilmTest {
                 originalUrl = "http://mac:8180/api/films/$videoId/file",
                 transcodeUrl = "http://mac:8180/api/films/$videoId/hls/start.m3u8",
                 audio = listOf(
-                    FilmAudioTrack(6501, 0, "en", "English (EAC3 5.1 + Atmos)"),
-                    FilmAudioTrack(6740, 1, "vi", "Thuyết minh (TTS)"),
+                    FilmAudioTrack(6501, 0, "en", "English (EAC3 5.1 + Atmos)", "eac3"),
+                    FilmAudioTrack(6740, 1, "vi", "Thuyết minh (TTS)", "opus"),
+                    FilmAudioTrack(8625, 2, "zh", "国语 TrueHD 7.1", "truehd"),
                 ),
                 opening = AudioPick.Track(1),
             ),
@@ -229,8 +322,25 @@ class WatchFilmTest {
         )
     }
 
+    /** Choices kept as the device would keep them. */
+    private class KeptChoices : com.mytube.app.domain.repository.PreferencesRepository by InstantPreferences {
+        val choices = mutableMapOf<String, FilmChoice.Chosen>()
+        override suspend fun filmChoice(id: String): FilmChoice = choices[id] ?: FilmChoice.Unchosen
+        override suspend fun setFilmChoice(id: String, choice: FilmChoice.Chosen) { choices[id] = choice }
+    }
+
+    private class RecordingProgress : StubVideoRepository() {
+        val reported = mutableListOf<Double>()
+        override suspend fun video(id: String): Video = Films.video(id)
+        override suspend fun recordProgress(videoId: String, positionSeconds: Double, watchedFraction: Double) {
+            reported += positionSeconds
+        }
+    }
+
     private class ShowFilms : FilmRepository by NoFilms {
         val asked = mutableListOf<String>()
+        val marked = mutableListOf<Pair<String, Boolean>>()
+        override suspend fun setWatched(id: String, watched: Boolean) { marked += id to watched }
         override suspend fun detail(id: String): FilmDetail {
             asked += id
             fun season(n: Int, vararg eps: String) = FilmSeason(
@@ -238,7 +348,7 @@ class WatchFilmTest {
                 episodes = eps.mapIndexed { i, e -> FilmEpisode(e, n, i + 1, e, "", "", 3000, 0f, false) },
             )
             return FilmDetail(
-                id = id, isShow = true, title = "Trò Chơi Vương Quyền", originalTitle = "", tagline = "",
+                id = id, isShow = id != "plex-863", title = if (id == "plex-863") "Project Hail Mary" else "Trò Chơi Vương Quyền", originalTitle = "", tagline = "",
                 summary = "", year = 2011, durationSeconds = 0, contentRating = "", genres = emptyList(),
                 directors = emptyList(), cast = emptyList(), ratings = emptyList(), posterPath = "",
                 backdropPath = "", watched = false, play = FilmPlay.Nothing,

@@ -4,7 +4,10 @@ import com.mytube.app.domain.model.MAX_LEVEL
 import com.mytube.app.data.local.SettingsDataSource
 import com.mytube.app.data.local.SettingsKeys
 import com.mytube.app.domain.model.AudioEffects
+import com.mytube.app.domain.model.AudioPick
+import com.mytube.app.domain.model.FilmQuality
 import com.mytube.app.domain.model.ChartRegion
+import com.mytube.app.domain.model.FilmChoice
 import com.mytube.app.domain.model.DEFAULT_DUCK_LEVEL
 import com.mytube.app.domain.model.DEFAULT_VOICE_LEVEL
 import com.mytube.app.domain.repository.PreferencesRepository
@@ -63,6 +66,12 @@ class PreferencesRepositoryImpl(
     override suspend fun setAudioEffects(effects: AudioEffects) =
         settings.set(SettingsKeys.AUDIO_EFFECTS, encodeAudioEffects(effects))
 
+    override suspend fun filmChoice(id: String): FilmChoice =
+        decodeFilmChoice(settings.get(SettingsKeys.FILM_CHOICE + id).orEmpty())
+
+    override suspend fun setFilmChoice(id: String, choice: FilmChoice.Chosen) =
+        settings.set(SettingsKeys.FILM_CHOICE + id, encodeFilmChoice(choice))
+
     override suspend fun chartRegion(): ChartRegion =
         ChartRegion.entries.firstOrNull { it.name == settings.get(SettingsKeys.CHART_REGION) } ?: ChartRegion.Vietnam
 
@@ -86,4 +95,34 @@ class PreferencesRepositoryImpl(
     private suspend fun read(key: String): Boolean = settings.get(key) == "true"
 
     private suspend fun write(key: String, on: Boolean) = settings.set(key, on.toString())
+}
+
+/**
+ * A film's choice as one line, "P720|2|vi|1": the quality, the audio track's
+ * place (-1 for the file's own), the subtitles' language, the voice.
+ */
+internal fun encodeFilmChoice(choice: FilmChoice.Chosen): String = listOf(
+    choice.quality.name,
+    ((choice.audio as? AudioPick.Track)?.position ?: -1).toString(),
+    choice.subtitles,
+    if (choice.narrating) "1" else "0",
+).joinToString("|")
+
+/** [FilmChoice.Unchosen] for anything that is not a line [encodeFilmChoice] wrote. */
+internal fun decodeFilmChoice(raw: String): FilmChoice {
+    val parts = raw.split('|')
+    if (parts.size != 4) return FilmChoice.Unchosen
+    val quality = FilmQuality.entries.firstOrNull { it.name == parts[0] } ?: return FilmChoice.Unchosen
+    val position = parts[1].toIntOrNull() ?: return FilmChoice.Unchosen
+    val narrating = when (parts[3]) {
+        "1" -> true
+        "0" -> false
+        else -> return FilmChoice.Unchosen
+    }
+    return FilmChoice.Chosen(
+        quality = quality,
+        audio = if (position >= 0) AudioPick.Track(position) else AudioPick.FileDefault,
+        subtitles = parts[2],
+        narrating = narrating,
+    )
 }

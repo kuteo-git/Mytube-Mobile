@@ -1,6 +1,7 @@
 package com.mytube.app.domain.repository
 
 import com.mytube.app.domain.model.AudioEffects
+import com.mytube.app.domain.model.FilmChoice
 import com.mytube.app.domain.model.ChartRegion
 
 /**
@@ -109,6 +110,15 @@ interface PreferencesRepository {
     suspend fun audioEffects(): AudioEffects
 
     suspend fun setAudioEffects(effects: AudioEffects)
+
+    /**
+     * What was last chosen for the film [id] on this device: its quality,
+     * audio track, subtitles and voice. [FilmChoice.Unchosen] until somebody
+     * changes one of them on it, or when what is stored cannot be read.
+     */
+    suspend fun filmChoice(id: String): FilmChoice
+
+    suspend fun setFilmChoice(id: String, choice: FilmChoice.Chosen)
 
     /** Which country's charts the Charts page shows. Vietnam until somebody picks. */
     suspend fun chartRegion(): ChartRegion
