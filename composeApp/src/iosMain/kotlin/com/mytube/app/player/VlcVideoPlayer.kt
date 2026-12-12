@@ -6,6 +6,7 @@ import com.mytube.app.domain.model.DEFAULT_VOICE_LEVEL
 import com.mytube.app.domain.model.NarrationClip
 import com.mytube.app.domain.player.Arrival
 import com.mytube.app.domain.player.Narrator
+import com.mytube.app.domain.player.SteppedClock
 import com.mytube.app.domain.player.arrivalFor
 import com.mytube.app.domain.player.next
 import com.mytube.app.domain.player.played
@@ -71,7 +72,11 @@ import platform.darwin.dispatch_queue_create
 class VlcVideoPlayer(engines: VlcEngineFactory) : VideoPlayer {
 
     private val engine: VlcEngine = engines.create()
-    private val clock = VlcClock(engine)
+    private val clock = SteppedClock(
+        report = { engine.reportedSeconds },
+        playing = { engine.isPlaying },
+        now = { NSDate().timeIntervalSince1970 },
+    )
 
     /**
      * What VLC draws into, for the surface on screen to hold.

@@ -23,7 +23,7 @@ import platform.UIKit.UIView
  * ## The clock is coarse
  *
  * [reportedSeconds] is VLC's own playhead, which for HLS moves in steps of
- * about a second. `VlcClock` carries it between steps; nothing should read it
+ * about a second. `SteppedClock` carries it between steps; nothing should read it
  * as exact.
  */
 interface VlcEngine {

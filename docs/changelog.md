@@ -8034,3 +8034,25 @@ on or off, as on the R1. Off, the bands are flat and dimmed and the boost
 stays lit; moving the boost leaves the switch alone; the Settings row says
 "Boost · +5 dB" with the switch off. The engine was already built for it:
 the preamp is VLC's unity plus the boost either way.
+
+### Narration read a line twice on iOS: VLC's clock jittered (same day)
+
+Reported from the iPhone after the move to VLC: while watching, a line was
+read part-way and then read again from its start. Android (ExoPlayer) did not.
+
+- **Measured** on the simulator with a fully narrated video, every narrator
+  tick and every VLC report logged: 30 lines started in 60 s, 14 of them
+  distinct, 144 backward steps of the playhead. VLC reports the second it is
+  in again between steps, a few milliseconds either side (12.530, 12.524,
+  12.530); `VlcClock` took each for a step and restarted the carrying from
+  the lower number, so the playhead slid back about 0.2 s several times a
+  second. Across a boundary between two lines the narrator found the earlier
+  line due again, and `speak` starts a line from zero.
+- **Fixed in the clock**, which moved to `commonMain` as `SteppedClock` so
+  the reports VLC made can be replayed: a report within 0.1 s of the step is
+  the same step, and a playhead already shown is not taken back until a
+  reset (an open or a seek). `SteppedClockTest` replays the captured reports
+  and was red on the symptom first (12.6, 12.6, 12.6, 14.6, 12.6, 14.6…).
+- **After**: two simulator runs of 60 s, 15 lines 15 distinct, no backward
+  step, each line started 0-0.1 s after its cue. Android's VLC player will
+  use the same clock.

@@ -740,6 +740,11 @@ the measurement. Search `docs/changelog.md` for it before arguing with the rule.
 
 ### Player
 
+- **A coarse clock is read as steps, never as every number it says**:
+  VLC repeats the second it is in a few ms either side; `SteppedClock`
+  ignores those and never takes a shown playhead back before a reset, or
+  the narrator reads a line again from its start. [Narration read a line
+  twice on iOS]
 - **`AVAudioSession.setActive` never runs on the main thread**: it waits on
   the hardware (630 ms on the iPhone, 0 on the simulator); one serial queue
   keeps the calls in order. [Four faults from the iPhone…]
