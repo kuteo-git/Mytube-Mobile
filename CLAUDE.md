@@ -110,7 +110,6 @@ iOS are built together rather than one after the other.
 | `ApplyFullscreen`, `KeepScreenOn`, `TabGlyph` | window calls | view controller / `idleTimerDisabled` / SF Symbols |
 | `GlassPane` / `GlassItem` | paints `glassSurface` | SwiftUI `.glassEffect()` over the whole hosting view, iOS 26+ (`LocalNativeGlass`) |
 | `VideoPlayer.shapeSound` (equaliser) | VLC's equaliser, phone and TV | VLC's equaliser |
-| `ReflectedVideo` (the band under the picture) | the picture's recording drawn flipped, `BlurEffect`; none below API 31 (`effectsSupported`) | none: VLC draws into one view (the band stays black) |
 
 - **Narration is on `VideoPlayer`, not a second port.** Only the player knows the
   playhead and only the player can turn the video down. An empty list switches
@@ -483,7 +482,7 @@ Everything on the external volume; `source env.sh` before working.
 ## 10. Status (v0.2.10, 2026-12-11)
 
 - **Runs on Android (emulator and phone) and iOS (iPhone 16e simulator and the
-  household's iPhone, release build via AltStore).** 677 tests, seven guards.
+  household's iPhone, release build via AltStore).** 678 tests, seven guards.
 - **Runs on the household's Chromecast with Google TV** (release build over
   `adb`): rail, shelves, the full-screen player with D-pad seeking, search with
   an on-screen keyboard and voice, the profile question. Released in v0.1.12;
@@ -514,10 +513,10 @@ Everything on the external volume; `source env.sh` before working.
   next.
 - **A video that speaks Vietnamese opens with narration off** (v0.1.19): the
   language from the gateway, on the phone, the TV and the speakers.
-- **The picture is reflected in the band under it** on the phone's portrait
-  page and through the pull into upright fullscreen, live, dark and blurred, the storyboard still while scrubbing; gone
-  from the first pixel of the drag; iOS and Android 12+. Built, not yet heard
-  or seen on hardware with the screen locked.
+- **The band under the picture reflects only the storyboard still while
+  scrubbing**, dark and blurred; the playing picture is not reflected on
+  either platform (gone on iOS with VLC, on Android at the household's word,
+  2026-12-12).
 - **Up next is YouTube's own panel** (v0.2.8, server v0.1.19): the next
   episode first, the same genre after it, paged as it is scrolled, suggestions
   written into the library only when played; the library's ranking stays for
@@ -631,6 +630,14 @@ the measurement. Search `docs/changelog.md` for it before arguing with the rule.
 - **No popups** (`ModalBottomSheet`, `DropdownMenu`, `AlertDialog`): their own
   coordinate space breaks sampling. Use `GlassSheet`, `GlassAlert`, `MenuHost`,
   always composed and told whether they show, drawn last.
+- **A menu samples what its button sits over** (`MenuHost.over`): on the
+  player the picture's recording, elsewhere the shell's. The shell's under a
+  menu on the player frosted the tab hidden behind it. [The voice menu over
+  the picture, and the window's size a rotation late]
+- **A pane placed by hand measures the root, not `LocalWindowInfo`**: on a
+  Huawei phone (Android 12) the window info held the other orientation's
+  size for one rotation, and the menu opened in fullscreen was pushed to the
+  middle of the screen.
 - **An infinite animation read in composition recomposes its caller every
   frame** — `skeletonShade()` only inside the skeleton it colours
   (`SkeletonGuardTest`). Before blaming the glass for heat, profile:

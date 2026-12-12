@@ -41,7 +41,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.backhandler.BackHandler
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
@@ -168,7 +169,10 @@ fun BoxScope.GlassSheet(
     // whose subject is in the middle of the frame either way.
     val navigationInset =
         WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
-    val container = LocalWindowInfo.current.containerSize
+    // The root's own size: `LocalWindowInfo` lagged a rotation on the phone
+    // (see `GlassMenu`).
+    BoxWithConstraints(Modifier.matchParentSize()) {
+    val container = IntSize(constraints.maxWidth, constraints.maxHeight)
     val fraction =
         if (container.width > container.height) LANDSCAPE_FRACTION else maxHeightFraction
     val maxHeight = with(LocalDensity.current) { (container.height * fraction).toDp() }
@@ -312,6 +316,7 @@ fun BoxScope.GlassSheet(
             }
         }
       }
+    }
     }
 }
 

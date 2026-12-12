@@ -49,7 +49,9 @@ import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.foundation.layout.BoxWithConstraints
+import com.kyant.backdrop.Backdrop
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
@@ -111,9 +113,19 @@ object MenuHost {
     var open by mutableStateOf(false)
         private set
 
-    fun show(at: Rect, items: List<MenuAction>) {
+    /**
+     * What the pane samples: whatever the button that opened it sits over. On
+     * the player that is the picture's recording; the shell's would frost the
+     * tab hidden behind the player (reported from the phone, the voice menu
+     * over a film showing the feed's colours).
+     */
+    var over by mutableStateOf<Backdrop?>(null)
+        private set
+
+    fun show(at: Rect, over: Backdrop?, items: List<MenuAction>) {
         if (items.isEmpty()) return
         anchor = at
+        this.over = over
         actions.clear()
         actions.addAll(items)
         open = true
@@ -145,8 +157,13 @@ fun BoxScope.GlassMenu() {
 
     BackHandler(MenuHost.open) { MenuHost.dismiss() }
 
+    // The root's own size, not `LocalWindowInfo`'s: on the phone (Android 12,
+    // Huawei) the window info still held the other orientation's size one
+    // rotation later, and the menu opened in fullscreen was pushed to the
+    // middle of the screen by a width of 1236 in a window 2676 wide.
+    BoxWithConstraints(Modifier.matchParentSize()) {
+    val container = IntSize(constraints.maxWidth, constraints.maxHeight)
     val density = LocalDensity.current
-    val container = LocalWindowInfo.current.containerSize
     var size by remember { mutableStateOf(IntOffset.Zero) }
 
     val margin = with(density) { Space.md.toPx() }
@@ -224,7 +241,7 @@ fun BoxScope.GlassMenu() {
                 Modifier.matchParentSize().clip(GlassRadius.menu).background(Tokens.surface),
             ) else GlassBackdrop(
                 Modifier.matchParentSize(),
-                LocalBackdrop.current,
+                MenuHost.over,
                 fromTop = true,
                 shape = GlassRadius.menu,
                 // The bars' tone, not the sheet's.
@@ -311,6 +328,7 @@ fun BoxScope.GlassMenu() {
             }
         }
     }
+    }
 }
 
 /**
@@ -328,9 +346,10 @@ fun rememberMenuAnchor(): Pair<Modifier, (List<MenuAction>) -> Unit> {
     // every card is an anchor.
     val placed = remember { PlacedAnchor() }
     val modifier = Modifier.onPlaced { placed.coordinates = it }
+    val over = LocalPictureBackdrop.current ?: LocalBackdrop.current
     return modifier to { items: List<MenuAction> ->
         val bounds = placed.coordinates?.takeIf { it.isAttached }?.boundsInRoot() ?: Rect.Zero
-        MenuHost.show(bounds, items)
+        MenuHost.show(bounds, over, items)
     }
 }
 

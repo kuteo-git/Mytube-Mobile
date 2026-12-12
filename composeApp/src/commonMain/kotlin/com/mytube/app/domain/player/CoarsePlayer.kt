@@ -347,6 +347,7 @@ class CoarsePlayer(
     private fun schedule() {
         val every = when {
             !wantsToPlay || loaded == null || engine.hasEnded -> 0.0
+            inFront && arrival is Arrival.Seeking -> ARRIVING_TICK_SECONDS
             inFront -> TICK_SECONDS
             else -> BEHIND_TICK_SECONDS
         }
@@ -439,4 +440,11 @@ class CoarsePlayer(
  * the narrator and the lock screen read the clock on their own schedules.
  */
 private const val TICK_SECONDS = 0.25
+
+/**
+ * While a resumed video is on its way to its place, hidden and silent: at the
+ * quarter-second tick the frame was there for 0.41 s before it was shown (a
+ * cold resume on the phone, Android).
+ */
+private const val ARRIVING_TICK_SECONDS = 0.05
 private const val BEHIND_TICK_SECONDS = 1.0

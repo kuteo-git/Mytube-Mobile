@@ -40,8 +40,11 @@ class CoarsePlayerTest {
         var ended = 0
         var left = 0
         override fun now() = clock
+        var tickEvery = 0.0
+
         override fun repeat(seconds: Double, action: () -> Unit): () -> Unit {
             tick = action
+            tickEvery = seconds
             return { if (tick === action) tick = null }
         }
         override fun showPicture(shown: Boolean) { pictureShown = shown }
@@ -90,6 +93,22 @@ class CoarsePlayerTest {
         host.tick!!()
         assertFalse(engine.silenced)
         assertTrue(host.pictureShown)
+    }
+
+    @Test
+    fun aResumedVideoIsLookedAtOftenUntilItIsThere() {
+        val engine = FakeEngine()
+        val host = FakeHost()
+        val player = CoarsePlayer(engine, host)
+        player.load(media, 120.0)
+        player.play()
+        assertTrue(host.tickEvery <= 0.05, "looked at every ${host.tickEvery}s on the way, not every quarter second")
+
+        host.clock += 0.05
+        engine.reportedSeconds = 121.0
+        host.tick!!()
+        assertTrue(host.pictureShown)
+        assertEquals(0.25, host.tickEvery, "back to the playing tick once there")
     }
 
     @Test

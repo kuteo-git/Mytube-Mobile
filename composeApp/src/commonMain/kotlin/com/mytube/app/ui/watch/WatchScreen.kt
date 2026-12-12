@@ -793,8 +793,6 @@ fun WatchContent(
             showsReflection(LocalEffects.current.on, playing = true, casting = false, fullscreen, drag)
         ) {
             PictureReflection(
-                player = player,
-                picture = picture,
                 scrub = scrub,
                 storyboard = state.storyboard,
                 durationSeconds = state.playback.durationSeconds,

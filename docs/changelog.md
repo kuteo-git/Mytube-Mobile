@@ -8097,3 +8097,39 @@ equaliser, so one curve sounds the same on every device.
   Not yet on the Chromecast or a real phone.
 - `SubtitleGuardTest` went with Media3's `SubtitleView`.
 
+## The voice menu over the picture, and the window's size a rotation late (2026-12-12)
+
+Four reports from the Android phone (a Huawei RTE-AL00, Android 12) after the
+move to VLC, measured on that phone over USB under the test profile.
+
+- **The voice menu in fullscreen sat in the middle of the screen.** Logged
+  as it was placed: upright, `LocalWindowInfo.containerSize` said 2676 x 1236
+  (the landscape size); in fullscreen after it, 1236 x 2676, so the menu was
+  pulled inside a width of 1236 in a window 2676 wide (`x=861` under a button
+  at 2299-2481). The emulator's window info was right, which is why the first
+  fullscreen opened on it placed the menu correctly. `GlassMenu` and
+  `GlassSheet` now measure the root they are drawn in. After: upright
+  1236 x 2676, fullscreen 2676 x 1236, the menu under its button (`x=2151`).
+- **The menu's glass showed the wrong picture.** It sampled the shell's
+  recording, which is the tab under the player: a film of tea fields behind a
+  dark blue pane. A menu now samples what its button sits over
+  (`LocalPictureBackdrop` on the player, the shell's elsewhere): in a crop,
+  the trees and the rock under the pane blurred through it.
+- **The reflection under the playing picture is gone**, as on iOS; the band
+  still reflects the storyboard still while scrubbing. `ReflectedVideo` went
+  with it, from every platform.
+- **Opening a video was slow.** On the emulator VLC took 3-5 s against
+  ExoPlayer's 0.3-0.7 s, but a proxy in front of the gateway showed every new
+  connection from the emulator (VLC's and Ktor's alike) landing on a 0.5 s
+  step; VLC opens one per segment where ExoPlayer keeps its connections. On
+  the phone: from the start VLC 0.63-1.02 s, ExoPlayer 0.55-0.68 s; resumed
+  at a place the gateway had not fetched yet, VLC 1.34-3.2 s, ExoPlayer
+  0.80-1.01 s. VLC fetches the start before seeking and asks for audio and
+  video one after the other, and each cold segment costs the gateway
+  0.3-1.1 s from upstream. Of the VLC resume, 0.41 s was ours: the frame was
+  there while the quarter-second tick had not yet seen the clock land. The
+  tick runs every 50 ms while a resumed video is on its way
+  (`ARRIVING_TICK_SECONDS`): cold resumes 0.98-1.73 s after. Tried and not
+  kept: `--adaptive-logic=highest` (no gain from the start, 0.5 s from a
+  resume, on the emulator) and `--adaptive-use-access` (no picture at all).
+
