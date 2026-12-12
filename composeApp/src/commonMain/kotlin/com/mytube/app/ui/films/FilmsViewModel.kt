@@ -90,23 +90,66 @@ class FilmsViewModel(private val films: FilmRepository) : ViewModel() {
 class FilmShelfViewModel(private val films: FilmRepository, private val key: String) : ViewModel() {
 
     private val _state = MutableStateFlow<FilmsState<FilmShelf>>(FilmsState.Loading)
+    /** The shelf, holding only what matches the query while there is one. */
     val state: StateFlow<FilmsState<FilmShelf>> = _state.asStateFlow()
+
+    private val _query = MutableStateFlow("")
+    val query: StateFlow<String> = _query.asStateFlow()
+
+    /** The shelf whole, as the server sent it. */
+    private var whole: FilmShelf? = null
+
+    private var job: Job? = null
 
     init {
         retry()
     }
 
     fun retry() {
+        job?.cancel()
         _state.value = FilmsState.Loading
-        viewModelScope.launch {
-            _state.value = try {
-                FilmsState.Ready(films.shelf(key))
+        job = viewModelScope.launch {
+            try {
+                whole = films.shelf(key)
+                showMatches(_query.value)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Throwable) {
-                e.toFilmsState()
+                _state.value = e.toFilmsState()
             }
         }
+    }
+
+    /**
+     * Narrows the shelf to what matches. The server's search decides what
+     * matches, in either language and accents or not; the shelf keeps its
+     * own order.
+     */
+    fun type(query: String) {
+        _query.value = query
+        if (whole == null) return
+        job?.cancel()
+        job = viewModelScope.launch {
+            if (query.isNotBlank()) delay(SEARCH_PAUSE_MILLIS)
+            try {
+                showMatches(query)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Throwable) {
+                _state.value = e.toFilmsState()
+            }
+        }
+    }
+
+    private suspend fun showMatches(query: String) {
+        val shelf = whole ?: return
+        if (query.isBlank()) {
+            _state.value = FilmsState.Ready(shelf)
+            return
+        }
+        _state.value = (_state.value as? FilmsState.Ready)?.copy(refreshing = true) ?: FilmsState.Loading
+        val found = films.search(query.trim()).map { it.id }.toSet()
+        _state.value = FilmsState.Ready(shelf.copy(cards = shelf.cards.filter { it.id in found }))
     }
 }
 
@@ -233,10 +276,19 @@ fun markedWatched(detail: FilmDetail, target: String, watched: Boolean): FilmDet
     )
 }
 
-/** The page a poster opens: an episode's is its show's. */
-fun filmPage(card: FilmCard): String = when (card) {
-    is FilmCard.Episode -> card.showId
-    else -> card.id
+/**
+ * What pressing a poster does. A movie or an episode plays at once, followed
+ * by the posters beside it: its page is the watch page. A show is not a
+ * video, so it opens its page of seasons.
+ */
+sealed interface PosterPress {
+    data class Play(val id: String, val queue: List<QueueItem>) : PosterPress
+    data class OpenShow(val id: String) : PosterPress
+}
+
+fun posterPress(card: FilmCard, beside: List<FilmCard>): PosterPress = when (card) {
+    is FilmCard.Show -> PosterPress.OpenShow(card.id)
+    else -> PosterPress.Play(card.id, filmQueue(beside))
 }
 
 /**

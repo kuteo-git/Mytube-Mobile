@@ -1,5 +1,7 @@
 package com.mytube.app.ui.watch
 
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -14,12 +16,39 @@ import androidx.compose.ui.unit.sp
 import com.mytube.app.domain.model.FilmSeason
 import com.mytube.app.domain.model.Video
 import com.mytube.app.domain.model.VideoKind
+import com.mytube.app.ui.films.CastRow
+import com.mytube.app.ui.films.Directors
 import com.mytube.app.ui.films.EpisodeRow
+import com.mytube.app.ui.films.Ratings
+import com.mytube.app.ui.films.Summary
+import com.mytube.app.ui.films.Technical
 import com.mytube.app.ui.films.SeasonChips
 import com.mytube.app.ui.home.Space
 import com.mytube.app.ui.i18n.Strings
 import com.mytube.app.ui.shell.pressable
 import com.mytube.app.ui.theme.Tokens
+
+/**
+ * The video as its page names it. The catalogue keeps a film in the library's
+ * language, and the page is asked for in the app's: once it is here, a movie
+ * takes its title and genres from it, an episode its own title and its show's.
+ */
+internal fun inPageLanguage(video: Video, page: FilmPage): Video {
+    val detail = (page as? FilmPage.Known)?.detail ?: return video
+    return when (video.kind) {
+        is VideoKind.Episode -> {
+            val episode = detail.seasons.flatMap { it.episodes }.firstOrNull { it.id == video.id }
+            video.copy(
+                title = episode?.title?.ifEmpty { null } ?: video.title,
+                channel = video.channel.copy(name = detail.title.ifEmpty { video.channel.name }),
+            )
+        }
+        else -> if (detail.id != video.id) video else video.copy(
+            title = detail.title.ifEmpty { video.title },
+            genres = detail.genres.ifEmpty { video.genres },
+        )
+    }
+}
 
 /**
  * The line under a film's title: an episode's show and where it falls in it,
@@ -38,8 +67,10 @@ internal fun filmFacts(video: Video, strings: Strings): String = when (val kind 
 
 /**
  * What a film shows under its title in place of a channel, its reactions and
- * its comments: the facts, the summary, Save, and for an episode the rest of
- * its show, season by season.
+ * its comments: the facts and Save; for a movie its page (marked watched beside
+ * Save, scores, summary, who made it and who is in it, its tracks), since a
+ * movie's poster plays at once and this is the only page it has; for an
+ * episode the rest of its show, season by season.
  */
 internal fun LazyListScope.filmSection(
     video: Video,
@@ -49,6 +80,7 @@ internal fun LazyListScope.filmSection(
     summaryOpen: Boolean,
     onToggleSummary: () -> Unit,
     onToggleSaved: () -> Unit,
+    onSetWatched: (Boolean) -> Unit,
     season: Int,
     onPickSeason: (Int) -> Unit,
     onPlayEpisode: (String) -> Unit,
@@ -65,9 +97,24 @@ internal fun LazyListScope.filmSection(
             )
         }
     }
+    val movie = (film.page as? FilmPage.Known)?.detail?.takeIf { !it.isShow && video.kind !is VideoKind.Episode }
     item(key = "film-save") {
         Spacer(Modifier.height(Space.md))
-        SaveAction(video, onToggleSaved, Modifier.padding(horizontal = Space.lg))
+        Row(
+            Modifier.padding(horizontal = Space.lg),
+            horizontalArrangement = Arrangement.spacedBy(Space.sm),
+        ) {
+            SaveAction(video, onToggleSaved)
+            if (movie != null) WatchedAction(movie.watched) { onSetWatched(!movie.watched) }
+        }
+    }
+    if (movie != null) {
+        if (movie.ratings.isNotEmpty()) item(key = "film-ratings") { Ratings(movie.ratings, strings) }
+        if (movie.summary.isNotEmpty() || movie.tagline.isNotEmpty()) item(key = "film-summary") { Summary(movie) }
+        if (movie.directors.isNotEmpty()) item(key = "film-directors") { Directors(movie.directors, strings) }
+        if (movie.cast.isNotEmpty()) item(key = "film-cast") { CastRow(movie.cast, strings) }
+        if (!movie.tracks.isEmpty) item(key = "film-technical") { Technical(movie.tracks, strings) }
+        return
     }
     if (video.description.isNotEmpty()) {
         item(key = "film-summary") {

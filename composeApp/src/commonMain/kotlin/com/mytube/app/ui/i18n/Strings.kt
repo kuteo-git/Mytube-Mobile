@@ -307,6 +307,8 @@ interface Strings {
 
     /** What the Settings row for subscriptions says under its name. */
     val subscriptionsDetail: String
+    /** The Settings row that opens the playlists, under Profile. */
+    val playlistsDetail: String
     /** Shown when this member follows nothing yet. */
     val noSubscriptions: String
     val noSubscriptionsDetail: String
@@ -407,6 +409,8 @@ interface Strings {
     // The Films tab: the household's Plex.
     val navFilms: String
     val filmsContinue: String
+    val filmsMovies: String
+    val filmsShows: String
     val filmsSearchHint: String
     val filmsNoMatch: String
     val filmsNoLibrary: String
@@ -630,6 +634,7 @@ object EnglishStrings : Strings {
 
     override val subscriptionsTitle = "Subscriptions"
     override val subscriptionsDetail = "The channels this household follows"
+    override val playlistsDetail = "Your playlists and Saved"
     override val noSubscriptions = "You do not follow any channels yet"
     override val noSubscriptionsDetail =
         "Channels you subscribe to on YouTube arrive here on the next account scan."
@@ -708,6 +713,8 @@ object EnglishStrings : Strings {
     override val navFilms = "Films"
     override val filmsContinue = "Continue watching"
     override val filmsSearchHint = "Search films"
+    override val filmsMovies = "Movies"
+    override val filmsShows = "TV shows"
     override val filmsNoMatch = "No film matches"
     override val filmsNoLibrary = "No film library"
     override val filmsNoLibraryDetail = "The server has no Plex to read films from."
@@ -915,6 +922,7 @@ object VietnameseStrings : Strings {
 
     override val subscriptionsTitle = "Kênh đăng ký"
     override val subscriptionsDetail = "Những kênh nhà này theo dõi"
+    override val playlistsDetail = "Danh sách phát và Đã lưu"
     override val noSubscriptions = "Chưa theo dõi kênh nào"
     override val noSubscriptionsDetail =
         "Kênh bạn đăng ký trên YouTube sẽ về đây ở lần quét tài khoản kế tiếp."
@@ -1000,6 +1008,8 @@ object VietnameseStrings : Strings {
     override val navFilms = "Phim"
     override val filmsContinue = "Tiếp tục xem"
     override val filmsSearchHint = "Tìm phim"
+    override val filmsMovies = "Phim ảnh"
+    override val filmsShows = "Chương trình TV"
     override val filmsNoMatch = "Không có phim nào khớp"
     override val filmsNoLibrary = "Chưa có thư viện phim"
     override val filmsNoLibraryDetail = "Máy chủ chưa kết nối Plex để lấy phim."

@@ -171,5 +171,8 @@ class WatchBufferingTest {
         override suspend fun setChartRegion(region: ChartRegion) {}
         override suspend fun audioEffects() = com.mytube.app.domain.model.AudioEffects.Off
         override suspend fun setAudioEffects(effects: com.mytube.app.domain.model.AudioEffects) {}
+        override suspend fun filmChoice(id: String): com.mytube.app.domain.model.FilmChoice =
+            com.mytube.app.domain.model.FilmChoice.Unchosen
+        override suspend fun setFilmChoice(id: String, choice: com.mytube.app.domain.model.FilmChoice.Chosen) {}
     }
 }

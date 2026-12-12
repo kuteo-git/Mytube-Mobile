@@ -13,24 +13,26 @@ import com.mytube.app.domain.repository.ServerRepository
 class FilmRepositoryImpl(
     private val gateway: GatewayDataSource,
     private val server: ServerRepository,
+    /** The app's language as it is shown ("en", "vi"): the titles come in it. */
+    private val language: suspend () -> String,
 ) : FilmRepository {
 
     override suspend fun shelves(): List<FilmShelf> =
-        library { gateway.films(server.requireBaseUrl(), server.profileId()).toDomain() }
+        library { gateway.films(server.requireBaseUrl(), server.profileId(), language()).toDomain() }
 
     override suspend fun refresh(): List<FilmShelf> =
-        library { gateway.syncFilms(server.requireBaseUrl(), server.profileId()).toDomain() }
+        library { gateway.syncFilms(server.requireBaseUrl(), server.profileId(), language()).toDomain() }
 
     override suspend fun shelf(key: String): FilmShelf = library {
-        gateway.filmShelf(server.requireBaseUrl(), server.profileId(), key).toDomain()
+        gateway.filmShelf(server.requireBaseUrl(), server.profileId(), language(), key).toDomain()
             ?: throw IllegalStateException("a shelf of a kind this app does not know: $key")
     }
 
     override suspend fun search(query: String): List<FilmCard> =
-        library { gateway.searchFilms(server.requireBaseUrl(), server.profileId(), query).toDomain() }
+        library { gateway.searchFilms(server.requireBaseUrl(), server.profileId(), language(), query).toDomain() }
 
     override suspend fun detail(id: String): FilmDetail =
-        library { gateway.film(server.requireBaseUrl(), server.profileId(), id).toDomain() }
+        library { gateway.film(server.requireBaseUrl(), server.profileId(), language(), id).toDomain() }
 
     override suspend fun setWatched(id: String, watched: Boolean) =
         library { gateway.setFilmWatched(server.requireBaseUrl(), server.profileId(), id, watched) }

@@ -303,33 +303,36 @@ class GatewayDataSource(private val client: HttpClient) {
         }.orThrow().body()
 
     /** The Films tab's shelves, from the server's copy of the household's Plex. */
-    suspend fun films(baseUrl: String, userId: String): FilmHomeDto =
-        client.get("${baseUrl.trimEnd('/')}/api/films") { identify(userId) }.orThrow().body()
+    suspend fun films(baseUrl: String, userId: String, language: String): FilmHomeDto =
+        client.get("${baseUrl.trimEnd('/')}/api/films") { identify(userId); inLanguage(language) }.orThrow().body()
 
     /**
      * The library read again now, then the shelves. Slower than [films]: the
      * server asks Plex for every library before it answers.
      */
-    suspend fun syncFilms(baseUrl: String, userId: String): FilmHomeDto =
+    suspend fun syncFilms(baseUrl: String, userId: String, language: String): FilmHomeDto =
         client.post("${baseUrl.trimEnd('/')}/api/films/sync") {
             identify(userId)
+            inLanguage(language)
             timeout { requestTimeoutMillis = FILM_SYNC_TIMEOUT_MILLIS }
         }.orThrow().body()
 
-    suspend fun filmShelf(baseUrl: String, userId: String, key: String): FilmShelfDto =
+    suspend fun filmShelf(baseUrl: String, userId: String, language: String, key: String): FilmShelfDto =
         client.get("${baseUrl.trimEnd('/')}/api/films/shelf") {
             identify(userId)
+            inLanguage(language)
             parameter("key", key)
         }.orThrow().body()
 
-    suspend fun searchFilms(baseUrl: String, userId: String, query: String): FilmSearchDto =
+    suspend fun searchFilms(baseUrl: String, userId: String, language: String, query: String): FilmSearchDto =
         client.get("${baseUrl.trimEnd('/')}/api/films/search") {
             identify(userId)
+            inLanguage(language)
             parameter("q", query)
         }.orThrow().body()
 
-    suspend fun film(baseUrl: String, userId: String, id: String): FilmDetailDto =
-        client.get("${baseUrl.trimEnd('/')}/api/films/$id") { identify(userId) }.orThrow().body()
+    suspend fun film(baseUrl: String, userId: String, language: String, id: String): FilmDetailDto =
+        client.get("${baseUrl.trimEnd('/')}/api/films/$id") { identify(userId); inLanguage(language) }.orThrow().body()
 
     /** A movie, an episode, a season or a whole show, marked watched or not. */
     suspend fun setFilmWatched(baseUrl: String, userId: String, id: String, watched: Boolean) {
@@ -698,6 +701,15 @@ class GatewayDataSource(private val client: HttpClient) {
 
     suspend fun castHandoff(baseUrl: String, userId: String, id: String): CastHandbackDto =
         client.post("${baseUrl.trimEnd('/')}/api/cast/sessions/$id/handoff") { identify(userId) }.orThrow().body()
+
+    /**
+     * The app's language, for the film routes: the household's Plex holds its
+     * titles in Vietnamese, and the gateway writes them in English for an app
+     * in English.
+     */
+    private fun io.ktor.client.request.HttpRequestBuilder.inLanguage(language: String) {
+        if (language.isNotBlank()) header("Accept-Language", language)
+    }
 
     private fun io.ktor.client.request.HttpRequestBuilder.identify(userId: String) {
         // Omitted, never sent empty. Absence is what triggers the gateway's

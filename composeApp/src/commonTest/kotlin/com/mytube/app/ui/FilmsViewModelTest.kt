@@ -14,9 +14,11 @@ import com.mytube.app.domain.repository.FilmRepository
 import com.mytube.app.domain.repository.ServerNotConfigured
 import com.mytube.app.ui.films.FilmDetailViewModel
 import com.mytube.app.ui.films.FilmSearchViewModel
+import com.mytube.app.ui.films.FilmShelfViewModel
 import com.mytube.app.ui.films.FilmsState
 import com.mytube.app.ui.films.FilmsViewModel
-import com.mytube.app.ui.films.filmPage
+import com.mytube.app.ui.films.PosterPress
+import com.mytube.app.ui.films.posterPress
 import com.mytube.app.ui.films.filmQueue
 import com.mytube.app.ui.films.markedWatched
 import kotlinx.coroutines.CompletableDeferred
@@ -60,6 +62,33 @@ class FilmsViewModelTest {
         val model = FilmsViewModel(FakeFilms(missing = true))
         advanceUntilIdle()
         assertIs<FilmsState.NoLibrary>(model.state.value)
+    }
+
+    /** A shelf's page is searched from its bottom: the server decides what matches, the shelf keeps only those. */
+    @Test
+    fun aShelfSearchedKeepsOnlyItsMatchesAndClearingShowsItWhole() = runTest(dispatcher) {
+        val films = FakeFilms()
+        val model = FilmShelfViewModel(films, "continue")
+        advanceUntilIdle()
+
+        model.type("ke toan")
+        advanceUntilIdle()
+        assertEquals(listOf("ke toan"), films.searches)
+        assertEquals(emptyList(), assertIs<FilmsState.Ready<FilmShelf>>(model.state.value).content.cards)
+
+        model.type("")
+        advanceUntilIdle()
+        assertEquals(listOf(episodeCard.id), assertIs<FilmsState.Ready<FilmShelf>>(model.state.value).content.cards.map { it.id })
+        assertEquals(1, films.searches.size)
+    }
+
+    @Test
+    fun aShelfSearchedForWhatItHoldsKeepsIt() = runTest(dispatcher) {
+        val model = FilmShelfViewModel(FakeFilms(), "section-1")
+        advanceUntilIdle()
+        model.type("ke toan")
+        advanceUntilIdle()
+        assertEquals(listOf(movieCard.id), assertIs<FilmsState.Ready<FilmShelf>>(model.state.value).content.cards.map { it.id })
     }
 
     @Test
@@ -162,9 +191,13 @@ class FilmsViewModelTest {
     }
 
     @Test
-    fun anEpisodesPosterOpensItsShow() {
-        assertEquals("plex-284", filmPage(episodeCard))
-        assertEquals("plex-923", filmPage(movieCard))
+    fun aMovieOrAnEpisodePlaysAtOnceAndOnlyAShowOpensAPage() {
+        val beside = listOf(episodeCard, movieCard)
+        val movie = assertIs<PosterPress.Play>(posterPress(movieCard, beside))
+        assertEquals("plex-923", movie.id)
+        assertEquals(listOf(episodeCard.id, movieCard.id), movie.queue.map { it.video.id })
+        assertEquals("plex-295", assertIs<PosterPress.Play>(posterPress(episodeCard, beside)).id)
+        assertEquals(PosterPress.OpenShow("plex-284"), posterPress(showCard, beside))
     }
 
     /** Shows are not videos: a shelf's queue is its movies and episodes, in order. */
@@ -236,7 +269,7 @@ private class FakeFilms(
 
     private fun shelvesNow() = listOf(
         FilmShelf("continue", FilmShelfKind.ContinueWatching, listOf(episodeCard), 1),
-        FilmShelf("section-1", FilmShelfKind.Movies("Phim ảnh"), listOf(movieCard), 15),
+        FilmShelf("section-1", FilmShelfKind.Movies, listOf(movieCard), 15),
     )
 
     override suspend fun shelves(): List<FilmShelf> {

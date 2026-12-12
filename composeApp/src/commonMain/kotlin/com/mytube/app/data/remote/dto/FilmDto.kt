@@ -124,9 +124,8 @@ fun FilmHomeDto.toDomain(): List<FilmShelf> = shelves.mapNotNull { it.toDomain()
 fun FilmShelfDto.toDomain(): FilmShelf? {
     val shelfKind = when (kind) {
         "continue" -> FilmShelfKind.ContinueWatching
-        "movies" -> FilmShelfKind.Movies(title)
-        "shows" -> FilmShelfKind.Shows(title)
-        "genre" -> FilmShelfKind.Genre(title)
+        "movies" -> FilmShelfKind.Movies
+        "shows" -> FilmShelfKind.Shows
         else -> return null
     }
     val cards = items.mapNotNull { it.toDomain() }.distinctBy { it.id }

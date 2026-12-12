@@ -17,7 +17,9 @@ import com.mytube.app.ui.films.ratingText
 import com.mytube.app.ui.films.seasonLabel
 import com.mytube.app.ui.i18n.EnglishStrings
 import com.mytube.app.ui.i18n.VietnameseStrings
+import com.mytube.app.ui.watch.FilmPage
 import com.mytube.app.ui.watch.filmFacts
+import com.mytube.app.ui.watch.inPageLanguage
 import com.mytube.app.ui.watch.qualityLabel
 import com.mytube.app.ui.watch.shownSeason
 import kotlin.test.Test
@@ -67,6 +69,32 @@ class FilmLabelsTest {
     fun aMovieUnderThePictureSaysItsYearLengthAndGenres() {
         val movie = video(VideoKind.Movie).copy(genres = listOf("Action", "War"))
         assertEquals("2016 · ${EnglishStrings.filmLength(8669)} · Action, War", filmFacts(movie, EnglishStrings))
+    }
+
+    /**
+     * The catalogue keeps a film in the library's language; the page under
+     * the picture is in the app's. Reported: an English app showed "Mật
+     * Danh: Kế Toán 2" and "Phim Hành Động" over an English page.
+     */
+    @Test
+    fun aMovieIsTitledInThePagesLanguageOnceThePageIsHere() {
+        val movie = video(VideoKind.Movie).copy(genres = listOf("Phim Chiến Tranh"))
+        val shown = inPageLanguage(movie, FilmPage.Known(detail()))
+        assertEquals("13 Hours", shown.title)
+        assertEquals(listOf("War", "Action", "Drama", "History"), shown.genres)
+        assertEquals(movie, inPageLanguage(movie, FilmPage.Unknown))
+    }
+
+    @Test
+    fun anEpisodeIsTitledByItsShowsPage() {
+        val episode = video(VideoKind.Episode(2, 1)).copy(id = "plex-2", title = "Miền Đất Bóng Đêm")
+        val show = detail().copy(
+            id = "plex-284", isShow = true, title = "Game of Thrones",
+            seasons = listOf(season(1), season(2).let { it.copy(episodes = it.episodes.map { e -> e.copy(title = "The Night Lands") }) }),
+        )
+        val shown = inPageLanguage(episode, FilmPage.Known(show))
+        assertEquals("The Night Lands", shown.title)
+        assertEquals("Game of Thrones", shown.channel.name)
     }
 
     /** The list opens on the season playing, until another is picked. */

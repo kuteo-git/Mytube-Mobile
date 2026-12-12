@@ -264,7 +264,7 @@ DELETE /api/videos/{id}/narration            cancel (204 whether or not running)
 
 ## 6. Scope
 
-**Tabs**: Home · Films · History · Playlists · Settings, with Search beside them —
+**Tabs**: Home · Films · History · Settings, with Search beside them —
 Facebook's bottom bar: **icon-only (no labels), 28dp glyphs, a compact
 `Size.topBar` of 52dp** that the search button's size reads too. The miniplayer
 is **85% of the bar at rest** (`Size.miniBar = topBar * 0.85`), a lighter capsule
@@ -277,11 +277,13 @@ It closes itself when its video plays to the end with nothing left to autoplay (
 dead capsule otherwise). A pull-to-refresh on a feed jumps it to the top when it
 finishes, instantly rather than animated — an animated scroll back past the new
 rows reads as the list lurching on its own.
-History is a tab (the shelf reached for most after Home), drawn like Playlists —
-a `ScreenTitle`, tab chrome, hoisted scroll, no back arrow — and keeps the page
-shape too (a non-null `onBack`) for any menu caller. **Routes**: Watch (a layer,
-not a route), Search, Channel, ChannelPlaylist, More, Live, Chart, Playlist,
-Saved, Subscriptions, Profile, Voice, Language, Setup — and, on a television
+History is a tab (the shelf reached for most after Home) with no title on the
+phone, like Films — tab chrome, hoisted scroll, no back arrow — and keeps the
+page shape too (a non-null `onBack`) for any menu caller. Playlists is a page
+opened from Settings, under Profile, with a back arrow. **Routes**: Watch (a
+layer, not a route), Search, Channel, ChannelPlaylist, More, Live, Chart,
+Playlists, Playlist, Saved, Subscriptions, Profile, Voice, Language, Setup,
+FilmShelf, FilmSearch, Film — and, on a television
 only, WhoIsWatching. The Channel page has a Videos/Playlists tab row on the phone
 (not the TV); ChannelPlaylist opens one of a channel's own YouTube playlists, its
 videos keeping each row's own uploader because a playlist mixes channels. The
@@ -440,7 +442,8 @@ press bloom is not clipped). They read source at run time, so `jvmTest` declares
   `narratesOnOpen`, `showsReflection`, `effectsOf`, `pictureArrival`,
   `parkingTarget`, `hasMovedOn`, `swapIsDue`, `opened`, `ticked`,
   `interpolatedPlayhead`, `roomShape`, `audioSummary`, `refusalOf`,
-  `isFilmId`, `markedWatched`, `shownSeason`, `filmQueue`, `readsOwnVietnamese`.
+  `isFilmId`, `markedWatched`, `shownSeason`, `filmQueue`, `readsOwnVietnamese`,
+  `playableQuality`, `filmOpening`, `posterPress`, `inPageLanguage`.
 - **Regression tests go red on the reported symptom first.** Test bodies for wire
   mapping are copied from the running gateway, not invented.
 - **A `jvm` target exists only to run tests.** It does not contradict "no desktop".
@@ -503,16 +506,20 @@ Everything on the external volume; `source env.sh` before working.
   tap, not by remembered coordinates.
 - **When Data2 is not mounted, this project cannot be built.**
 
-## 10. Status (v0.3.0, 2026-12-12)
+## 10. Status (v0.3.1, 2026-12-13)
 
-- **Films** (v0.3.0, server v0.1.22): the household's Plex as a tab on the
-  phone. Shelves, a shelf's page, its own search, a movie's or show's page
-  (scores, cast, seasons, mark watched, tracks), played in the same player
-  with Quality and Audio on its sheet, and under the picture the episode list
-  in place of the channel and comments. Not on the TV or the web yet.
+- **Films** (v0.3.0, server v0.1.22; second round v0.3.1, server v0.1.23):
+  the household's Plex as a tab on the phone. Three shelves (Continue
+  watching, Movies, TV shows), each a grid searched from the bottom; a
+  movie's poster plays at once and the watch page is its page (Save and Mark
+  watched, scores, summary, cast, tracks); a show's page has its seasons.
+  Quality, audio, subtitles and narration are remembered per film on the
+  device; a TrueHD track plays through Plex's transcoder; an English app
+  reads the library in English. Playlists live in Settings, under Profile.
+  Not on the TV or the web yet.
 
 - **Runs on Android (emulator and phone) and iOS (iPhone 16e simulator and the
-  household's iPhone, release build via AltStore).** 716 tests, seven guards.
+  household's iPhone, release build via AltStore).** 729 tests, seven guards.
 - **Runs on the household's Chromecast with Google TV** (release build over
   `adb`): rail, shelves, the full-screen player with D-pad seeking, search with
   an on-screen keyboard and voice, the profile question. Released in v0.1.12;
@@ -798,6 +805,14 @@ the measurement. Search `docs/changelog.md` for it before arguing with the rule.
   cross with `alignStart`.
 
 ### Player
+
+- **MobileVLCKit has no TrueHD decoder**: such a track plays silent from the
+  file, so it goes through Plex's transcoder (`playableQuality`, by the
+  track's `codec`). [Films, the second round]
+- **A film's choices are the device's, per film** (`FilmChoice`): quality,
+  track, subtitles and narration are written together on every change and
+  read before the first load, never the server's default over them.
+  [Films, the second round]
 
 - **A coarse clock is read as steps, never as every number it says**:
   VLC repeats the second it is in a few ms either side; `SteppedClock`

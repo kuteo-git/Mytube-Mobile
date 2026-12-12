@@ -157,6 +157,18 @@ fun SaveAction(video: Video, onToggleSaved: () -> Unit, modifier: Modifier = Mod
     }
 }
 
+/** A movie marked watched or not, beside Save: the lit pill when it is, pressed again to take it back. */
+@Composable
+fun WatchedAction(watched: Boolean, onToggle: () -> Unit) {
+    val strings = LocalStrings.current
+    ActionPill(
+        icon = com.mytube.app.ui.settings.TickIcon,
+        label = if (watched) strings.filmWatched else strings.filmMarkWatched,
+        active = watched,
+        onClick = onToggle,
+    )
+}
+
 /**
  * One end of the like/dislike pill.
  *

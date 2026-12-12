@@ -22,7 +22,7 @@ class BackStackTest {
 
     @Test
     fun backReturnsToTheTabAPageWasOpenedFrom() {
-        val playlists = Place(Route.Home, Tab.Playlists, watched = "")
+        val playlists = Place(Route.Home, Tab.History, watched = "")
         assertEquals(playlists, walk(playlists).pop()?.first)
     }
 

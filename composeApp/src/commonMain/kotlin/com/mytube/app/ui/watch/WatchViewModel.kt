@@ -25,6 +25,8 @@ import com.mytube.app.domain.repository.FilmRepository
 import com.mytube.app.domain.model.VideoKind
 import com.mytube.app.domain.model.FilmSource
 import com.mytube.app.domain.model.FilmQuality
+import com.mytube.app.domain.model.FilmChoice
+import com.mytube.app.domain.model.playableQuality
 import com.mytube.app.domain.model.AudioPick
 import com.mytube.app.domain.repository.PlayingSubtitle
 import com.mytube.app.domain.repository.NarrationRepository
@@ -435,6 +437,19 @@ class WatchViewModel(
     private var filmQuality: FilmQuality = FilmQuality.Original
 
     /**
+     * What was last chosen for the film playing, read when it opens and
+     * written whenever its quality, track, subtitles or voice is changed.
+     * [FilmChoice.Unchosen] for anything else.
+     */
+    private var filmChoice: FilmChoice = FilmChoice.Unchosen
+
+    /**
+     * Marked watched while it plays: its progress is then not reported, or
+     * the next report would take the mark back.
+     */
+    private var markedWatched = false
+
+    /**
      * The video this sitting asked the server to narrate, or empty.
      *
      * What the close button cancels. Not the switch: switching narration off
@@ -684,6 +699,7 @@ class WatchViewModel(
         loadCues(next)
         if (next == MACHINE_SUBTITLES) refreshTranslation()
         viewModelScope.launch { runCatching { preferences.setSubtitleLanguage(next) } }
+        rememberFilmChoice()
     }
 
     /**
@@ -825,6 +841,7 @@ class WatchViewModel(
         _state.value = current.copy(narrating = next)
 
         viewModelScope.launch { runCatching { preferences.setNarration(next) } }
+        rememberFilmChoice()
 
         if (!next) {
             narrationOff()
@@ -848,9 +865,17 @@ class WatchViewModel(
     fun pickFilmQuality(quality: FilmQuality) {
         val current = _state.value as? WatchState.Playing ?: return
         val film = current.film as? FilmPlaying.Film ?: return
-        if (film.quality == quality) return
+        if (film.quality == quality || quality !in film.qualities) return
         filmQuality = quality
-        reopenFilm(current, film.copy(quality = quality))
+        // The file itself in a track the player cannot decode is silence:
+        // it plays in one it can.
+        val audio = if (quality == FilmQuality.Original && film.audioTrack?.playsFromFile == false) {
+            film.source.fileAudio ?: film.audio
+        } else {
+            film.audio
+        }
+        reopenFilm(current, film.copy(quality = quality, audio = audio))
+        rememberFilmChoice()
     }
 
     /**
@@ -860,14 +885,55 @@ class WatchViewModel(
     fun pickFilmAudio(position: Int) {
         val current = _state.value as? WatchState.Playing ?: return
         val film = current.film as? FilmPlaying.Film ?: return
-        if (film.source.audio.none { it.position == position }) return
-        val picked = film.copy(audio = AudioPick.Track(position))
+        val pick = AudioPick.Track(position)
+        val track = film.source.trackAt(pick) ?: return
+        val picked = film.copy(audio = pick, quality = playableQuality(film.quality, track))
         if (picked == film) return
-        if (film.quality == FilmQuality.Original) {
+        if (picked.quality == FilmQuality.Original) {
             player.pickAudio(position)
             _state.value = current.copy(film = picked)
         } else {
             reopenFilm(current, picked)
+        }
+        rememberFilmChoice()
+    }
+
+    /**
+     * Keeps what is chosen for this film now, all four together, for the
+     * next time it opens on this device.
+     */
+    private fun rememberFilmChoice() {
+        val current = _state.value as? WatchState.Playing ?: return
+        val film = current.film as? FilmPlaying.Film ?: return
+        val choice = FilmChoice.Chosen(film.quality, film.audio, current.subtitleLanguage, current.narrating)
+        filmChoice = choice
+        val id = current.video.id
+        viewModelScope.launch { runCatching { preferences.setFilmChoice(id, choice) } }
+    }
+
+    /**
+     * Marks the movie playing watched, or not, drawn at once. While it is
+     * marked its progress is not reported: the next report would undo it.
+     */
+    fun setFilmWatched(watched: Boolean) {
+        val current = _state.value as? WatchState.Playing ?: return
+        val film = current.film as? FilmPlaying.Film ?: return
+        val page = film.page as? FilmPage.Known ?: return
+        if (page.detail.isShow) return
+        markedWatched = watched
+        _state.value = current.copy(film = film.copy(page = FilmPage.Known(page.detail.copy(watched = watched))))
+        val id = current.video.id
+        viewModelScope.launch {
+            val done = runCatching { films.setWatched(id, watched) }
+                .onFailure { if (it is CancellationException) throw it }
+                .isSuccess
+            if (done) return@launch
+            markedWatched = !watched
+            val now = _state.value as? WatchState.Playing ?: return@launch
+            val nowFilm = now.film as? FilmPlaying.Film ?: return@launch
+            val nowPage = nowFilm.page as? FilmPage.Known ?: return@launch
+            if (now.video.id != id) return@launch
+            _state.value = now.copy(film = nowFilm.copy(page = FilmPage.Known(nowPage.detail.copy(watched = !watched))))
         }
     }
 
@@ -881,22 +947,29 @@ class WatchViewModel(
     }
 
     /**
-     * An episode's show, season by season, for the list under the picture.
-     * Its show is its channel. A failure leaves the list out: the rest of the
-     * show is still up next.
+     * A film's page, for under the picture: a movie's own (its scores, cast
+     * and tracks), or an episode's show's, season by season; its show is its
+     * channel. A failure leaves it out: the picture and up next still play.
      */
-    private suspend fun loadShowSeasons() {
+    private suspend fun loadFilmPage() {
         val current = _state.value as? WatchState.Playing ?: return
-        val film = current.film as? FilmPlaying.Film ?: return
-        if (current.video.kind !is VideoKind.Episode) return
+        if (current.film !is FilmPlaying.Film) return
+        val page = when (current.video.kind) {
+            is VideoKind.Episode -> current.video.channel.id
+            VideoKind.Movie -> current.video.id
+            else -> return
+        }
         val asked = current.video.id
-        val seasons = runCatching { films.detail(current.video.channel.id).seasons }
+        val detail = runCatching { films.detail(page) }
             .onFailure { if (it is CancellationException) throw it }
-            .getOrDefault(emptyList())
+            .getOrNull() ?: return
         val now = _state.value as? WatchState.Playing ?: return
         if (now.video.id != asked) return
         val nowFilm = now.film as? FilmPlaying.Film ?: return
-        _state.value = now.copy(film = nowFilm.copy(seasons = seasons))
+        val known = FilmPage.Known(detail)
+        // The page is in the app's language and the catalogue row in the
+        // library's: the title the page and the miniplayer draw is the page's.
+        _state.value = now.copy(video = inPageLanguage(now.video, known), film = nowFilm.copy(page = known))
     }
 
     fun chooseTranslationStyle(style: TranslationStyle) {
@@ -962,6 +1035,8 @@ class WatchViewModel(
      */
     private suspend fun opensNarrated(): Boolean {
         if (press != Press.None) return press == Press.On
+        // A film opens with the voice it was left with.
+        (filmChoice as? FilmChoice.Chosen)?.let { return it.narrating }
         if (!preferences.narration()) return false
         val spoken = try {
             videos.spokenLanguage(videoId)
@@ -1235,6 +1310,7 @@ class WatchViewModel(
         // position inside a sliding window, which means something different
         // every minute and would put a nonsense figure in Continue watching.
         if (current.isLive) return
+        if (markedWatched) return
         val playback = current.playback
         if (playback.durationSeconds <= 0) return
         // Pressing close reports and then disposal reports again, a moment
@@ -1404,8 +1480,10 @@ class WatchViewModel(
                         // on iOS the engine that can shape it is made ready
                         // from the first frame, behind the one that starts.
                         player.shapeSound(preferences.audioEffects())
+                        filmChoice = if (stream.film is FilmSource.Plex) preferences.filmChoice(video.id) else FilmChoice.Unchosen
+                        markedWatched = false
                         val film = (stream.film as? FilmSource.Plex)
-                            ?.let { FilmPlaying.Film(it, filmQuality, it.opening, seasons = emptyList()) }
+                            ?.let { filmOpening(it, filmQuality, filmChoice) }
                             ?: FilmPlaying.NotAFilm
                         player.load(
                             playingMedia(
@@ -1453,7 +1531,10 @@ class WatchViewModel(
                                 video
                             }
 
-                        val wantedLanguage = preferences.subtitleLanguage()
+                        // A film opens with the subtitles it was left with,
+                        // off included; anything else with the device's.
+                        val wantedLanguage = (filmChoice as? FilmChoice.Chosen)?.subtitles
+                            ?: preferences.subtitleLanguage()
                         val language =
                             if (playable.subtitles.any { it.language == wantedLanguage }) {
                                 wantedLanguage
@@ -1516,7 +1597,7 @@ class WatchViewModel(
 
             loadUpNext("")
             fillDescription()
-            loadShowSeasons()
+            loadFilmPage()
             loadStoryboard()
             // Before the narration decision below, and deliberately: on a video
             // nobody has opened before there are no caption tracks yet, and the
@@ -1836,6 +1917,8 @@ class WatchViewModel(
     private suspend fun applyRememberedTrack() {
         val current = _state.value as? WatchState.Playing ?: return
         if (current.subtitleLanguage.isNotEmpty()) return
+        // A film's own choice was applied as it opened, off included.
+        if (filmChoice is FilmChoice.Chosen) return
         val wanted = runCatching { preferences.subtitleLanguage() }.getOrDefault("")
         if (wanted.isEmpty()) return
         if (current.video.subtitles.none { it.language == wanted }) return

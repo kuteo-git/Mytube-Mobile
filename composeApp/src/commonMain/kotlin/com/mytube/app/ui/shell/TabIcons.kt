@@ -15,7 +15,6 @@ internal fun tabIcon(tab: Tab): ImageVector = when (tab) {
     Tab.Home -> HomeIcon
     Tab.Films -> FilmsTabIcon
     Tab.History -> HistoryTabIcon
-    Tab.Playlists -> PlaylistsTabIcon
     Tab.Settings -> SettingsIcon
 }
 
@@ -47,32 +46,6 @@ private val HistoryTabIcon: ImageVector by lazy {
         // The counter-clockwise arrow closing the open top-left of the dial.
         moveTo(6.5f, 12f); curveTo(6.5f, 9f, 9f, 6.5f, 12f, 6.5f)
         moveTo(4.2f, 8.5f); lineTo(6.5f, 9.2f); lineTo(7.2f, 6.9f)
-    }
-}
-
-/**
- * Lines with a music note (`music.note.list`), stroked like its neighbours.
- *
- * This is the preview target's face only; the phone draws the SF Symbol (iOS)
- * or its rendered PNG (Android). It is kept as the same mark so a preview reads
- * like the device. Not `PlaylistIcon` from `ui/playlist`: that one is filled,
- * drawn for a badge over a picture, and a filled glyph beside stroked ones is
- * the third icon fault this app has had — the tab bar reads as one set or none.
- */
-private val PlaylistsTabIcon: ImageVector by lazy {
-    stroke("Playlists") {
-        // The list.
-        moveTo(3f, 7f); lineTo(12f, 7f)
-        moveTo(3f, 12f); lineTo(12f, 12f)
-        moveTo(3f, 17f); lineTo(9f, 17f)
-        // The note: a stem with a flag, and a head at its foot.
-        moveTo(16f, 16f); lineTo(16f, 6f); lineTo(20f, 8f)
-        moveTo(16f, 16f)
-        curveTo(16f, 17.1f, 15.1f, 18f, 14f, 18f)
-        curveTo(12.9f, 18f, 12f, 17.1f, 12f, 16f)
-        curveTo(12f, 14.9f, 12.9f, 14f, 14f, 14f)
-        curveTo(15.1f, 14f, 16f, 14.9f, 16f, 16f)
-        close()
     }
 }
 
@@ -122,7 +95,6 @@ fun tabLabel(tab: Tab, strings: Strings): String = when (tab) {
     Tab.Home -> strings.navHome
     Tab.Films -> strings.navFilms
     Tab.History -> strings.historyTitle
-    Tab.Playlists -> strings.playlists
     Tab.Settings -> strings.navSettings
 }
 
