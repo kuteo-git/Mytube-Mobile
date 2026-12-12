@@ -3,7 +3,7 @@ package com.mytube.app
 import android.content.Context
 import androidx.media3.common.util.UnstableApi
 import com.mytube.app.data.local.AndroidSettingsDataSource
-import com.mytube.app.player.ExoVideoPlayerFactory
+import com.mytube.app.player.VlcVideoPlayerFactory
 
 /**
  * The process-wide container, built on first use.
@@ -24,7 +24,7 @@ object MytubeApp {
     fun container(context: Context): AppContainer = synchronized(this) {
         instance ?: AppContainer(
             settings = AndroidSettingsDataSource(context),
-            playerFactory = ExoVideoPlayerFactory(context),
+            playerFactory = VlcVideoPlayerFactory(context),
         ).also { instance = it }
     }
 }

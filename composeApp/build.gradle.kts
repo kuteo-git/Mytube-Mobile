@@ -80,10 +80,14 @@ kotlin {
             implementation(libs.androidx.activity.compose)
             implementation(libs.androidx.core.ktx)
             implementation(libs.ktor.okhttp)
+            // ExoPlayer stays for the narrator's two speakers only; every
+            // video plays on libVLC.
             implementation(libs.media3.exoplayer)
-            implementation(libs.media3.exoplayer.hls)
             implementation(libs.media3.session)
-            implementation(libs.media3.ui)
+            // Without `legacy-support-v4`, which brings Fragment 1.0 (release
+            // lint refuses it beside the Activity Result API). libVLC's code
+            // uses only annotation, collection, core and lifecycle, all here.
+            implementation(libs.libvlc.get().toString()) { exclude(group = "androidx.legacy") }
         }
         iosMain.dependencies {
             implementation(libs.ktor.darwin)
@@ -155,7 +159,15 @@ android {
         // accept an install; `versionName` is the tag without its `v`.
         versionCode = 36
         versionName = "0.2.10"
+        // libVLC's native libraries for the two ABIs anything here runs on:
+        // the Chromecast is 32-bit ARM, the phones and the Apple-silicon
+        // emulator 64-bit. x86 would add 90 MB for no device in the house.
+        ndk { abiFilters += listOf("armeabi-v7a", "arm64-v8a") }
     }
+
+    // Compressed in the APK and extracted at install. Stored uncompressed (the
+    // default from minSdk 23) libVLC more than doubles what is sent to the TV.
+    packaging { jniLibs { useLegacyPackaging = true } }
 
     signingConfigs {
         if (keystoreProperties.containsKey("storeFile")) {

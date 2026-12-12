@@ -2,10 +2,10 @@ package com.mytube.app.player
 
 import android.content.Context
 import androidx.media3.common.MediaItem
-import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
 import com.mytube.app.domain.player.NarrationHost
+import com.mytube.app.domain.player.VideoSound
 
 /**
  * Media3 behind [NarrationHost].
@@ -17,12 +17,12 @@ import com.mytube.app.domain.player.NarrationHost
  * common `Narrator`; what is left is the part that genuinely cannot be shared,
  * because ExoPlayer and AVPlayer have no type in common.
  *
- * The speaker is a second `ExoPlayer` rather than another item in the video's
- * playlist: a clip has to begin at a moment *inside* the video, and a playlist
- * can only play things one after another.
+ * The speakers are ExoPlayers while the video is VLC: a clip is a short file
+ * with nothing to shape, and ExoPlayer starts one in a fraction of the time.
+ * The video is ducked through VLC's own level ([VideoSound.volume]).
  */
 @UnstableApi
-class AndroidNarrationHost(context: Context, private val video: Player) : NarrationHost {
+class AndroidNarrationHost(context: Context, private val video: VideoSound) : NarrationHost {
 
     /**
      * Two speakers, used in turn.
@@ -53,7 +53,7 @@ class AndroidNarrationHost(context: Context, private val video: Player) : Narrat
 
     override val videoIsPlaying: Boolean get() = video.isPlaying
 
-    override val videoPositionSeconds: Double get() = video.currentPosition / 1000.0
+    override val videoPositionSeconds: Double get() = video.positionSeconds
 
     override fun videoVolume(): Float = video.volume
 
