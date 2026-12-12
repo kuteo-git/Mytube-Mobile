@@ -1,9 +1,14 @@
 package com.mytube.app.player
 
 import android.content.Context
+import android.graphics.SurfaceTexture
 import android.net.Uri
 import android.os.Handler
 import android.os.Looper
+import android.view.TextureView
+import android.view.View
+import android.view.ViewGroup
+import android.widget.FrameLayout
 import com.mytube.app.domain.player.CoarseEngine
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
@@ -71,9 +76,25 @@ class VlcAndroidEngine(context: Context) : CoarseEngine {
     private var level = 1f
     private var curve = ""
 
-    private var wanted: VLCVideoLayout? = null
-    private var attached: VLCVideoLayout? = null
+    /**
+     * The one surface VLC draws into, for the life of the engine, moved into
+     * whichever frame on screen asked last ([host]): the miniplayer, the page,
+     * the television's player.
+     *
+     * One, because a new surface is a new output for VLC's decoder, which shows
+     * nothing until the next keyframe: between the miniplayer and the page,
+     * 0.5 to 1.3 s of black on the emulator, every time. When the surface
+     * leaves the window its `SurfaceTexture` is kept rather than released
+     * ([keeping]), and handed back to it when it is shown again, so VLC never
+     * learns it moved and draws on (the same reason iOS has one view).
+     */
+    private var layout: VLCVideoLayout? = null
+    private var frame: PictureFrame? = null
+    private var viewsAttached = false
+    private var kept: SurfaceTexture? = null
+    private var disposed = false
     private var fill = false
+    private var aspect = 16f / 9f
     private var pictureShown = true
 
     private val events = MediaPlayer.EventListener { event ->
@@ -98,6 +119,7 @@ class VlcAndroidEngine(context: Context) : CoarseEngine {
             }
             MediaPlayer.Event.TimeChanged -> if (accepting && seeking == 0) timeMs = event.timeChanged
             MediaPlayer.Event.LengthChanged -> if (accepting) lengthMs = event.lengthChanged
+            MediaPlayer.Event.Vout -> if (event.voutCount > 0) onVlc { learnAspect(it) }
         }
     }
 
@@ -212,32 +234,50 @@ class VlcAndroidEngine(context: Context) : CoarseEngine {
             ?.let { mp.spuTrack = it.id }
     }
 
-    /** Draw into [layout], the one surface on screen. Main thread. */
-    fun attach(layout: VLCVideoLayout) {
-        wanted = layout
-        bindViews()
-    }
-
-    /** [layout] has left the screen. Main thread. */
-    fun detach(layout: VLCVideoLayout) {
-        if (wanted === layout) wanted = null
-        if (attached === layout) {
-            player?.detachViews()
-            attached = null
+    /** Draw into [into], taking the surface from wherever it was. Main thread. */
+    fun host(into: PictureFrame) {
+        // The activity's context, not the application's: libVLC's helper
+        // reports the surface's size to the decoder only from an activity, and
+        // otherwise draws at the size it was first given (the page's picture
+        // in a corner after the miniplayer, on the emulator).
+        val surface = layout ?: VLCVideoLayout(into.context).also { layout = it }
+        if (surface.parent !== into) {
+            (surface.parent as? ViewGroup)?.removeView(surface)
+            into.addView(surface)
         }
+        frame = into
+        into.place(fill, aspect)
+        surface.alpha = if (pictureShown) 1f else 0f
+        bindViews()
+        refit()
     }
 
-    /** Crop to fill the box, or fit inside it. Main thread. */
+    /**
+     * Has VLC measure the surface again once it is laid out where it is now:
+     * setting the scale is what makes libVLC's helper read the size.
+     */
+    private fun refit() {
+        val surface = layout ?: return
+        surface.post { if (viewsAttached) player?.videoScale = MediaPlayer.ScaleType.SURFACE_BEST_FIT }
+    }
+
+    /** [from] has left the screen. The surface stays in it until another frame takes it. */
+    fun unhost(from: PictureFrame) {
+        if (frame === from) frame = null
+    }
+
+    /** Crop to fill the frame, or fit inside it. Main thread. */
     fun setFill(fill: Boolean) {
         if (this.fill == fill) return
         this.fill = fill
-        if (attached != null) player?.videoScale = scale()
+        frame?.place(fill, aspect)
+        refit()
     }
 
     /** Hidden on the way to a resume position. Main thread. */
     fun showPicture(shown: Boolean) {
         pictureShown = shown
-        attached?.alpha = if (shown) 1f else 0f
+        layout?.alpha = if (shown) 1f else 0f
     }
 
     /**
@@ -248,25 +288,83 @@ class VlcAndroidEngine(context: Context) : CoarseEngine {
 
     private fun bindViews() {
         val mp = player ?: return
-        val layout = wanted
-        if (layout === attached) return
-        if (attached != null) mp.detachViews()
-        attached = layout
-        if (layout == null) return
+        val surface = layout ?: return
+        if (viewsAttached) return
+        viewsAttached = true
         // Subtitles on, for a broadcast's captions; a TextureView, for the
-        // reason `PictureReflection` and the TV give in the charter.
-        mp.attachViews(layout, null, true, true)
-        mp.videoScale = scale()
-        layout.alpha = if (pictureShown) 1f else 0f
+        // reasons the charter gives (the TV's stale pixels, the glass). Fit,
+        // always: a crop is the frame making the surface larger than itself
+        // ([PictureFrame]). VLC's own crop drew nothing into the miniplayer's
+        // square (emulator).
+        mp.attachViews(surface, null, true, true)
+        mp.videoScale = MediaPlayer.ScaleType.SURFACE_BEST_FIT
+        val texture = surface.textureView() ?: return
+        texture.surfaceTextureListener = keeping(texture, texture.surfaceTextureListener)
     }
 
-    private fun scale() = if (fill) MediaPlayer.ScaleType.SURFACE_FIT_SCREEN else MediaPlayer.ScaleType.SURFACE_BEST_FIT
+    /**
+     * VLC's listener on the surface, except that a texture leaving the window
+     * is kept, and given back when the surface is shown again in place of the
+     * new one. VLC is told only when the engine goes.
+     */
+    private fun keeping(texture: TextureView, vlc: TextureView.SurfaceTextureListener?) =
+        object : TextureView.SurfaceTextureListener {
+            override fun onSurfaceTextureAvailable(st: SurfaceTexture, width: Int, height: Int) {
+                val old = kept
+                if (old == null) {
+                    vlc?.onSurfaceTextureAvailable(st, width, height)
+                    return
+                }
+                kept = null
+                texture.setSurfaceTexture(old)
+                // The surface it draws into is another size now.
+                vlc?.onSurfaceTextureSizeChanged(old, width, height)
+                refit()
+            }
+
+            override fun onSurfaceTextureSizeChanged(st: SurfaceTexture, width: Int, height: Int) {
+                vlc?.onSurfaceTextureSizeChanged(st, width, height)
+            }
+
+            override fun onSurfaceTextureDestroyed(st: SurfaceTexture): Boolean {
+                if (disposed) return vlc?.onSurfaceTextureDestroyed(st) ?: true
+                kept = st
+                return false
+            }
+
+            override fun onSurfaceTextureUpdated(st: SurfaceTexture) {
+                vlc?.onSurfaceTextureUpdated(st)
+            }
+        }
+
+    private fun View.textureView(): TextureView? = when (this) {
+        is TextureView -> this
+        is ViewGroup -> (0 until childCount).firstNotNullOfOrNull { getChildAt(it).textureView() }
+        else -> null
+    }
+
+    /** The picture's shape, read once VLC has one, for a crop to cover the frame with. */
+    private fun learnAspect(mp: MediaPlayer) {
+        val track = mp.currentVideoTrack ?: return
+        if (track.width <= 0 || track.height <= 0) return
+        val sar = if (track.sarNum > 0 && track.sarDen > 0) track.sarNum.toFloat() / track.sarDen else 1f
+        val shape = track.width * sar / track.height
+        main.post {
+            aspect = shape
+            frame?.place(fill, aspect)
+            refit()
+        }
+    }
 
     /** Hands the native player back. The engine is not used again. */
     fun dispose() {
-        attached?.let { player?.detachViews() }
-        attached = null
-        wanted = null
+        disposed = true
+        if (viewsAttached) player?.detachViews()
+        kept?.release()
+        kept = null
+        layout?.let { (it.parent as? ViewGroup)?.removeView(it) }
+        layout = null
+        frame = null
         Vlc.thread.execute {
             val mp = player ?: return@execute
             player = null
@@ -286,3 +384,51 @@ private const val UNITY_PREAMP_DB = 12f
 
 /** libVLC clamps the preamp here; the boost's ceiling (8 dB) is what is left. */
 private const val MAX_PREAMP_DB = 20f
+
+/**
+ * A place on screen for the picture: the frame the surface is moved into.
+ *
+ * Fit is the surface the frame's size; fill is the surface grown to the
+ * picture's shape until it covers the frame, centred, and clipped by it.
+ */
+class PictureFrame(context: Context) : FrameLayout(context) {
+    private var fill = false
+    private var aspect = 16f / 9f
+
+    fun place(fill: Boolean, aspect: Float) {
+        if (this.fill == fill && this.aspect == aspect) return
+        this.fill = fill
+        this.aspect = aspect
+        requestLayout()
+    }
+
+    override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+        val width = MeasureSpec.getSize(widthMeasureSpec)
+        val height = MeasureSpec.getSize(heightMeasureSpec)
+        setMeasuredDimension(width, height)
+        val (w, h) = coverOrFit(width, height)
+        for (i in 0 until childCount) {
+            getChildAt(i).measure(
+                MeasureSpec.makeMeasureSpec(w, MeasureSpec.EXACTLY),
+                MeasureSpec.makeMeasureSpec(h, MeasureSpec.EXACTLY),
+            )
+        }
+    }
+
+    override fun onLayout(changed: Boolean, left: Int, top: Int, right: Int, bottom: Int) {
+        val width = right - left
+        val height = bottom - top
+        for (i in 0 until childCount) {
+            val child = getChildAt(i)
+            val x = (width - child.measuredWidth) / 2
+            val y = (height - child.measuredHeight) / 2
+            child.layout(x, y, x + child.measuredWidth, y + child.measuredHeight)
+        }
+    }
+
+    private fun coverOrFit(width: Int, height: Int): Pair<Int, Int> {
+        if (!fill || width == 0 || height == 0 || aspect <= 0f) return width to height
+        val wide = (height * aspect).toInt()
+        return if (wide >= width) wide to height else width to (width / aspect).toInt()
+    }
+}
