@@ -8219,3 +8219,68 @@ with an equaliser and a boost (Settings → Sound); no server change.
   playing), the iPhone with the equaliser earlier the same day. Not yet on
   the TV.
 
+
+## Films: the household's Plex as a tab (2026-12-12)
+
+Asked for as "a tab like Plex": movies and shows, the player as it is with no
+subscribe or comments, next episode, subtitles and narration, a choice of
+quality, phone first. Released as v0.3.0 with server v0.1.22; the TV and the
+web are the next two releases.
+
+- **Plex is the backend, behind the gateway.** The gateway holds the token,
+  reads Plex every 15 minutes (and at once on a pull), and writes each movie
+  and episode into the catalogue as a video of kind `movie` or `episode`, id
+  `plex-<key>`. That one decision is why History, Saved, playlists, progress
+  per profile and narration needed no new code: they already work on
+  catalogue videos. Films are kept out of the feeds and the recommendations
+  (`recordSignal` returns early for them).
+- **Subtitles are Plex's, extracted once.** Sidecar files are read where they
+  lie (only inside the media roots); embedded tracks, which Plex answers with
+  501, are pulled out by ffmpeg. Vietnamese first, then English, then the
+  first text track. A film with Vietnamese subtitles reads them as they are,
+  with no voice menu (`readsOwnVietnamese`); otherwise English is translated
+  in the four voices as for any video.
+- **The original file through VLC by default; 1080p and 720p from Plex's
+  transcoder.** Plex ignores `audioStreamID` on a transcode, so the track is
+  set on the part first and the session started after; a new transcode for a
+  profile stops the one it replaces. A track is switched live on the file
+  (VLC's `:audio-track` by position) and by reopening on a transcode, at the
+  position the player holds, never the screen's (a test caught the stale one).
+- **A file with Vietnamese audio opens in it**, and narration then stays off.
+- **The watch page** keeps its player and menus. Under the picture a film has
+  its facts (an episode's show and `P2 · T3`, or a movie's year, length and
+  genres), Save, its summary and, for an episode, the show's episodes with
+  season chips, in place of the channel row, reactions and comments. The
+  settings sheet gains Quality and Audio. There is no cast item, and a film
+  opened while a speaker plays plays on the phone (`isFilmId` at the three
+  places the cast decides).
+- **The tab** is shelves: Continue watching (its posters play at once, with
+  the rest of the shelf queued), then a shelf per library and the four
+  largest genres with three titles or more (each poster opens its page). The
+  search circle on this tab searches films only. A page has the backdrop,
+  scores (IMDb and TMDB out of ten, Rotten Tomatoes in percent), Play or
+  Resume naming the episode, mark watched for the film, a season or an
+  episode (drawn at once, read back from the server after), cast, and tracks.
+- **Plex mismatched one film**: "Project Hail Mary" is matched to a short film
+  called "Hail Mary". The fix is in Plex (Fix Match), not here.
+- **Measured on the iPhone 16e simulator** (profile Thử nghiệm): the tab's
+  shelves, a movie's page, Play, resume from a written position (0:46 opened
+  at 0:46), the settings sheet with Quality, Audio and Subtitles, 720p from
+  the transcoder (its audio switched in about 12 s: Plex starts the session
+  again), back to the original at the same place, a show's page and an
+  episode's watch page with its season's episodes. Three faults found there:
+  - **Two subtitle lines at once.** A film's MKV marks a subtitle track as
+    its default, and VLC drew it under the app's overlay. No video before
+    films had one. Every media now opens with `:sub-language=none`; a
+    broadcast's captions are still chosen by `showSubtitles`. Measured on the
+    cue at 0:56: one line, the overlay's.
+  - **A show's page crashed** with "Thread stack size exceeded" in
+    `SkCanvas::clipRRect` under `PictureRecorder`: the season chips were
+    `ChipStrip`, which samples the backdrop, inside a page recorded by
+    `glassSource()`, the rule already written for sheets. The seasons are
+    painted chips now (`SeasonChips`, the up-next filters' `FilterChip`).
+  - **Upright fullscreen offered like, dislike and share on a film.** It has
+    Save alone there, as under its picture.
+- **Not fixed here**: the gateway labels Plex's one Vietnamese track
+  "Tiếng Việt Forced" in the page's technical list, because Plex marks it
+  forced though it is the whole translation.

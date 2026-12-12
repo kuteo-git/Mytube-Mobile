@@ -231,8 +231,9 @@ private fun UpNextSkeleton() {
     }
 }
 
+/** A painted chip: safe inside a recorded page, where a sampled one is a Skia stack overflow. */
 @Composable
-private fun FilterChip(label: String, selected: Boolean, onClick: () -> Unit) {
+internal fun FilterChip(label: String, selected: Boolean, onClick: () -> Unit) {
     Text(
         text = label,
         color = if (selected) Tokens.bg else Tokens.text,

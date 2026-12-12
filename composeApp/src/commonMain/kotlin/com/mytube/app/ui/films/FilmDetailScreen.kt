@@ -50,7 +50,6 @@ import com.mytube.app.domain.model.FilmRating
 import com.mytube.app.domain.model.FilmSeason
 import com.mytube.app.domain.model.FilmTracks
 import com.mytube.app.domain.model.RatingSource
-import com.mytube.app.ui.home.ChipStrip
 import com.mytube.app.ui.home.Space
 import com.mytube.app.ui.home.imageModel
 import com.mytube.app.ui.i18n.LocalStrings
@@ -160,13 +159,7 @@ private fun Detail(
             item(key = "seasons") {
                 SectionTitle(strings.filmSeasons(detail.seasons.size))
                 if (detail.seasons.size > 1) {
-                    ChipStrip(
-                        chips = detail.seasons,
-                        selected = shown,
-                        onSelect = { season = it.number },
-                        key = { it.id },
-                        label = { it.title.ifEmpty { strings.filmSeason(it.number) } },
-                    )
+                    SeasonChips(detail.seasons, shown, strings) { season = it.number }
                 }
             }
             items(shown.episodes, key = { "episode-${it.id}" }) { episode ->

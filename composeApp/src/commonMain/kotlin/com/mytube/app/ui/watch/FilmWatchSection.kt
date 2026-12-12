@@ -15,7 +15,7 @@ import com.mytube.app.domain.model.FilmSeason
 import com.mytube.app.domain.model.Video
 import com.mytube.app.domain.model.VideoKind
 import com.mytube.app.ui.films.EpisodeRow
-import com.mytube.app.ui.home.ChipStrip
+import com.mytube.app.ui.films.SeasonChips
 import com.mytube.app.ui.home.Space
 import com.mytube.app.ui.i18n.Strings
 import com.mytube.app.ui.shell.pressable
@@ -96,13 +96,7 @@ internal fun LazyListScope.filmSection(
             modifier = Modifier.padding(start = Space.lg, end = Space.lg, top = Space.md, bottom = Space.sm),
         )
         if (film.seasons.size > 1) {
-            ChipStrip(
-                chips = film.seasons,
-                selected = shown,
-                onSelect = { onPickSeason(it.number) },
-                key = { it.id },
-                label = { it.title.ifEmpty { strings.filmSeason(it.number) } },
-            )
+            SeasonChips(film.seasons, shown, strings) { onPickSeason(it.number) }
         }
     }
     items(shown.episodes, key = { "film-episode-${it.id}" }) { episode ->

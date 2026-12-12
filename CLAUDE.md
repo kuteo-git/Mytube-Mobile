@@ -512,7 +512,7 @@ Everything on the external volume; `source env.sh` before working.
   in place of the channel and comments. Not on the TV or the web yet.
 
 - **Runs on Android (emulator and phone) and iOS (iPhone 16e simulator and the
-  household's iPhone, release build via AltStore).** 680 tests, seven guards.
+  household's iPhone, release build via AltStore).** 716 tests, seven guards.
 - **Runs on the household's Chromecast with Google TV** (release build over
   `adb`): rail, shelves, the full-screen player with D-pad seeking, search with
   an on-screen keyboard and voice, the profile question. Released in v0.1.12;
@@ -667,6 +667,10 @@ the measurement. Search `docs/changelog.md` for it before arguing with the rule.
   recording. `glassSource()` is a no-op under `LocalGlassRecording` and when
   `LocalGlassSourceActive` is false (only the arriving page records). [A sampled
   backdrop inside the recorded layer is a crash; Only the arriving page records]
+- **`ChipStrip` samples, so it never sits in a page that records**: a page
+  with `glassSource()` (a film's page, the watch page) uses painted chips
+  (`FilterChip`). The show's page crashed the first time. [Films: the
+  household's Plex as a tab]
 - **No popups** (`ModalBottomSheet`, `DropdownMenu`, `AlertDialog`): their own
   coordinate space breaks sampling. Use `GlassSheet`, `GlassAlert`, `MenuHost`,
   always composed and told whether they show, drawn last.

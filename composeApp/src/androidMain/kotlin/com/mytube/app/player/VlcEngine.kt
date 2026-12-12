@@ -154,6 +154,11 @@ class VlcAndroidEngine(context: Context) : CoarseEngine {
             // picture comes back from the background, otherwise shows grey
             // smears for seconds (measured on iOS, the same libVLC).
             media.addOption(":no-avcodec-corrupted")
+            // No subtitle track of the file's own: a film's MKV marks one as
+            // its default, and VLC drew it under the app's overlay (two lines
+            // at once, on iOS). A broadcast's captions are still chosen by
+            // `showSubtitles`.
+            media.addOption(":sub-language=none")
             // A film opened in its Vietnamese track starts in it, rather than
             // in the file's default for the first second.
             if (audioTrack >= 0) media.addOption(":audio-track=$audioTrack")

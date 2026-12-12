@@ -14,6 +14,7 @@ import com.mytube.app.domain.model.VideoKind
 import com.mytube.app.ui.films.detailFacts
 import com.mytube.app.ui.films.playLabel
 import com.mytube.app.ui.films.ratingText
+import com.mytube.app.ui.films.seasonLabel
 import com.mytube.app.ui.i18n.EnglishStrings
 import com.mytube.app.ui.i18n.VietnameseStrings
 import com.mytube.app.ui.watch.filmFacts
@@ -83,6 +84,13 @@ class FilmLabelsTest {
         assertEquals("Gốc", qualityLabel(FilmQuality.Original, VietnameseStrings))
         assertEquals("1080p", qualityLabel(FilmQuality.P1080, VietnameseStrings))
         assertEquals("720p", qualityLabel(FilmQuality.P720, EnglishStrings))
+    }
+
+    /** Plex names a season in English; the app says it in the household's language. */
+    @Test
+    fun aNumberedSeasonIsNamedInTheAppsLanguage() {
+        assertEquals("Phần 2", seasonLabel(season(2).copy(title = "Season 2"), VietnameseStrings))
+        assertEquals("Specials", seasonLabel(season(0).copy(title = "Specials"), VietnameseStrings))
     }
 
     private fun season(n: Int) = FilmSeason("plex-s$n", n, "", "", listOf(FilmEpisode("plex-$n", n, 1, "", "", "", 0, 0f, false)))

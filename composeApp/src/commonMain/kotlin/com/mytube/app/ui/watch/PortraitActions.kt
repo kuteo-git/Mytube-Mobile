@@ -16,7 +16,8 @@ import com.mytube.app.ui.shell.GlassPaneShape
 /**
  * Like, dislike, save and share in one pane of the player's glass, for
  * upright fullscreen, where the page that holds them is out of sight.
- * The same four presses as [WatchActions], with the player's glyphs.
+ * The same four presses as [WatchActions], with the player's glyphs. A film
+ * has Save alone, as under its picture (`SaveAction`).
  */
 @Composable
 internal fun PortraitActions(
@@ -31,14 +32,15 @@ internal fun PortraitActions(
     val disliked = video.reaction == Reaction.Dislike
     GlassPane("player-actions", GlassPaneShape.Capsule) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            ActionItem(
+            val film = video.kind.isFilm
+            if (!film) ActionItem(
                 id = "like",
                 symbol = if (liked) "hand.thumbsup.fill" else "hand.thumbsup",
                 icon = if (liked) ThumbFilledIcon else ThumbIcon,
                 label = strings.like,
                 onPress = { onReact(Reaction.Like); touched() },
             )
-            ActionItem(
+            if (!film) ActionItem(
                 id = "dislike",
                 symbol = if (disliked) "hand.thumbsdown.fill" else "hand.thumbsdown",
                 icon = if (disliked) ThumbFilledIcon else ThumbIcon,
@@ -53,7 +55,7 @@ internal fun PortraitActions(
                 label = if (video.saved) strings.savedVideo else strings.saveVideo,
                 onPress = { onToggleSaved(); touched() },
             )
-            ActionItem(
+            if (!film) ActionItem(
                 id = "share",
                 symbol = "square.and.arrow.up",
                 icon = ShareIcon,
