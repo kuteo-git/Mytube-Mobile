@@ -54,6 +54,9 @@ import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.foundation.layout.requiredHeight
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -269,6 +272,9 @@ fun WatchContent(
     // pure function. Read once per composition rather than per row.
     val today = remember { todayISO() }
     var fullscreen by remember { mutableStateOf(Fullscreen.Off) }
+    // The page under the picture, as last laid out beside it: upright
+    // fullscreen keeps it composed at this height.
+    var pageHeightPx by remember { mutableIntStateOf(0) }
     val scope = rememberCoroutineScope()
     // A pull starts only over a video playing here: a speaker's song has no
     // picture to carry, and a page still loading has nothing to carry it to.
@@ -811,7 +817,7 @@ fun WatchContent(
 
         }
 
-        if (fullscreen.on) return@Column
+        if (fullscreen == Fullscreen.Landscape) return@Column
 
         // Everything under the picture fades out through the drag, and faster
         // than the drag itself.
@@ -820,11 +826,30 @@ fun WatchContent(
         // was still two-thirds opaque and the picture had travelled onto it, so
         // the video was printed across its own title. The page has to be gone by
         // the time the picture reaches it, not when the gesture ends.
+        //
+        // Upright, the page stays composed at the height it had, below the
+        // screen and unseen: removed, it was composed again in the frame the
+        // finger began carrying it back, 150 ms or more on the Android phone,
+        // and the picture stood still and then leapt to the finger.
+        val upright = fullscreen == Fullscreen.Portrait
         Box(
             Modifier
+                .then(
+                    if (upright) {
+                        Modifier
+                            .requiredHeight(with(LocalDensity.current) { pageHeightPx.toDp() })
+                            .clearAndSetSemantics {}
+                    } else {
+                        Modifier.onSizeChanged { pageHeightPx = it.height }
+                    },
+                )
                 .graphicsLayer {
                     translationY = pull.offset
-                    alpha = (1f - drag * CONTENT_FADE_RATE).coerceAtLeast(0f) * (1f - pull.progress)
+                    alpha = if (upright) {
+                        0f
+                    } else {
+                        (1f - drag * CONTENT_FADE_RATE).coerceAtLeast(0f) * (1f - pull.progress)
+                    }
                 }
                 .nestedScroll(pull.connection),
         ) {
