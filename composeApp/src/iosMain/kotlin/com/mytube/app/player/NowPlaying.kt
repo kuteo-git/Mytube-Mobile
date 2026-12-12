@@ -1,12 +1,16 @@
 package com.mytube.app.player
 
+import com.mytube.app.domain.player.LockScreenClock
+import com.mytube.app.domain.player.lockScreenStale
 import com.mytube.app.domain.repository.PlayingMedia
+import platform.Foundation.NSDate
 import platform.Foundation.NSNumber
 import platform.Foundation.NSURL
 import platform.Foundation.NSURLSession
 import platform.Foundation.dataTaskWithURL
 import platform.Foundation.numberWithBool
 import platform.Foundation.numberWithDouble
+import platform.Foundation.timeIntervalSince1970
 import platform.MediaPlayer.MPMediaItemArtwork
 import platform.MediaPlayer.MPMediaItemPropertyArtist
 import platform.MediaPlayer.MPMediaItemPropertyArtwork
@@ -69,6 +73,9 @@ internal class NowPlaying(
      */
     private var showing = ""
 
+    /** What the lock screen's clock was last told; null for an entry just described. */
+    private var told: LockScreenClock? = null
+
     /**
      * The text and the artwork.
      *
@@ -84,6 +91,7 @@ internal class NowPlaying(
      */
     fun describe(media: PlayingMedia, durationSeconds: Double) {
         showing = media.title
+        told = null
         MPNowPlayingInfoCenter.defaultCenter().nowPlayingInfo = mapOf(
             MPMediaItemPropertyTitle to media.title,
             MPMediaItemPropertyArtist to media.channel,
@@ -132,7 +140,8 @@ internal class NowPlaying(
     }
 
     /**
-     * Where the playhead is, sent on the app's own schedule.
+     * Where the playhead is, offered on every tick and sent when the lock
+     * screen's own clock would be wrong (`lockScreenStale`).
      *
      * iOS interpolates between updates from the playback rate, so this does not
      * need to run per frame — but it does have to be sent on every *change* of
@@ -141,13 +150,16 @@ internal class NowPlaying(
     fun progress(positionSeconds: Double, isPlaying: Boolean, durationSeconds: Double) {
         val center = MPNowPlayingInfoCenter.defaultCenter()
         val existing = center.nowPlayingInfo ?: return
+        val now = LockScreenClock(positionSeconds, isPlaying, durationSeconds, NSDate().timeIntervalSince1970)
+        if (!lockScreenStale(told, now)) return
+        told = now
         center.nowPlayingInfo = existing +
             mapOf(
                 MPNowPlayingInfoPropertyElapsedPlaybackTime to
                     NSNumber.numberWithDouble(positionSeconds),
                 MPNowPlayingInfoPropertyPlaybackRate to
                     NSNumber.numberWithDouble(if (isPlaying) 1.0 else 0.0),
-                // The length, sent on every tick and not only at the start.
+                // The length, sent with every update and not only at the start.
                 //
                 // `describe` runs the moment the item is handed to the player,
                 // when the length is still zero — and a zero length is written
@@ -164,6 +176,7 @@ internal class NowPlaying(
 
     /** Clears the entry, so a closed video stops showing on the lock screen. */
     fun clear() {
+        told = null
         MPNowPlayingInfoCenter.defaultCenter().nowPlayingInfo = null
     }
 

@@ -40,22 +40,34 @@ class CoarseClockTest {
     }
 
     @Test
-    fun aResumedVideoIsSentToItsPlaceOnceItMovesAndIsThereOnceItMovesAgain() {
-        val opening = arrivalFor(startAt = 55.0, isLive = false)
-        assertEquals(opening, opening.next(moving = false), "nothing moves before the first segment")
-        val seeking = opening.next(moving = true)
-        assertEquals(Arrival.Seeking(55.0), seeking)
-        assertEquals(seeking, seeking.next(moving = false))
-        assertEquals(Arrival.There, seeking.next(moving = true))
+    fun aResumedVideoIsSentToItsPlaceWhenPlayedAndIsThereOnceItMoves() {
+        val opening = arrivalFor(startAt = 587.0, isLive = false)
+        assertEquals(opening, opening.next(reading = 577.96), "not played, nothing has been sent")
+        val seeking = opening.played()
+        assertEquals(Arrival.Seeking(587.0), seeking)
+        // What libVLC said, in order, on the simulator.
+        assertEquals(seeking, seeking.next(reading = 587.0), "the target itself is the asking")
+        assertEquals(seeking, seeking.next(reading = 0.0), "the stream starting again")
+        assertEquals(Arrival.There, seeking.next(reading = 577.96), "the start of the target's segment")
+        assertEquals(Arrival.There, Arrival.There.played())
     }
 
-    // The engine drops a seek asked for before it plays: a seek while opening
-    // has to be where it is sent once it moves.
+    // VLC drops a seek asked for before it is played: a seek then has to be
+    // where it is sent once it is.
     @Test
-    fun aSeekWhileOpeningIsWhereItGoes() {
+    fun aSeekBeforePlayIsWhereItGoes() {
         val opening = Arrival.Opening(55.0)
         assertFalse(opening.takesSeeks)
-        assertEquals(Arrival.Seeking(90.0), opening.sought(90.0).next(moving = true))
+        assertEquals(Arrival.Seeking(90.0), opening.sought(90.0).played())
+    }
+
+    @Test
+    fun aSeekThatWasLostIsSentAgain() {
+        val seeking = Arrival.Seeking(587.0)
+        assertTrue(seeking.wentElsewhere(reading = 3.2, moving = true), "playing from the start")
+        assertFalse(seeking.wentElsewhere(reading = 0.0, moving = false), "only starting again")
+        assertFalse(seeking.wentElsewhere(reading = 578.9, moving = true))
+        assertFalse(Arrival.There.wentElsewhere(reading = 3.2, moving = true))
     }
 
     @Test

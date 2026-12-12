@@ -8,9 +8,11 @@ import com.mytube.app.domain.player.Arrival
 import com.mytube.app.domain.player.Narrator
 import com.mytube.app.domain.player.arrivalFor
 import com.mytube.app.domain.player.next
+import com.mytube.app.domain.player.played
 import com.mytube.app.domain.player.shouldRecoverStall
 import com.mytube.app.domain.player.sought
 import com.mytube.app.domain.player.takesSeeks
+import com.mytube.app.domain.player.wentElsewhere
 import com.mytube.app.domain.repository.PlaybackState
 import com.mytube.app.domain.repository.PlayingMedia
 import com.mytube.app.domain.repository.VideoPlayer
@@ -36,6 +38,8 @@ import platform.Foundation.NSOperationQueue
 import platform.Foundation.NSTimer
 import platform.Foundation.NSURL
 import platform.Foundation.timeIntervalSince1970
+import platform.UIKit.UIApplicationDidEnterBackgroundNotification
+import platform.UIKit.UIApplicationWillEnterForegroundNotification
 import platform.UIKit.UIView
 
 /**
@@ -118,6 +122,29 @@ class VlcVideoPlayer(engines: VlcEngineFactory) : VideoPlayer {
      * is backgrounded for audio, which is when a stall matters most.
      */
     private var ticker: NSTimer? = null
+    private var tickEvery = 0.0
+
+    /**
+     * Whether anybody can see the bar. Behind the lock screen the tick only
+     * has to notice a stall and an end, and once a second does.
+     */
+    private var inFront = true
+    private val goneBehind: Any = NSNotificationCenter.defaultCenter.addObserverForName(
+        name = UIApplicationDidEnterBackgroundNotification,
+        `object` = null,
+        queue = NSOperationQueue.mainQueue,
+    ) {
+        inFront = false
+        schedule()
+    }
+    private val backInFront: Any = NSNotificationCenter.defaultCenter.addObserverForName(
+        name = UIApplicationWillEnterForegroundNotification,
+        `object` = null,
+        queue = NSOperationQueue.mainQueue,
+    ) {
+        inFront = true
+        schedule()
+    }
 
     /** The video's sound for the narrator. */
     private val videoSound = object : VideoSound {
@@ -218,8 +245,19 @@ class VlcVideoPlayer(engines: VlcEngineFactory) : VideoPlayer {
         playedSinceOpen = false
         captionsChosen = false
         arrive(arrivalFor(startAtSeconds, isLive))
-        if (wantsToPlay) engine.play()
+        if (wantsToPlay) playEngine()
         schedule()
+    }
+
+    /** Plays the engine, and sends a video still opening to its place in the same breath. */
+    private fun playEngine() {
+        engine.play()
+        val next = arrival.played()
+        if (next is Arrival.Seeking && arrival !is Arrival.Seeking) {
+            engine.seek(next.at)
+            clock.reset()
+            arrive(next)
+        }
     }
 
     /**
@@ -280,7 +318,7 @@ class VlcVideoPlayer(engines: VlcEngineFactory) : VideoPlayer {
 
     override fun play() {
         wantsToPlay = true
-        engine.play()
+        playEngine()
         // The clock stood still through the pause; that was not a stall.
         clock.reset()
         // Said now rather than on the next tick, or a video opening shows no
@@ -331,6 +369,8 @@ class VlcVideoPlayer(engines: VlcEngineFactory) : VideoPlayer {
         narrator = null
         nowPlaying.resign()
         NSNotificationCenter.defaultCenter.removeObserver(interruptions)
+        NSNotificationCenter.defaultCenter.removeObserver(goneBehind)
+        NSNotificationCenter.defaultCenter.removeObserver(backInFront)
         wantsToPlay = false
         schedule()
         // VLCKit asserts its player is stopped before it is let go.
@@ -339,13 +379,18 @@ class VlcVideoPlayer(engines: VlcEngineFactory) : VideoPlayer {
         AVAudioSession.sharedInstance().setActive(false, null)
     }
 
-    /** Runs the tick while a video is wanted and has not ended, and not at all otherwise. */
+    /** Runs the tick while a video is wanted and has not ended, slower behind the lock screen, and not at all otherwise. */
     private fun schedule() {
-        val wanted = wantsToPlay && loaded != null && !engine.hasEnded
-        if (wanted == (ticker != null)) return
+        val every = when {
+            !wantsToPlay || loaded == null || engine.hasEnded -> 0.0
+            inFront -> TICK_SECONDS
+            else -> BEHIND_TICK_SECONDS
+        }
+        if (every == tickEvery) return
+        tickEvery = every
         ticker?.invalidate()
-        ticker = if (wanted) {
-            NSTimer.scheduledTimerWithTimeInterval(interval = TICK_SECONDS, repeats = true) { tick() }
+        ticker = if (every > 0) {
+            NSTimer.scheduledTimerWithTimeInterval(interval = every, repeats = true) { tick() }
         } else {
             null
         }
@@ -354,14 +399,14 @@ class VlcVideoPlayer(engines: VlcEngineFactory) : VideoPlayer {
     private fun tick() {
         val moving = clock.moving
         if (moving) playedSinceOpen = true
-        val next = arrival.next(moving)
-        if (next != arrival) {
-            if (next is Arrival.Seeking) {
-                engine.seek(next.at)
-                clock.reset()
-            }
-            arrive(next)
+        val reading = clock.reading
+        val a = arrival
+        if (a is Arrival.Seeking && a.wentElsewhere(reading, moving)) {
+            engine.seek(a.at)
+            clock.reset()
         }
+        val next = arrival.next(reading)
+        if (next != arrival) arrive(next)
         if (isLive && !captionsChosen && playedSinceOpen && wantedSubtitles.isNotEmpty()) {
             engine.showSubtitles(wantedSubtitles)
             captionsChosen = true
@@ -432,6 +477,7 @@ class VlcVideoPlayer(engines: VlcEngineFactory) : VideoPlayer {
  * the narrator and the lock screen read the clock on their own schedules.
  */
 private const val TICK_SECONDS = 0.25
+private const val BEHIND_TICK_SECONDS = 1.0
 
 class VlcVideoPlayerFactory(private val engines: VlcEngineFactory) : VideoPlayerFactory {
     override fun create(): VideoPlayer = VlcVideoPlayer(engines)

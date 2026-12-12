@@ -18,6 +18,13 @@ internal class VlcClock(private val engine: VlcEngine) {
     private var steppedAt = now()
     private var moved = false
 
+    /** What the engine's clock says now, uncarried. */
+    val reading: Double
+        get() {
+            sample()
+            return reported
+        }
+
     /**
      * The clock has moved while playing since [reset]: the picture is moving.
      * The engine's own "playing" is true while it buffers, so it cannot answer

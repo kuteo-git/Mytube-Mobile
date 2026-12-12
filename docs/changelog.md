@@ -7914,7 +7914,7 @@ What VLC needed instead:
   then seeking, then there once it moves again. A seek while opening only
   moves the target. Measured three times from the press on a restored
   miniplayer: moving at 1501 ms, there at 2251 ms; the HLS seek landed on the
-  segment start (63 asked, 58.8 reached).
+  segment start (63 asked, 58.8 reached). Improved the same day, below.
 - **The clock is read when asked** (`VlcClock`): the narrator reads the
   playhead on its own schedule, and a step noticed a tick late put lines late.
 - **A video still opening is given 20 s** before the watchdog reopens it
@@ -7928,3 +7928,27 @@ Verified on the simulator: a fresh video plays from Home; a restored one
 resumes; in the background it played to its end and the next video started
 on its own (positions logged every 2 s through 40 s in Settings); back in
 front the miniplayer shows the picture. Not yet heard on the phone.
+
+### Then made quicker and lighter (same day)
+
+Each change measured on the simulator against the one before, three runs
+from the press on a restored miniplayer, `[DEBUG-vlc1]` logs since removed.
+
+- **The seek goes with the play, not after the start has moved.** The
+  premise was half wrong: VLC drops a seek asked for before `play()`, and
+  takes one asked for straight after. Press to there: 2501 / 3001 / 3501 ms
+  before, 1751 / 2001 / 1751 after.
+- **There is the clock reading the target, not the clock moving on from
+  it** (`hasLanded`). libVLC reads the target the moment it is asked, then
+  0.0 while the stream starts again (which a first try took for arrival,
+  "there" at 251 ms reading 0.0), then the start of the target's segment, up
+  to ten seconds early (577.96 for 587). 1501 / 1751 / 1751 ms: what is left
+  is VLC opening the stream and fetching the segment. A seek that lands
+  elsewhere while the clock moves is sent again (`wentElsewhere`).
+- **`:network-caching=300` was tried and left out**: 1751 / 1501 / 1501 ms
+  against 1751 three times, inside the tick's quarter second.
+- **The lock screen is told only when its clock would be wrong**
+  (`lockScreenStale`), and the tick runs once a second in the background.
+  Tried crudely first to see whether it was worth the code: background CPU
+  2.50 / 2.53% before, 2.20 / 2.30% with both off, 2.27 / 2.17% as built.
+  The foreground (38-40%) is VLC decoding and did not move.

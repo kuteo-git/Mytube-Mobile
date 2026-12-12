@@ -410,7 +410,7 @@ press bloom is not clipped), `SubtitleGuardTest` (Media3's `SubtitleView` hidden
   `scrubPreviewScale`, `shouldRecoverStall`, `channelToken`, `progressDue`,
   `focusScale`, `focusRimShape`, `tvSeekStep`, `shelvesFrom`,
   `shelfCardWidth`, `asksWhoIsWatching`, `withTone`, `typed`, `caughtUp`,
-  `rowEntryIndex`, `keptInPlace`, `Arrival`, `tapJump`,
+  `rowEntryIndex`, `keptInPlace`, `Arrival`, `lockScreenStale`, `tapJump`,
   `castPollMillis`, `castQueueOf`, `VolumeFollower`, `contentBounds`,
   `narratesOnOpen`, `showsReflection`, `effectsOf`, `pictureArrival`,
   `parkingTarget`, `hasMovedOn`, `swapIsDue`, `opened`, `ticked`,
@@ -477,7 +477,7 @@ Everything on the external volume; `source env.sh` before working.
 ## 10. Status (v0.2.10, 2026-12-11)
 
 - **Runs on Android (emulator and phone) and iOS (iPhone 16e simulator and the
-  household's iPhone, release build via AltStore).** 665 tests, eight guards.
+  household's iPhone, release build via AltStore).** 673 tests, eight guards.
 - **Runs on the household's Chromecast with Google TV** (release build over
   `adb`): rail, shelves, the full-screen player with D-pad seeking, search with
   an on-screen keyboard and voice, the profile question. Released in v0.1.12;
@@ -738,11 +738,17 @@ the measurement. Search `docs/changelog.md` for it before arguing with the rule.
 - **iOS plays every video on VLC, one engine**: a second engine swapped in
   behind the first cost a second of silence nobody could remove (VLC's
   output starts ~1.2 s after it is asked to). VLC drops a seek asked for
-  before it plays, so a resumed video opens unseen and unheard and is sent
-  to its place once its clock moves (`Arrival`); its clock steps once a
-  second (`interpolatedPlayhead`, read on demand by `VlcClock`); a video that
-  has not moved since it opened is given 20 s before it counts as stalled
-  (`OPENING_STALL_SECONDS`). [The iPhone plays every video through VLC]
+  before `play()` but takes one straight after, so a resumed video is sent
+  to its place as it is played and is unseen and unheard until its clock
+  reads there (`Arrival`, `hasLanded`; a lost seek is sent again); its clock
+  steps once a second (`interpolatedPlayhead`, read on demand by
+  `VlcClock`); a video that has not moved since it opened is given 20 s
+  before it counts as stalled (`OPENING_STALL_SECONDS`). [The iPhone plays
+  every video through VLC]
+- **The lock screen is told only when its own clock would be wrong**
+  (`lockScreenStale`), and the player ticks once a second behind it: four
+  messages a second to the system were a tenth of the background CPU. [The
+  iPhone plays every video through VLC]
 - **VLC draws into one view, held by the surface that asked last**. Its
   picture is off after 30 s in the background, and black until a keyframe
   when it comes back. [The equaliser starts on AVPlayer, and VLC rests in the
@@ -773,7 +779,7 @@ the measurement. Search `docs/changelog.md` for it before arguing with the rule.
   instant and `.stopped` straight after, so the engine holds it until it is
   opened, sought or played again. [The equaliser's faders put each other
   back]
-- **Lock screen**: duration travels on every tick; late artwork applies only if
+- **Lock screen**: duration travels with every update; late artwork applies only if
   still current; remote-command targets are removed on release.
 - **Subtitles are attached at load; language and disabled-flag move together**;
   never `SELECTION_FLAG_DEFAULT`.
