@@ -121,6 +121,12 @@ interface Strings {
 
     // --- watch -------------------------------------------------------------
     val couldNotPlay: String
+    /** Under [couldNotPlay] when the player gave no reason of its own. */
+    val couldNotPlayDetail: String
+    /** The refusal alert's one button: it leaves the video. */
+    val refusalOk: String
+    /** Under [upcomingTitle] in the refusal alert, which leaves rather than waits. */
+    val upcomingComeBack: String
     val upcomingTitle: String
     val upcomingDetail: String
     val unavailableTitle: String
@@ -465,6 +471,9 @@ object EnglishStrings : Strings {
     override val channelMissingDetail = "It may have been removed, or the link names no channel."
 
     override val couldNotPlay = "Could not play this"
+    override val couldNotPlayDetail = "This video cannot be opened right now."
+    override val refusalOk = "OK"
+    override val upcomingComeBack = "Open it again once it has begun."
     override val upcomingTitle = "Not started yet"
     override val upcomingDetail = "It will begin playing on its own."
     override val unavailableTitle = "YouTube will not hand this over"
@@ -719,6 +728,9 @@ object VietnameseStrings : Strings {
     override val channelMissingDetail = "Kênh có thể đã bị xoá, hoặc đường dẫn không trỏ tới kênh nào."
 
     override val couldNotPlay = "Không phát được"
+    override val couldNotPlayDetail = "Video này hiện không mở được."
+    override val refusalOk = "OK"
+    override val upcomingComeBack = "Đợi nó bắt đầu rồi mở lại nhé."
     override val upcomingTitle = "Chưa bắt đầu"
     override val upcomingDetail = "Tới giờ nó sẽ tự phát."
     override val unavailableTitle = "YouTube không cho lấy video này"

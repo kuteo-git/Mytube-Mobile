@@ -416,7 +416,7 @@ press bloom is not clipped). They read source at run time, so `jvmTest` declares
   `castPollMillis`, `castQueueOf`, `VolumeFollower`, `contentBounds`,
   `narratesOnOpen`, `showsReflection`, `effectsOf`, `pictureArrival`,
   `parkingTarget`, `hasMovedOn`, `swapIsDue`, `opened`, `ticked`,
-  `interpolatedPlayhead`, `roomShape`, `audioSummary`.
+  `interpolatedPlayhead`, `roomShape`, `audioSummary`, `refusalOf`.
 - **Regression tests go red on the reported symptom first.** Test bodies for wire
   mapping are copied from the running gateway, not invented.
 - **A `jvm` target exists only to run tests.** It does not contradict "no desktop".
@@ -574,7 +574,10 @@ the measurement. Search `docs/changelog.md` for it before arguing with the rule.
 - **A failure that can never succeed must not be swallowed** as fire-and-forget.
   Check wire types (int32 vs Double). [A report that could never succeed]
 - **A playback error is shown** ("could not play" + Try again, in place of the
-  controls), and a recovery in progress is not one.
+  controls), and a recovery in progress is not one. On the phone every
+  unwatchable video is also an alert (`refusalOf`) whose OK leaves it, held
+  once shown: the player's own retries hid it between tries.
+  [A premiere opened to "could not play" and nowhere to go]
 
 ### Compose state and lifetime
 
@@ -611,6 +614,10 @@ the measurement. Search `docs/changelog.md` for it before arguing with the rule.
   `showSurface`, `fromSeconds`): a defaulted flag is the one call site forgets.
 - **Disposal must not stop playback**: the new screen composes before the old one
   disposes.
+- **What a gesture brings back is already composed**: upright fullscreen keeps
+  the page under the picture composed, below the screen, unseen and without
+  semantics. Removed, it was composed in the first frame of the drag back.
+  [Leaving upright fullscreen stood still, then leapt]
 
 ### Glass and rendering
 

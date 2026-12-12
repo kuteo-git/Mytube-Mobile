@@ -8145,3 +8145,34 @@ painted panes used one colour round the border. Every glass rim, sampled or
 painted, is now one diagonal gradient (`glassRim`): lit at the top-left and
 bottom-right corners, clear across the middle third, as iOS 26 lights its
 glass. Seen on the phone over the player's pill and the page's pills.
+
+## Leaving upright fullscreen stood still, then leapt (2026-12-12)
+
+Reported from the Android phone with a screen recording: the swipe up out of
+upright fullscreen stuttered. Read from the recording frame by frame, the
+picture's top edge stayed put for about 200 ms of the swipe and then moved 276
+of the recording's 1280 rows in one frame. The page under the picture was
+removed in fullscreen (`if (fullscreen.on) return@Column`) and composed again
+in the frame the finger began carrying it back. Measured with `dumpsys
+gfxinfo` over the swipe, each run opening the video afresh and checked to be in
+upright fullscreen first: before, the slowest frames were in the 150 and 200 ms
+buckets, 3-7 janky frames a swipe; after, 13-28 ms and none. Upright, the page
+now stays composed at the height it last had, placed below the screen, at
+alpha 0 and without semantics; landscape still removes it.
+
+## A premiere opened to "could not play" and nowhere to go (2026-12-12)
+
+Jlbvdj-O2iw is a YouTube premiere ("Premieres in 2 hours" from yt-dlp). The
+catalogue row has no `live_status`, so `/stream` offered hls and remux and the
+master playlist answered 502 "cannot resolve media". The phone now answers
+every unwatchable video (the page failed, upstream refused, not started, the
+player failed) with an alert whose OK leaves it: back to the video before it,
+or out of the player. Try again stays for failures that may not repeat. Seen
+on the Android phone: the alert over the player, OK back to the search
+results. The first build flickered: the player retries a failed load on its
+own, and between tries the failure is not there to read, so the alert came and
+went (OK once landed on the page's Save button). It is now held once shown,
+until answered or the video plays; not yet seen on a device, because a cast
+was playing on the R1. Server side still open: a premiere should answer
+`upcoming`.
+

@@ -188,6 +188,10 @@ import com.mytube.app.ui.watch.WatchLayer
 import com.mytube.app.ui.watch.castQueueOf
 import com.mytube.app.ui.watch.WatchScreen
 import com.mytube.app.ui.watch.WatchState
+import com.mytube.app.ui.watch.refusalOf
+import com.mytube.app.ui.watch.Refusal
+import androidx.compose.material3.Text
+import androidx.compose.ui.unit.sp
 import com.mytube.app.ui.watch.WatchViewModel
 import kotlin.math.roundToInt
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -2367,6 +2371,41 @@ fun App(
                 }
 
                 }
+                // A video that cannot be watched is said so in an alert whose
+                // OK leaves it: back to the video before it, or out of the
+                // player. Drawn here, after the watch layer and outside every
+                // recording, and only over the expanded phone player that is
+                // playing here; a dismissal is the same act as OK.
+                //
+                // Held once shown, until it is answered or the video plays: the
+                // player retries a failed load on its own, and between its
+                // tries the failure is not there to read, so the alert came and
+                // went under the finger reaching for OK.
+                val watchState by watch.state.collectAsStateWithLifecycle()
+                val refusalNow = refusalOf(watchState, LocalStrings.current)
+                var refusal by remember(session.sittingId) { mutableStateOf<Refusal?>(null) }
+                val playsAfterAll = (watchState as? WatchState.Playing)?.playback?.isPlaying == true
+                LaunchedEffect(refusalNow, playsAfterAll) {
+                    if (refusalNow != null) refusal = refusalNow else if (playsAfterAll) refusal = null
+                }
+                val shown = refusal
+                val leaveRefused = { if (trail.isNotEmpty()) playPrevious() else closeWatch() }
+                GlassAlert(
+                    visible = shown != null && !television && !session.minimised && !castState.casting,
+                    title = shown?.title.orEmpty(),
+                    backdrop = backdrop,
+                    onDismiss = leaveRefused,
+                    content = { Text(shown?.detail.orEmpty(), color = Tokens.text2, fontSize = 14.sp) },
+                    buttons = {
+                        if (shown?.retries == true) {
+                            GlassButton(LocalStrings.current.tryAgain, {
+                                refusal = null
+                                watch.retry()
+                            })
+                        }
+                        GlassButton(LocalStrings.current.refusalOk, leaveRefused, primary = true)
+                    },
+                )
             }
 
             // The save sheet, drawn last and therefore on top.
