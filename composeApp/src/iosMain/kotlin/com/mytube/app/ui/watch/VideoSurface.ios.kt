@@ -73,13 +73,14 @@ private class VideoContainer(private val player: VlcVideoPlayer) : UIView(frame 
 
 @OptIn(ExperimentalForeignApi::class)
 @Composable
-actual fun VideoSurface(player: VideoPlayer, modifier: Modifier, fill: Boolean) {
+actual fun VideoSurface(player: VideoPlayer, modifier: Modifier, fill: () -> Float) {
     val vlc = player as? VlcVideoPlayer ?: return
     val container = remember(vlc) {
         VideoContainer(vlc).apply { backgroundColor = UIColor.blackColor }
     }
+    val filled = fill() >= 0.5f
     SideEffect {
-        container.fill = fill
+        container.fill = filled
         container.hold()
     }
     DisposableEffect(container) {

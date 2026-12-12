@@ -5,41 +5,27 @@ import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.calculateZoom
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.pointerInput
+import kotlin.math.ln
 
 /**
- * The ratio the fingers have to open by, past the last decision, to crop the
- * picture to the screen — and the ratio they have to close by to give it back.
+ * Where a pinch of [zoom] (the fingers' spread over where they started) has
+ * the picture, from fit (0) to fill (1), starting [filled] or not. A spread of
+ * [PINCH_SPAN] goes the whole way, about what a 16:9 picture grows by to
+ * cover a phone held sideways, so the picture keeps up with the fingers.
  *
- * They are not symmetric around 1 by accident: the accumulator below starts at
- * whichever of them describes the state the picture is already in, so flipping
- * always costs the same movement in either direction (`1.12 / 0.89`, about a
- * quarter). Reading them as "12% out" or "11% in" is the wrong reading.
+ * It used to be a decision and nothing else: the picture stood still under
+ * the fingers until a threshold, then jumped (reported from the Android phone
+ * as not smooth).
  */
-private const val PINCH_FILL = 1.12f
-private const val PINCH_FIT = 0.89f
-
-/**
- * Whether the picture should fill the screen, given how far a pinch has run.
- *
- * [scale] is the distance between the fingers now, as a ratio of what it was
- * when the picture last changed its mind — clamped by the caller to the band
- * between the two thresholds, so how far *past* one of them somebody pinched
- * does not matter. Everything between them leaves [filled] alone, which is the
- * hysteresis: a pinch that wobbles across a threshold must not flicker the
- * picture, and a viewer who has committed should not have it undone by the last
- * few pixels of their own gesture.
- *
- * A named function with a test rather than an expression inside the gesture
- * loop, for the reason `wholeSeconds`, `barTravel` and `shouldRecoverStall` are
- * ones: nothing in the type system catches a threshold that is the wrong way
- * round. Both directions compile, and being wrong shows up as a gesture that
- * feels sticky rather than as anything that fails.
- */
-fun fillFromPinch(scale: Float, filled: Boolean): Boolean = when {
-    scale >= PINCH_FILL -> true
-    scale <= PINCH_FIT -> false
-    else -> filled
+fun pinchFraction(zoom: Float, filled: Boolean): Float {
+    val start = if (filled) 1f else 0f
+    return (start + ln(zoom) / ln(PINCH_SPAN)).coerceIn(0f, 1f)
 }
+
+/** Where a pinch let go at [fraction] settles: on whichever end is nearer. */
+fun settlesFilled(fraction: Float): Boolean = fraction >= 0.5f
+
+private const val PINCH_SPAN = 1.25f
 
 /**
  * Pinch the picture to crop it to the screen, and pinch back to letterbox it.
@@ -64,25 +50,24 @@ fun fillFromPinch(scale: Float, filled: Boolean): Boolean = when {
  * `detectTapGestures` is drawn over the picture and has already consumed the
  * first press by the time this sees it.
  *
- * ## Why the accumulator starts where the picture already is
+ * ## Why the gesture keeps its own total
  *
- * `calculateZoom` reports the change since the *previous* event — a number a
- * hair either side of 1 — so the gesture has to keep its own total. Starting
- * that total at 1 would mean a fresh pinch-in needs 11% to undo a fill that took
- * 12% to ask for, while the same reversal *within* one gesture needs the whole
- * 26%. Starting it at the threshold the current state sits on makes the two the
- * same movement, and makes the clamp the only thing holding the memory.
+ * `calculateZoom` reports the change since the *previous* event, a number a
+ * hair either side of 1, so the spread since the fingers landed is the product
+ * of every step.
  */
 fun Modifier.pinchToFill(
     /** Only in fullscreen: elsewhere the picture's box is 16:9 already. */
     enabled: Boolean,
     filled: Boolean,
+    /** Where the fingers have the picture, from fit (0) to fill (1), while they are down. */
+    onPinch: (Float) -> Unit,
+    /** Where it settles once they lift: said for every pinch, changed or not. */
     onFilled: (Boolean) -> Unit,
 ): Modifier = if (!enabled) this else this.pointerInput(filled) {
     awaitEachGesture {
         awaitFirstDown(requireUnconsumed = false)
-        var scale = if (filled) PINCH_FILL else PINCH_FIT
-        var decided = filled
+        var zoom = 1f
         var pinching = false
         while (true) {
             val event = awaitPointerEvent()
@@ -92,16 +77,13 @@ fun Modifier.pinchToFill(
                 // arrived yet, or the collapse drag. Either way it is not this
                 // gesture's to read — and once a pinch has ended, a finger left
                 // on the glass must not go on zooming.
+                if (pinching) onFilled(settlesFilled(pinchFraction(zoom, filled)))
                 if (pinching || down == 0) break
                 continue
             }
             pinching = true
-            scale = (scale * event.calculateZoom()).coerceIn(PINCH_FIT, PINCH_FILL)
-            val next = fillFromPinch(scale, decided)
-            if (next != decided) {
-                decided = next
-                onFilled(next)
-            }
+            zoom *= event.calculateZoom()
+            onPinch(pinchFraction(zoom, filled))
             event.changes.forEach { it.consume() }
         }
     }

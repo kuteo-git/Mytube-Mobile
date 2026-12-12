@@ -13,7 +13,7 @@ import com.mytube.app.player.VlcVideoPlayer
 
 @UnstableApi
 @Composable
-actual fun VideoSurface(player: VideoPlayer, modifier: Modifier, fill: Boolean) {
+actual fun VideoSurface(player: VideoPlayer, modifier: Modifier, fill: () -> Float) {
     val engine = (player as? VlcVideoPlayer)?.engine ?: return
 
     // A new frame for a new player. The surface is the engine's: the frame
@@ -25,8 +25,9 @@ actual fun VideoSurface(player: VideoPlayer, modifier: Modifier, fill: Boolean) 
             factory = { context -> PictureFrame(context).also { engine.host(it) } },
             // Crop is decided by the frame, not by scaling the Compose node: a
             // real Android view scaled by a `graphicsLayer` draws the picture
-            // at the wrong size inside a correctly sized frame.
-            update = { engine.setFill(fill) },
+            // at the wrong size inside a correctly sized frame. `update` runs
+            // again whenever the fraction it reads moves, without recomposing.
+            update = { engine.setFill(fill()) },
             onRelease = { engine.unhost(it) },
         )
     }

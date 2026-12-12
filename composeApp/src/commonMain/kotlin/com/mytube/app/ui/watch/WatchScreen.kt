@@ -97,6 +97,8 @@ import com.mytube.app.ui.theme.MytubeTheme
 import com.mytube.app.ui.theme.Tokens
 import kotlin.math.roundToInt
 import kotlinx.coroutines.launch
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
 import org.jetbrains.compose.ui.tooling.preview.Preview
 
 /**
@@ -107,6 +109,9 @@ import org.jetbrains.compose.ui.tooling.preview.Preview
  * the two need to hand over, not tuned by eye.
  */
 private const val CONTENT_FADE_RATE = 2.2f
+
+/** How long a released pinch takes to carry the picture to fit or fill. */
+private const val FILL_SETTLE_MILLIS = 250
 
 /**
  * How much faster the controls over the picture fade than the finger moves.
@@ -318,7 +323,15 @@ fun WatchContent(
     // resetting at each is the shape of fault this charter has paid for
     // repeatedly: the second one forgets. Keyed on the state itself, so
     // whatever turns fullscreen off, this follows.
-    LaunchedEffect(fullscreen) { if (fullscreen != Fullscreen.Landscape) zoomedToFill = false }
+    // How far the picture fills the screen sideways: under the fingers while
+    // they pinch, then carried to where the pinch settled.
+    val landscapeFill = remember { Animatable(0f) }
+    LaunchedEffect(fullscreen) {
+        if (fullscreen != Fullscreen.Landscape) {
+            zoomedToFill = false
+            landscapeFill.snapTo(0f)
+        }
+    }
     var settingsOpen by remember { mutableStateOf(false) }
     val videoId = (state as? WatchState.Playing)?.video?.id.orEmpty()
     // Where the finger is on the seek bar, or -1: written by the controls,
@@ -534,7 +547,11 @@ fun WatchContent(
                         // a 16:9 picture to a sliver of its middle.
                         enabled = fullscreen == Fullscreen.Landscape,
                         filled = zoomedToFill,
-                        onFilled = { zoomedToFill = it },
+                        onPinch = { scope.launch { landscapeFill.snapTo(it) } },
+                        onFilled = {
+                            zoomedToFill = it
+                            scope.launch { landscapeFill.animateTo(if (it) 1f else 0f, tween(FILL_SETTLE_MILLIS)) }
+                        },
                     )
             } else {
                 Modifier
@@ -642,10 +659,12 @@ fun WatchContent(
                         VideoSurface(
                             player,
                             Modifier.fillMaxSize(),
-                            fill = when (fullscreen) {
-                                Fullscreen.Portrait -> false
-                                Fullscreen.Landscape -> zoomedToFill
-                                Fullscreen.Off -> drag > 0f
+                            fill = {
+                                when (fullscreen) {
+                                    Fullscreen.Portrait -> 0f
+                                    Fullscreen.Landscape -> landscapeFill.value
+                                    Fullscreen.Off -> if (drag > 0f) 1f else 0f
+                                }
                             },
                         )
                     }

@@ -1111,8 +1111,7 @@ internal fun ScrubPreview(
  * reported from a phone as *"khi drag timer thì nó ko khít như video"*, with the
  * video edge to edge and the still in a letterbox inside it.
  *
- * A named function with a test for the reason `fillFromPinch` and `barTravel`
- * are ones: `min` and `max` both compile, both draw a picture, and the wrong one
+ * A named function with a test for the reason `barTravel` is one: `min` and `max` both compile, both draw a picture, and the wrong one
  * is only visible beside the frame it is standing in for.
  */
 internal fun scrubPreviewScale(

@@ -8,7 +8,6 @@ import android.os.Looper
 import android.view.TextureView
 import android.view.View
 import android.view.ViewGroup
-import android.view.animation.DecelerateInterpolator
 import android.widget.FrameLayout
 import com.mytube.app.domain.player.CoarseEngine
 import java.util.concurrent.ExecutorService
@@ -94,7 +93,7 @@ class VlcAndroidEngine(context: Context) : CoarseEngine {
     private var viewsAttached = false
     private var kept: SurfaceTexture? = null
     private var disposed = false
-    private var fill = false
+    private var fill = 0f
     private var aspect = 16f / 9f
     private var pictureShown = true
 
@@ -267,12 +266,11 @@ class VlcAndroidEngine(context: Context) : CoarseEngine {
         if (frame === from) frame = null
     }
 
-    /** Crop to fill the frame, or fit inside it. Main thread. */
-    fun setFill(fill: Boolean) {
+    /** From fitting inside the frame (0) to filling it (1). Main thread. */
+    fun setFill(fill: Float) {
         if (this.fill == fill) return
         this.fill = fill
         frame?.place(fill, aspect)
-        refit()
     }
 
     /** Hidden on the way to a resume position. Main thread. */
@@ -390,62 +388,48 @@ private const val MAX_PREAMP_DB = 20f
  * A place on screen for the picture: the frame the surface is moved into.
  *
  * The surface is always the frame's size, with VLC fitting the picture inside
- * it; fill scales the surface about its centre until the fitted picture covers
- * the frame, and the frame clips it. A scale and not a larger surface: grown,
- * the surface made VLC draw the picture again at the new size, so a pinch
- * snapped between the two and showed a frame or two of the wrong one (the
- * Android phone, landscape). A scale can be animated, as iOS animates its
- * layer's gravity.
+ * it; fill scales the surface about its centre toward the scale at which the
+ * fitted picture covers the frame, and the frame clips it. A scale and not a
+ * larger surface: grown, the surface made VLC draw the picture again at the new
+ * size, so a pinch snapped between the two and showed a frame or two of the
+ * wrong one (the Android phone, landscape). A scale can follow the fingers.
  */
 class PictureFrame(context: Context) : FrameLayout(context) {
-    private var fill = false
+    private var fill = 0f
     private var aspect = 16f / 9f
 
-    fun place(fill: Boolean, aspect: Float) {
+    fun place(fill: Float, aspect: Float) {
         if (this.fill == fill && this.aspect == aspect) return
-        val pinched = this.fill != fill && this.aspect == aspect && isLaidOut
         this.fill = fill
         this.aspect = aspect
-        scaleSurface(animated = pinched)
+        scaleSurface()
     }
 
     override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
         super.onSizeChanged(w, h, oldw, oldh)
-        scaleSurface(animated = false)
+        scaleSurface()
     }
 
     override fun onViewAdded(child: View) {
         super.onViewAdded(child)
-        scaleSurface(animated = false)
+        scaleSurface()
     }
 
-    private fun scaleSurface(animated: Boolean) {
-        val scale = coverScale(width, height, aspect, fill)
+    private fun scaleSurface() {
+        val scale = 1f + (coverScale(width, height, aspect) - 1f) * fill
         for (i in 0 until childCount) {
-            val child = getChildAt(i)
-            child.animate().cancel()
-            if (animated) {
-                child.animate().scaleX(scale).scaleY(scale)
-                    .setDuration(FILL_MILLIS)
-                    .setInterpolator(DecelerateInterpolator())
-                    .start()
-            } else {
-                child.scaleX = scale
-                child.scaleY = scale
-            }
+            getChildAt(i).scaleX = scale
+            getChildAt(i).scaleY = scale
         }
     }
 }
 
 /**
  * How much a frame-sized surface with the picture fitted inside it is scaled
- * so the picture covers the frame: 1 to fit.
+ * so the picture covers the frame.
  */
-internal fun coverScale(width: Int, height: Int, aspect: Float, fill: Boolean): Float {
-    if (!fill || width <= 0 || height <= 0 || aspect <= 0f) return 1f
+internal fun coverScale(width: Int, height: Int, aspect: Float): Float {
+    if (width <= 0 || height <= 0 || aspect <= 0f) return 1f
     val frameAspect = width.toFloat() / height
     return if (frameAspect > aspect) frameAspect / aspect else aspect / frameAspect
 }
-
-/** How long the picture takes to grow to fill, or shrink back to fit. */
-private const val FILL_MILLIS = 250L

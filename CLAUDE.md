@@ -408,7 +408,7 @@ press bloom is not clipped). They read source at run time, so `jvmTest` declares
   Vietnamese one.
 - **A decision two places must agree on becomes a named pure function with a
   test** — `wholeSeconds`, `barTravel`, `tabAt`, `tabPress`, `dragOutcome`,
-  `miniPlayerBottomInset`, `seekLineFromBottom`, `fillFromPinch`, `frameAt`,
+  `miniPlayerBottomInset`, `seekLineFromBottom`, `pinchFraction`, `frameAt`,
   `scrubPreviewScale`, `shouldRecoverStall`, `channelToken`, `progressDue`,
   `focusScale`, `focusRimShape`, `tvSeekStep`, `shelvesFrom`,
   `shelfCardWidth`, `asksWhoIsWatching`, `withTone`, `typed`, `caughtUp`,

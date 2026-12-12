@@ -8190,3 +8190,18 @@ animates its layer's gravity. On the emulator, with animations slowed ten
 times and screenshots taken through a pinch, the band went 240, 212, 106, 36,
 2, 0 px instead of 240 to 0. The phone itself refuses `sendevent`, so the
 pinch there is the household's to feel.
+
+## The picture follows the pinch (2026-12-12)
+
+Still "not smooth" on the phone after the scale: the picture stood still under
+the fingers until the threshold, then ran 250 ms on its own. `VideoSurface`
+takes the fill as a fraction read where it is drawn (`fill: () -> Float`, 0
+fit, 1 fill); a pinch in landscape fullscreen sets it from the fingers'
+spread (`pinchFraction`, the whole way at x1.25) and, let go, it is carried to
+the nearer end over 250 ms (`settlesFilled`). The old threshold decision
+(`fillFromPinch`, x1.26 from fit with hysteresis) went: with the picture
+under the fingers it disagreed with what was seen, and a pinch let go at 82%
+slid back to fit. Android scales its surface by the fraction every frame; iOS
+fills from a half, as before. On the emulator, a slow pinch to x1.2: the bar
+went 240, 213, 187, 161, 112, 88, 65, 42 px under the fingers.
+

@@ -31,15 +31,19 @@ expect fun VideoSurface(
     player: VideoPlayer,
     modifier: Modifier,
     /**
-     * Whether the picture fills its box, cropping what does not fit.
+     * How far the picture fills its box, cropping what does not fit.
      *
      * False everywhere the video is the thing being watched: a letterbox is
      * honest, and cropping a film to a phone's shape throws away the edges of
      * every shot. True in exactly one place — the miniplayer's round window,
      * where a 16:9 picture fitted inside a circle is a stripe with two black
-     * caps, and where nobody is watching the edges anyway.
+     * caps, and where nobody is watching the edges anyway. And while a pinch
+     * in landscape fullscreen moves between the two: then it is the fraction
+     * from fit (0) to fill (1), following the fingers. Read where it is drawn,
+     * so a moving fraction redraws the surface and nothing around it; iOS
+     * fills from a half.
      */
-    fill: Boolean = false,
+    fill: () -> Float = { 0f },
 )
 
 /**

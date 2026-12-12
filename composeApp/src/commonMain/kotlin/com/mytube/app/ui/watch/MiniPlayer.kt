@@ -189,7 +189,7 @@ fun MiniPlayer(
                 VideoSurface(
                     player,
                     Modifier.fillMaxWidth().fillMaxHeight(),
-                    fill = true,
+                    fill = { 1f },
                 )
             }
         },
