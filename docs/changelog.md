@@ -8133,3 +8133,15 @@ move to VLC, measured on that phone over USB under the test profile.
   kept: `--adaptive-logic=highest` (no gain from the start, 0.5 s from a
   resume, on the emulator) and `--adaptive-use-access` (no picture at all).
 
+
+## The glass rim is lit at the corners, as on iOS (2026-12-12)
+
+Reported beside the iPhone: Android's glass wore one even grey outline. The
+sampled panes took their rim from Backdrop's highlight, a `RuntimeShader`
+that lights an edge by its angle to the light, but on the Android 12 phone it
+drew the same even outline at any falloff (screenshots with falloff 1 and 3
+were identical), which says the shader does not run below Android 13. The
+painted panes used one colour round the border. Every glass rim, sampled or
+painted, is now one diagonal gradient (`glassRim`): lit at the top-left and
+bottom-right corners, clear across the middle third, as iOS 26 lights its
+glass. Seen on the phone over the player's pill and the page's pills.

@@ -19,6 +19,7 @@ import com.kyant.backdrop.drawBackdrop
 import com.kyant.backdrop.effects.blur
 import com.kyant.backdrop.effects.lens
 import com.kyant.backdrop.effects.vibrancy
+import androidx.compose.ui.graphics.Color
 import com.mytube.app.ui.theme.Tokens
 
 /**
@@ -148,6 +149,7 @@ fun GlassBackdrop(
         Box(
             modifier.drawBackdrop(
                 backdrop = backdrop,
+                highlight = { null },
                 shape = { shape },
                 effects = {
                     // The order is fixed by the library and the docs say so:
@@ -220,7 +222,7 @@ fun GlassBackdrop(
                 // The tint, over the effects rather than inside them. The blur
                 // says the content continues underneath; this is what keeps a
                 // 10sp tab label legible over whatever is passing.
-                onDrawSurface = { with(BackdropRecordings) { follow() }; drawRect(Tokens.bg.copy(alpha = tint)) },
+                onDrawSurface = { with(BackdropRecordings) { follow() }; drawRect(Tokens.bg.copy(alpha = tint)); drawGlassRim(shape, SAMPLED_RIM) },
             ),
         )
         return
@@ -258,6 +260,15 @@ fun GlassBackdrop(
  * how the next one to pin something forgets.
  */
 val LocalBackdrop = compositionLocalOf<LayerBackdrop?> { null }
+
+/**
+ * The rim of a sampled pane, drawn here rather than by the library: its lit
+ * rim is a `RuntimeShader`, Android 13 and up, and below that it is one grey
+ * outline all round (the Android 12 phone, reported beside the iPhone's
+ * glass, whose rim is lit at the corners and nearly gone along the sides).
+ * One rim on every platform: [drawGlassRim].
+ */
+private val SAMPLED_RIM = Color.White.copy(alpha = 0.5f)
 
 /**
  * How much of the app's own colour sits over the blur, everywhere.
@@ -420,6 +431,7 @@ fun Modifier.selectionLens(
         ?: return this.background(Tokens.text.copy(alpha = PILL_WASH), shape)
     return this.drawBackdrop(
         backdrop = backdrop,
+        highlight = { null },
         shape = { shape },
         effects = { controlLens(press) },
         // Two rects, and the order is the whole point.
@@ -451,6 +463,7 @@ fun Modifier.selectionLens(
             with(BackdropRecordings) { follow() }
             drawRect(Tokens.bg.copy(alpha = TINT_GLASS))
             drawRect(Tokens.text.copy(alpha = PILL_WASH))
+            drawGlassRim(shape, SAMPLED_RIM)
         },
     )
 }
@@ -559,12 +572,13 @@ fun Modifier.liquidGlass(
         ?: return this.glassControl(shape, selected = false, press = press)
     return this.drawBackdrop(
         backdrop = backdrop,
+        highlight = { null },
         shape = { shape },
         effects = { controlLens(press) },
         // The bars' own tone, not one of its own. A chip sits directly under
         // the top bar and above the tab bar, and a third shade in that stack is
         // the seam [TINT_GLASS] exists to remove.
-        onDrawSurface = { with(BackdropRecordings) { follow() }; drawRect(Tokens.bg.copy(alpha = TINT_GLASS)) },
+        onDrawSurface = { with(BackdropRecordings) { follow() }; drawRect(Tokens.bg.copy(alpha = TINT_GLASS)); drawGlassRim(shape, SAMPLED_RIM) },
     )
 }
 
@@ -601,8 +615,9 @@ fun Modifier.pictureGlass(shape: Shape, press: GlassPress? = null): Modifier {
     if (backdrop == null || corners == null) return this.glassSurface(shape, press = press)
     return this.drawBackdrop(
         backdrop = backdrop,
+        highlight = { null },
         shape = { corners },
         effects = { controlLens(press) },
-        onDrawSurface = { with(BackdropRecordings) { follow() }; drawRect(Tokens.bg.copy(alpha = TINT_GLASS)) },
+        onDrawSurface = { with(BackdropRecordings) { follow() }; drawRect(Tokens.bg.copy(alpha = TINT_GLASS)); drawGlassRim(corners, SAMPLED_RIM) },
     )
 }

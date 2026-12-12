@@ -10,6 +10,9 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawOutline
 import com.mytube.app.ui.theme.Tokens
 
 /**
@@ -108,7 +111,28 @@ fun Modifier.glassSurface(shape: Shape, press: GlassPress? = null): Modifier = t
             ),
         )
     }
-    .border(1.dp, GLASS_EDGE, shape)
+    .border(1.dp, glassRim(GLASS_EDGE), shape)
+
+/**
+ * A glass rim lit as iOS 26 lights its glass: at the top-left and
+ * bottom-right corners, and none across the middle. One colour all
+ * round was an even outline beside the iPhone's glass.
+ */
+private fun glassRim(edge: Color): Brush = Brush.linearGradient(
+    0f to edge,
+    0.3f to Color.Transparent,
+    0.7f to Color.Transparent,
+    1f to edge.copy(alpha = edge.alpha * 0.8f),
+    start = Offset.Zero,
+    end = Offset.Infinite,
+)
+
+/** [glassRim] round [shape], for a pane whose surface is drawn by hand (a sampled one). */
+internal fun DrawScope.drawGlassRim(shape: Shape, edge: Color) {
+    // Twice the width, centred on the edge: the pane is clipped to its shape,
+    // so the inner half is what shows.
+    drawOutline(shape.createOutline(size, layoutDirection, this), glassRim(edge), style = Stroke(1.5.dp.toPx()))
+}
 
 /** How much brighter the sheen gets while a disc over the video is held. */
 private const val SURFACE_LIFT = 0.10f
@@ -177,7 +201,7 @@ fun Modifier.glassControl(
                     ),
                 )
             }
-            .border(1.dp, CONTROL_EDGE, shape)
+            .border(1.dp, glassRim(CONTROL_EDGE), shape)
     }
 
 /** How much brighter a painted surface gets while it is held. */
