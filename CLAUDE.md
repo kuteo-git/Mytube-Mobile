@@ -479,10 +479,10 @@ Everything on the external volume; `source env.sh` before working.
   tap, not by remembered coordinates.
 - **When Data2 is not mounted, this project cannot be built.**
 
-## 10. Status (v0.2.10, 2026-12-11)
+## 10. Status (v0.2.11, 2026-12-12)
 
 - **Runs on Android (emulator and phone) and iOS (iPhone 16e simulator and the
-  household's iPhone, release build via AltStore).** 678 tests, seven guards.
+  household's iPhone, release build via AltStore).** 680 tests, seven guards.
 - **Runs on the household's Chromecast with Google TV** (release build over
   `adb`): rail, shelves, the full-screen player with D-pad seeking, search with
   an on-screen keyboard and voice, the profile question. Released in v0.1.12;
@@ -528,10 +528,13 @@ Everything on the external volume; `source env.sh` before working.
   文A (v0.2.10, server v0.1.21: abbreviations spoken whole, pronouns kept).
 - **Every press is felt** and the miniplayer is glass on every page (v0.2.8);
   Backdrop 2.0.0, compileSdk 37.
-- **An equaliser on the iPhone** (branch `feat/ios-equalizer`, not
-  released): Settings → Sound, the R1's layout with a boost; every iOS video
-  plays on VLC, no reflection under the picture there. Installed on the
-  household's iPhone 2026-12-12; the boost not yet heard there.
+- **Every video plays through VLC, with an equaliser** (v0.2.11), on the
+  iPhone, the Android phone and the TV: Settings → Sound, the R1's layout
+  with a boost. No reflection under the playing picture on either platform.
+  On the Android phone (Huawei, Android 12): the voice menu, the glass rim,
+  leaving upright fullscreen, the refusal alert and the pinch measured there;
+  the pinch that follows the fingers measured on the emulator only. The TV
+  build not yet installed (its adb waits for authorisation).
 - Background audio, the lock screen and narration have been heard on real
   phones.
 - **Known open items**: an iOS-only one-frame flicker of the watch layer during

@@ -8205,3 +8205,17 @@ slid back to fit. Android scales its surface by the fraction every frame; iOS
 fills from a half, as before. On the emulator, a slow pinch to x1.2: the bar
 went 240, 213, 187, 161, 112, 88, 65, 42 px under the fingers.
 
+## Release 0.2.11 (2026-12-12)
+
+Every video plays through VLC, on the iPhone, the Android phone and the TV,
+with an equaliser and a boost (Settings → Sound); no server change.
+
+- In this release: every entry above from "The equaliser plays through VLC on
+  iOS" to "The picture follows the pinch".
+- **Verified**: `jvmTest` (680 tests, every guard), Android and iOS compile,
+  the Android phone over USB (menu, rim, upright fullscreen, the refusal
+  alert, resume timing), the emulator (the pinch following the fingers; its
+  settling on the nearer end after the last change not yet seen, a cast was
+  playing), the iPhone with the equaliser earlier the same day. Not yet on
+  the TV.
+
