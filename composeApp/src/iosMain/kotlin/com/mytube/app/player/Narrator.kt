@@ -20,7 +20,7 @@ import platform.Foundation.NSURL
  * counterpart cannot behave differently.
  *
  * **It must not touch `AVAudioSession`.** The session is process-wide and
- * `AvVideoPlayer` has already claimed `Playback`; a second player in the same
+ * `VlcVideoPlayer` has already claimed `Playback`; a second player in the same
  * process shares it, which is exactly what lets both be heard at once. Claiming
  * it again here would interrupt the video to say a line over it.
  */
@@ -109,11 +109,8 @@ class IosNarrationHost(private val video: VideoSound) : NarrationHost {
 
 /**
  * The video's sound as the narrator needs it: whether it plays, where, and how
- * loud — from whichever engine is playing it.
- *
- * Not the `AVPlayer` itself any more: while the sound is shaped the video plays
- * through VLC (`VlcEngine`), and a narrator that read AVPlayer's clock then
- * would wait on a paused player and duck one nobody hears.
+ * loud. The video plays on VLC (`VlcEngine`), whose clock needs carrying
+ * between steps, so the narrator is handed the player's reading of it.
  */
 interface VideoSound {
     val isPlaying: Boolean

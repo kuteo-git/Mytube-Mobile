@@ -10,26 +10,24 @@ import platform.UIKit.UIView
  * AVPlayer gives no way to shape the sound of an HLS stream: an
  * `MTAudioProcessingTap` on the item's audio mix is never called for one
  * (measured: 0 callbacks in five seconds of the gateway's HLS, 73 for a local
- * file). VLC decodes the stream itself and carries an equaliser and a Freeverb
- * room, so while the equaliser or the room is on, the video is handed to it.
- * `AvVideoPlayer` decides when; this is only the engine.
+ * file). VLC decodes the stream itself and carries an equaliser, so every
+ * video plays on it. `VlcVideoPlayer` decides what and when; this is only the
+ * engine.
  *
  * ## Why an interface implemented in Swift
  *
  * MobileVLCKit is an Objective-C framework linked into the app, not into this
- * Kotlin framework, and the room needs two libVLC internals that are reached
- * through a small Objective-C file (`iosApp/iosApp/VlcInternals.m`). Swift
- * implements this (`VlcEngine.swift`) and hands a factory to
- * `MainViewController`; Kotlin never imports VLC.
+ * Kotlin framework. Swift implements this (`VlcEngine.swift`) and hands a
+ * factory to `MainViewController`; Kotlin never imports VLC.
  *
  * ## The clock is coarse
  *
  * [reportedSeconds] is VLC's own playhead, which for HLS moves in steps of
- * about a second. `AvVideoPlayer` carries it between steps
- * (`interpolatedPlayhead`); nothing should read it as exact.
+ * about a second. `VlcClock` carries it between steps; nothing should read it
+ * as exact.
  */
 interface VlcEngine {
-    /** What VLC draws into. The surface on screen adopts it while VLC plays. */
+    /** What VLC draws into. The surface on screen holds it. */
     val view: UIView
 
     /** Point at a stream. Nothing buffers until [play]. */
@@ -57,7 +55,7 @@ interface VlcEngine {
     /** VLC gave up on the media. */
     val hasFailed: Boolean
 
-    /** Silences VLC without touching [setVolume]'s level — used while it is prepared out of sight. */
+    /** Silences VLC without touching [setVolume]'s level: used on the way to a resume position. */
     fun setMuted(muted: Boolean)
 
     /** The video's level, as a fraction of its own: 1 is as recorded. Narration ducks through this. */
@@ -80,7 +78,7 @@ interface VlcEngine {
     fun setFill(fill: Boolean, width: Double, height: Double)
 }
 
-/** Builds engines; one per player, made the first time the sound is shaped. */
+/** Builds engines; one per player. */
 interface VlcEngineFactory {
     fun create(): VlcEngine
 }

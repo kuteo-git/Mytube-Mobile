@@ -21,7 +21,7 @@ import kotlinx.coroutines.flow.StateFlow
  * misbehaves on cue.
  *
  * The **view** is a different matter and does use `expect/actual`: a
- * `@Composable` that wraps `PlayerView` or `AVPlayerLayer` has no
+ * `@Composable` that wraps `PlayerView` or VLC's view has no
  * platform-neutral shape to hide behind. See `VideoSurface`.
  *
  * ## Why seconds are Doubles
@@ -360,7 +360,7 @@ interface VideoPlayerFactory {
      * Whether the players this builds can shape sound ([VideoPlayer.shapeSound]).
      *
      * On the factory because Settings asks it with no video open. True only on
-     * iOS, where the sound is shaped by handing the video to VLC.
+     * iOS, where every video plays on VLC.
      */
     val shapesSound: Boolean
 }

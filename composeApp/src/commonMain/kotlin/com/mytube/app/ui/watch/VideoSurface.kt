@@ -15,7 +15,7 @@ import com.mytube.app.domain.repository.VideoPlayer
  * an object with methods.
  *
  * A view is not. Compose Multiplatform has no cross-platform way to host a
- * `PlayerView` or an `AVPlayerLayer`, and the composable that does it is
+ * `PlayerView` or VLC's view, and the composable that does it is
  * different in shape, not merely in implementation — `AndroidView` on one side,
  * `UIKitView` on the other. There is nothing to declare an interface *for*, so
  * `expect/actual` is the honest mechanism rather than a wrapper pretending
@@ -47,7 +47,7 @@ expect fun VideoSurface(
  * (`LocalPictureBackdrop`), or null where Compose cannot see the picture.
  *
  * Android's video is a TextureView, which the window draws, so a layer recorded
- * around [VideoSurface] has the frame in it. iOS's is an `AVPlayerLayer` that
+ * around [VideoSurface] has the frame in it. iOS's is VLC's view, which
  * Compose never draws — there iOS 26 has [com.mytube.app.ui.shell.GlassPane]
  * and earlier versions keep the paint — and a recording would also nest inside
  * the watch page's own, which Skia does not survive.

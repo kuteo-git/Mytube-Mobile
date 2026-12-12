@@ -169,8 +169,8 @@ fun MiniPlayer(
      *
      * False for exactly one caller: the copy of this bar drawn *underneath* the
      * watch layer while the drag is in progress. Both platforms bind a player to
-     * one surface and one only — Android's `PlayerView` and iOS's
-     * `AVPlayerLayer` — so two `VideoSurface`s pointed at the same player means
+     * one surface and one only — Android's `PlayerView` and iOS's VLC
+     * view — so two `VideoSurface`s pointed at the same player means
      * the second steals it and the first goes black. During the drag the watch
      * screen is the one holding it, and the real video is travelling down into
      * precisely this box, so the box is covered by it and never seen empty.

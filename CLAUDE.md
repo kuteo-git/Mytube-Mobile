@@ -69,7 +69,7 @@ composeApp/src/
     ui/shell/            AppShell, bars, glass material, press, BarTravel, focus
     ui/tv/               the television's shell, Home, player, search, profile question
   androidMain/           Media3/ExoPlayer, MediaSessionService, foreground service
-  iosMain/               AVPlayer, AVAudioSession, MPNowPlayingInfoCenter
+  iosMain/               VLC (through VlcEngine), AVAudioSession, MPNowPlayingInfoCenter
   jvmTest/               the guards — see §8
 iosApp/                  Swift entry point, hand-written .xcodeproj, PlayerGlass.swift
 ```
@@ -105,12 +105,12 @@ iOS are built together rather than one after the other.
 
 | in `commonMain` | Android | iOS |
 |---|---|---|
-| `VideoPlayer` (incl. `narrate(clips)`) | Media3 controller to a `MediaSessionService`, `PlayerView` in `AndroidView`; narration on two `ExoPlayer`s used in turn, ducking the video | `AVPlayer` in `UIKitView`; narration on two `AVPlayer`s in the same `AVAudioSession` |
+| `VideoPlayer` (incl. `narrate(clips)`) | Media3 controller to a `MediaSessionService`, `PlayerView` in `AndroidView`; narration on two `ExoPlayer`s used in turn, ducking the video | VLC (MobileVLCKit 3.7.5, `VlcEngine.swift`) in `UIKitView`; narration on two `AVPlayer`s in the same `AVAudioSession` |
 | background + lock screen | `MediaSessionService` + foreground service, `MediaMetadata` | `AVAudioSessionCategoryPlayback` + `UIBackgroundModes: audio`, `MPNowPlayingInfoCenter` + `MPRemoteCommandCenter` |
 | `ApplyFullscreen`, `KeepScreenOn`, `TabGlyph` | window calls | view controller / `idleTimerDisabled` / SF Symbols |
 | `GlassPane` / `GlassItem` | paints `glassSurface` | SwiftUI `.glassEffect()` over the whole hosting view, iOS 26+ (`LocalNativeGlass`) |
-| `VideoPlayer.shapeSound` (equaliser, room) | none — `shapesSound` false, no row | the video handed to VLC (MobileVLCKit 3.7.5, `VlcEngine.swift`) while either is on, AVPlayer otherwise |
-| `ReflectedVideo` (the band under the picture) | the picture's recording drawn flipped, `BlurEffect`; none below API 31 (`effectsSupported`) | a second `AVPlayerLayer` on the player, flipped, in three rasterized stages |
+| `VideoPlayer.shapeSound` (equaliser) | none — `shapesSound` false, no row | VLC's equaliser |
+| `ReflectedVideo` (the band under the picture) | the picture's recording drawn flipped, `BlurEffect`; none below API 31 (`effectsSupported`) | none: VLC draws into one view (the band stays black) |
 
 - **Narration is on `VideoPlayer`, not a second port.** Only the player knows the
   playhead and only the player can turn the video down. An empty list switches
@@ -336,12 +336,14 @@ Deliberately absent, with reasons:
 - **Storage, Activity, ranking constants, the proxy** — screens for *fixing the
   server*, and people fix servers sitting at a computer.
 - **Downloading to the phone** — §2.
-- **Equaliser and reverb on Android and the TV** — 709 lines of Web Audio with
-  no equivalent there. **On iOS they exist** (2026-12-11): Settings → Sound, the
-  web's ten bands, preamp, presets, four rooms and Dry/Wet, per device, heard
-  at once; the video plays through VLC while either is on. See changelog, "The
-  equaliser plays through VLC on iOS". **Narration ducking stays** everywhere,
-  and the narrator's voice is never shaped.
+- **Equaliser on Android and the TV** — 709 lines of Web Audio with no
+  equivalent there. **On iOS it exists** (2026-12-11): Settings → Sound, the
+  web's ten bands, preamp and presets, per device, heard at once; every iOS
+  video plays on VLC. See changelog, "The iPhone plays every video through
+  VLC". **Narration ducking stays** everywhere, and the narrator's voice is
+  never shaped.
+- **The room (reverb)** — anywhere. Built on iOS and dropped at the
+  household's word (2026-12-12).
 - **Adding comments** — the gateway writes them into the household's catalogue,
   never to YouTube; under real YouTube comments it reads as a reply nobody will see.
 
@@ -408,7 +410,7 @@ press bloom is not clipped), `SubtitleGuardTest` (Media3's `SubtitleView` hidden
   `scrubPreviewScale`, `shouldRecoverStall`, `channelToken`, `progressDue`,
   `focusScale`, `focusRimShape`, `tvSeekStep`, `shelvesFrom`,
   `shelfCardWidth`, `asksWhoIsWatching`, `withTone`, `typed`, `caughtUp`,
-  `rowEntryIndex`, `keptInPlace`, `isWaitingForBytes`, `tapJump`,
+  `rowEntryIndex`, `keptInPlace`, `Arrival`, `tapJump`,
   `castPollMillis`, `castQueueOf`, `VolumeFollower`, `contentBounds`,
   `narratesOnOpen`, `showsReflection`, `effectsOf`, `pictureArrival`,
   `parkingTarget`, `hasMovedOn`, `swapIsDue`, `opened`, `ticked`,
@@ -452,7 +454,7 @@ Everything on the external volume; `source env.sh` before working.
   compiles ahead of time: a sideloaded APK runs interpreted until the TV's
   nightly maintenance, and that was half of its jank.
 - **iOS**: `iosApp/iosApp.xcodeproj` is hand-written; the framework is static.
-  **MobileVLCKit** (the equaliser) is a dynamic xcframework, embedded, not in
+  **MobileVLCKit** (every iOS video) is a dynamic xcframework, embedded, not in
   git: `tools/vlckit-fetch.sh` puts it in `iosApp/Vendor/` from
   `/Volumes/Data2/dev/vlckit`, pinned to 3.7.5. Run it once before an Xcode
   build; the device and IPA scripts do.
@@ -475,7 +477,7 @@ Everything on the external volume; `source env.sh` before working.
 ## 10. Status (v0.2.10, 2026-12-11)
 
 - **Runs on Android (emulator and phone) and iOS (iPhone 16e simulator and the
-  household's iPhone, release build via AltStore).** 690 tests, eight guards.
+  household's iPhone, release build via AltStore).** 665 tests, eight guards.
 - **Runs on the household's Chromecast with Google TV** (release build over
   `adb`): rail, shelves, the full-screen player with D-pad seeking, search with
   an on-screen keyboard and voice, the profile question. Released in v0.1.12;
@@ -521,9 +523,10 @@ Everything on the external volume; `source env.sh` before working.
   文A (v0.2.10, server v0.1.21: abbreviations spoken whole, pronouns kept).
 - **Every press is felt** and the miniplayer is glass on every page (v0.2.8);
   Backdrop 2.0.0, compileSdk 37.
-- **An equaliser and a room on the iPhone** (branch `feat/ios-equalizer`, not
-  released): Settings → Sound, played through VLC while on, handed over
-  seamlessly — measured on the simulator only; not yet heard on the phone.
+- **An equaliser on the iPhone** (branch `feat/ios-equalizer`, not
+  released): Settings → Sound; every iOS video plays on VLC, no reflection
+  under the picture there — measured on the simulator only; not yet heard on
+  the phone.
 - Background audio, the lock screen and narration have been heard on real
   phones.
 - **Known open items**: an iOS-only one-frame flicker of the watch layer during
@@ -732,36 +735,29 @@ the measurement. Search `docs/changelog.md` for it before arguing with the rule.
 
 ### Player
 
-- **While the equaliser is on, iOS plays through VLC, and a change of engine
-  is a hand-over, never a cut to black**: the next engine is prepared out of
-  sight and swapped in at the frame the other reaches, decided in
-  `EngineRoute`. libVLC reports a seek's target before arriving, so VLC is
-  parked only once its clock moves on (`hasMovedOn`), with no deadline; its
-  clock steps once a second (`interpolatedPlayhead`). [The equaliser plays
-  through VLC on iOS]
-- **A video opens on AVPlayer even with the equaliser on**: VLC took up to
-  2.8 s to move where AVPlayer took 0.3 s, so it is made ready behind.
-  AVPlayer's clock is where it was until its seek lands (`avGoingTo`).
-  [The equaliser starts on AVPlayer, and VLC rests in the background]
-- **VLC draws only into a view in a window**: the surface holds its view under
-  AVPlayer's layer from the moment there is one, and swaps by `zPosition`. Its
+- **iOS plays every video on VLC, one engine**: a second engine swapped in
+  behind the first cost a second of silence nobody could remove (VLC's
+  output starts ~1.2 s after it is asked to). VLC drops a seek asked for
+  before it plays, so a resumed video opens unseen and unheard and is sent
+  to its place once its clock moves (`Arrival`); its clock steps once a
+  second (`interpolatedPlayhead`, read on demand by `VlcClock`); a video that
+  has not moved since it opened is given 20 s before it counts as stalled
+  (`OPENING_STALL_SECONDS`). [The iPhone plays every video through VLC]
+- **VLC draws into one view, held by the surface that asked last**. Its
   picture is off after 30 s in the background, and black until a keyframe
   when it comes back. [The equaliser starts on AVPlayer, and VLC rests in the
   background]
 - **An audio interruption pauses the player, and its end resumes it** when iOS
   says it may: VLC only silences itself through a call. [The equaliser starts
   on AVPlayer, and VLC rests in the background]
-- **Every `AVPlayerLayer` on the player detaches in the background**
-  (`DetachInBackground`), or iOS pauses the video. [The picture is reflected
-  under it]
 - **Seek goes into `setMediaItem`, not between it and `prepare`.** Resume reads
   the server's `watchPositionSeconds`, never `duration × fraction`.
 - **`load` buffers; `play` is separate** on both platforms; `playWhenReady` is
   set from intent on every load.
 - **`Playing` starts from `player.state.value`, never a blank**: a report made
   while the screen was still `Loading` is otherwise lost, and buffering is not
-  repeated before the first frame. On iOS, AVPlayer's `Playing` is not a
-  picture: buffering lasts until the playhead has moved (`isWaitingForBytes`).
+  repeated before the first frame. On iOS, VLC's playing is not a picture:
+  buffering lasts until its clock has moved (`VlcClock.stalled`).
   [The profile question once, the spinner until the picture…]
 - **A video that has ended is not stalled** (`shouldRecoverStall`); a broadcast has
   no end, no zero and no progress to report; draw LIVE, not a bar.
@@ -773,10 +769,10 @@ the measurement. Search `docs/changelog.md` for it before arguing with the rule.
   the queue, then the rail), it pages on as it is scrolled
   (`loadMoreUpNext`), and an answer for a video already left is dropped.
   [Up next is what YouTube shows beside the video]
-- **AVPlayer's stop is heard, not ticked**: the periodic tick runs on the
-  playback clock and saw no end; `isPlaying` is rate and `timeControlStatus`
-  together, from `AVPlayerRateDidChangeNotification` too. [The watch page
-  redrew sixty times a second…]
+- **VLC's end is kept, not read on a tick**: libVLC is `.ended` for an
+  instant and `.stopped` straight after, so the engine holds it until it is
+  opened, sought or played again. [The equaliser's faders put each other
+  back]
 - **Lock screen**: duration travels on every tick; late artwork applies only if
   still current; remote-command targets are removed on release.
 - **Subtitles are attached at load; language and disabled-flag move together**;

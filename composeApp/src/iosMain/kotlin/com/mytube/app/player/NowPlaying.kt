@@ -108,7 +108,7 @@ internal class NowPlaying(
      * the first progress tick would take the clock back to zero.
      */
     // `UIImage.size` is a `CValue<CGSize>`, which is cinterop's experimental
-    // surface — the same opt-in `AvVideoPlayer` carries for `CMTime`.
+    // surface — the same opt-in the rest of iOS's interop carries.
     @OptIn(kotlinx.cinterop.ExperimentalForeignApi::class)
     private fun fetchArtwork(media: PlayingMedia) {
         if (media.artworkUrl.isEmpty()) return

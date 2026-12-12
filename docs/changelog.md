@@ -7887,3 +7887,44 @@ Not fixed yet:
 - **No reflection under the picture on VLC.** The band is a second
   `AVPlayerLayer`; VLC draws into one view and has nothing to mirror. Not
   started.
+
+## The iPhone plays every video through VLC, and the room is gone (2026-12-12)
+
+The household asked, after the six reports from the phone: no AVPlayer, VLC
+alone; no room; no reflection, a minimum to start from. The hybrid had one
+fault left that could not be fixed inside it. Measured with a system-audio
+capture on the simulator (the Mac muted), VLC's output starts about 1.2 s
+after it is asked to, whether it is started, resumed or unmuted, and its
+clock runs meanwhile. So every swap from AVPlayer to VLC was a second of
+silence, warm-up or not: playing VLC muted for 1.5 s first and unmuting at
+the cut still measured 1200 ms of quiet. Only two engines heard at once could
+have hidden it.
+
+What one engine removed: `EngineRoute` and its tests (the reducer timing the
+hand-over), parking and `avGoingTo`, the second download during every swap,
+`isWaitingForBytes`, the reflection's second `AVPlayerLayer` and
+`DetachInBackground`. The room took Freeverb's chain, `ReverbRoom`, the mix,
+and two libVLC internals with it; the equaliser is VLCKit's own.
+
+What VLC needed instead:
+
+- **A resume position is reached, not opened at.** VLC ignores `:start-time`
+  on HLS and drops a seek asked for before it plays. `Arrival`: opening
+  (playing from the start, muted, the view at alpha 0) until the clock moves,
+  then seeking, then there once it moves again. A seek while opening only
+  moves the target. Measured three times from the press on a restored
+  miniplayer: moving at 1501 ms, there at 2251 ms; the HLS seek landed on the
+  segment start (63 asked, 58.8 reached).
+- **The clock is read when asked** (`VlcClock`): the narrator reads the
+  playhead on its own schedule, and a step noticed a tick late put lines late.
+- **A video still opening is given 20 s** before the watchdog reopens it
+  (`OPENING_STALL_SECONDS`): VLC took 8.3 s to open a four-hour video, and at
+  six it would have been reopened for ever. The watchdog is now the tick
+  itself, one timer, running only while a video is wanted.
+- **Played again after its end, the end is forgotten**: the engine kept
+  `.ended` until opened or sought, and a replay never ticked.
+
+Verified on the simulator: a fresh video plays from Home; a restored one
+resumes; in the background it played to its end and the next video started
+on its own (positions logged every 2 s through 40 s in Settings); back in
+front the miniplayer shows the picture. Not yet heard on the phone.

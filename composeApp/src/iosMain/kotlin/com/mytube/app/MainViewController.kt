@@ -2,7 +2,7 @@ package com.mytube.app
 
 import androidx.compose.ui.window.ComposeUIViewController
 import com.mytube.app.data.local.IosSettingsDataSource
-import com.mytube.app.player.AvVideoPlayerFactory
+import com.mytube.app.player.VlcVideoPlayerFactory
 import com.mytube.app.player.VlcEngineFactory
 import com.mytube.app.ui.App
 import platform.UIKit.UIViewController
@@ -23,9 +23,9 @@ import platform.UIKit.UIViewController
  * because the availability test belongs where the SwiftUI view is written —
  * `#available` has no Kotlin equivalent that means the same thing.
  *
- * `vlcEngines` is VLC, for playing a video while the equaliser is on.
+ * `vlcEngines` is VLC, which plays every video.
  */
-fun MainViewController(nativeGlass: Boolean, vlcEngines: VlcEngineFactory?): UIViewController {
+fun MainViewController(nativeGlass: Boolean, vlcEngines: VlcEngineFactory): UIViewController {
     // The container is built once, on first use; the first view controller
     // decides what it is built with, and there is only ever one.
     vlc = vlcEngines
@@ -36,14 +36,13 @@ fun MainViewController(nativeGlass: Boolean, vlcEngines: VlcEngineFactory?): UIV
 
 /**
  * VLC, built in Swift (`VlcEngine.swift`) because MobileVLCKit is linked into
- * the app rather than this framework. Null when the app was built without it:
- * the equaliser's row is then not drawn.
+ * the app rather than this framework.
  */
-private var vlc: VlcEngineFactory? = null
+private lateinit var vlc: VlcEngineFactory
 
 private val container: AppContainer by lazy {
     AppContainer(
         settings = IosSettingsDataSource(),
-        playerFactory = AvVideoPlayerFactory(vlc),
+        playerFactory = VlcVideoPlayerFactory(vlc),
     )
 }

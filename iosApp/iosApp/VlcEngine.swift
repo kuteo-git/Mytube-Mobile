@@ -26,7 +26,7 @@ final class VlcKitEngine: NSObject, VlcEngine, VLCMediaPlayerDelegate {
 
     /// libVLC is `.ended` for an instant and `.stopped` straight after
     /// (measured), so a state read on a tick never saw the end: kept here
-    /// until something else is asked of the player.
+    /// until the player is opened, sought or played again.
     private var ended = false
 
     /// The video track turned off while the app is in the background, to turn
@@ -62,7 +62,10 @@ final class VlcKitEngine: NSObject, VlcEngine, VLCMediaPlayerDelegate {
         player.media = media
     }
 
-    func play() { player.play() }
+    func play() {
+        ended = false
+        player.play()
+    }
 
     func pause() { player.pause() }
 

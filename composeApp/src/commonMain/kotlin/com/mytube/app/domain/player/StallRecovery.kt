@@ -12,6 +12,16 @@ package com.mytube.app.domain.player
 const val STALL_SECONDS = 6.0
 
 /**
+ * How long a video that has not yet moved since it was opened may take.
+ *
+ * VLC opens this gateway's HLS in 0.8-2.8 s, and a four-hour video in 8.3 s:
+ * libVLC reads the whole byte-range playlist first (measured on the
+ * simulator). At [STALL_SECONDS] such a video would be opened again, and
+ * again, and never play.
+ */
+const val OPENING_STALL_SECONDS = 20.0
+
+/**
  * How often a reattach may be attempted.
  *
  * A server that is down answers a reattach as fast as it answers anything, so
@@ -49,16 +59,20 @@ const val RECOVERY_INTERVAL_SECONDS = 5.0
  *   the recovery the watchdog exists for.
  * @param itemFailed the item itself reported failure, which needs no wait: it
  *   is not going to start again on its own.
+ * @param opening the picture has not moved since the video was opened, so it
+ *   is given [OPENING_STALL_SECONDS] rather than [STALL_SECONDS].
  */
 fun shouldRecoverStall(
     wantsToPlay: Boolean,
     hasEnded: Boolean,
     itemFailed: Boolean,
+    opening: Boolean,
     stalledForSeconds: Double,
     sinceLastRecoverySeconds: Double,
 ): Boolean {
     if (!wantsToPlay) return false
     if (hasEnded) return false
-    if (!itemFailed && stalledForSeconds < STALL_SECONDS) return false
+    val allowed = if (opening) OPENING_STALL_SECONDS else STALL_SECONDS
+    if (!itemFailed && stalledForSeconds < allowed) return false
     return sinceLastRecoverySeconds >= RECOVERY_INTERVAL_SECONDS
 }

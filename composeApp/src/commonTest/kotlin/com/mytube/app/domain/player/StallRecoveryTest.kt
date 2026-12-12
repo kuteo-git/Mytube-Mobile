@@ -26,6 +26,7 @@ class StallRecoveryTest {
                 wantsToPlay = true,
                 hasEnded = true,
                 itemFailed = false,
+                opening = false,
                 // Long past the threshold, which is the point: the playhead has
                 // stopped and it is never going to move again on its own.
                 stalledForSeconds = 60.0,
@@ -43,6 +44,7 @@ class StallRecoveryTest {
                 // the case the watchdog was written for.
                 hasEnded = false,
                 itemFailed = false,
+                opening = false,
                 stalledForSeconds = 7.0,
                 sinceLastRecoverySeconds = 30.0,
             ),
@@ -56,6 +58,7 @@ class StallRecoveryTest {
                 wantsToPlay = false,
                 hasEnded = false,
                 itemFailed = false,
+                opening = false,
                 stalledForSeconds = 600.0,
                 sinceLastRecoverySeconds = 600.0,
             ),
@@ -69,6 +72,7 @@ class StallRecoveryTest {
                 wantsToPlay = true,
                 hasEnded = false,
                 itemFailed = false,
+                opening = false,
                 stalledForSeconds = 2.0,
                 sinceLastRecoverySeconds = 600.0,
             ),
@@ -82,6 +86,7 @@ class StallRecoveryTest {
                 wantsToPlay = true,
                 hasEnded = false,
                 itemFailed = true,
+                opening = false,
                 stalledForSeconds = 0.0,
                 sinceLastRecoverySeconds = 600.0,
             ),
@@ -95,8 +100,35 @@ class StallRecoveryTest {
                 wantsToPlay = true,
                 hasEnded = false,
                 itemFailed = true,
+                opening = false,
                 stalledForSeconds = 60.0,
                 sinceLastRecoverySeconds = 1.0,
+            ),
+        )
+    }
+
+    // A four-hour video took 8.3 s to open on VLC; reopened at six, it never
+    // played.
+    @Test
+    fun `a video still opening is given longer`() {
+        assertFalse(
+            shouldRecoverStall(
+                wantsToPlay = true,
+                hasEnded = false,
+                itemFailed = false,
+                opening = true,
+                stalledForSeconds = 9.0,
+                sinceLastRecoverySeconds = 600.0,
+            ),
+        )
+        assertTrue(
+            shouldRecoverStall(
+                wantsToPlay = true,
+                hasEnded = false,
+                itemFailed = false,
+                opening = true,
+                stalledForSeconds = 21.0,
+                sinceLastRecoverySeconds = 600.0,
             ),
         )
     }
