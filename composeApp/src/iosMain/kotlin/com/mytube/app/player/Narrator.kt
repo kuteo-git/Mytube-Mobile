@@ -1,6 +1,7 @@
 package com.mytube.app.player
 
 import com.mytube.app.domain.player.NarrationHost
+import com.mytube.app.domain.player.VideoSound
 import kotlinx.cinterop.ExperimentalForeignApi
 import platform.AVFoundation.AVPlayer
 import platform.AVFoundation.AVPlayerItem
@@ -106,15 +107,3 @@ class IosNarrationHost(private val video: VideoSound) : NarrationHost {
         }
     }
 }
-
-/**
- * The video's sound as the narrator needs it: whether it plays, where, and how
- * loud. The video plays on VLC (`VlcEngine`), whose clock needs carrying
- * between steps, so the narrator is handed the player's reading of it.
- */
-interface VideoSound {
-    val isPlaying: Boolean
-    val positionSeconds: Double
-    var volume: Float
-}
-

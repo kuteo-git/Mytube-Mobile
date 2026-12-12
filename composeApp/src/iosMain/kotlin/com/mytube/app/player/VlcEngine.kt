@@ -1,5 +1,6 @@
 package com.mytube.app.player
 
+import com.mytube.app.domain.player.CoarseEngine
 import platform.UIKit.UIView
 
 /**
@@ -26,54 +27,9 @@ import platform.UIKit.UIView
  * about a second. `SteppedClock` carries it between steps; nothing should read it
  * as exact.
  */
-interface VlcEngine {
+interface VlcEngine : CoarseEngine {
     /** What VLC draws into. The surface on screen holds it. */
     val view: UIView
-
-    /** Point at a stream. Nothing buffers until [play]. */
-    fun open(url: String)
-
-    fun play()
-
-    fun pause()
-
-    /** End playback and let the decoder go. Required before the engine is dropped. */
-    fun stop()
-
-    fun seek(seconds: Double)
-
-    val reportedSeconds: Double
-
-    /** Zero until known; zero for a broadcast. */
-    val durationSeconds: Double
-
-    val isPlaying: Boolean
-
-    /** VLC reached the end of the media. */
-    val hasEnded: Boolean
-
-    /** VLC gave up on the media. */
-    val hasFailed: Boolean
-
-    /** Silences VLC without touching [setVolume]'s level: used on the way to a resume position. */
-    fun setMuted(muted: Boolean)
-
-    /** The video's level, as a fraction of its own: 1 is as recorded. Narration ducks through this. */
-    fun setVolume(level: Float)
-
-    /**
-     * VLC's ten bands, in decibels, at [VLC_BANDS_HZ], and the boost over the
-     * sound as recorded. Changed in place, heard at once; off is flat, and
-     * the boost is heard on or off.
-     */
-    fun setEqualizer(on: Boolean, boostDb: Float, gainsDb: FloatArray)
-
-    /**
-     * Show the stream's own caption track in [language], or none for empty.
-     * A broadcast's captions are inside its manifest; a recording's are drawn
-     * by the watch screen and VLC has none to show.
-     */
-    fun showSubtitles(language: String)
 
     /** Crop to fill a [width] × [height] box, or fit inside it. */
     fun setFill(fill: Boolean, width: Double, height: Double)
@@ -83,6 +39,3 @@ interface VlcEngine {
 interface VlcEngineFactory {
     fun create(): VlcEngine
 }
-
-/** Where VLC's equaliser bands sit (libVLC's default ISO set): the curve is read at each. */
-internal val VLC_BANDS_HZ: List<Double> = listOf(31.25, 62.5, 125.0, 250.0, 500.0, 1000.0, 2000.0, 4000.0, 8000.0, 16000.0)

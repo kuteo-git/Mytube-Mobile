@@ -1,0 +1,133 @@
+package com.mytube.app.domain.player
+
+import com.mytube.app.domain.model.AudioEffects
+import com.mytube.app.domain.repository.PlayingMedia
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
+
+class CoarsePlayerTest {
+
+    private class FakeEngine : CoarseEngine {
+        var opened = ""
+        var seeks = mutableListOf<Double>()
+        var silenced = false
+        var stops = 0
+        var lastEq: Triple<Boolean, Float, FloatArray>? = null
+        override var reportedSeconds = 0.0
+        override var durationSeconds = 600.0
+        override var isPlaying = false
+        override var hasEnded = false
+        override var hasFailed = false
+        override fun open(url: String) { opened = url }
+        override fun play() { isPlaying = true }
+
+        // VLC pauses on its own thread: still playing when read straight after.
+        override fun pause() {}
+        override fun stop() { stops++; isPlaying = false }
+        override fun seek(seconds: Double) { seeks += seconds; reportedSeconds = seconds }
+        override fun setMuted(muted: Boolean) { silenced = muted }
+        override fun setVolume(level: Float) {}
+        override fun setEqualizer(on: Boolean, boostDb: Float, gainsDb: FloatArray) { lastEq = Triple(on, boostDb, gainsDb) }
+        override fun showSubtitles(language: String) {}
+    }
+
+    private class FakeHost : CoarsePlayerHost {
+        var clock = 0.0
+        var tick: (() -> Unit)? = null
+        var pictureShown = true
+        var ended = 0
+        var left = 0
+        override fun now() = clock
+        override fun repeat(seconds: Double, action: () -> Unit): () -> Unit {
+            tick = action
+            return { if (tick === action) tick = null }
+        }
+        override fun showPicture(shown: Boolean) { pictureShown = shown }
+        override fun narrationHost(sound: VideoSound): NarrationHost = error("not narrated here")
+        override fun describe(media: PlayingMedia) {}
+        override fun progress(positionSeconds: Double, isPlaying: Boolean, durationSeconds: Double) {}
+        override fun endSession() { ended++ }
+        override fun leaveSession() { left++ }
+    }
+
+    private val media = PlayingMedia(url = "http://lan/v.m3u8", title = "t", channel = "c", artworkUrl = "")
+
+    @Test
+    fun onePressOfPauseShowsPlayWhileTheEngineIsStillStopping() {
+        val engine = FakeEngine()
+        val player = CoarsePlayer(engine, FakeHost())
+        player.load(media, 0.0)
+        player.play()
+
+        player.pause()
+
+        assertTrue(engine.isPlaying, "the fake engine still says it plays, as VLC does")
+        assertFalse(player.state.value.isPlaying)
+    }
+
+    @Test
+    fun aResumedVideoIsSilentAndHiddenUntilItIsThere() {
+        val engine = FakeEngine()
+        val host = FakeHost()
+        val player = CoarsePlayer(engine, host)
+        player.load(media, 120.0)
+        assertTrue(engine.seeks.isEmpty(), "no seek before the engine plays")
+
+        player.play()
+        assertEquals(listOf(120.0), engine.seeks)
+        assertTrue(engine.silenced)
+        assertFalse(host.pictureShown)
+
+        host.clock += 0.25
+        host.tick!!()
+        assertEquals(120.0, player.state.value.positionSeconds, "the bar shows the place, not the start")
+        assertTrue(engine.silenced)
+
+        host.clock += 1.0
+        engine.reportedSeconds = 121.0
+        host.tick!!()
+        assertFalse(engine.silenced)
+        assertTrue(host.pictureShown)
+    }
+
+    @Test
+    fun releaseLeavesTheSessionAndStopEndsIt() {
+        val host = FakeHost()
+        val released = CoarsePlayer(FakeEngine(), host)
+        released.load(media, 0.0)
+        released.release()
+        assertEquals(1, host.left)
+        assertEquals(0, host.ended)
+
+        val stopped = CoarsePlayer(FakeEngine(), host)
+        stopped.load(media, 0.0)
+        stopped.stop()
+        assertEquals(1, host.ended)
+    }
+
+    @Test
+    fun theTickStopsWhenPausedAndRunsWhenPlaying() {
+        val host = FakeHost()
+        val player = CoarsePlayer(FakeEngine(), host)
+        player.load(media, 0.0)
+        assertEquals(null, host.tick)
+        player.play()
+        assertTrue(host.tick != null)
+        player.pause()
+        assertEquals(null, host.tick)
+    }
+
+    @Test
+    fun theEqualiserIsHandedTenBandsAndTheBoost() {
+        val engine = FakeEngine()
+        val player = CoarsePlayer(engine, FakeHost())
+        val effects = AudioEffects.Off
+        player.shapeSound(effects.withBoost(4f))
+        val (on, boost, gains) = engine.lastEq!!
+        assertEquals(effects.equalizer.on, on)
+        assertEquals(4f, boost)
+        assertEquals(VLC_BANDS_HZ.size, gains.size)
+    }
+}
