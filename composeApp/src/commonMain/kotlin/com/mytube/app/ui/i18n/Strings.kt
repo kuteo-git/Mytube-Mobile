@@ -404,6 +404,42 @@ interface Strings {
     val castDeviceOffline: String
     val castQueueFailed: String
     val castReplaced: String
+    // The Films tab: the household's Plex.
+    val navFilms: String
+    val filmsContinue: String
+    val filmsSearchHint: String
+    val filmsNoMatch: String
+    val filmsNoLibrary: String
+    val filmsNoLibraryDetail: String
+    val filmsEmpty: String
+    val filmsEmptyDetail: String
+    val filmsSeeAll: String
+    val filmPlay: String
+    val filmResume: String
+    /** "S2 · E3": an episode's place in its show. */
+    fun episodeCode(season: Int, number: Int): String
+    fun filmSeason(number: Int): String
+    fun filmSeasons(count: Int): String
+    fun filmEpisodes(count: Int): String
+    fun filmUnwatched(count: Int): String
+    /** A length in hours and minutes: "2h 16m". */
+    fun filmLength(seconds: Int): String
+    val filmMarkWatched: String
+    val filmMarkUnwatched: String
+    val filmWatched: String
+    val filmCast: String
+    val filmDirectedBy: String
+    val filmTechnical: String
+    val filmVideoTrack: String
+    val filmAudioTracks: String
+    val filmQuality: String
+    val filmQualityOriginal: String
+    val filmAudio: String
+    // Rating sources are names, the same in every language.
+    val ratingImdb: String
+    val ratingCritics: String
+    val ratingAudience: String
+    val ratingTmdb: String
 }
 
 /** The units a relative time is expressed in, largest first. */
@@ -669,6 +705,41 @@ object EnglishStrings : Strings {
     override val castDeviceOffline = "The speaker stopped answering."
     override val castQueueFailed = "The speaker could not play this queue."
     override val castReplaced = "Someone else started playing on this speaker."
+    override val navFilms = "Films"
+    override val filmsContinue = "Continue watching"
+    override val filmsSearchHint = "Search films"
+    override val filmsNoMatch = "No film matches"
+    override val filmsNoLibrary = "No film library"
+    override val filmsNoLibraryDetail = "The server has no Plex to read films from."
+    override val filmsEmpty = "The library is empty"
+    override val filmsEmptyDetail = "Films added to Plex appear here. Pull down to look again."
+    override val filmsSeeAll = "See all"
+    override val filmPlay = "Play"
+    override val filmResume = "Resume"
+    override fun episodeCode(season: Int, number: Int) = "S$season · E$number"
+    override fun filmSeason(number: Int) = "Season $number"
+    override fun filmSeasons(count: Int) = if (count == 1) "1 season" else "$count seasons"
+    override fun filmEpisodes(count: Int) = if (count == 1) "1 episode" else "$count episodes"
+    override fun filmUnwatched(count: Int) = "$count unwatched"
+    override fun filmLength(seconds: Int): String {
+        val minutes = (seconds + 30) / 60
+        return if (minutes >= 60) "${minutes / 60}h ${minutes % 60}m" else "${minutes}m"
+    }
+    override val filmMarkWatched = "Mark as watched"
+    override val filmMarkUnwatched = "Mark as unwatched"
+    override val filmWatched = "Watched"
+    override val filmCast = "Cast & crew"
+    override val filmDirectedBy = "Director"
+    override val filmTechnical = "Technical info"
+    override val filmVideoTrack = "Video"
+    override val filmAudioTracks = "Audio"
+    override val filmQuality = "Quality"
+    override val filmQualityOriginal = "Original"
+    override val filmAudio = "Audio"
+    override val ratingImdb = "IMDb"
+    override val ratingCritics = "Rotten Tomatoes"
+    override val ratingAudience = "Audience"
+    override val ratingTmdb = "TMDB"
 }
 
 object VietnameseStrings : Strings {
@@ -926,6 +997,41 @@ object VietnameseStrings : Strings {
     override val castDeviceOffline = "Loa không còn trả lời."
     override val castQueueFailed = "Loa không phát được hàng đợi này."
     override val castReplaced = "Có người khác vừa phát lên loa này."
+    override val navFilms = "Phim"
+    override val filmsContinue = "Tiếp tục xem"
+    override val filmsSearchHint = "Tìm phim"
+    override val filmsNoMatch = "Không có phim nào khớp"
+    override val filmsNoLibrary = "Chưa có thư viện phim"
+    override val filmsNoLibraryDetail = "Máy chủ chưa kết nối Plex để lấy phim."
+    override val filmsEmpty = "Thư viện trống"
+    override val filmsEmptyDetail = "Phim thêm vào Plex sẽ hiện ở đây. Kéo xuống để xem lại."
+    override val filmsSeeAll = "Xem tất cả"
+    override val filmPlay = "Phát"
+    override val filmResume = "Xem tiếp"
+    override fun episodeCode(season: Int, number: Int) = "P$season · T$number"
+    override fun filmSeason(number: Int) = "Phần $number"
+    override fun filmSeasons(count: Int) = "$count phần"
+    override fun filmEpisodes(count: Int) = "$count tập"
+    override fun filmUnwatched(count: Int) = "$count chưa xem"
+    override fun filmLength(seconds: Int): String {
+        val minutes = (seconds + 30) / 60
+        return if (minutes >= 60) "${minutes / 60} giờ ${minutes % 60} phút" else "$minutes phút"
+    }
+    override val filmMarkWatched = "Đánh dấu đã xem"
+    override val filmMarkUnwatched = "Đánh dấu chưa xem"
+    override val filmWatched = "Đã xem"
+    override val filmCast = "Diễn viên & đoàn phim"
+    override val filmDirectedBy = "Đạo diễn"
+    override val filmTechnical = "Thông tin kỹ thuật"
+    override val filmVideoTrack = "Hình"
+    override val filmAudioTracks = "Âm thanh"
+    override val filmQuality = "Chất lượng"
+    override val filmQualityOriginal = "Gốc"
+    override val filmAudio = "Âm thanh"
+    override val ratingImdb = "IMDb"
+    override val ratingCritics = "Rotten Tomatoes"
+    override val ratingAudience = "Khán giả"
+    override val ratingTmdb = "TMDB"
 }
 
 enum class Language(val code: String) {

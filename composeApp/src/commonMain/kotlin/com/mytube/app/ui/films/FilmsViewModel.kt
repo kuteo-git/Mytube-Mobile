@@ -1,0 +1,284 @@
+package com.mytube.app.ui.films
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.mytube.app.domain.model.Channel
+import com.mytube.app.domain.model.FilmCard
+import com.mytube.app.domain.model.FilmDetail
+import com.mytube.app.domain.model.FilmShelf
+import com.mytube.app.domain.model.Video
+import com.mytube.app.domain.model.VideoKind
+import com.mytube.app.domain.repository.FilmLibraryMissing
+import com.mytube.app.domain.repository.FilmRepository
+import com.mytube.app.ui.toScreenState
+import com.mytube.app.ui.watch.QueueItem
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
+
+/** What a page of films shows: the same five answers for the tab, a shelf and a search. */
+sealed interface FilmsState<out T> {
+    data object Loading : FilmsState<Nothing>
+    data object NeedsServer : FilmsState<Nothing>
+    /** The server answered, and has no Plex to read. */
+    data object NoLibrary : FilmsState<Nothing>
+    data class Failed(val message: String) : FilmsState<Nothing>
+    data class Ready<T>(val content: T, val refreshing: Boolean = false) : FilmsState<T>
+}
+
+internal fun <T> Throwable.toFilmsState(): FilmsState<T> = when (this) {
+    is FilmLibraryMissing -> FilmsState.NoLibrary
+    else -> toScreenState(FilmsState.NeedsServer) { FilmsState.Failed(it) }
+}
+
+/**
+ * The tab's shelves. A pull reads the library again on the server, so a film
+ * added to Plex a minute ago is there; the shelves read on their own every
+ * quarter hour.
+ */
+class FilmsViewModel(private val films: FilmRepository) : ViewModel() {
+
+    private val _state = MutableStateFlow<FilmsState<List<FilmShelf>>>(FilmsState.Loading)
+    val state: StateFlow<FilmsState<List<FilmShelf>>> = _state.asStateFlow()
+
+    private var job: Job? = null
+
+    init {
+        load { films.shelves() }
+    }
+
+    fun refresh() {
+        val shown = _state.value as? FilmsState.Ready
+        if (shown != null) _state.value = shown.copy(refreshing = true) else _state.value = FilmsState.Loading
+        load { films.refresh() }
+    }
+
+    /**
+     * Asked again without a pull: coming back to the tab after watching, so
+     * Continue watching has the film just left. The shelves stay up meanwhile.
+     */
+    fun reread() {
+        if (_state.value !is FilmsState.Ready) return
+        load { films.shelves() }
+    }
+
+    fun retry() {
+        _state.value = FilmsState.Loading
+        load { films.shelves() }
+    }
+
+    private fun load(ask: suspend () -> List<FilmShelf>) {
+        // The last question wins: a pull while the first read is out replaces it.
+        job?.cancel()
+        job = viewModelScope.launch {
+            _state.value = try {
+                FilmsState.Ready(ask())
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Throwable) {
+                e.toFilmsState()
+            }
+        }
+    }
+}
+
+/** One shelf whole, for its own page. */
+class FilmShelfViewModel(private val films: FilmRepository, private val key: String) : ViewModel() {
+
+    private val _state = MutableStateFlow<FilmsState<FilmShelf>>(FilmsState.Loading)
+    val state: StateFlow<FilmsState<FilmShelf>> = _state.asStateFlow()
+
+    init {
+        retry()
+    }
+
+    fun retry() {
+        _state.value = FilmsState.Loading
+        viewModelScope.launch {
+            _state.value = try {
+                FilmsState.Ready(films.shelf(key))
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Throwable) {
+                e.toFilmsState()
+            }
+        }
+    }
+}
+
+/**
+ * The tab's own search: films only, as the household's library spells them,
+ * accents or not. The app's search stays YouTube's.
+ */
+class FilmSearchViewModel(private val films: FilmRepository) : ViewModel() {
+
+    private val _query = MutableStateFlow("")
+    val query: StateFlow<String> = _query.asStateFlow()
+
+    private val _state = MutableStateFlow<FilmsState<List<FilmCard>>>(FilmsState.Ready(emptyList()))
+    val state: StateFlow<FilmsState<List<FilmCard>>> = _state.asStateFlow()
+
+    private var job: Job? = null
+
+    fun type(query: String) {
+        _query.value = query
+        job?.cancel()
+        if (query.isBlank()) {
+            _state.value = FilmsState.Ready(emptyList())
+            return
+        }
+        job = viewModelScope.launch {
+            // Typing is a burst: ask once it pauses, not once a letter.
+            delay(SEARCH_PAUSE_MILLIS)
+            val shown = _state.value as? FilmsState.Ready
+            _state.value = shown?.copy(refreshing = true) ?: FilmsState.Loading
+            _state.value = try {
+                FilmsState.Ready(films.search(query.trim()))
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Throwable) {
+                e.toFilmsState()
+            }
+        }
+    }
+
+    fun retry() = type(_query.value)
+}
+
+internal const val SEARCH_PAUSE_MILLIS = 250L
+
+/**
+ * A movie's or a show's page. Marking watched is drawn at once and asked of
+ * the server; the page is read again after, because a show's next episode and
+ * every episode's tick depend on it.
+ */
+class FilmDetailViewModel(private val films: FilmRepository, private val id: String) : ViewModel() {
+
+    private val _state = MutableStateFlow<FilmsState<FilmDetail>>(FilmsState.Loading)
+    val state: StateFlow<FilmsState<FilmDetail>> = _state.asStateFlow()
+
+    private var job: Job? = null
+
+    init {
+        retry()
+    }
+
+    fun retry() {
+        _state.value = FilmsState.Loading
+        read()
+    }
+
+    /** Asked again on coming back from the player: where it was left has moved. */
+    fun reread() {
+        if (_state.value is FilmsState.Ready) read()
+    }
+
+    /** [target] is this page's film, one of its seasons, or one of its episodes. */
+    fun setWatched(target: String, watched: Boolean) {
+        val shown = (_state.value as? FilmsState.Ready)?.content ?: return
+        _state.value = FilmsState.Ready(markedWatched(shown, target, watched), refreshing = true)
+        job?.cancel()
+        job = viewModelScope.launch {
+            try {
+                films.setWatched(target, watched)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Throwable) {
+                // Put back as the server has it, rather than leave a tick the
+                // server never recorded.
+            }
+            readNow()
+        }
+    }
+
+    private fun read() {
+        job?.cancel()
+        job = viewModelScope.launch { readNow() }
+    }
+
+    private suspend fun readNow() {
+        _state.value = try {
+            FilmsState.Ready(films.detail(id))
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Throwable) {
+            (_state.value as? FilmsState.Ready)?.copy(refreshing = false) ?: e.toFilmsState()
+        }
+    }
+}
+
+/**
+ * The page as it will be once the server has marked [target]: the film, a
+ * season, or an episode. Drawn before the answer so the tick moves under the
+ * finger.
+ */
+fun markedWatched(detail: FilmDetail, target: String, watched: Boolean): FilmDetail {
+    val whole = target == detail.id
+    val seasons = detail.seasons.map { season ->
+        val wholeSeason = whole || season.id == target
+        season.copy(
+            episodes = season.episodes.map { e ->
+                if (wholeSeason || e.id == target) e.copy(watched = watched, progress = 0f) else e
+            },
+        )
+    }
+    val episodes = seasons.flatMap { it.episodes }
+    return detail.copy(
+        seasons = seasons,
+        watched = if (detail.isShow) episodes.isNotEmpty() && episodes.all { it.watched } else if (whole) watched else detail.watched,
+    )
+}
+
+/** The page a poster opens: an episode's is its show's. */
+fun filmPage(card: FilmCard): String = when (card) {
+    is FilmCard.Episode -> card.showId
+    else -> card.id
+}
+
+/**
+ * The cards of a shelf as a queue, so a movie opened from it is followed by
+ * the movies after it, then by what the server suggests. Shows are not
+ * videos, so they are left out.
+ */
+fun filmQueue(cards: List<FilmCard>): List<QueueItem> = cards.mapNotNull { card ->
+    when (card) {
+        is FilmCard.Movie -> QueueItem(
+            filmVideo(card.id, card.title, card.thumbnailPath, card.durationSeconds, VideoKind.Movie, channelId = ""),
+        )
+        is FilmCard.Episode -> QueueItem(
+            filmVideo(
+                card.id,
+                card.episodeTitle.ifEmpty { card.title },
+                card.thumbnailPath,
+                card.durationSeconds,
+                VideoKind.Episode(card.season, card.number),
+                channelId = card.showId,
+                channelName = card.title,
+            ),
+        )
+        is FilmCard.Show -> null
+    }
+}
+
+private fun filmVideo(
+    id: String,
+    title: String,
+    thumbnailPath: String,
+    durationSeconds: Int,
+    kind: VideoKind,
+    channelId: String,
+    channelName: String = "",
+) = Video(
+    id = id,
+    title = title,
+    channel = Channel(id = channelId, name = channelName, handle = "", avatarPath = ""),
+    durationSeconds = durationSeconds,
+    viewCount = 0,
+    publishedAt = "",
+    thumbnailPath = thumbnailPath,
+    kind = kind,
+)

@@ -42,6 +42,8 @@ data class FilmCardDto(
     val season: Int = 0,
     val episode: Int = 0,
     val episodeTitle: String = "",
+    val thumbnailPath: String = "",
+    val durationSeconds: Int = 0,
 )
 
 /** `GET /api/films/search?q=` */
@@ -132,9 +134,9 @@ fun FilmShelfDto.toDomain(): FilmShelf? {
 }
 
 fun FilmCardDto.toDomain(): FilmCard? = when (kind) {
-    "movie" -> FilmCard.Movie(id, title, year, posterPath, progress)
+    "movie" -> FilmCard.Movie(id, title, year, posterPath, progress, thumbnailPath, durationSeconds)
     "show" -> FilmCard.Show(id, title, year, posterPath, seasonCount, episodeCount, unwatchedCount)
-    "episode" -> FilmCard.Episode(id, title, year, posterPath, progress, showId, season, episode, episodeTitle)
+    "episode" -> FilmCard.Episode(id, title, year, posterPath, progress, showId, season, episode, episodeTitle, thumbnailPath, durationSeconds)
     else -> null
 }
 

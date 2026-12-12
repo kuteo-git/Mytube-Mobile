@@ -140,6 +140,24 @@ fun WatchActions(
 }
 
 /**
+ * Save alone, for a film: its reactions would be a signal for YouTube's
+ * recommendations, which films never reach, and its link opens nothing
+ * outside the house.
+ */
+@Composable
+fun SaveAction(video: Video, onToggleSaved: () -> Unit, modifier: Modifier = Modifier) {
+    val strings = LocalStrings.current
+    Row(modifier) {
+        ActionPill(
+            icon = if (video.saved) SaveFilledIcon else SaveIcon,
+            label = if (video.saved) strings.savedVideo else strings.saveVideo,
+            active = video.saved,
+            onClick = onToggleSaved,
+        )
+    }
+}
+
+/**
  * One end of the like/dislike pill.
  *
  * Its own composable rather than a flag on [ActionPill], because it has no

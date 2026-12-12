@@ -81,7 +81,12 @@ import kotlin.math.roundToInt
  * no label under each glyph there is nothing left to truncate, and the search
  * capsule sits as a fifth cell the way Facebook's does.
  */
-enum class Tab { Home, History, Playlists, Settings }
+enum class Tab {
+    Home, Films, History, Playlists, Settings;
+
+    /** The television's rail. Films are the phone's first: the TV's turn is next. */
+    val onTelevision: Boolean get() = this != Films
+}
 
 @Composable
 fun AppShell(

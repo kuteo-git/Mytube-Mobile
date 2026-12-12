@@ -198,6 +198,29 @@ web app's generated `_pb.ts` files are unused by anything outside `gen/`.
 - **When a request appears to be ignored, read the handler before varying the
   request** — and check which build of the gateway is actually running.
 
+### Films come from the household's Plex, through the gateway
+
+```
+GET  /api/films                       shelves: Continue watching, one per library, genres
+POST /api/films/sync                  read Plex again now (the pull); otherwise every 15 min
+GET  /api/films/shelf?key=            one shelf whole
+GET  /api/films/search?q=             films only, accents or not
+GET  /api/films/{id}                  a movie's or a show's page
+POST /api/films/{id}/watched          {"watched": bool}: a film, a season or an episode
+```
+
+- **A film is a catalogue video of kind `movie` or `episode`, id `plex-<key>`**,
+  so History, Saved, playlists, progress and narration work on it unchanged.
+  Films never reach the feeds or the recommendations. `isFilmId` is the one
+  place the app reads the id's shape.
+- **The gateway holds the Plex token**; the app never talks to Plex.
+- **It plays the file through VLC** (`/api/films/{id}/file`), Vietnamese
+  audio first when the file has it; 1080p and 720p are Plex's transcoder
+  (`/hls/start.m3u8?height=&audio=`). A track is switched live on the file and
+  by reopening on a transcode.
+- **A film never goes to a speaker**: no cast item, and a film opened while one
+  plays plays on the phone.
+
 ### Narration comes from the server, as a manifest
 
 The web app drives narration in the browser (1,509 lines); that is **not** ported.
@@ -241,7 +264,7 @@ DELETE /api/videos/{id}/narration            cancel (204 whether or not running)
 
 ## 6. Scope
 
-**Tabs**: Home · History · Playlists · Settings, with Search beside them —
+**Tabs**: Home · Films · History · Playlists · Settings, with Search beside them —
 Facebook's bottom bar: **icon-only (no labels), 28dp glyphs, a compact
 `Size.topBar` of 52dp** that the search button's size reads too. The miniplayer
 is **85% of the bar at rest** (`Size.miniBar = topBar * 0.85`), a lighter capsule
@@ -416,7 +439,8 @@ press bloom is not clipped). They read source at run time, so `jvmTest` declares
   `castPollMillis`, `castQueueOf`, `VolumeFollower`, `contentBounds`,
   `narratesOnOpen`, `showsReflection`, `effectsOf`, `pictureArrival`,
   `parkingTarget`, `hasMovedOn`, `swapIsDue`, `opened`, `ticked`,
-  `interpolatedPlayhead`, `roomShape`, `audioSummary`, `refusalOf`.
+  `interpolatedPlayhead`, `roomShape`, `audioSummary`, `refusalOf`,
+  `isFilmId`, `markedWatched`, `shownSeason`, `filmQueue`, `readsOwnVietnamese`.
 - **Regression tests go red on the reported symptom first.** Test bodies for wire
   mapping are copied from the running gateway, not invented.
 - **A `jvm` target exists only to run tests.** It does not contradict "no desktop".
@@ -479,7 +503,13 @@ Everything on the external volume; `source env.sh` before working.
   tap, not by remembered coordinates.
 - **When Data2 is not mounted, this project cannot be built.**
 
-## 10. Status (v0.2.11, 2026-12-12)
+## 10. Status (v0.3.0, 2026-12-12)
+
+- **Films** (v0.3.0, server v0.1.22): the household's Plex as a tab on the
+  phone. Shelves, a shelf's page, its own search, a movie's or show's page
+  (scores, cast, seasons, mark watched, tracks), played in the same player
+  with Quality and Audio on its sheet, and under the picture the episode list
+  in place of the channel and comments. Not on the TV or the web yet.
 
 - **Runs on Android (emulator and phone) and iOS (iPhone 16e simulator and the
   household's iPhone, release build via AltStore).** 680 tests, seven guards.

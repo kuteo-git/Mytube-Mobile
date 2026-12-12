@@ -76,6 +76,15 @@ import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import com.mytube.app.ui.shell.BackdropRecordings
 import com.mytube.app.AppContainer
 import com.mytube.app.domain.model.AudioEffects
+import com.mytube.app.domain.model.isFilmId
+import com.mytube.app.ui.films.FilmDetailScreen
+import com.mytube.app.ui.films.FilmDetailViewModel
+import com.mytube.app.ui.films.FilmSearchScreen
+import com.mytube.app.ui.films.FilmSearchViewModel
+import com.mytube.app.ui.films.FilmShelfScreen
+import com.mytube.app.ui.films.FilmShelfViewModel
+import com.mytube.app.ui.films.FilmsScreen
+import com.mytube.app.ui.films.FilmsViewModel
 import com.mytube.app.domain.model.DEFAULT_DUCK_LEVEL
 import com.mytube.app.domain.model.DEFAULT_VOICE_LEVEL
 import com.mytube.app.domain.model.Profile
@@ -252,6 +261,9 @@ internal sealed interface Route {
     data object Live : Route
     /** YouTube's music charts, reached from the More page (a chip page). */
     data object Chart : Route
+    data class FilmShelf(val key: String) : Route
+    data object FilmSearch : Route
+    data class Film(val id: String) : Route
 }
 
 /**
@@ -379,6 +391,10 @@ private fun depth(route: Route): Int = when (route) {
     // One: News, Live and Charts open over Home from the More page (itself a
     // chip page of Home, not a route), so they slide back onto Home.
     is Route.News, is Route.Live, is Route.Chart -> 1
+    // A shelf and the films' search open from the Films tab; a film's page
+    // opens from either, or from the tab itself, so it sits one deeper.
+    is Route.FilmShelf, is Route.FilmSearch -> 1
+    is Route.Film -> 2
     // Opened from Settings.
     is Route.Profile -> 1
     // Opened from Settings, which is a tab — so one level in, the same as the
@@ -751,7 +767,9 @@ fun App(
             // The speaker this phone's watch screen and miniplayer stand for, or
             // null. While there is one the watch screen follows its song and is
             // the remote; the phone's own player sits paused underneath.
-            val castSpeaker = castState.speaker.takeIf { !television && !playingHere }
+            val castSpeaker = castState.speaker.takeIf {
+                !television && !playingHere && watching?.videoId?.let(::isFilmId) != true
+            }
             // The queue row held by its handle, above the list so every row reads it.
             val queueDrag = remember { QueueDrag() }
             // The song the screen should be on: the one just sent, until the
@@ -787,7 +805,9 @@ fun App(
             // video goes to the speaker and the watch screen opens on it — the
             // remote; otherwise it plays here.
             fun openVideo(id: String, queue: List<QueueItem> = emptyList()) {
-                if (!television && !playingHere && cast.pick(castQueueOf(id, queue))) {
+                // A film plays here: the speakers are for music, and the server
+                // casts nothing of Plex's.
+                if (!television && !playingHere && !isFilmId(id) && cast.pick(castQueueOf(id, queue))) {
                     watching = watching?.copy(videoId = id, queue = queue, startAtBeginning = false, minimised = false)
                         ?: WatchSession(id, queue = queue, autoPlay = false)
                     return
@@ -990,6 +1010,7 @@ fun App(
             // outlives the route — so without being told, the deleted row stayed
             // on the page, opened nothing, and was gone only after a restart.
             // Reported exactly that way.
+            val films = viewModel(key = "films-$baseUrl-$profileId") { FilmsViewModel(container.filmRepository) }
             val playlists = viewModel(key = "playlists-$baseUrl-$profileId") {
                 PlaylistsViewModel(container.videoRepository)
             }
@@ -1189,6 +1210,21 @@ fun App(
                             // A tab, so no back arrow — see `HistoryScreen`.
                         )
                     }
+                    val filmsTab: @Composable () -> Unit = {
+                        // Continue watching has the film just put away.
+                        LaunchedEffect(watching?.minimised, watching == null) {
+                            if (watching?.minimised != false) films.reread()
+                        }
+                        FilmsScreen(
+                            viewModel = films,
+                            mediaBaseUrl = baseUrl,
+                            listState = tabScroll.getValue(Tab.Films),
+                            onOpenSettings = { navigate(Route.Setup) },
+                            onPlay = { id, queue -> openVideo(id, queue) },
+                            onOpenFilm = { navigate(Route.Film(it)) },
+                            onOpenShelf = { navigate(Route.FilmShelf(it.key)) },
+                        )
+                    }
                     val settingsTab: @Composable () -> Unit = {
                         SettingsScreen(
                             baseUrl = baseUrl,
@@ -1259,6 +1295,10 @@ fun App(
                                 Tab.Settings -> Box(Modifier.padding(end = TV_SAFE_HORIZONTAL)) {
                                     settingsTab()
                                 }
+
+                                // Not on the rail yet (`Tab.onTelevision`): the
+                                // television's films are the next release.
+                                Tab.Films -> Unit
                             }
                         }
                     } else {
@@ -1328,7 +1368,9 @@ fun App(
                             }
                             tab = picked
                         },
-                        onSearch = { navigate(Route.Search) },
+                        // The search circle searches what the tab shows: on
+                        // Films, the household's films; everywhere else, YouTube.
+                        onSearch = { navigate(if (tab == Tab.Films) Route.FilmSearch else Route.Search) },
                     ) {
                             when (tab) {
                                 // A horizontal pager over the fixed chip feeds:
@@ -1374,6 +1416,9 @@ fun App(
                                 // The watch-history shelf, a tab again — the one
                                 // the household opens most after Home. No back
                                 // arrow: a tab is reached from nowhere.
+                                // The household's Plex, as shelves.
+                                Tab.Films -> filmsTab()
+
                                 Tab.History -> historyTab()
 
                                 // Collections are a tab now, where subscriptions
@@ -1717,6 +1762,44 @@ fun App(
                     onSaveToPlaylist = { openSaveSheet(saveTargetOf(it)) },
                 )
 
+                is Route.FilmShelf -> FilmShelfScreen(
+                    viewModel = viewModel(key = "film-shelf-${current.key}-$baseUrl-$profileId") {
+                        FilmShelfViewModel(container.filmRepository, current.key)
+                    },
+                    mediaBaseUrl = baseUrl,
+                    onBack = { goBack() },
+                    onOpenSettings = { navigate(Route.Setup) },
+                    onOpenFilm = { navigate(Route.Film(it)) },
+                )
+
+                is Route.FilmSearch -> FilmSearchScreen(
+                    viewModel = viewModel(key = "film-search-$baseUrl-$profileId") {
+                        FilmSearchViewModel(container.filmRepository)
+                    },
+                    mediaBaseUrl = baseUrl,
+                    onBack = { goBack() },
+                    onOpenSettings = { navigate(Route.Setup) },
+                    onOpenFilm = { navigate(Route.Film(it)) },
+                )
+
+                is Route.Film -> {
+                    val film = viewModel(key = "film-${current.id}-$baseUrl-$profileId") {
+                        FilmDetailViewModel(container.filmRepository, current.id)
+                    }
+                    // Where it was left moves while it plays: read again as
+                    // the player is put away.
+                    LaunchedEffect(watching?.minimised, watching == null) {
+                        if (watching?.minimised != false) film.reread()
+                    }
+                    FilmDetailScreen(
+                        viewModel = film,
+                        mediaBaseUrl = baseUrl,
+                        onBack = { goBack() },
+                        onOpenSettings = { navigate(Route.Setup) },
+                        onPlay = { openVideo(it) },
+                    )
+                }
+
                 is Route.Chart -> ChartScreen(
                     viewModel = viewModel(key = "charts-$baseUrl-$profileId") {
                         ChartsViewModel(
@@ -1864,6 +1947,7 @@ fun App(
             val browsing = route is Route.Home || route is Route.Search ||
                 route is Route.Channel || route is Route.ChannelPlaylist ||
                 route is Route.News || route is Route.Live || route is Route.Chart ||
+                route is Route.FilmShelf || route is Route.FilmSearch || route is Route.Film ||
                 route is Route.Saved ||
                 route is Route.Subscriptions || route is Route.Playlist ||
                 route is Route.Voice || route is Route.Language ||
@@ -2004,7 +2088,7 @@ fun App(
                         }
                     }
                     LaunchedEffect(watch) { cast.loadDevices() }
-                    watch.playsElsewhere = castState.casting
+                    watch.playsElsewhere = castState.casting && !isFilmId(watching?.videoId.orEmpty())
                     // Only a change of playing or not, never the playhead: read
                     // here, every tick would recompose the app.
                     LaunchedEffect(watch) {

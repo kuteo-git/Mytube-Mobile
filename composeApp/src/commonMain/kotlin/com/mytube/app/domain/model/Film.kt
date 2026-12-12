@@ -20,6 +20,9 @@ sealed interface FilmCard {
         override val posterPath: String,
         /** Shown only while it is being watched; zero otherwise. */
         val progress: Float,
+        /** Its row's wide picture and length, for queueing it as a video. */
+        val thumbnailPath: String,
+        val durationSeconds: Int,
     ) : FilmCard
 
     data class Show(
@@ -43,6 +46,8 @@ sealed interface FilmCard {
         val season: Int,
         val number: Int,
         val episodeTitle: String,
+        val thumbnailPath: String,
+        val durationSeconds: Int,
     ) : FilmCard
 }
 
@@ -168,3 +173,10 @@ enum class FilmQuality(val height: Int) {
     P1080(1080),
     P720(720),
 }
+
+/**
+ * Whether a catalogue id names a film. The gateway names a Plex item
+ * `plex-<rating key>`; read here, once, for the rules that differ for films
+ * (a film never goes to a speaker) where only an id is at hand.
+ */
+fun isFilmId(id: String): Boolean = id.startsWith("plex-")

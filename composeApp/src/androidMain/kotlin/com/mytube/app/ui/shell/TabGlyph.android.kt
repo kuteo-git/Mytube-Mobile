@@ -44,6 +44,8 @@ actual fun TabGlyph(tab: Tab, selected: Boolean, tint: Color, modifier: Modifier
 /** The filled pair on the tab you are on, hollow on the others — iOS's pairing. */
 private fun Tab.drawable(selected: Boolean): Int = when (this) {
     Tab.Home -> if (selected) R.drawable.ic_tab_house_fill else R.drawable.ic_tab_house
+    // Rendered by tools/tab-glyph.swift.
+    Tab.Films -> if (selected) R.drawable.ic_tab_film_fill else R.drawable.ic_tab_film
     // `clock.arrow.circlepath` has no filled pair, so the colour and the pill
     // mark it, as `list.triangle` is marked.
     Tab.History -> R.drawable.ic_tab_clock_arrow

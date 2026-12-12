@@ -1,0 +1,96 @@
+package com.mytube.app.data
+
+import com.mytube.app.data.remote.dto.FilmDetailDto
+import com.mytube.app.data.remote.dto.FilmHomeDto
+import com.mytube.app.data.remote.dto.VideoDto
+import com.mytube.app.data.remote.dto.toDomain
+import com.mytube.app.domain.model.FilmCard
+import com.mytube.app.domain.model.FilmPlay
+import com.mytube.app.domain.model.FilmShelfKind
+import com.mytube.app.domain.model.RatingSource
+import com.mytube.app.domain.model.VideoKind
+import com.mytube.app.domain.model.isFilmId
+import kotlinx.serialization.json.Json
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertIs
+import kotlin.test.assertTrue
+
+/** Bodies copied from the running gateway, 2026-12-12. */
+class FilmMappingTest {
+
+    private val json = Json { ignoreUnknownKeys = true }
+
+    @Test
+    fun aMovieCardCarriesWhatItsQueueRowNeeds() {
+        val shelves = json.decodeFromString<FilmHomeDto>(
+            """
+            {"shelves":[{"key":"section-1","kind":"movies","title":"Phim ảnh","total":15,"items":[
+             {"id":"plex-973","kind":"movie","title":"Tiêu Nhân: Phong Khởi Đại Mạc","year":2026,
+              "posterPath":"plex-973/poster.jpg","progress":0,"addedAt":"2026-06-11T05:52:27Z",
+              "thumbnailPath":"plex-973/backdrop.jpg","durationSeconds":7555,"seasonCount":0,
+              "episodeCount":0,"unwatchedCount":0,"showId":"","season":0,"episode":0,"episodeTitle":""}]}]}
+            """,
+        ).toDomain()
+
+        val shelf = shelves.single()
+        assertEquals(FilmShelfKind.Movies("Phim ảnh"), shelf.kind)
+        assertTrue(shelf.hasMore)
+        val movie = assertIs<FilmCard.Movie>(shelf.cards.single())
+        assertEquals("plex-973/backdrop.jpg", movie.thumbnailPath)
+        assertEquals(7555, movie.durationSeconds)
+    }
+
+    @Test
+    fun aMoviesPageReadsItsScoresTracksAndPlace() {
+        val detail = json.decodeFromString<FilmDetailDto>(
+            """
+            {"id":"plex-868","kind":"movie","title":"13 Giờ: Lính Ngầm Benghazi",
+             "originalTitle":"13 Hours: The Secret Soldiers of Benghazi","tagline":"Khi mọi thứ trở nên tồi tệ.",
+             "summary":"Bộ phim 13 Giờ","year":2016,"durationSeconds":8669,"contentRating":"C18",
+             "genres":["Phim Chiến Tranh","Phim Hành Động"],"directors":["Michael Bay"],
+             "cast":[{"name":"John Krasinski","role":"Jack Silva","photoUrl":"https://metadata-static.plex.tv/e/people/e6.jpg"}],
+             "ratings":[{"source":"imdb","value":7.3},{"source":"rt-critics","value":5.1},
+                        {"source":"rt-audience","value":8.3},{"source":"tmdb","value":7.3}],
+             "posterPath":"plex-868/poster.jpg","backdropPath":"plex-868/backdrop.jpg","watched":false,
+             "play":{"videoId":"plex-868","season":0,"episode":0,"positionSeconds":0,"durationSeconds":8669,"resume":false},
+             "seasons":[],
+             "media":{"video":"720p (H.264)","audio":["English (AC3 5.1)","Thuyết minh (TTS) (Tiếng Việt OPUS Stereo)"],
+                      "subtitles":["English (SRT)","English (SRT)","Tiếng Việt (SRT)"]}}
+            """,
+        ).toDomain()
+
+        assertFalse(detail.isShow)
+        assertEquals(
+            listOf(RatingSource.Imdb, RatingSource.RottenTomatoesCritics, RatingSource.RottenTomatoesAudience, RatingSource.Tmdb),
+            detail.ratings.map { it.source },
+        )
+        assertEquals("720p (H.264)", detail.tracks.video)
+        assertEquals(2, detail.tracks.audio.size)
+        val play = assertIs<FilmPlay.Start>(detail.play)
+        assertEquals("plex-868", play.videoId)
+        assertFalse(play.resumes)
+    }
+
+    /** A film's genres reach the watch page; a YouTube video's topics do not. */
+    @Test
+    fun onlyAFilmsTopicsAreItsGenres() {
+        val film = json.decodeFromString<VideoDto>(
+            """{"id":"plex-868","title":"13 Giờ","kind":"movie","topics":["Phim Hành Động","Phim Chiến Tranh"],
+                "publishedAt":"2016-01-13T00:00:00Z","durationSeconds":8669}""",
+        ).toDomain()
+        val youtube = json.decodeFromString<VideoDto>("""{"id":"sZrIbpwjTwk","topics":["Gaming"]}""").toDomain()
+
+        assertEquals(VideoKind.Movie, film.kind)
+        assertEquals(listOf("Phim Hành Động", "Phim Chiến Tranh"), film.genres)
+        assertEquals(emptyList(), youtube.genres)
+    }
+
+    @Test
+    fun aFilmIsKnownByItsId() {
+        assertTrue(isFilmId("plex-868"))
+        assertFalse(isFilmId("sZrIbpwjTwk"))
+        assertFalse(isFilmId(""))
+    }
+}

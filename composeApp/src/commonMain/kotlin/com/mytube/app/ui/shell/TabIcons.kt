@@ -13,9 +13,21 @@ import androidx.compose.ui.graphics.vector.ImageVector
  */
 internal fun tabIcon(tab: Tab): ImageVector = when (tab) {
     Tab.Home -> HomeIcon
+    Tab.Films -> FilmsTabIcon
     Tab.History -> HistoryTabIcon
     Tab.Playlists -> PlaylistsTabIcon
     Tab.Settings -> SettingsIcon
+}
+
+/** A strip of film: a frame between two rows of sprocket holes, as `film` draws it. */
+private val FilmsTabIcon: ImageVector by lazy {
+    stroke("Films") {
+        moveTo(5f, 4.5f); lineTo(19f, 4.5f); lineTo(19f, 19.5f); lineTo(5f, 19.5f); close()
+        moveTo(8.5f, 4.5f); lineTo(8.5f, 19.5f)
+        moveTo(15.5f, 4.5f); lineTo(15.5f, 19.5f)
+        moveTo(5f, 8f); lineTo(8.5f, 8f); moveTo(5f, 12f); lineTo(8.5f, 12f); moveTo(5f, 16f); lineTo(8.5f, 16f)
+        moveTo(15.5f, 8f); lineTo(19f, 8f); moveTo(15.5f, 12f); lineTo(19f, 12f); moveTo(15.5f, 16f); lineTo(19f, 16f)
+    }
 }
 
 /**
@@ -108,6 +120,7 @@ private val SettingsIcon: ImageVector by lazy {
 /** A tab's name, for both shells' labels — the phone's bar and the television's rail. */
 fun tabLabel(tab: Tab, strings: Strings): String = when (tab) {
     Tab.Home -> strings.navHome
+    Tab.Films -> strings.navFilms
     Tab.History -> strings.historyTitle
     Tab.Playlists -> strings.playlists
     Tab.Settings -> strings.navSettings

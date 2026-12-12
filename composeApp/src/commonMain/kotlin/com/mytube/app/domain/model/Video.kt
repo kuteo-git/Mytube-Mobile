@@ -84,6 +84,8 @@ data class Video(
     val reaction: Reaction = Reaction.None,
     /** A YouTube video, or one of the household's films. */
     val kind: VideoKind = VideoKind.YouTube,
+    /** A film's genres, as its library names them; empty for a YouTube video. */
+    val genres: List<String> = emptyList(),
 ) {
     val hasPublishedDate: Boolean get() = publishedAt.isNotEmpty()
 

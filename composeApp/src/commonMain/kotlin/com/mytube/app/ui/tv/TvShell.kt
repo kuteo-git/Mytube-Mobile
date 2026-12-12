@@ -182,7 +182,7 @@ fun TvShell(
                 onClick = onSearch,
             ) { tint -> Icon(SearchIcon, null, tint = tint, modifier = Modifier.size(GLYPH)) }
 
-            Tab.entries.forEach { tab ->
+            Tab.entries.filter { it.onTelevision }.forEach { tab ->
                 RailItem(
                     label = tabLabel(tab, strings),
                     selected = tab == current,

@@ -1,0 +1,107 @@
+package com.mytube.app.ui
+
+import com.mytube.app.domain.model.Channel
+import com.mytube.app.domain.model.FilmDetail
+import com.mytube.app.domain.model.FilmEpisode
+import com.mytube.app.domain.model.FilmPlay
+import com.mytube.app.domain.model.FilmQuality
+import com.mytube.app.domain.model.FilmRating
+import com.mytube.app.domain.model.FilmSeason
+import com.mytube.app.domain.model.FilmTracks
+import com.mytube.app.domain.model.RatingSource
+import com.mytube.app.domain.model.Video
+import com.mytube.app.domain.model.VideoKind
+import com.mytube.app.ui.films.detailFacts
+import com.mytube.app.ui.films.playLabel
+import com.mytube.app.ui.films.ratingText
+import com.mytube.app.ui.i18n.EnglishStrings
+import com.mytube.app.ui.i18n.VietnameseStrings
+import com.mytube.app.ui.watch.filmFacts
+import com.mytube.app.ui.watch.qualityLabel
+import com.mytube.app.ui.watch.shownSeason
+import kotlin.test.Test
+import kotlin.test.assertEquals
+
+/** The words and numbers a film's pages put on screen. */
+class FilmLabelsTest {
+
+    @Test
+    fun scoresAreWrittenTheWayTheirSourceWritesThem() {
+        assertEquals("7.3", ratingText(FilmRating(RatingSource.Imdb, 7.3)))
+        assertEquals("8.0", ratingText(FilmRating(RatingSource.Tmdb, 8.0)))
+        assertEquals("51%", ratingText(FilmRating(RatingSource.RottenTomatoesCritics, 5.1)))
+        assertEquals("83%", ratingText(FilmRating(RatingSource.RottenTomatoesAudience, 8.3)))
+    }
+
+    @Test
+    fun aShowsButtonSaysWhichEpisodeItPlays() {
+        val fresh = FilmPlay.Start("plex-294", 2, 1, 3162, 0)
+        val partway = fresh.copy(resumeAtSeconds = 600)
+        assertEquals("Phát · P2 · T1", playLabel(fresh, isShow = true, VietnameseStrings))
+        assertEquals(VietnameseStrings.filmResume + " · P2 · T1", playLabel(partway, isShow = true, VietnameseStrings))
+        assertEquals(EnglishStrings.filmPlay, playLabel(fresh.copy(season = 0), isShow = false, EnglishStrings))
+    }
+
+    @Test
+    fun aMoviesFactsAreYearLengthRatingAndGenres() {
+        assertEquals(
+            "2016 · ${EnglishStrings.filmLength(8669)} · C18 · War, Action, Drama",
+            detailFacts(detail(), EnglishStrings),
+        )
+    }
+
+    @Test
+    fun aShowsFactsCountItsSeasonsNotItsLength() {
+        val show = detail().copy(isShow = true, seasons = listOf(season(1), season(2)), genres = emptyList(), contentRating = "")
+        assertEquals("2016 · 2 seasons", detailFacts(show, EnglishStrings))
+    }
+
+    @Test
+    fun anEpisodeUnderThePictureSaysItsShowAndPlace() {
+        val episode = video(VideoKind.Episode(2, 3)).copy(channel = Channel("plex-284", "Trò Chơi Vương Quyền", "", ""))
+        assertEquals("Trò Chơi Vương Quyền · P2 · T3", filmFacts(episode, VietnameseStrings))
+    }
+
+    @Test
+    fun aMovieUnderThePictureSaysItsYearLengthAndGenres() {
+        val movie = video(VideoKind.Movie).copy(genres = listOf("Action", "War"))
+        assertEquals("2016 · ${EnglishStrings.filmLength(8669)} · Action, War", filmFacts(movie, EnglishStrings))
+    }
+
+    /** The list opens on the season playing, until another is picked. */
+    @Test
+    fun theSeasonListedIsPickedThenPlayingThenFirst() {
+        val seasons = listOf(season(1), season(2), season(3))
+        assertEquals(2, shownSeason(seasons, 0, VideoKind.Episode(2, 1))?.number)
+        assertEquals(3, shownSeason(seasons, 3, VideoKind.Episode(2, 1))?.number)
+        assertEquals(1, shownSeason(seasons, 0, VideoKind.Movie)?.number)
+        assertEquals(null, shownSeason(emptyList(), 0, VideoKind.Movie))
+    }
+
+    @Test
+    fun theOriginalIsCalledByItsNameAndTheRestByTheirHeight() {
+        assertEquals("Gốc", qualityLabel(FilmQuality.Original, VietnameseStrings))
+        assertEquals("1080p", qualityLabel(FilmQuality.P1080, VietnameseStrings))
+        assertEquals("720p", qualityLabel(FilmQuality.P720, EnglishStrings))
+    }
+
+    private fun season(n: Int) = FilmSeason("plex-s$n", n, "", "", listOf(FilmEpisode("plex-$n", n, 1, "", "", "", 0, 0f, false)))
+
+    private fun video(kind: VideoKind) = Video(
+        id = "plex-868",
+        title = "13 Giờ",
+        channel = Channel("plex-library-1", "Phim ảnh", "", ""),
+        durationSeconds = 8669,
+        viewCount = 0,
+        publishedAt = "2016-01-13T00:00:00Z",
+        thumbnailPath = "",
+        kind = kind,
+    )
+
+    private fun detail() = FilmDetail(
+        id = "plex-868", isShow = false, title = "13 Hours", originalTitle = "", tagline = "", summary = "",
+        year = 2016, durationSeconds = 8669, contentRating = "C18", genres = listOf("War", "Action", "Drama", "History"),
+        directors = emptyList(), cast = emptyList(), ratings = emptyList(), posterPath = "", backdropPath = "",
+        watched = false, play = FilmPlay.Nothing, seasons = emptyList(), tracks = FilmTracks("", emptyList(), emptyList()),
+    )
+}

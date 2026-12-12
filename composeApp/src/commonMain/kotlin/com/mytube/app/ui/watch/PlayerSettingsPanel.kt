@@ -1,5 +1,6 @@
 package com.mytube.app.ui.watch
 
+import com.mytube.app.domain.model.FilmQuality
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.shrinkVertically
@@ -109,6 +110,10 @@ fun BoxScope.PlayerSettingsPanel(
     equalizer: Boolean,
     /** Null where the device has no equaliser: no row. */
     onToggleEqualizer: (() -> Unit)?,
+    /** A film's quality and audio tracks; nothing is drawn for a video. */
+    film: FilmPlaying,
+    onPickQuality: (FilmQuality) -> Unit,
+    onPickAudio: (position: Int) -> Unit,
     onDismiss: () -> Unit,
 ) {
     val strings = LocalStrings.current
@@ -144,26 +149,24 @@ fun BoxScope.PlayerSettingsPanel(
             // Only when the video has any. A "Subtitles: Off" row over a video
             // with no tracks is a control whose every option is the state it is
             // already in.
+            if (film is FilmPlaying.Film) {
+                ChipSection(strings.filmQuality) {
+                    FilmQuality.entries.forEach { quality ->
+                        TrackChip(qualityLabel(quality, strings), film.quality == quality) { onPickQuality(quality) }
+                    }
+                }
+                if (film.offersAudio) {
+                    ChipSection(strings.filmAudio) {
+                        film.source.audio.forEach { track ->
+                            TrackChip(track.label, film.audioTrack?.position == track.position) {
+                                onPickAudio(track.position)
+                            }
+                        }
+                    }
+                }
+            }
             if (subtitles.isNotEmpty()) {
-                Text(
-                    text = strings.subtitles,
-                    color = Tokens.text2,
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.Medium,
-                )
-                Spacer(Modifier.height(Space.sm))
-                Row(
-                    // `horizontalScroll` clips at its viewport, and this row's
-                    // content began at x=0 — so "Off" bloomed straight into the
-                    // clip and came back with a slice off its left end.
-                    // Reported that way, and it is the third row in this app to
-                    // have it after `ChipRow` and the up-next rail; `ScrollRoom`
-                    // in the guard is what stops a fourth.
-                    Modifier
-                        .horizontalScroll(rememberScrollState())
-                        .padding(horizontal = PRESS_INSET),
-                    horizontalArrangement = Arrangement.spacedBy(Space.sm),
-                ) {
+                ChipSection(strings.subtitles) {
                     TrackChip(strings.off, subtitleLanguage.isEmpty()) { onSelectSubtitles("") }
                     subtitles.forEach { track ->
                         TrackChip(
@@ -172,7 +175,6 @@ fun BoxScope.PlayerSettingsPanel(
                         ) { onSelectSubtitles(track.language) }
                     }
                 }
-                Spacer(Modifier.height(Space.lg))
             }
 
             if (canNarrate) {
@@ -255,6 +257,35 @@ fun BoxScope.PlayerSettingsPanel(
     }
 }
 
+/** A heading and a row of chips under it, with the gap that ends a section. */
+@Composable
+private fun ChipSection(title: String, chips: @Composable () -> Unit) {
+    Text(
+        text = title,
+        color = Tokens.text2,
+        fontSize = 12.sp,
+        fontWeight = FontWeight.Medium,
+    )
+    Spacer(Modifier.height(Space.sm))
+    Row(
+        // `horizontalScroll` clips at its viewport, and a row whose content
+        // began at x=0 bloomed its first chip straight into the clip and came
+        // back with a slice off its left end. Reported that way, and it is the
+        // third row in this app to have it after `ChipRow` and the up-next
+        // rail; `ScrollRoom` in the guard is what stops a fourth.
+        Modifier
+            .horizontalScroll(rememberScrollState())
+            .padding(horizontal = PRESS_INSET),
+        horizontalArrangement = Arrangement.spacedBy(Space.sm),
+    ) { chips() }
+    Spacer(Modifier.height(Space.lg))
+}
+
+/** Gốc for the file as it is; the transcoder's heights by their number. */
+internal fun qualityLabel(quality: FilmQuality, strings: Strings): String = when (quality) {
+    FilmQuality.Original -> strings.filmQualityOriginal
+    else -> "${quality.height}p"
+}
 
 /**
  * One caption track in the row, or Off.

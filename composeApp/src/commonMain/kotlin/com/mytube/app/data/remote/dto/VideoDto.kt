@@ -69,6 +69,8 @@ data class VideoDto(
     val inLibrary: Boolean = true,
     /** "movie" or "episode" for a film; absent for YouTube. */
     val kind: String? = null,
+    /** A YouTube video's categories, or a film's genres. */
+    val topics: List<String> = emptyList(),
     val season: Int = 0,
     val episode: Int = 0,
 )
@@ -164,6 +166,9 @@ fun VideoDto.toDomain(): Video = Video(
         else -> Reaction.None
     },
     kind = videoKind(kind, season, episode),
+    // Only a film's: a YouTube video's topics are the feed's categories, which
+    // no screen of a video shows.
+    genres = if (videoKind(kind, season, episode).isFilm) topics.filter { it.isNotBlank() } else emptyList(),
 )
 
 /** Anything this app does not know is YouTube's, as every video was before films. */

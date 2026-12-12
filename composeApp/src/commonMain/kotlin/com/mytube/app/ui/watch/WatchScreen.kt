@@ -1,5 +1,6 @@
 package com.mytube.app.ui.watch
 
+import com.mytube.app.domain.model.FilmQuality
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -210,6 +211,8 @@ fun WatchScreen(
             onSaveToPlaylist((state as? WatchState.Playing)?.video?.saved == true)
         },
         onToggleSubscribed = viewModel::toggleSubscribed,
+        onPickFilmQuality = viewModel::pickFilmQuality,
+        onPickFilmAudio = viewModel::pickFilmAudio,
         onToggleNarration = viewModel::toggleNarration,
         onChooseTranslationStyle = viewModel::chooseTranslationStyle,
         onTranslationMenu = viewModel::refreshTranslation,
@@ -250,6 +253,8 @@ fun WatchContent(
     onReact: (Reaction) -> Unit,
     onToggleSaved: () -> Unit,
     onToggleSubscribed: () -> Unit,
+    onPickFilmQuality: (FilmQuality) -> Unit,
+    onPickFilmAudio: (position: Int) -> Unit,
     onToggleNarration: () -> Unit,
     onChooseTranslationStyle: (TranslationStyle) -> Unit,
     onTranslationMenu: () -> Unit,
@@ -370,6 +375,9 @@ fun WatchContent(
     // above are here: that box is an item of the list below, and a `remember`
     // in a lazy item dies when the item scrolls out of the viewport.
     var descriptionOpen by rememberSaveable(videoId) { mutableStateOf(false) }
+    // The season an episode's list shows, once another is picked; zero until
+    // then, which shows the one playing.
+    var filmSeason by rememberSaveable(videoId) { mutableIntStateOf(0) }
 
     // Hoisted, and keyed on the video: without a key this state outlives the
     // video it belongs to, and opening another one from the rail drops the
@@ -770,7 +778,9 @@ fun WatchContent(
                         hasPrevious = hasPrevious,
                         canNarrate = state.canNarrate,
                         narrating = state.narrating,
-                        onCast = if (state.isLive) null else onCast,
+                        // Nor for a film: the speakers play music, and the
+                        // server casts nothing of Plex's.
+                        onCast = if (state.isLive || state.film is FilmPlaying.Film) null else onCast,
                         casting = casting,
                         arrival = pictureArrival(state.video.id, fullscreen.on, drag),
                         actions = if (fullscreen == Fullscreen.Portrait) {
@@ -964,6 +974,21 @@ fun WatchContent(
                         )
                     }
 
+                    val film = state.film
+                    if (film is FilmPlaying.Film) {
+                        filmSection(
+                            video = video,
+                            film = film,
+                            strings = strings,
+                            mediaBaseUrl = mediaBaseUrl,
+                            summaryOpen = descriptionOpen,
+                            onToggleSummary = { descriptionOpen = !descriptionOpen },
+                            onToggleSaved = onToggleSaved,
+                            season = filmSeason,
+                            onPickSeason = { filmSeason = it },
+                            onPlayEpisode = onOpenVideo,
+                        )
+                    } else {
                     item(key = "channel") {
                         ChannelRow(
                             video = video,
@@ -1029,6 +1054,7 @@ fun WatchContent(
                             }
                         },
                     )
+                    }
 
                     if (cast != null) cast.queue(this, listState) else item(key = UP_NEXT) {
                         Spacer(Modifier.height(Space.lg))
@@ -1088,6 +1114,9 @@ fun WatchContent(
                 onToggleAutoplay = onToggleAutoplay,
                 equalizer = equalizer,
                 onToggleEqualizer = onToggleEqualizer,
+                film = state.film,
+                onPickQuality = onPickFilmQuality,
+                onPickAudio = onPickFilmAudio,
                 onDismiss = { settingsOpen = false },
                 onToggleNarration = onToggleNarration,
         )
@@ -1327,6 +1356,8 @@ private fun preview(state: WatchState) {
             onReact = {},
             onToggleSaved = {},
             onToggleSubscribed = {},
+            onPickFilmQuality = {},
+            onPickFilmAudio = {},
             onToggleNarration = {},
             onChooseTranslationStyle = {},
             onTranslationMenu = {},
