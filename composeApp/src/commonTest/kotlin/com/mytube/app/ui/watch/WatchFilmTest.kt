@@ -6,6 +6,7 @@ import com.mytube.app.domain.model.Channel
 import com.mytube.app.domain.model.FilmAudioTrack
 import com.mytube.app.domain.model.FilmChoice
 import com.mytube.app.domain.model.FilmDetail
+import com.mytube.app.domain.model.FilmPageKind
 import com.mytube.app.domain.model.FilmEpisode
 import com.mytube.app.domain.model.FilmPlay
 import com.mytube.app.domain.model.FilmQuality
@@ -119,13 +120,28 @@ class WatchFilmTest {
     }
 
     @Test
-    fun `an episode lists its show season by season`() = runTest(dispatcher) {
+    fun `an episode has its own page and lists its show season by season`() = runTest(dispatcher) {
         val films = ShowFilms()
         open("plex-294", RecordingPlayers(), films = films)
 
-        assertEquals(listOf("plex-284"), films.asked, "asked for the show, which is the episode's channel")
+        assertEquals(listOf("plex-294"), films.asked, "asked for the show rather than the episode's own page")
         val film = playing().film as FilmPlaying.Film
         assertEquals(listOf(2, 3), film.seasons.map { it.number })
+        assertEquals("Game of Thrones", playing().video.channel.name)
+    }
+
+    @Test
+    fun `an episode is marked watched from its own page`() = runTest(dispatcher) {
+        val films = ShowFilms()
+        val model = open("plex-294", RecordingPlayers(), films = films)
+
+        model.setFilmWatched(true)
+        advanceUntilIdle()
+
+        assertEquals(listOf("plex-294" to true), films.marked)
+        val page = (playing().film as FilmPlaying.Film).page as FilmPage.Known
+        assertTrue(page.detail.watched)
+        assertTrue(page.detail.seasons.flatMap { it.episodes }.first { it.id == "plex-294" }.watched, "its row in the season still unticked")
     }
 
     @Test
@@ -202,6 +218,18 @@ class WatchFilmTest {
         assertEquals("http://mac:8180/api/films/plex-863/hls/start.m3u8?height=1080&audio=8625", media.url)
         assertEquals(600.0, at)
         assertTrue(players.player.picked.isEmpty(), "the file's own TrueHD track was picked, which plays nothing")
+        assertEquals(AudioPick.FileDefault, media.audio, "the conversion's one track was asked for by the file's position")
+    }
+
+    @Test
+    fun `a film opened at a conversion plays the conversion's one track`() = runTest(dispatcher) {
+        val players = RecordingPlayers()
+        val model = open("plex-863", players)
+        model.pickFilmQuality(FilmQuality.P1080)
+
+        model.pickFilmAudio(1)
+
+        assertEquals(AudioPick.FileDefault, players.player.loads.last().first.audio)
     }
 
     @Test
@@ -348,12 +376,13 @@ class WatchFilmTest {
                 episodes = eps.mapIndexed { i, e -> FilmEpisode(e, n, i + 1, e, "", "", 3000, 0f, false) },
             )
             return FilmDetail(
-                id = id, isShow = id != "plex-863", title = if (id == "plex-863") "Project Hail Mary" else "Trò Chơi Vương Quyền", originalTitle = "", tagline = "",
+                id = id, kind = filmKind(id), title = filmTitle(id), originalTitle = "", tagline = "",
                 summary = "", year = 2011, durationSeconds = 0, contentRating = "", genres = emptyList(),
                 directors = emptyList(), cast = emptyList(), ratings = emptyList(), posterPath = "",
                 backdropPath = "", watched = false, play = FilmPlay.Nothing,
                 seasons = listOf(season(2, "plex-294", "plex-295"), season(3, "plex-304")),
                 tracks = FilmTracks("", emptyList(), emptyList()),
+                showTitle = if (filmKind(id) == FilmPageKind.Episode) "Game of Thrones" else "",
             )
         }
     }
@@ -386,4 +415,16 @@ class WatchFilmTest {
         override fun stop() {}
         override fun release() {}
     }
+}
+
+private fun filmKind(id: String): FilmPageKind = when (id) {
+    "plex-863" -> FilmPageKind.Movie
+    "plex-284" -> FilmPageKind.Show
+    else -> FilmPageKind.Episode
+}
+
+private fun filmTitle(id: String): String = when (filmKind(id)) {
+    FilmPageKind.Movie -> "Project Hail Mary"
+    FilmPageKind.Show -> "Trò Chơi Vương Quyền"
+    FilmPageKind.Episode -> "The Night Lands"
 }

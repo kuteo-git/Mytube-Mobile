@@ -431,6 +431,11 @@ interface Strings {
     val filmMarkWatched: String
     val filmMarkUnwatched: String
     val filmWatched: String
+    val filmDelete: String
+    fun filmDeleteTitle(title: String): String
+    val filmDeleteDetail: String
+    val filmDeleteFailed: String
+    val fromYouTube: String
     val filmCast: String
     val filmDirectedBy: String
     val filmTechnical: String
@@ -735,6 +740,11 @@ object EnglishStrings : Strings {
     override val filmMarkWatched = "Mark as watched"
     override val filmMarkUnwatched = "Mark as unwatched"
     override val filmWatched = "Watched"
+    override val filmDelete = "Delete"
+    override fun filmDeleteTitle(title: String) = "Delete “$title”?"
+    override val filmDeleteDetail = "Its file is deleted from the server's disk. This cannot be undone."
+    override val filmDeleteFailed = "Could not delete it. Is “Allow media deletion” on in Plex?"
+    override val fromYouTube = "From YouTube"
     override val filmCast = "Cast & crew"
     override val filmDirectedBy = "Director"
     override val filmTechnical = "Technical info"
@@ -1030,6 +1040,11 @@ object VietnameseStrings : Strings {
     override val filmMarkWatched = "Đánh dấu đã xem"
     override val filmMarkUnwatched = "Đánh dấu chưa xem"
     override val filmWatched = "Đã xem"
+    override val filmDelete = "Xoá"
+    override fun filmDeleteTitle(title: String) = "Xoá “$title”?"
+    override val filmDeleteDetail = "Tệp phim sẽ bị xoá khỏi ổ đĩa của máy chủ. Không thể hoàn tác."
+    override val filmDeleteFailed = "Không xoá được. Plex đã bật “Cho phép xoá media” chưa?"
+    override val fromYouTube = "Từ YouTube"
     override val filmCast = "Diễn viên & đoàn phim"
     override val filmDirectedBy = "Đạo diễn"
     override val filmTechnical = "Thông tin kỹ thuật"

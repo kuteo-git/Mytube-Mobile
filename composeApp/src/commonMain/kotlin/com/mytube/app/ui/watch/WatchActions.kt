@@ -169,6 +169,22 @@ fun WatchedAction(watched: Boolean, onToggle: () -> Unit) {
     )
 }
 
+/** A movie or an episode deleted from the library and the disk, after the alert asks. */
+@Composable
+fun DeleteAction(onClick: () -> Unit) {
+    ActionPill(icon = TrashIcon, label = LocalStrings.current.filmDelete, active = false, onClick = onClick)
+}
+
+private val TrashIcon: ImageVector by lazy {
+    com.mytube.app.ui.home.stroke("Trash") {
+        moveTo(4f, 7f); lineTo(20f, 7f)
+        moveTo(9f, 7f); lineTo(9f, 4f); lineTo(15f, 4f); lineTo(15f, 7f)
+        moveTo(6f, 7f); lineTo(7f, 20f); lineTo(17f, 20f); lineTo(18f, 7f)
+        moveTo(10f, 11f); lineTo(10f, 16f)
+        moveTo(14f, 11f); lineTo(14f, 16f)
+    }
+}
+
 /**
  * One end of the like/dislike pill.
  *

@@ -157,16 +157,13 @@ fun BoxScope.GlassSheet(
     val offset = remember { Animatable(0f) }
     val scope = rememberCoroutineScope()
     var sheetHeight by remember { mutableStateOf(0f) }
-    // A fraction of whatever the app is drawn into, so the video or the feed the
-    // sheet opens over is still the larger part of the screen.
+    // A fraction of whatever the app is drawn into: the sheet is as tall as
+    // its content up to it, and scrolls only past it.
     //
-    // **Two fractions, because a landscape phone has no height to give.** 45% of
-    // a portrait screen is about 380dp and holds this panel comfortably; 45% of
-    // a phone turned sideways is about 175dp, and the settings sheet came up
-    // with most of itself below the fold — reported from fullscreen, where the
-    // player is the one place this app ever *is* landscape. The thing being
-    // protected is what is behind the sheet, and behind it there is a video
-    // whose subject is in the middle of the frame either way.
+    // **Two fractions, because a landscape phone has no height to give.** A
+    // share of a phone turned sideways is little, and the settings sheet came
+    // up with most of itself below the fold — reported from fullscreen, where
+    // the player is the one place this app ever *is* landscape.
     val navigationInset =
         WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     // The root's own size: `LocalWindowInfo` lagged a rotation on the phone
@@ -341,8 +338,14 @@ private const val DISMISS_FRACTION = 0.33f
  */
 private val MAX_WIDTH = 480.dp
 
-/** How much of a portrait screen the sheet may take. */
-private const val MAX_HEIGHT_FRACTION = 0.45f
+/**
+ * How much of a portrait screen the sheet may take: all its content, up to
+ * the status bar's neighbourhood. It was 45%, and a film's settings (quality,
+ * audio, subtitles, voice, autoplay) scrolled inside a sheet with the screen
+ * above it to spare; the household asked for the sheet to be as tall as
+ * what it holds.
+ */
+private const val MAX_HEIGHT_FRACTION = 0.9f
 
 /** And of a landscape one, where the same content needs a bigger share. */
 private const val LANDSCAPE_FRACTION = 0.8f

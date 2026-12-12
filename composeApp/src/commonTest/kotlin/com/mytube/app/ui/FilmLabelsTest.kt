@@ -2,6 +2,7 @@ package com.mytube.app.ui
 
 import com.mytube.app.domain.model.Channel
 import com.mytube.app.domain.model.FilmDetail
+import com.mytube.app.domain.model.FilmPageKind
 import com.mytube.app.domain.model.FilmEpisode
 import com.mytube.app.domain.model.FilmPlay
 import com.mytube.app.domain.model.FilmQuality
@@ -55,7 +56,7 @@ class FilmLabelsTest {
 
     @Test
     fun aShowsFactsCountItsSeasonsNotItsLength() {
-        val show = detail().copy(isShow = true, seasons = listOf(season(1), season(2)), genres = emptyList(), contentRating = "")
+        val show = detail().copy(kind = FilmPageKind.Show, seasons = listOf(season(1), season(2)), genres = emptyList(), contentRating = "")
         assertEquals("2016 · 2 seasons", detailFacts(show, EnglishStrings))
     }
 
@@ -86,13 +87,13 @@ class FilmLabelsTest {
     }
 
     @Test
-    fun anEpisodeIsTitledByItsShowsPage() {
+    fun anEpisodeIsTitledByItsOwnPage() {
         val episode = video(VideoKind.Episode(2, 1)).copy(id = "plex-2", title = "Miền Đất Bóng Đêm")
-        val show = detail().copy(
-            id = "plex-284", isShow = true, title = "Game of Thrones",
-            seasons = listOf(season(1), season(2).let { it.copy(episodes = it.episodes.map { e -> e.copy(title = "The Night Lands") }) }),
+        val page = detail().copy(
+            id = "plex-2", kind = FilmPageKind.Episode, title = "The Night Lands", showTitle = "Game of Thrones",
+            genres = listOf("Drama"),
         )
-        val shown = inPageLanguage(episode, FilmPage.Known(show))
+        val shown = inPageLanguage(episode, FilmPage.Known(page))
         assertEquals("The Night Lands", shown.title)
         assertEquals("Game of Thrones", shown.channel.name)
     }
@@ -135,9 +136,9 @@ class FilmLabelsTest {
     )
 
     private fun detail() = FilmDetail(
-        id = "plex-868", isShow = false, title = "13 Hours", originalTitle = "", tagline = "", summary = "",
+        id = "plex-868", kind = FilmPageKind.Movie, title = "13 Hours", originalTitle = "", tagline = "", summary = "",
         year = 2016, durationSeconds = 8669, contentRating = "C18", genres = listOf("War", "Action", "Drama", "History"),
         directors = emptyList(), cast = emptyList(), ratings = emptyList(), posterPath = "", backdropPath = "",
-        watched = false, play = FilmPlay.Nothing, seasons = emptyList(), tracks = FilmTracks("", emptyList(), emptyList()),
+        watched = false, play = FilmPlay.Nothing, seasons = emptyList(), tracks = FilmTracks("", emptyList(), emptyList()), showTitle = "",
     )
 }

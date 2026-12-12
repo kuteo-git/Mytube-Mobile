@@ -37,6 +37,9 @@ class FilmRepositoryImpl(
     override suspend fun setWatched(id: String, watched: Boolean) =
         library { gateway.setFilmWatched(server.requireBaseUrl(), server.profileId(), id, watched) }
 
+    override suspend fun delete(id: String) =
+        library { gateway.deleteFilm(server.requireBaseUrl(), server.profileId(), id) }
+
     /** "No film library" is a 404 on the tab's own route, and named as such. */
     private suspend fun <T> library(call: suspend () -> T): T = try {
         call()

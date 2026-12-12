@@ -124,9 +124,12 @@ data class FilmTracks(val video: String, val audio: List<String>, val subtitles:
     val isEmpty: Boolean get() = video.isEmpty() && audio.isEmpty() && subtitles.isEmpty()
 }
 
+/** What a page is the page of. */
+enum class FilmPageKind { Movie, Show, Episode }
+
 data class FilmDetail(
     val id: String,
-    val isShow: Boolean,
+    val kind: FilmPageKind,
     val title: String,
     /** Empty when it is the title. */
     val originalTitle: String,
@@ -143,9 +146,14 @@ data class FilmDetail(
     val backdropPath: String,
     val watched: Boolean,
     val play: FilmPlay,
+    /** For a show, its seasons; for an episode, its show's. */
     val seasons: List<FilmSeason>,
     val tracks: FilmTracks,
-)
+    /** An episode's show, in the app's language; empty for a movie or a show. */
+    val showTitle: String,
+) {
+    val isShow: Boolean get() = kind == FilmPageKind.Show
+}
 
 /**
  * Which of a file's audio tracks plays: the file's own choice, or one by its

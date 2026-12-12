@@ -43,6 +43,7 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
 import com.mytube.app.domain.model.FilmDetail
+import com.mytube.app.domain.model.FilmPageKind
 import com.mytube.app.domain.model.FilmEpisode
 import com.mytube.app.domain.model.FilmPerson
 import com.mytube.app.domain.model.FilmPlay
@@ -64,6 +65,7 @@ import com.mytube.app.ui.shell.PRESS_INSET
 import com.mytube.app.ui.shell.TabScaffold
 import com.mytube.app.ui.shell.glassSource
 import com.mytube.app.ui.shell.pressable
+import com.mytube.app.ui.shell.rememberMenuAnchor
 import com.mytube.app.ui.home.Size
 import com.mytube.app.ui.theme.MytubeTheme
 import com.mytube.app.ui.theme.Tokens
@@ -148,20 +150,17 @@ private fun Detail(
         if (detail.seasons.isNotEmpty() && shown != null) {
             item(key = "seasons") {
                 SectionTitle(strings.filmSeasons(detail.seasons.size))
-                if (detail.seasons.size > 1) {
-                    SeasonChips(detail.seasons, shown, strings) { season = it.number }
-                }
-            }
-            items(shown.episodes, key = { "episode-${it.id}" }) { episode ->
-                EpisodeRow(episode, mediaBaseUrl, strings, onPlay = { onPlay(episode.id) }, onSetWatched = onSetWatched)
-            }
-            item(key = "season-watched") {
-                val all = shown.episodes.isNotEmpty() && shown.episodes.all { it.watched }
-                Box(Modifier.padding(horizontal = Space.lg, vertical = Space.sm)) {
-                    GlassButton(
-                        label = if (all) strings.filmMarkUnwatched else strings.filmMarkWatched,
-                        onClick = { onSetWatched(shown.id, !all) },
-                    )
+                SeasonPager(detail.seasons, shown.number, strings, onPick = { season = it }) { page ->
+                    page.episodes.forEach { episode ->
+                        EpisodeRow(episode, mediaBaseUrl, strings, onPlay = { onPlay(episode.id) }, onSetWatched = onSetWatched)
+                    }
+                    val all = page.episodes.isNotEmpty() && page.episodes.all { it.watched }
+                    Box(Modifier.padding(horizontal = Space.lg, vertical = Space.sm)) {
+                        GlassButton(
+                            label = if (all) strings.filmMarkUnwatched else strings.filmMarkWatched,
+                            onClick = { onSetWatched(page.id, !all) },
+                        )
+                    }
                 }
             }
         }
@@ -338,10 +337,13 @@ internal fun EpisodeRow(
     onSetWatched: ((String, Boolean) -> Unit)?,
     current: Boolean = false,
 ) {
+    val menu = LocalFilmMenus.current.of(episode.id, episode.title, deletable = true)
+    val (anchor, showMenu) = rememberMenuAnchor()
     Row(
         Modifier
             .fillMaxWidth()
-            .pressable(onClick = onPlay)
+            .then(anchor)
+            .pressable(onLongClick = if (menu.isEmpty()) null else ({ showMenu(menu) }), onClick = onPlay)
             .then(if (current) Modifier.background(Tokens.surface) else Modifier)
             .padding(horizontal = Space.lg, vertical = Space.sm),
         verticalAlignment = Alignment.CenterVertically,
@@ -526,7 +528,7 @@ private fun DetailSkeleton() {
 
 private val sampleMovie = FilmDetail(
     id = "plex-868",
-    isShow = false,
+    kind = FilmPageKind.Movie,
     title = "13 Giờ: Lính Ngầm Benghazi",
     originalTitle = "13 Hours: The Secret Soldiers of Benghazi",
     tagline = "When everything went wrong, six men had the courage to do what was right.",
@@ -548,11 +550,12 @@ private val sampleMovie = FilmDetail(
     play = FilmPlay.Start("plex-868", 0, 0, 8640, 2400),
     seasons = emptyList(),
     tracks = FilmTracks("1080p HEVC", listOf("Tiếng Việt AAC 5.1", "English AAC 5.1"), listOf("Tiếng Việt (SRT)", "English (SRT)")),
+    showTitle = "",
 )
 
 private val sampleShow = sampleMovie.copy(
     id = "plex-284",
-    isShow = true,
+    kind = FilmPageKind.Show,
     title = "Trò Chơi Vương Quyền",
     originalTitle = "Game of Thrones",
     durationSeconds = 0,

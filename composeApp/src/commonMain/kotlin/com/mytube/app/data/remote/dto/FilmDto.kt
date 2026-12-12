@@ -3,6 +3,7 @@ package com.mytube.app.data.remote.dto
 import com.mytube.app.domain.model.FilmCard
 import com.mytube.app.domain.model.FilmDetail
 import com.mytube.app.domain.model.FilmEpisode
+import com.mytube.app.domain.model.FilmPageKind
 import com.mytube.app.domain.model.FilmPerson
 import com.mytube.app.domain.model.FilmPlay
 import com.mytube.app.domain.model.FilmRating
@@ -71,6 +72,8 @@ data class FilmDetailDto(
     val play: FilmPlayDto = FilmPlayDto(),
     val seasons: List<FilmSeasonDto> = emptyList(),
     val media: FilmMediaDto = FilmMediaDto(),
+    val showId: String = "",
+    val showTitle: String = "",
 )
 
 @Serializable
@@ -151,7 +154,11 @@ private fun ratingSource(wire: String): RatingSource? = when (wire) {
 
 fun FilmDetailDto.toDomain(): FilmDetail = FilmDetail(
     id = id,
-    isShow = kind == "show",
+    kind = when (kind) {
+        "show" -> FilmPageKind.Show
+        "episode" -> FilmPageKind.Episode
+        else -> FilmPageKind.Movie
+    },
     title = title,
     originalTitle = originalTitle,
     tagline = tagline,
@@ -189,4 +196,5 @@ fun FilmDetailDto.toDomain(): FilmDetail = FilmDetail(
         )
     },
     tracks = FilmTracks(media.video, media.audio, media.subtitles),
+    showTitle = showTitle,
 )

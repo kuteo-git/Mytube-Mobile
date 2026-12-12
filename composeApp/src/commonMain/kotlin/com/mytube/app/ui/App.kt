@@ -3,6 +3,7 @@ package com.mytube.app.ui
 import com.mytube.app.ui.shell.LocalPageEntry
 import com.mytube.app.ui.shell.claimFocus
 import com.mytube.app.ui.shell.FocusTrail
+import com.mytube.app.ui.playlist.ConfirmAlert
 import com.mytube.app.ui.playlist.saveTargetOf
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
@@ -85,6 +86,13 @@ import com.mytube.app.ui.films.FilmShelfScreen
 import com.mytube.app.ui.films.FilmShelfViewModel
 import com.mytube.app.ui.films.FilmsScreen
 import com.mytube.app.ui.films.FilmsViewModel
+import com.mytube.app.ui.films.FilmAsk
+import com.mytube.app.ui.films.filmMenu
+import com.mytube.app.ui.films.LocalFilmDelete
+import com.mytube.app.ui.films.LocalFilmMenus
+import com.mytube.app.ui.films.FilmMenus
+import com.mytube.app.ui.films.FilmMenuLabels
+import com.mytube.app.ui.films.FilmEditsViewModel
 import com.mytube.app.domain.model.DEFAULT_DUCK_LEVEL
 import com.mytube.app.domain.model.DEFAULT_VOICE_LEVEL
 import com.mytube.app.domain.model.Profile
@@ -1015,6 +1023,13 @@ fun App(
             // on the page, opened nothing, and was gone only after a restart.
             // Reported exactly that way.
             val films = viewModel(key = "films-$baseUrl-$profileId-${chosen.code}") { FilmsViewModel(container.filmRepository) }
+            // A film held anywhere opens one menu, and a delete asks through
+            // one alert at the root; every page showing films reads them
+            // again when the count of edits moves.
+            val filmEdits = viewModel(key = "film-edits-$baseUrl-$profileId") { FilmEditsViewModel(container.filmRepository) }
+            val filmEdit by filmEdits.edits.collectAsStateWithLifecycle()
+            val filmAsk by filmEdits.ask.collectAsStateWithLifecycle()
+            LaunchedEffect(filmEdit.count) { if (filmEdit.count > 0) films.reread() }
             val playlists = viewModel(key = "playlists-$baseUrl-$profileId") {
                 PlaylistsViewModel(container.videoRepository)
             }
@@ -1176,9 +1191,17 @@ fun App(
                 }
             }
 
+            val filmLabels = LocalStrings.current.let { FilmMenuLabels(it.filmMarkWatched, it.filmMarkUnwatched, it.filmDelete) }
             CompositionLocalProvider(
                 LocalMiniPlayerShowing provides (watching?.minimised == true),
                 LocalBackdrop provides backdrop,
+                // No film menu on a television: a held OK there is a card's own menu.
+                LocalFilmMenus provides if (television) {
+                    FilmMenus { _, _, _ -> emptyList() }
+                } else {
+                    FilmMenus { id, title, deletable -> filmMenu(id, title, deletable, filmLabels, filmEdits) }
+                },
+                LocalFilmDelete provides if (television) null else filmEdits::askDelete,
             ) {
             // The tabs, as one piece, so the route switch below can draw them
             // where each platform needs them: inside the transition on a phone,
@@ -1749,7 +1772,7 @@ fun App(
                 is Route.FilmShelf -> FilmShelfScreen(
                     viewModel = viewModel(key = "film-shelf-${current.key}-$baseUrl-$profileId-${chosen.code}") {
                         FilmShelfViewModel(container.filmRepository, current.key)
-                    },
+                    }.also { shelf -> LaunchedEffect(filmEdit.count) { if (filmEdit.count > 0) shelf.reread() } },
                     mediaBaseUrl = baseUrl,
                     onBack = { goBack() },
                     onOpenSettings = { navigate(Route.Setup) },
@@ -1760,7 +1783,7 @@ fun App(
                 is Route.FilmSearch -> FilmSearchScreen(
                     viewModel = viewModel(key = "film-search-$baseUrl-$profileId-${chosen.code}") {
                         FilmSearchViewModel(container.filmRepository)
-                    },
+                    }.also { search -> LaunchedEffect(filmEdit.count) { if (filmEdit.count > 0) search.reread() } },
                     mediaBaseUrl = baseUrl,
                     onBack = { goBack() },
                     onPlay = { id, queue -> openVideo(id, queue) },
@@ -1773,8 +1796,8 @@ fun App(
                     }
                     // Where it was left moves while it plays: read again as
                     // the player is put away.
-                    LaunchedEffect(watching?.minimised, watching == null) {
-                        if (watching?.minimised != false) film.reread()
+                    LaunchedEffect(watching?.minimised, watching == null, filmEdit.count) {
+                        if (watching?.minimised != false || filmEdit.count > 0) film.reread()
                     }
                     FilmDetailScreen(
                         viewModel = film,
@@ -2364,6 +2387,12 @@ fun App(
                             // drawn above every Compose pixel, the sheet's included.
                             LocalGlassVisible provides (LocalGlassVisible.current && !castCovering && !sheetOpen),
                         ) {
+                            // A film deleted while it plays is closed; any other
+                            // edit may have ticked one of its episodes.
+                            LaunchedEffect(filmEdit.count) {
+                                if (filmEdit.count == 0) return@LaunchedEffect
+                                if (session.videoId in filmEdit.deleted) closeWatch() else watch.rereadFilmPage()
+                            }
                             WatchScreen(
                                 viewModel = watch,
                                 mediaBaseUrl = baseUrl,
@@ -2547,6 +2576,23 @@ fun App(
                     backdrop = backdrop,
                     onPick = castFromWatch,
                     onDismiss = cast::closePicker,
+                )
+                val asked = filmAsk as? FilmAsk.Delete
+                ConfirmAlert(
+                    visible = asked != null,
+                    title = asked?.let { LocalStrings.current.filmDeleteTitle(it.title) }.orEmpty(),
+                    detail = LocalStrings.current.filmDeleteDetail,
+                    confirmLabel = LocalStrings.current.filmDelete,
+                    backdrop = backdrop,
+                    onDismiss = filmEdits::dismiss,
+                    onConfirm = filmEdits::confirmDelete,
+                )
+                GlassAlert(
+                    visible = filmAsk == FilmAsk.DeleteFailed,
+                    title = LocalStrings.current.filmDeleteFailed,
+                    backdrop = backdrop,
+                    onDismiss = filmEdits::dismiss,
+                    buttons = { GlassButton(LocalStrings.current.castClose, filmEdits::dismiss) },
                 )
                 val castingOn = castState.speaker
                 GlassAlert(

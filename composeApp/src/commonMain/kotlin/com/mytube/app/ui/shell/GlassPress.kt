@@ -415,8 +415,10 @@ fun Modifier.pressableGlassControl(
     shape: Shape,
     selected: Boolean = false,
     enabled: Boolean = true,
+    /** A held press, as on [pressable]; null for none. */
+    onLongClick: (() -> Unit)? = null,
     onClick: () -> Unit,
-): Modifier = pressableMaterial(shape, enabled, onClick) { glassControl(shape, selected = selected, press = it) }
+): Modifier = pressableMaterial(shape, enabled, onClick, onLongClick) { glassControl(shape, selected = selected, press = it) }
 
 /** The same, for the sampled material — a chip, the search field. */
 @Composable
@@ -456,19 +458,31 @@ private fun Modifier.pressableMaterial(
     shape: Shape,
     enabled: Boolean,
     onClick: () -> Unit,
+    onLongClick: (() -> Unit)? = null,
     material: @Composable Modifier.(GlassPress) -> Modifier,
 ): Modifier {
     val source = remember { MutableInteractionSource() }
     val press = rememberGlassPress(source)
     val tick = rememberSelectionTick()
-    return this
-        .pressLift(press)
-        .clickable(
+    val click = if (onLongClick == null) {
+        Modifier.clickable(
             interactionSource = source,
             indication = null,
             enabled = enabled,
             onClick = { tick(); onClick() },
         )
+    } else {
+        Modifier.combinedClickable(
+            interactionSource = source,
+            indication = null,
+            enabled = enabled,
+            onLongClick = { tick(); onLongClick() },
+            onClick = { tick(); onClick() },
+        )
+    }
+    return this
+        .pressLift(press)
+        .then(click)
         .pressBloom(press, rimShape = shape)
         .material(press)
 }

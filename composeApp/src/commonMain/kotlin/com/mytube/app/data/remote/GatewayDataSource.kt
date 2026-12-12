@@ -343,6 +343,13 @@ class GatewayDataSource(private val client: HttpClient) {
         }.orThrow()
     }
 
+    /** A movie or an episode deleted through Plex, its file with it. */
+    suspend fun deleteFilm(baseUrl: String, userId: String, id: String) {
+        client.delete("${baseUrl.trimEnd('/')}/api/films/$id") {
+            identify(userId)
+        }.orThrow()
+    }
+
     /**
      * The voice the speech service is asked for.
      *
