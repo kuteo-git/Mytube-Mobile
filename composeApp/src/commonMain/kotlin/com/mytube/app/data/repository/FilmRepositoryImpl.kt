@@ -1,0 +1,44 @@
+package com.mytube.app.data.repository
+
+import com.mytube.app.data.remote.GatewayDataSource
+import com.mytube.app.data.remote.GatewayException
+import com.mytube.app.data.remote.dto.toDomain
+import com.mytube.app.domain.model.FilmCard
+import com.mytube.app.domain.model.FilmDetail
+import com.mytube.app.domain.model.FilmShelf
+import com.mytube.app.domain.repository.FilmLibraryMissing
+import com.mytube.app.domain.repository.FilmRepository
+import com.mytube.app.domain.repository.ServerRepository
+
+class FilmRepositoryImpl(
+    private val gateway: GatewayDataSource,
+    private val server: ServerRepository,
+) : FilmRepository {
+
+    override suspend fun shelves(): List<FilmShelf> =
+        library { gateway.films(server.requireBaseUrl(), server.profileId()).toDomain() }
+
+    override suspend fun refresh(): List<FilmShelf> =
+        library { gateway.syncFilms(server.requireBaseUrl(), server.profileId()).toDomain() }
+
+    override suspend fun shelf(key: String): FilmShelf = library {
+        gateway.filmShelf(server.requireBaseUrl(), server.profileId(), key).toDomain()
+            ?: throw IllegalStateException("a shelf of a kind this app does not know: $key")
+    }
+
+    override suspend fun search(query: String): List<FilmCard> =
+        library { gateway.searchFilms(server.requireBaseUrl(), server.profileId(), query).toDomain() }
+
+    override suspend fun detail(id: String): FilmDetail =
+        library { gateway.film(server.requireBaseUrl(), server.profileId(), id).toDomain() }
+
+    override suspend fun setWatched(id: String, watched: Boolean) =
+        library { gateway.setFilmWatched(server.requireBaseUrl(), server.profileId(), id, watched) }
+
+    /** "No film library" is a 404 on the tab's own route, and named as such. */
+    private suspend fun <T> library(call: suspend () -> T): T = try {
+        call()
+    } catch (e: GatewayException) {
+        if (e.status == 404) throw FilmLibraryMissing() else throw e
+    }
+}

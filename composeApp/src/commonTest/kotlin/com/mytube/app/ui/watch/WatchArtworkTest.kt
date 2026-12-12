@@ -83,6 +83,7 @@ class WatchArtworkTest {
             streams = FakeStreams,
             storyboards = NoStoryboards,
             narration = IdleNarration,
+            films = NoFilms,
             preferences = InstantPreferences,
             maxHeight = PHONE_MAX_HEIGHT,
             playerFactory = factory,
@@ -109,6 +110,7 @@ class WatchArtworkTest {
         override fun narrate(clips: List<NarrationClip>) {}
         override fun setNarrationLevels(voice: Float, duck: Float) {}
         override fun showSubtitles(language: String) {}
+        override fun pickAudio(position: Int) {}
         override fun stop() {}
         override fun release() {}
     }

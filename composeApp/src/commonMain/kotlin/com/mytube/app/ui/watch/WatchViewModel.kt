@@ -21,6 +21,11 @@ import com.mytube.app.domain.model.Stream
 import com.mytube.app.domain.model.Video
 import com.mytube.app.domain.repository.PlaybackState
 import com.mytube.app.domain.repository.PlayingMedia
+import com.mytube.app.domain.repository.FilmRepository
+import com.mytube.app.domain.model.VideoKind
+import com.mytube.app.domain.model.FilmSource
+import com.mytube.app.domain.model.FilmQuality
+import com.mytube.app.domain.model.AudioPick
 import com.mytube.app.domain.repository.PlayingSubtitle
 import com.mytube.app.domain.repository.NarrationRepository
 import com.mytube.app.domain.repository.PreferencesRepository
@@ -257,6 +262,8 @@ sealed interface WatchState {
          * channel page was showing. See [nextId].
          */
         val nextId: String = "",
+        /** A film's quality, audio and show; [FilmPlaying.NotAFilm] for everything from YouTube. */
+        val film: FilmPlaying = FilmPlaying.NotAFilm,
     ) : WatchState {
         /**
          * Whether narration is offered for this recorded video: one with
@@ -271,7 +278,8 @@ sealed interface WatchState {
          * machine-translated subtitles. What the translation menu is offered on.
          */
         val readsTranslation: Boolean get() =
-            canNarrate && (narrating || subtitleLanguage == MACHINE_SUBTITLES)
+            canNarrate && !readsOwnVietnamese(video.kind.isFilm, video.subtitles.map { it.language }) &&
+                (narrating || subtitleLanguage == MACHINE_SUBTITLES)
     }
 }
 
@@ -333,6 +341,7 @@ class WatchViewModel(
     private val streams: StreamRepository,
     private val storyboards: StoryboardRepository,
     private val narration: NarrationRepository,
+    private val films: FilmRepository,
     private val preferences: PreferencesRepository,
     /**
      * The list this video was opened from, in the order it was shown.
@@ -418,6 +427,12 @@ class WatchViewModel(
 
     /** The position last sent to the server, so the next report can be spaced. */
     private var lastReported = 0.0
+
+    /**
+     * The quality films play at, for this sitting: the next episode keeps the
+     * one chosen for a weak signal. Not stored, like the fill.
+     */
+    private var filmQuality: FilmQuality = FilmQuality.Original
 
     /**
      * The video this sitting asked the server to narrate, or empty.
@@ -826,6 +841,64 @@ class WatchViewModel(
      * Asks nothing for the voice already in use when it has every line, nor
      * twice for the voice a running pass is already translating into.
      */
+    /**
+     * Plays the film at [quality] from where it is: its own file, or the
+     * server's conversion of it, in the same audio track.
+     */
+    fun pickFilmQuality(quality: FilmQuality) {
+        val current = _state.value as? WatchState.Playing ?: return
+        val film = current.film as? FilmPlaying.Film ?: return
+        if (film.quality == quality) return
+        filmQuality = quality
+        reopenFilm(current, film.copy(quality = quality))
+    }
+
+    /**
+     * Plays the film in the audio track at [position]. Its own file switches
+     * track where it is; a converted stream is converted again with it.
+     */
+    fun pickFilmAudio(position: Int) {
+        val current = _state.value as? WatchState.Playing ?: return
+        val film = current.film as? FilmPlaying.Film ?: return
+        if (film.source.audio.none { it.position == position }) return
+        val picked = film.copy(audio = AudioPick.Track(position))
+        if (picked == film) return
+        if (film.quality == FilmQuality.Original) {
+            player.pickAudio(position)
+            _state.value = current.copy(film = picked)
+        } else {
+            reopenFilm(current, picked)
+        }
+    }
+
+    /** From the player's own playhead: the screen's copy of it can be a tick behind. */
+    private fun reopenFilm(current: WatchState.Playing, film: FilmPlaying.Film) {
+        val now = player.state.value
+        val wasPlaying = now.isPlaying
+        player.load(playingMedia(current.video, film.url, isLive = false, audio = film.audio), now.positionSeconds)
+        if (wasPlaying && !playsElsewhere) player.play()
+        _state.value = current.copy(film = film)
+    }
+
+    /**
+     * An episode's show, season by season, for the list under the picture.
+     * Its show is its channel. A failure leaves the list out: the rest of the
+     * show is still up next.
+     */
+    private suspend fun loadShowSeasons() {
+        val current = _state.value as? WatchState.Playing ?: return
+        val film = current.film as? FilmPlaying.Film ?: return
+        if (current.video.kind !is VideoKind.Episode) return
+        val asked = current.video.id
+        val seasons = runCatching { films.detail(current.video.channel.id).seasons }
+            .onFailure { if (it is CancellationException) throw it }
+            .getOrDefault(emptyList())
+        val now = _state.value as? WatchState.Playing ?: return
+        if (now.video.id != asked) return
+        val nowFilm = now.film as? FilmPlaying.Film ?: return
+        _state.value = now.copy(film = nowFilm.copy(seasons = seasons))
+    }
+
     fun chooseTranslationStyle(style: TranslationStyle) {
         val current = _state.value as? WatchState.Playing ?: return
         if (!current.readsTranslation) return
@@ -1243,6 +1316,41 @@ class WatchViewModel(
         return written
     }
 
+    /** What the player is handed for [video]: its address, its words and its lock-screen face. */
+    private fun playingMedia(video: Video, url: String, isLive: Boolean, audio: AudioPick) = PlayingMedia(
+        url = url,
+        title = video.title,
+        channel = video.channel.name,
+        // `imageModel`, not `/media/` pasted in front
+        // of the path. A broadcast's thumbnail is an
+        // absolute address at YouTube — the catalogue
+        // never scanned a file for a stream on air — and
+        // prefixing one produced
+        // `…/media/https://i.ytimg.com/…`, which the
+        // gateway answers 404 for. Measured: the pasted
+        // address 404, the thumbnail itself 200, and a
+        // live video played with an empty square on the
+        // lock screen.
+        //
+        // Every card in every list has asked this
+        // question through `imageModel` since the
+        // channel page needed it. This was the one
+        // caller that answered it itself.
+        artworkUrl = imageModel(mediaBaseUrl, video.thumbnailPath),
+        // Every track, attached now. Both platforms bind
+        // text to the media item, so adding one later
+        // means a new item and a restarted video.
+        subtitles = video.subtitles.map {
+            PlayingSubtitle(
+                url = mediaBaseUrl.trimEnd('/') + it.url,
+                language = it.language,
+                label = it.label,
+            )
+        },
+        isLive = isLive,
+        audio = audio,
+    )
+
     private fun load() {
         val id = videoId
         // A load already running for *this* video is the one the viewer is
@@ -1296,38 +1404,15 @@ class WatchViewModel(
                         // on iOS the engine that can shape it is made ready
                         // from the first frame, behind the one that starts.
                         player.shapeSound(preferences.audioEffects())
+                        val film = (stream.film as? FilmSource.Plex)
+                            ?.let { FilmPlaying.Film(it, filmQuality, it.opening, seasons = emptyList()) }
+                            ?: FilmPlaying.NotAFilm
                         player.load(
-                            PlayingMedia(
-                                url = stream.url,
-                                title = video.title,
-                                channel = video.channel.name,
-                                // `imageModel`, not `/media/` pasted in front
-                                // of the path. A broadcast's thumbnail is an
-                                // absolute address at YouTube — the catalogue
-                                // never scanned a file for a stream on air — and
-                                // prefixing one produced
-                                // `…/media/https://i.ytimg.com/…`, which the
-                                // gateway answers 404 for. Measured: the pasted
-                                // address 404, the thumbnail itself 200, and a
-                                // live video played with an empty square on the
-                                // lock screen.
-                                //
-                                // Every card in every list has asked this
-                                // question through `imageModel` since the
-                                // channel page needed it. This was the one
-                                // caller that answered it itself.
-                                artworkUrl = imageModel(mediaBaseUrl, video.thumbnailPath),
-                                // Every track, attached now. Both platforms bind
-                                // text to the media item, so adding one later
-                                // means a new item and a restarted video.
-                                subtitles = video.subtitles.map {
-                                    PlayingSubtitle(
-                                        url = mediaBaseUrl.trimEnd('/') + it.url,
-                                        language = it.language,
-                                        label = it.label,
-                                    )
-                                },
+                            playingMedia(
+                                video = video,
+                                url = (film as? FilmPlaying.Film)?.url ?: stream.url,
                                 isLive = stream.isLive,
+                                audio = (film as? FilmPlaying.Film)?.audio ?: AudioPick.FileDefault,
                             ),
                             // `isInProgress` still gates it: a video watched to
                             // the end has its position saved near the end, so
@@ -1411,6 +1496,7 @@ class WatchViewModel(
                             narrating = false,
                             upNext = listed,
                             nextId = nextId(listed),
+                            film = film,
                         )
                     }
                     is Stream.Upcoming -> WatchState.Upcoming(video)
@@ -1430,6 +1516,7 @@ class WatchViewModel(
 
             loadUpNext("")
             fillDescription()
+            loadShowSeasons()
             loadStoryboard()
             // Before the narration decision below, and deliberately: on a video
             // nobody has opened before there are no caption tracks yet, and the

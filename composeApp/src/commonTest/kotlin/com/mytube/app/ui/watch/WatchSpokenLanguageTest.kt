@@ -286,6 +286,7 @@ class WatchSpokenLanguageTest {
             streams = streams,
             storyboards = NoStoryboards,
             narration = passes,
+            films = NoFilms,
             preferences = prefs,
             openedFrom = emptyList(),
             maxHeight = PHONE_MAX_HEIGHT,

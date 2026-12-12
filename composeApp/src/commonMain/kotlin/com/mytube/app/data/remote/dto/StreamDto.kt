@@ -1,5 +1,8 @@
 package com.mytube.app.data.remote.dto
 
+import com.mytube.app.domain.model.AudioPick
+import com.mytube.app.domain.model.FilmAudioTrack
+import com.mytube.app.domain.model.FilmSource
 import com.mytube.app.domain.model.Stream
 import kotlinx.serialization.Serializable
 
@@ -24,6 +27,24 @@ data class StreamDto(
      * (`{"unavailable":{"reason":"private"}}`), absent otherwise.
      */
     val unavailable: UnavailableDto? = null,
+    /** Present for a film from the household's Plex, beside its `local` file. */
+    val film: FilmStreamDto? = null,
+)
+
+@Serializable
+data class FilmStreamDto(
+    val transcode: String = "",
+    val audio: List<FilmAudioDto> = emptyList(),
+    /** Zero when the file has no audio track the server could name. */
+    val audioId: Int = 0,
+)
+
+@Serializable
+data class FilmAudioDto(
+    val id: Int = 0,
+    val position: Int = 0,
+    val language: String = "",
+    val label: String = "",
 )
 
 @Serializable
@@ -91,9 +112,21 @@ fun StreamDto.toDomain(baseUrl: String, maxHeight: Int): Stream = when {
     local != null && local.url.isNotBlank() -> Stream.Playable(
         url = baseUrl.trimEnd('/') + local.url,
         height = if (local.height > 0) local.height else maxHeight,
+        film = film?.toDomain(baseUrl, baseUrl.trimEnd('/') + local.url) ?: FilmSource.NotAFilm,
     )
     else -> Stream.NothingPlayable
 }
 
 private fun capQuery(url: String, maxHeight: Int): String =
     if (maxHeight <= 0) "" else (if (url.contains('?')) "&" else "?") + "max=$maxHeight"
+
+fun FilmStreamDto.toDomain(baseUrl: String, originalUrl: String): FilmSource {
+    val tracks = audio.map { FilmAudioTrack(it.id, it.position, it.language, it.label) }
+    val opening = tracks.firstOrNull { it.id == audioId }
+    return FilmSource.Plex(
+        originalUrl = originalUrl,
+        transcodeUrl = baseUrl.trimEnd('/') + transcode,
+        audio = tracks,
+        opening = opening?.let { AudioPick.Track(it.position) } ?: AudioPick.FileDefault,
+    )
+}

@@ -63,6 +63,7 @@ class WatchBufferingTest {
             streams = FakeStreams,
             storyboards = NoStoryboards,
             narration = IdleNarration,
+            films = NoFilms,
             preferences = FakePreferences,
             maxHeight = TV_MAX_HEIGHT,
             playerFactory = FakePlayerFactory(),
@@ -94,6 +95,7 @@ class WatchBufferingTest {
         override fun narrate(clips: List<NarrationClip>) {}
         override fun setNarrationLevels(voice: Float, duck: Float) {}
         override fun showSubtitles(language: String) {}
+        override fun pickAudio(position: Int) {}
         override fun stop() {}
         override fun release() {}
     }

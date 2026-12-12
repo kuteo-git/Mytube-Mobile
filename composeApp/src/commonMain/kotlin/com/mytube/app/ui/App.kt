@@ -1957,6 +1957,7 @@ fun App(
                         streams = container.streamRepository,
                         storyboards = container.storyboardRepository,
                         narration = container.narrationRepository,
+                        films = container.filmRepository,
                         preferences = container.preferencesRepository,
                         openedFrom = session.queue,
                         // Told after the fact: the ViewModel has already loaded

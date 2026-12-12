@@ -176,6 +176,7 @@ class VlcVideoPlayer(engines: VlcEngineFactory) : VideoPlayer {
     override fun setNarrationLevels(voice: Float, duck: Float) = core.setNarrationLevels(voice, duck)
     override fun shapeSound(effects: AudioEffects) = core.shapeSound(effects)
     override fun showSubtitles(language: String) = core.showSubtitles(language)
+    override fun pickAudio(position: Int) = core.pickAudio(position)
     override fun stop() = core.stop()
 
     override fun release() {

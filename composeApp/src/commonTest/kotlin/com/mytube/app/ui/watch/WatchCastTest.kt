@@ -137,6 +137,7 @@ class WatchCastTest {
             streams = PlayableStreams,
             storyboards = NoStoryboards,
             narration = narration,
+            films = NoFilms,
             preferences = prefs,
             openedFrom = emptyList(),
             maxHeight = PHONE_MAX_HEIGHT,

@@ -1,5 +1,7 @@
 package com.mytube.app.domain.player
 
+import com.mytube.app.domain.model.AudioPick
+
 import com.mytube.app.domain.model.AudioEffects
 import com.mytube.app.domain.model.DEFAULT_DUCK_LEVEL
 import com.mytube.app.domain.model.DEFAULT_VOICE_LEVEL
@@ -20,7 +22,8 @@ import kotlinx.coroutines.flow.update
  */
 interface CoarseEngine {
     /** Point at a stream. Nothing buffers until [play]. */
-    fun open(url: String)
+    /** [audioTrack] is a place among the file's audio tracks, or -1 for the file's own choice. */
+    fun open(url: String, audioTrack: Int)
 
     fun play()
 
@@ -63,6 +66,9 @@ interface CoarseEngine {
      * by the watch screen and the engine has none to show.
      */
     fun showSubtitles(language: String)
+
+    /** The audio track at [position] among the file's audio tracks, now. */
+    fun pickAudio(position: Int)
 }
 
 /** Where VLC's equaliser bands sit (libVLC's default ISO set): the curve is read at each. */
@@ -215,13 +221,13 @@ class CoarsePlayer(
             _state.update { it.copy(error = "bad url") }
             return
         }
-        open(media.url, startAtSeconds)
+        open(media, startAtSeconds)
         host.describe(media)
     }
 
-    private fun open(url: String, startAtSeconds: Double) {
+    private fun open(media: PlayingMedia, startAtSeconds: Double) {
         engine.stop()
-        engine.open(url)
+        engine.open(media.url, (media.audio as? AudioPick.Track)?.position ?: -1)
         clock.reset()
         playedSinceOpen = false
         captionsChosen = false
@@ -288,6 +294,13 @@ class CoarsePlayer(
         if (!isLive) return
         engine.showSubtitles(language)
         captionsChosen = playedSinceOpen
+    }
+
+    override fun pickAudio(position: Int) {
+        // Kept with the media, so a recovery that opens the file again opens
+        // it in the track somebody chose.
+        loaded = loaded?.copy(audio = AudioPick.Track(position))
+        engine.pickAudio(position)
     }
 
     override fun shapeSound(effects: AudioEffects) {
@@ -431,7 +444,7 @@ class CoarsePlayer(
             return
         }
         lastRecovery = now
-        open(media.url, if (isLive) 0.0 else shownPosition())
+        open(media, if (isLive) 0.0 else shownPosition())
     }
 }
 

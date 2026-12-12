@@ -141,6 +141,7 @@ class WatchTranslationStyleTest {
             streams = PlayableStreams,
             storyboards = NoStoryboards,
             narration = server,
+            films = NoFilms,
             preferences = com.mytube.app.ui.cast.Prefs(narration),
             openedFrom = emptyList(),
             maxHeight = PHONE_MAX_HEIGHT,

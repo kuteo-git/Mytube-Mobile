@@ -8,6 +8,7 @@ import com.mytube.app.domain.model.Narration
 import com.mytube.app.domain.model.StyleProgress
 import com.mytube.app.domain.model.TranslationStyle
 import com.mytube.app.domain.model.VideoTranslation
+import com.mytube.app.domain.model.VideoKind
 import com.mytube.app.domain.model.NarrationClip
 import com.mytube.app.domain.model.NarrationStatus
 import com.mytube.app.domain.model.Playlist
@@ -66,6 +67,10 @@ data class VideoDto(
      * sends `false` for a suggestion read off YouTube.
      */
     val inLibrary: Boolean = true,
+    /** "movie" or "episode" for a film; absent for YouTube. */
+    val kind: String? = null,
+    val season: Int = 0,
+    val episode: Int = 0,
 )
 
 @Serializable
@@ -158,7 +163,15 @@ fun VideoDto.toDomain(): Video = Video(
         // drawn as a lit button.
         else -> Reaction.None
     },
+    kind = videoKind(kind, season, episode),
 )
+
+/** Anything this app does not know is YouTube's, as every video was before films. */
+fun videoKind(kind: String?, season: Int, episode: Int): VideoKind = when (kind) {
+    "movie" -> VideoKind.Movie
+    "episode" -> VideoKind.Episode(season, episode)
+    else -> VideoKind.YouTube
+}
 
 fun ChannelDto.toDomain(): Channel = Channel(
     id = id,

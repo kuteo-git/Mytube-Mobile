@@ -4,6 +4,7 @@ import com.mytube.app.data.local.SettingsDataSource
 import com.mytube.app.data.remote.GatewayDataSource
 import com.mytube.app.data.repository.CastRepositoryImpl
 import com.mytube.app.data.repository.ChartRepositoryImpl
+import com.mytube.app.data.repository.FilmRepositoryImpl
 import com.mytube.app.data.repository.NarrationRepositoryImpl
 import com.mytube.app.data.repository.PreferencesRepositoryImpl
 import com.mytube.app.data.repository.ServerRepositoryImpl
@@ -11,6 +12,7 @@ import com.mytube.app.data.repository.StoryboardRepositoryImpl
 import com.mytube.app.data.repository.StreamRepositoryImpl
 import com.mytube.app.data.repository.VideoRepositoryImpl
 import com.mytube.app.domain.repository.ChartRepository
+import com.mytube.app.domain.repository.FilmRepository
 import com.mytube.app.domain.repository.CastRepository
 import com.mytube.app.domain.repository.NarrationRepository
 import com.mytube.app.domain.repository.PreferencesRepository
@@ -103,6 +105,9 @@ class AppContainer(
     val castRepository: CastRepository = CastRepositoryImpl(gateway, serverRepository)
 
     val chartRepository: ChartRepository = ChartRepositoryImpl(gateway, serverRepository)
+
+    /** The household's Plex, through the gateway's film routes. */
+    val filmRepository: FilmRepository = FilmRepositoryImpl(gateway, serverRepository)
 
     val preferencesRepository: PreferencesRepository = PreferencesRepositoryImpl(settings)
 

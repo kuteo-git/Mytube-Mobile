@@ -1,6 +1,7 @@
 package com.mytube.app.domain.player
 
 import com.mytube.app.domain.model.AudioEffects
+import com.mytube.app.domain.model.AudioPick
 import com.mytube.app.domain.repository.PlayingMedia
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -11,6 +12,8 @@ class CoarsePlayerTest {
 
     private class FakeEngine : CoarseEngine {
         var opened = ""
+        var openedAudio = -2
+        var picked = mutableListOf<Int>()
         var seeks = mutableListOf<Double>()
         var silenced = false
         var stops = 0
@@ -20,7 +23,7 @@ class CoarsePlayerTest {
         override var isPlaying = false
         override var hasEnded = false
         override var hasFailed = false
-        override fun open(url: String) { opened = url }
+        override fun open(url: String, audioTrack: Int) { opened = url; openedAudio = audioTrack }
         override fun play() { isPlaying = true }
 
         // VLC pauses on its own thread: still playing when read straight after.
@@ -31,6 +34,7 @@ class CoarsePlayerTest {
         override fun setVolume(level: Float) {}
         override fun setEqualizer(on: Boolean, boostDb: Float, gainsDb: FloatArray) { lastEq = Triple(on, boostDb, gainsDb) }
         override fun showSubtitles(language: String) {}
+        override fun pickAudio(position: Int) { picked += position }
     }
 
     private class FakeHost : CoarsePlayerHost {
@@ -55,7 +59,35 @@ class CoarsePlayerTest {
         override fun leaveSession() { left++ }
     }
 
-    private val media = PlayingMedia(url = "http://lan/v.m3u8", title = "t", channel = "c", artworkUrl = "")
+    private val media = PlayingMedia(url = "http://lan/v.m3u8", title = "t", channel = "c", artworkUrl = "", audio = AudioPick.FileDefault)
+
+    @Test
+    fun aFileOpensInTheTrackItWasAskedFor() {
+        val engine = FakeEngine()
+        val player = CoarsePlayer(engine, FakeHost())
+        player.load(media, 0.0)
+        assertEquals(-1, engine.openedAudio, "the file's own choice")
+        player.load(media.copy(audio = AudioPick.Track(1)), 0.0)
+        assertEquals(1, engine.openedAudio)
+    }
+
+    @Test
+    fun aTrackPickedWhilePlayingSurvivesTheFileBeingOpenedAgain() {
+        val engine = FakeEngine()
+        val host = FakeHost()
+        val player = CoarsePlayer(engine, host)
+        player.load(media, 0.0)
+        player.play()
+        player.pickAudio(2)
+        assertEquals(listOf(2), engine.picked)
+
+        // The wifi drops: the engine fails and the player opens the file again.
+        engine.hasFailed = true
+        engine.isPlaying = false
+        host.clock += 60.0
+        host.tick!!()
+        assertEquals(2, engine.openedAudio, "reopened in the picked track, not the file's own")
+    }
 
     @Test
     fun onePressOfPauseShowsPlayWhileTheEngineIsStillStopping() {

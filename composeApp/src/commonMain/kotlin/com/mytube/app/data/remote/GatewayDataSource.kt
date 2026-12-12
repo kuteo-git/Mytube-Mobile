@@ -1,6 +1,10 @@
 package com.mytube.app.data.remote
 
 import com.mytube.app.data.remote.dto.ChartDto
+import com.mytube.app.data.remote.dto.FilmDetailDto
+import com.mytube.app.data.remote.dto.FilmHomeDto
+import com.mytube.app.data.remote.dto.FilmSearchDto
+import com.mytube.app.data.remote.dto.FilmShelfDto
 import com.mytube.app.data.remote.dto.VideoTranslationDto
 import com.mytube.app.data.remote.dto.wireName
 import com.mytube.app.domain.model.ChartKind
@@ -33,6 +37,7 @@ import com.mytube.app.data.remote.dto.TopicsDto
 import com.mytube.app.data.remote.dto.TtsConfigDto
 import com.mytube.app.data.remote.dto.VideoDto
 import io.ktor.client.HttpClient
+import io.ktor.client.plugins.timeout
 import io.ktor.client.call.body
 import io.ktor.client.request.delete
 import io.ktor.client.request.get
@@ -296,6 +301,44 @@ class GatewayDataSource(private val client: HttpClient) {
             identify(userId)
             parameter("region", region.wireName)
         }.orThrow().body()
+
+    /** The Films tab's shelves, from the server's copy of the household's Plex. */
+    suspend fun films(baseUrl: String, userId: String): FilmHomeDto =
+        client.get("${baseUrl.trimEnd('/')}/api/films") { identify(userId) }.orThrow().body()
+
+    /**
+     * The library read again now, then the shelves. Slower than [films]: the
+     * server asks Plex for every library before it answers.
+     */
+    suspend fun syncFilms(baseUrl: String, userId: String): FilmHomeDto =
+        client.post("${baseUrl.trimEnd('/')}/api/films/sync") {
+            identify(userId)
+            timeout { requestTimeoutMillis = FILM_SYNC_TIMEOUT_MILLIS }
+        }.orThrow().body()
+
+    suspend fun filmShelf(baseUrl: String, userId: String, key: String): FilmShelfDto =
+        client.get("${baseUrl.trimEnd('/')}/api/films/shelf") {
+            identify(userId)
+            parameter("key", key)
+        }.orThrow().body()
+
+    suspend fun searchFilms(baseUrl: String, userId: String, query: String): FilmSearchDto =
+        client.get("${baseUrl.trimEnd('/')}/api/films/search") {
+            identify(userId)
+            parameter("q", query)
+        }.orThrow().body()
+
+    suspend fun film(baseUrl: String, userId: String, id: String): FilmDetailDto =
+        client.get("${baseUrl.trimEnd('/')}/api/films/$id") { identify(userId) }.orThrow().body()
+
+    /** A movie, an episode, a season or a whole show, marked watched or not. */
+    suspend fun setFilmWatched(baseUrl: String, userId: String, id: String, watched: Boolean) {
+        client.post("${baseUrl.trimEnd('/')}/api/films/$id/watched") {
+            identify(userId)
+            contentType(ContentType.Application.Json)
+            setBody(FilmWatchedBody(watched))
+        }.orThrow()
+    }
 
     /**
      * The voice the speech service is asked for.
@@ -714,6 +757,9 @@ private data class ReactionBody(val reaction: String)
 private data class PinnedBody(val pinned: Boolean)
 
 @kotlinx.serialization.Serializable
+private data class FilmWatchedBody(val watched: Boolean)
+
+@kotlinx.serialization.Serializable
 private data class SubscribedBody(val subscribed: Boolean)
 
 class GatewayException(val status: Int, val url: String) :
@@ -746,3 +792,10 @@ data class CastQueueBody(
     val items: List<CastIdBody>,
     @kotlinx.serialization.SerialName("current_index") val currentIndex: Int,
 )
+
+/**
+ * A sync asks Plex for every library and every show's episodes before the
+ * server answers: seconds, against the fifteen the client allows a request
+ * on the same wifi.
+ */
+private const val FILM_SYNC_TIMEOUT_MILLIS = 120_000L

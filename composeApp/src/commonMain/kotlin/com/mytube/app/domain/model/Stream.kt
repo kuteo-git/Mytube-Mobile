@@ -41,6 +41,7 @@ sealed interface Stream {
         val hasLiveCaptions: Boolean = false,
         /** The language of those captions, so the track can be named rather than labelled "Subtitles". */
         val liveCaptionsLanguage: String = "",
+        val film: FilmSource = FilmSource.NotAFilm,
     ) : Stream
 
     /**
@@ -66,4 +67,29 @@ sealed interface Stream {
      * cannot be described is "no tier and no error".
      */
     data object NothingPlayable : Stream
+}
+
+/**
+ * What a film's stream offers beside its file: the server's converted stream
+ * for a lower quality, and the file's audio tracks to choose between.
+ */
+sealed interface FilmSource {
+    data object NotAFilm : FilmSource
+
+    data class Plex(
+        /** The file itself, at its own quality. */
+        val originalUrl: String,
+        /** The converted stream, before `?height=` and `&audio=` are added. */
+        val transcodeUrl: String,
+        val audio: List<FilmAudioTrack>,
+        /** The track it opens with: Vietnamese when the file has one. */
+        val opening: AudioPick,
+    ) : FilmSource {
+        /** The address that plays [quality] with the track at [audio]. */
+        fun urlFor(quality: FilmQuality, audio: AudioPick): String {
+            if (quality == FilmQuality.Original) return originalUrl
+            val track = (audio as? AudioPick.Track)?.let { pick -> this.audio.firstOrNull { it.position == pick.position } }
+            return transcodeUrl + "?height=${quality.height}" + (track?.let { "&audio=${it.id}" } ?: "")
+        }
+    }
 }

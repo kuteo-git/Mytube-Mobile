@@ -1,5 +1,7 @@
 package com.mytube.app.domain.repository
 
+import com.mytube.app.domain.model.AudioPick
+
 import com.mytube.app.domain.model.AudioEffects
 import com.mytube.app.domain.model.NarrationClip
 import kotlinx.coroutines.flow.StateFlow
@@ -110,6 +112,13 @@ interface VideoPlayer {
      * costs no buffering.
      */
     fun showSubtitles(language: String)
+
+    /**
+     * Switches the file's audio to the track at [position] among its audio
+     * tracks, counted from zero, without opening it again. A film's dub, or
+     * its own language.
+     */
+    fun pickAudio(position: Int)
 
     /**
      * Whether this player puts the captions on the picture itself.
@@ -342,6 +351,11 @@ data class PlayingMedia(
      * arrives — which is precisely when the bar is first drawn.
      */
     val isLive: Boolean = false,
+    /**
+     * Which audio track the file opens with. No default: a film opened in its
+     * Vietnamese track and one opened in English differ by this alone.
+     */
+    val audio: AudioPick,
 )
 
 data class PlayingSubtitle(val url: String, val language: String, val label: String)

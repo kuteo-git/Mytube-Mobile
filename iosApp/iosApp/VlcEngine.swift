@@ -48,7 +48,7 @@ final class VlcKitEngine: NSObject, VlcEngine, VLCMediaPlayerDelegate {
 
     var view: UIView { surface }
 
-    func open(url: String) {
+    func open(url: String, audioTrack: Int32) {
         guard let address = URL(string: url) else { return }
         pictureTrack = -1
         ended = false
@@ -57,6 +57,11 @@ final class VlcKitEngine: NSObject, VlcEngine, VLCMediaPlayerDelegate {
         // comes back from the background, otherwise shows grey smears for
         // seconds (measured); without them it shows black until the next one.
         media.addOption(":no-avcodec-corrupted")
+        // A film opened in its Vietnamese track starts in it, rather than in
+        // the file's default for the first second.
+        if audioTrack >= 0 {
+            media.addOption(":audio-track=\(audioTrack)")
+        }
         // The equaliser stays with the player and is inherited by the audio
         // output the next play builds.
         player.media = media
@@ -128,6 +133,14 @@ final class VlcKitEngine: NSObject, VlcEngine, VLCMediaPlayerDelegate {
            at < indexes.count {
             player.currentVideoSubTitleIndex = indexes[at]
         }
+    }
+
+    /// VLC lists "Disable" first, as index -1; the file's tracks follow in
+    /// its own order.
+    func pickAudio(position: Int32) {
+        let indexes = player.audioTrackIndexes.compactMap { ($0 as? NSNumber)?.int32Value }.filter { $0 >= 0 }
+        guard position >= 0, Int(position) < indexes.count else { return }
+        player.currentAudioTrackIndex = indexes[Int(position)]
     }
 
     /// Cropped to the box's shape, as `AVLayerVideoGravityResizeAspectFill`

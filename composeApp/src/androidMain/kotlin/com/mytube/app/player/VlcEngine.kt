@@ -141,7 +141,7 @@ class VlcAndroidEngine(context: Context) : CoarseEngine {
 
     private fun onVlc(call: (MediaPlayer) -> Unit) = Vlc.thread.execute { player?.let(call) }
 
-    override fun open(url: String) {
+    override fun open(url: String, audioTrack: Int) {
         accepting = false
         timeMs = 0
         lengthMs = 0
@@ -154,6 +154,9 @@ class VlcAndroidEngine(context: Context) : CoarseEngine {
             // picture comes back from the background, otherwise shows grey
             // smears for seconds (measured on iOS, the same libVLC).
             media.addOption(":no-avcodec-corrupted")
+            // A film opened in its Vietnamese track starts in it, rather than
+            // in the file's default for the first second.
+            if (audioTrack >= 0) media.addOption(":audio-track=$audioTrack")
             media.setHWDecoderEnabled(true, false)
             it.media = media
             media.release()
@@ -232,6 +235,14 @@ class VlcAndroidEngine(context: Context) : CoarseEngine {
         mp.spuTracks
             ?.firstOrNull { it.id >= 0 && it.name.orEmpty().lowercase().contains(language.lowercase()) }
             ?.let { mp.spuTrack = it.id }
+    }
+
+    /** VLC lists "Disable" first, as id -1; the file's tracks follow in its own order. */
+    override fun pickAudio(position: Int) = onVlc { mp ->
+        mp.audioTracks
+            ?.filter { it.id >= 0 }
+            ?.getOrNull(position)
+            ?.let { mp.audioTrack = it.id }
     }
 
     /** Draw into [into], taking the surface from wherever it was. Main thread. */

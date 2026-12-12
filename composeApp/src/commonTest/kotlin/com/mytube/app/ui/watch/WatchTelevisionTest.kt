@@ -156,6 +156,7 @@ class WatchTelevisionTest {
             streams = streams,
             storyboards = NoStoryboards,
             narration = IdleNarration,
+            films = NoFilms,
             preferences = InstantPreferences,
             maxHeight = maxHeight,
             playerFactory = factory,
@@ -204,6 +205,7 @@ class WatchTelevisionTest {
         override fun narrate(clips: List<NarrationClip>) {}
         override fun setNarrationLevels(voice: Float, duck: Float) {}
         override fun showSubtitles(language: String) {}
+        override fun pickAudio(position: Int) {}
         override fun stop() {}
         override fun release() {}
     }

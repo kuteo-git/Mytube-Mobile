@@ -82,6 +82,8 @@ data class Video(
      */
     val watchPositionSeconds: Int = 0,
     val reaction: Reaction = Reaction.None,
+    /** A YouTube video, or one of the household's films. */
+    val kind: VideoKind = VideoKind.YouTube,
 ) {
     val hasPublishedDate: Boolean get() = publishedAt.isNotEmpty()
 
@@ -170,4 +172,16 @@ value class Seconds(val value: Double) {
     }
 
     operator fun compareTo(other: Seconds): Int = value.compareTo(other.value)
+}
+
+/**
+ * Where a video comes from. A film has no channel to subscribe to and no
+ * comments, and an episode has a place in its show.
+ */
+sealed interface VideoKind {
+    data object YouTube : VideoKind
+    data object Movie : VideoKind
+    data class Episode(val season: Int, val number: Int) : VideoKind
+
+    val isFilm: Boolean get() = this != YouTube
 }

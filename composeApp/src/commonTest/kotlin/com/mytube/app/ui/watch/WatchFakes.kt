@@ -1,5 +1,10 @@
 package com.mytube.app.ui.watch
 
+import com.mytube.app.domain.model.FilmCard
+import com.mytube.app.domain.model.FilmDetail
+import com.mytube.app.domain.model.FilmShelf
+import com.mytube.app.domain.repository.FilmLibraryMissing
+import com.mytube.app.domain.repository.FilmRepository
 import com.mytube.app.domain.model.StyleProgress
 import com.mytube.app.domain.model.VideoTranslation
 import com.mytube.app.domain.model.TranslationStyle
@@ -104,6 +109,7 @@ internal class SilentPlayer : VideoPlayer {
     override fun narrate(clips: List<NarrationClip>) {}
     override fun setNarrationLevels(voice: Float, duck: Float) {}
     override fun showSubtitles(language: String) {}
+    override fun pickAudio(position: Int) {}
     override fun stop() {}
     override fun release() {}
 }
@@ -132,3 +138,13 @@ internal object LiveStreams : StreamRepository {
         Stream.Playable(url = "http://mac:8180/live/$videoId.m3u8", height = 720, isLive = true)
 }
 
+
+/** No film library: every question about one is refused, as a server without Plex refuses. */
+object NoFilms : FilmRepository {
+    override suspend fun shelves(): List<FilmShelf> = throw FilmLibraryMissing()
+    override suspend fun refresh(): List<FilmShelf> = throw FilmLibraryMissing()
+    override suspend fun shelf(key: String): FilmShelf = throw FilmLibraryMissing()
+    override suspend fun search(query: String): List<FilmCard> = throw FilmLibraryMissing()
+    override suspend fun detail(id: String): FilmDetail = throw FilmLibraryMissing()
+    override suspend fun setWatched(id: String, watched: Boolean) = throw FilmLibraryMissing()
+}

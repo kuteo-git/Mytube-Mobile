@@ -115,6 +115,7 @@ class WatchTranslatedTrackTest {
             streams = PlayableStreams,
             storyboards = NoStoryboards,
             narration = passes,
+            films = NoFilms,
             preferences = preferences,
             openedFrom = emptyList(),
             maxHeight = PHONE_MAX_HEIGHT,
