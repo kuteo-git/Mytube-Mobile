@@ -1,6 +1,5 @@
 package com.mytube.app.domain.player
 
-import com.mytube.app.domain.model.ReverbRoom
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -66,21 +65,5 @@ class SoundShapingTest {
         assertTrue(hasStalled(wantsToPlay = true, playing = true, sinceStepSeconds = 3.0))
         assertTrue(hasStalled(wantsToPlay = true, playing = false, sinceStepSeconds = 0.0))
         assertFalse(hasStalled(wantsToPlay = false, playing = false, sinceStepSeconds = 9.0))
-    }
-
-    @Test
-    fun theMixGivesTheDryWhatTheRoomTakes() {
-        assertEquals(Mix(dry = 0.75f, wet = 0.25f), mixOf(0.25f))
-        assertEquals(Mix(dry = 0f, wet = 1f), mixOf(4f))
-    }
-
-    @Test
-    fun biggerRoomsHaveLongerTails() {
-        val sizes = ReverbRoom.entries.map { roomShape(it).size }
-        // Plate is a plate, not a room: shorter than a hall, brighter than all.
-        assertTrue(roomShape(ReverbRoom.Room).size < roomShape(ReverbRoom.Hall).size)
-        assertTrue(roomShape(ReverbRoom.Hall).size < roomShape(ReverbRoom.Cathedral).size)
-        assertEquals(ReverbRoom.Plate, ReverbRoom.entries.minBy { roomShape(it).damping })
-        sizes.forEach { assertTrue(it in 0f..1f) }
     }
 }

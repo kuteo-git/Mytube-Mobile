@@ -29,7 +29,6 @@ import com.mytube.app.domain.model.EqPreset
 import com.mytube.app.domain.model.MAX_BAND_DB
 import com.mytube.app.domain.model.MAX_PREAMP_DB
 import com.mytube.app.domain.model.MIN_PREAMP_DB
-import com.mytube.app.domain.model.ReverbRoom
 import com.mytube.app.ui.home.Size
 import com.mytube.app.ui.home.Space
 import com.mytube.app.ui.i18n.LocalStrings
@@ -55,8 +54,7 @@ import kotlin.math.roundToInt
  * centimetre wide. Every change is heard at once; there is no Apply.
  *
  * Moving anything is wanting it: a preset, a band or the preamp switches the
- * equaliser on, a room or the mix switches the room on (`AudioEffects.with…`).
- * The switches are how to turn them off.
+ * equaliser on (`AudioEffects.with…`). The switch is how to turn it off.
  */
 @Composable
 fun AudioScreen(
@@ -66,7 +64,6 @@ fun AudioScreen(
 ) {
     val strings = LocalStrings.current
     val eq = effects.equalizer
-    val reverb = effects.reverb
 
     DetailScaffold(strings.settingsAudio, onBack, strings.back) {
         SwitchRow(
@@ -99,28 +96,6 @@ fun AudioScreen(
                 onChange = { onChange(effects.withBand(index, it)) },
             )
         }
-
-        Spacer(Modifier.height(Space.lg))
-
-        SwitchRow(
-            label = strings.reverbRoom,
-            value = if (reverb.on) roomLabel(reverb.room) else strings.off,
-            checked = reverb.on,
-            onCheckedChange = { onChange(effects.withReverb(it)) },
-        )
-        Choices(
-            choices = ReverbRoom.entries,
-            selected = reverb.room,
-            onSelect = { onChange(effects.withRoom(it)) },
-            label = { roomLabel(it) },
-        )
-        Fader(
-            label = strings.dryWet,
-            readout = percentLabel(reverb.wet),
-            value = reverb.wet,
-            range = 0f..1f,
-            onChange = { onChange(effects.withWet(it)) },
-        )
 
         Spacer(Modifier.height(Space.md))
         Text(
@@ -256,11 +231,8 @@ private val FADER_READOUT_WIDTH = 56.dp
  * A named function because the row and this page must agree on the words.
  */
 internal fun audioSummary(effects: AudioEffects, strings: Strings): String {
-    val parts = buildList {
-        if (effects.equalizer.on) add("${strings.equalizer} · ${presetLabel(effects.equalizer.preset, strings)}")
-        if (effects.reverb.on) add(roomLabel(effects.reverb.room))
-    }
-    return if (parts.isEmpty()) strings.off else parts.joinToString(" · ")
+    val eq = effects.equalizer
+    return if (eq.on) "${strings.equalizer} · ${presetLabel(eq.preset, strings)}" else strings.off
 }
 
 /**
@@ -275,13 +247,6 @@ internal fun presetLabel(preset: EqPreset, strings: Strings): String = when (pre
     EqPreset.Treble -> "Treble"
     EqPreset.Loudness -> "Loudness"
     EqPreset.Custom -> strings.eqCustom
-}
-
-internal fun roomLabel(room: ReverbRoom): String = when (room) {
-    ReverbRoom.Room -> "Room"
-    ReverbRoom.Plate -> "Plate"
-    ReverbRoom.Hall -> "Hall"
-    ReverbRoom.Cathedral -> "Cathedral"
 }
 
 /** "32 Hz", "1 kHz", "16 kHz" — the web's short labels with their unit. */
@@ -301,8 +266,6 @@ internal fun dbLabel(db: Float): String {
     return "$sign$number dB"
 }
 
-internal fun percentLabel(fraction: Float): String = "${(fraction * 100).roundToInt()}%"
-
 @Preview
 @Composable
 private fun AudioOffPreview() {
@@ -313,10 +276,10 @@ private fun AudioOffPreview() {
 
 @Preview
 @Composable
-private fun AudioBassAndHallPreview() {
+private fun AudioBassPreview() {
     MytubeTheme {
         AudioScreen(
-            effects = AudioEffects.Off.withPreset(EqPreset.Bass).withRoom(ReverbRoom.Hall),
+            effects = AudioEffects.Off.withPreset(EqPreset.Bass),
             onChange = {},
             onBack = {},
         )

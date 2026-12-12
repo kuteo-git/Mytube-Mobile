@@ -2,7 +2,6 @@ package com.mytube.app.ui.settings
 
 import com.mytube.app.domain.model.AudioEffects
 import com.mytube.app.domain.model.EqPreset
-import com.mytube.app.domain.model.ReverbRoom
 import com.mytube.app.ui.i18n.EnglishStrings
 import com.mytube.app.ui.i18n.VietnameseStrings
 import kotlin.test.Test
@@ -33,8 +32,8 @@ class AudioLabelsTest {
 
     @Test
     fun theRowSaysWhatIsOn() {
-        val both = AudioEffects.Off.withPreset(EqPreset.Bass).withRoom(ReverbRoom.Hall)
-        assertEquals("Equalizer · Bass Boost · Hall", audioSummary(both, EnglishStrings))
+        val bass = AudioEffects.Off.withPreset(EqPreset.Bass)
+        assertEquals("Equalizer · Bass Boost", audioSummary(bass, EnglishStrings))
         val custom = AudioEffects.Off.withPreset(EqPreset.Bass).withBand(3, 9f)
         assertEquals("Equalizer · Tuỳ chỉnh", audioSummary(custom, VietnameseStrings))
     }

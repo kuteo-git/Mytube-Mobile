@@ -4,25 +4,22 @@ import kotlin.math.abs
 import kotlin.math.roundToInt
 
 /**
- * How this device shapes the sound of a video: the equaliser and the room.
+ * How this device shapes the sound of a video: the equaliser.
  *
- * Copied from the web app's `eq-presets.ts` and `reverb-presets.ts` — the same
- * ten bands, the same limits and the same presets — so a curve means the same
+ * Copied from the web app's `eq-presets.ts`: the same ten bands, the same
+ * limits and the same presets, so a curve means the same
  * thing in both clients. The web keeps it in `localStorage`, per device, and so
  * does this: **an equaliser corrects for the speakers**, and a phone's speaker,
  * its earbuds and the television's soundbar want different curves. It is not a
  * statement about taste for the household, which is why it is not on the server.
  *
- * Only the iPhone draws it (see `VideoPlayerFactory.shapesSound`): AVPlayer has
- * no way to shape HLS audio, so on iOS the video is handed to VLC while either
- * half is on. See the changelog, "The equaliser plays through VLC on iOS".
+ * Only the iPhone draws it (see `VideoPlayerFactory.shapesSound`): its videos
+ * play through VLC, which carries an equaliser. The web's room (reverb) is not
+ * offered. See the changelog, "The iPhone plays every video through VLC".
  */
 data class AudioEffects(
     val equalizer: Equalizer,
-    val reverb: Reverb,
 ) {
-    /** Whether anything shapes the sound at all — the one question the player asks. */
-    val isActive: Boolean get() = equalizer.on || reverb.on
 
     /** A preset picked is a preset heard: choosing one switches the equaliser on. */
     fun withPreset(preset: EqPreset): AudioEffects =
@@ -40,18 +37,10 @@ data class AudioEffects(
 
     fun withEqualizer(on: Boolean): AudioEffects = copy(equalizer = equalizer.copy(on = on))
 
-    fun withReverb(on: Boolean): AudioEffects = copy(reverb = reverb.copy(on = on))
-
-    /** Picking a room is wanting one. */
-    fun withRoom(room: ReverbRoom): AudioEffects = copy(reverb = reverb.copy(on = true, room = room))
-
-    fun withWet(wet: Float): AudioEffects = copy(reverb = reverb.copy(on = true, wet = clampWet(wet)))
-
     companion object {
-        /** A fresh install: both off, the curve flat, the room the smallest. */
+        /** A fresh install: off, the curve flat. */
         val Off = AudioEffects(
             equalizer = Equalizer(on = false, gainsDb = EqPreset.Flat.gainsDb, preampDb = 0f),
-            reverb = Reverb(on = false, room = ReverbRoom.Room, wet = DEFAULT_WET),
         )
     }
 }
@@ -73,13 +62,6 @@ data class Equalizer(
     val preset: EqPreset
         get() = EqPreset.choices.firstOrNull { it.matches(gainsDb, preampDb) } ?: EqPreset.Custom
 }
-
-data class Reverb(
-    val on: Boolean,
-    val room: ReverbRoom,
-    /** How much of what is heard is the room, 0..1. */
-    val wet: Float,
-)
 
 /**
  * The web's presets, in its order. `Custom` is not a choice — it is the name of
@@ -105,9 +87,6 @@ enum class EqPreset(val gainsDb: List<Float>, val preampDb: Float) {
     }
 }
 
-/** The web's four rooms. How each sounds is the player's business, not this one's. */
-enum class ReverbRoom { Room, Plate, Hall, Cathedral }
-
 /**
  * Ten ISO bands. The bottom and top are shelves on the web, so "bass boost"
  * lifts everything under 32 Hz rather than a narrow bell; the label is the
@@ -118,7 +97,6 @@ val EQ_BANDS_HZ: List<Int> = listOf(32, 64, 125, 250, 500, 1000, 2000, 4000, 800
 const val MAX_BAND_DB = 12f
 const val MIN_PREAMP_DB = -12f
 const val MAX_PREAMP_DB = 0f
-const val DEFAULT_WET = 0.25f
 
 /**
  * Half a decibel. A finger on a slider lands between whole numbers, and a curve
@@ -132,7 +110,5 @@ fun clampBand(db: Float): Float =
 
 fun clampPreamp(db: Float): Float =
     if (db.isNaN()) 0f else roundToHalf(db.coerceIn(MIN_PREAMP_DB, MAX_PREAMP_DB))
-
-fun clampWet(wet: Float): Float = if (wet.isNaN()) DEFAULT_WET else wet.coerceIn(0f, 1f)
 
 private fun roundToHalf(db: Float): Float = (db * 2).roundToInt() / 2f

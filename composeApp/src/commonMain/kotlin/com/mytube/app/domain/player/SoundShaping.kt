@@ -1,7 +1,5 @@
 package com.mytube.app.domain.player
 
-import com.mytube.app.domain.model.ReverbRoom
-
 /*
  * The decisions behind playing a video through a second engine while its sound
  * is shaped (iOS: VLC, while the equaliser or the room is on).
@@ -84,30 +82,6 @@ fun interpolatedPlayhead(reported: Double, sinceStepSeconds: Double, playing: Bo
  */
 fun hasStalled(wantsToPlay: Boolean, playing: Boolean, sinceStepSeconds: Double): Boolean =
     wantsToPlay && (!playing || sinceStepSeconds > STALL_AFTER_SECONDS)
-
-/**
- * A room, as Freeverb's two controls — libVLC's `spatializer` is Freeverb.
- *
- * Fitted by ear to the web's four impulse responses (0.6, 1.2, 2.0 and 2.5 s
- * tails): the size sets the tail, the damping how dark it goes. A plate is
- * bright and short, so its damping is the lowest.
- */
-data class RoomShape(val size: Float, val damping: Float, val width: Float)
-
-fun roomShape(room: ReverbRoom): RoomShape = when (room) {
-    ReverbRoom.Room -> RoomShape(size = 0.35f, damping = 0.35f, width = 0.8f)
-    ReverbRoom.Plate -> RoomShape(size = 0.55f, damping = 0.15f, width = 1f)
-    ReverbRoom.Hall -> RoomShape(size = 0.8f, damping = 0.5f, width = 1f)
-    ReverbRoom.Cathedral -> RoomShape(size = 0.95f, damping = 0.7f, width = 1f)
-}
-
-/** The web's mix: the room's share is `wet`, and the dry signal gives up the same. */
-data class Mix(val dry: Float, val wet: Float)
-
-fun mixOf(wet: Float): Mix {
-    val w = wet.coerceIn(0f, 1f)
-    return Mix(dry = 1f - w, wet = w)
-}
 
 private const val LANDING_SLACK_SECONDS = 0.3
 private const val MOVED_ON_SECONDS = 0.02

@@ -7,7 +7,6 @@ import com.mytube.app.data.repository.decodeAudioEffects
 import com.mytube.app.data.repository.encodeAudioEffects
 import com.mytube.app.domain.model.AudioEffects
 import com.mytube.app.domain.model.EqPreset
-import com.mytube.app.domain.model.ReverbRoom
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -31,7 +30,6 @@ class AudioEffectsCodecTest {
     fun whatIsWrittenIsReadBack() = runTest {
         val prefs = PreferencesRepositoryImpl(MemorySettings())
         val chosen = AudioEffects.Off.withPreset(EqPreset.Loudness).withBand(4, -3.5f)
-            .withRoom(ReverbRoom.Cathedral).withWet(0.4f)
         prefs.setAudioEffects(chosen)
         assertEquals(chosen, prefs.audioEffects())
     }
@@ -39,7 +37,7 @@ class AudioEffectsCodecTest {
     @Test
     fun theStoredLineIsReadable() {
         assertEquals(
-            "eq=on;gains=6.0,5.0,4.0,2.0,0.0,0.0,0.0,0.0,0.0,0.0;preamp=-6.0;reverb=off;room=Room;wet=0.25",
+            "eq=on;gains=6.0,5.0,4.0,2.0,0.0,0.0,0.0,0.0,0.0,0.0;preamp=-6.0",
             encodeAudioEffects(AudioEffects.Off.withPreset(EqPreset.Bass)),
         )
     }
@@ -59,11 +57,16 @@ class AudioEffectsCodecTest {
 
     @Test
     fun handTypedValuesAreClamped() {
-        val read = decodeAudioEffects("eq=on;gains=40,0,0,0,0,0,0,0,0,0;preamp=9;reverb=on;room=Attic;wet=7")
+        val read = decodeAudioEffects("eq=on;gains=40,0,0,0,0,0,0,0,0,0;preamp=9")
         assertEquals(12f, read.equalizer.gainsDb[0])
         assertEquals(0f, read.equalizer.preampDb)
-        assertEquals(ReverbRoom.Room, read.reverb.room)
-        assertEquals(1f, read.reverb.wet)
+    }
+
+    // What a phone stored while the room existed still opens with its curve.
+    @Test
+    fun aLineFromWhenThereWasARoomKeepsItsCurve() {
+        val read = decodeAudioEffects("eq=on;gains=6,5,4,2,0,0,0,0,0,0;preamp=-6;reverb=on;room=Hall;wet=0.25")
+        assertEquals(AudioEffects.Off.withPreset(EqPreset.Bass), read)
     }
 
     @Test

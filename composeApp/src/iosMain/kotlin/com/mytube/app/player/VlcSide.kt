@@ -3,8 +3,6 @@ package com.mytube.app.player
 import com.mytube.app.domain.model.AudioEffects
 import com.mytube.app.domain.player.hasStalled
 import com.mytube.app.domain.player.interpolatedPlayhead
-import com.mytube.app.domain.player.mixOf
-import com.mytube.app.domain.player.roomShape
 import platform.Foundation.NSDate
 import platform.Foundation.timeIntervalSince1970
 
@@ -72,9 +70,6 @@ internal class VlcSide(val engine: VlcEngine) {
     fun shape(effects: AudioEffects) {
         val eq = effects.equalizer
         engine.setEqualizer(eq.on, eq.preampDb, eq.gainsDb.toFloatArray())
-        val room = roomShape(effects.reverb.room)
-        val mix = mixOf(effects.reverb.wet)
-        engine.setReverb(effects.reverb.on, room.size, room.damping, room.width, mix.dry, mix.wet)
     }
 
     private fun now(): Double = NSDate().timeIntervalSince1970

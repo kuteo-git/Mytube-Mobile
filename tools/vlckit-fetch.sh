@@ -3,13 +3,13 @@
 #
 #   tools/vlckit-fetch.sh
 #
-# VLC plays a video while the equaliser or the room is on (changelog, "The
-# equaliser plays through VLC on iOS"). The framework is 233 MB packed and a
+# VLC plays every video on the iPhone (changelog, "The iPhone plays every
+# video through VLC"). The framework is 233 MB packed and a
 # binary, so it is not in the repository: it is downloaded once to Data2,
 # checked against the checksum below, and linked into iosApp/Vendor/
 # (gitignored). Run by the build scripts; idempotent.
 #
-# **Pinned to 3.7.5 on purpose.** The room reaches libVLC's internals
+# **Pinned to 3.7.5 on purpose.** The clock reaches libVLC's internals
 # (iosApp/iosApp/VlcInternals.m), measured against this binary. Another
 # version is measured again before this line changes.
 set -eu

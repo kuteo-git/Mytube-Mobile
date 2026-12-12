@@ -328,14 +328,10 @@ interface Strings {
     val settingsEffectsDetail: String
     val settingsEffectsUnavailable: String
 
-    /** Settings → the equaliser and the room. iPhone only. */
+    /** Settings → the equaliser. iPhone only. */
     val settingsAudio: String
     val equalizer: String
     val preamp: String
-    /** The room the sound is played in: the web's "Không gian". */
-    val reverbRoom: String
-    /** The reverb's mix. Apple's term, kept in both languages as the web keeps it. */
-    val dryWet: String
     val eqCustom: String
     /** Under the switches: what is and is not shaped. */
     val audioNote: String
@@ -610,8 +606,6 @@ object EnglishStrings : Strings {
     override val settingsAudio = "Sound"
     override val equalizer = "Equalizer"
     override val preamp = "Preamp"
-    override val reverbRoom = "Room"
-    override val dryWet = "Dry/Wet"
     override val eqCustom = "Custom"
     override val audioNote = "Shapes the video's sound on this phone. The narrator's voice is left as it is. " +
         "Lower the preamp if boosted bands crackle."
@@ -859,8 +853,6 @@ object VietnameseStrings : Strings {
     override val settingsAudio = "Âm thanh"
     override val equalizer = "Equalizer"
     override val preamp = "Preamp"
-    override val reverbRoom = "Không gian"
-    override val dryWet = "Dry/Wet"
     override val eqCustom = "Tuỳ chỉnh"
     override val audioNote = "Chỉnh âm thanh của video trên điện thoại này. Giọng đọc lồng tiếng giữ nguyên. " +
         "Hạ preamp xuống nếu mấy dải được đẩy lên bị rè."

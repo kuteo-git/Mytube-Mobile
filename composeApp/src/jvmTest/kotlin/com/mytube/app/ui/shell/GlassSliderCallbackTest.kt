@@ -22,7 +22,7 @@ import kotlin.test.assertTrue
 /**
  * Two faders written the way the sound page writes them: each change is the
  * page's `effects` with one band moved. Moving the second must keep what the
- * first was moved to, and a room switched on meanwhile must stay on, even
+ * first was moved to, and a value changed elsewhere meanwhile must stay, even
  * when the second was touched before the first moved.
  * "equalizer bị auto reset", "chỉnh eq thì room auto tắt".
  */
@@ -81,13 +81,13 @@ class GlassSliderCallbackTest {
             val first = effects.equalizer.gainsDb[0]
             assertTrue(first > MAX_BAND_DB * 0.8f, "the first fader did not move: $first")
 
-            effects = effects.withReverb(true)
+            effects = effects.withPreamp(-6f)
             frames(3)
 
             drag(width * 0.5f, width * 0.05f, row * 1.5f)
             assertTrue(effects.equalizer.gainsDb[1] < -MAX_BAND_DB * 0.8f, "the second fader did not move")
             assertEquals(first, effects.equalizer.gainsDb[0], "moving the second fader put the first one back")
-            assertTrue(effects.reverb.on, "moving a fader switched the room off")
+            assertEquals(-6f, effects.equalizer.preampDb, "moving a fader put back a value changed elsewhere")
         } finally {
             scene.close()
         }

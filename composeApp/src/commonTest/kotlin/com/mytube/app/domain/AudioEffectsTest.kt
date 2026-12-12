@@ -3,7 +3,6 @@ package com.mytube.app.domain
 import com.mytube.app.domain.model.AudioEffects
 import com.mytube.app.domain.model.EQ_BANDS_HZ
 import com.mytube.app.domain.model.EqPreset
-import com.mytube.app.domain.model.ReverbRoom
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -13,7 +12,7 @@ class AudioEffectsTest {
 
     @Test
     fun aFreshDeviceShapesNothing() {
-        assertFalse(AudioEffects.Off.isActive)
+        assertFalse(AudioEffects.Off.equalizer.on)
         assertEquals(EqPreset.Flat, AudioEffects.Off.equalizer.preset)
     }
 
@@ -38,7 +37,7 @@ class AudioEffectsTest {
     fun pickingAPresetSwitchesTheEqualiserOnAndIsThatPreset() {
         val picked = AudioEffects.Off.withPreset(EqPreset.Vocal)
         assertTrue(picked.equalizer.on)
-        assertTrue(picked.isActive)
+        assertTrue(picked.equalizer.on)
         assertEquals(EqPreset.Vocal, picked.equalizer.preset)
     }
 
@@ -75,23 +74,9 @@ class AudioEffectsTest {
     }
 
     @Test
-    fun pickingARoomWantsTheRoom() {
-        val e = AudioEffects.Off.withRoom(ReverbRoom.Hall)
-        assertTrue(e.reverb.on)
-        assertTrue(e.isActive)
-        assertFalse(e.equalizer.on)
-    }
-
-    @Test
-    fun theMixIsAFraction() {
-        assertEquals(1f, AudioEffects.Off.withWet(3f).reverb.wet)
-        assertEquals(0f, AudioEffects.Off.withWet(-1f).reverb.wet)
-    }
-
-    @Test
     fun switchingOffKeepsTheCurve() {
         val off = AudioEffects.Off.withPreset(EqPreset.Treble).withEqualizer(false)
-        assertFalse(off.isActive)
+        assertFalse(off.equalizer.on)
         assertEquals(EqPreset.Treble, off.equalizer.preset)
     }
 }

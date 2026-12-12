@@ -69,9 +69,6 @@ interface VlcEngine {
      */
     fun setEqualizer(on: Boolean, preampDb: Float, gainsDb: FloatArray)
 
-    /** Freeverb's controls, 0..1 each. Off removes the room from the chain. */
-    fun setReverb(on: Boolean, size: Float, damping: Float, width: Float, dry: Float, wet: Float)
-
     /**
      * Show the stream's own caption track in [language], or none for empty.
      * A broadcast's captions are inside its manifest; a recording's are drawn

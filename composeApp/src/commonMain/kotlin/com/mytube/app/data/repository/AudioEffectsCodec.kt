@@ -3,16 +3,16 @@ package com.mytube.app.data.repository
 import com.mytube.app.domain.model.AudioEffects
 import com.mytube.app.domain.model.EQ_BANDS_HZ
 import com.mytube.app.domain.model.Equalizer
-import com.mytube.app.domain.model.Reverb
-import com.mytube.app.domain.model.ReverbRoom
 import com.mytube.app.domain.model.clampBand
 import com.mytube.app.domain.model.clampPreamp
-import com.mytube.app.domain.model.clampWet
 
 /*
- * The equaliser and the room as one line of the settings file:
+ * The equaliser as one line of the settings file:
  *
- *   eq=on;gains=6,5,4,2,0,0,0,0,0,0;preamp=-6;reverb=off;room=Hall;wet=0.25
+ *   eq=on;gains=6,5,4,2,0,0,0,0,0,0;preamp=-6
+ *
+ * A line written while the room existed also carries reverb=, room= and wet=;
+ * they are read past.
  *
  * Words, like every other value in that file, so somebody looking at why a
  * phone sounds odd can read it. Read defensively for the same reason the levels
@@ -23,9 +23,6 @@ internal fun encodeAudioEffects(effects: AudioEffects): String = listOf(
     "eq=${onOff(effects.equalizer.on)}",
     "gains=${effects.equalizer.gainsDb.joinToString(",") { it.toString() }}",
     "preamp=${effects.equalizer.preampDb}",
-    "reverb=${onOff(effects.reverb.on)}",
-    "room=${effects.reverb.room.name}",
-    "wet=${effects.reverb.wet}",
 ).joinToString(";")
 
 internal fun decodeAudioEffects(stored: String): AudioEffects {
@@ -52,11 +49,6 @@ internal fun decodeAudioEffects(stored: String): AudioEffects {
             on = fields["eq"] == "on",
             gainsDb = gains,
             preampDb = fields["preamp"]?.toFloatOrNull()?.let(::clampPreamp) ?: off.equalizer.preampDb,
-        ),
-        reverb = Reverb(
-            on = fields["reverb"] == "on",
-            room = ReverbRoom.entries.firstOrNull { it.name == fields["room"] } ?: off.reverb.room,
-            wet = fields["wet"]?.toFloatOrNull()?.let(::clampWet) ?: off.reverb.wet,
         ),
     )
 }

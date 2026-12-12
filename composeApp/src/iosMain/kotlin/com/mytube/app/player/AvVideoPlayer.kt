@@ -318,7 +318,7 @@ class AvVideoPlayer(
         holdUntilPlayed()
         avGoingTo = Double.NaN
         av.replaceCurrentItemWithPlayerItem(AVPlayerItem(url))
-        perform(opened(shaped = effects.isActive && vlcEngines != null, now()))
+        perform(opened(shaped = effects.equalizer.on && vlcEngines != null, now()))
         return true
     }
 
@@ -716,8 +716,8 @@ class AvVideoPlayer(
     override fun shapeSound(effects: AudioEffects) {
         this.effects = effects
         if (vlcEngines == null) return
-        if (effects.isActive || vlc != null) vlcSide().shape(effects)
-        perform(route.shaped(effects.isActive, hasVideo = loaded != null, now()))
+        if (effects.equalizer.on || vlc != null) vlcSide().shape(effects)
+        perform(route.shaped(effects.equalizer.on, hasVideo = loaded != null, now()))
     }
 
     /** Where VLC draws, sized and cropped like the AVPlayer layer beside it. */

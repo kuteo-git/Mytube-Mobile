@@ -2,13 +2,13 @@ import UIKit
 import MobileVLCKit
 import ComposeApp
 
-/// VLC behind Kotlin's `VlcEngine` — the engine a video is handed to while the
-/// equaliser or the room is on. When, and how the hand-over is made, is
-/// `AvVideoPlayer`'s (Kotlin); this is only the engine, and as thin as VLCKit
-/// allows.
+/// VLC behind Kotlin's `VlcEngine`: the engine every video plays on.
+/// What to play and when is `VlcVideoPlayer`'s (Kotlin); this is only the
+/// engine, and as thin as VLCKit allows.
 ///
 /// Swift rather than Kotlin because MobileVLCKit is linked into the app, not
-/// the Kotlin framework, and the room needs libVLC internals (`VlcInternals.m`).
+/// the Kotlin framework, and the precise clock is a libVLC internal
+/// (`VlcInternals.m`).
 final class VlcKitEngine: NSObject, VlcEngine, VLCMediaPlayerDelegate {
     private let player = VLCMediaPlayer()
     private let surface = UIView()
@@ -16,12 +16,6 @@ final class VlcKitEngine: NSObject, VlcEngine, VLCMediaPlayerDelegate {
     private var equalizerOn = false
     private var preamp: Float = 0
     private var gains: [Float] = []
-    private var reverbOn = false
-
-    /// The chain libVLC is running now. Setting the equaliser resets it to
-    /// "equalizer" (or nothing), so it is tracked to know when ours must be
-    /// put back.
-    private var runningChain = ""
 
     /// A slider dragged sends a curve every frame, and every curve restarts
     /// VLC's filter chain. The latest one is applied at most this often.
@@ -63,10 +57,9 @@ final class VlcKitEngine: NSObject, VlcEngine, VLCMediaPlayerDelegate {
         // comes back from the background, otherwise shows grey smears for
         // seconds (measured); without them it shows black until the next one.
         media.addOption(":no-avcodec-corrupted")
-        player.media = media
-        // The chain belongs to the player and is inherited by the audio
+        // The equaliser stays with the player and is inherited by the audio
         // output the next play builds.
-        applyChain(force: true)
+        player.media = media
     }
 
     func play() { player.play() }
@@ -126,20 +119,6 @@ final class VlcKitEngine: NSObject, VlcEngine, VLCMediaPlayerDelegate {
         }
     }
 
-    func setReverb(on: Bool, size: Float, damping: Float, width: Float, dry: Float, wet: Float) {
-        // Freeverb's controls are read live by the filter; setting them
-        // restarts nothing.
-        vlc_internals_set_float(player, "spatializer-roomsize", size)
-        vlc_internals_set_float(player, "spatializer-damp", damping)
-        vlc_internals_set_float(player, "spatializer-width", width)
-        vlc_internals_set_float(player, "spatializer-dry", dry)
-        vlc_internals_set_float(player, "spatializer-wet", wet)
-        if on != reverbOn {
-            reverbOn = on
-            applyChain(force: false)
-        }
-    }
-
     /// A broadcast's own captions, matched by language in the track's name.
     /// Best effort: VLC names tracks as the stream does, and none is shown
     /// when nothing matches.
@@ -181,23 +160,9 @@ final class VlcKitEngine: NSObject, VlcEngine, VLCMediaPlayerDelegate {
             }
             equalizer.preAmplification = preamp
             player.equalizer = equalizer
-            runningChain = "equalizer"
         } else {
             player.equalizer = nil
-            runningChain = ""
         }
-        applyChain(force: false)
-    }
-
-    /// The equaliser and the room, in that order: the room is heard after the
-    /// curve, as on the web.
-    private func applyChain(force: Bool) {
-        let chain = [equalizerOn ? "equalizer" : nil, reverbOn ? "spatializer" : nil]
-            .compactMap { $0 }
-            .joined(separator: ":")
-        if !force && chain == runningChain { return }
-        vlc_internals_set_audio_filters(player, chain)
-        runningChain = chain
     }
 
     /// Nobody sees the picture in the background, and decoding it was most of
