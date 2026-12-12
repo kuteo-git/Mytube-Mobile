@@ -165,6 +165,8 @@ fun GlassSlider(
     onValueChange: (Float) -> Unit,
     valueRange: ClosedFloatingPointRange<Float>,
     modifier: Modifier = Modifier,
+    /** How many notches the travel ticks through under a finger; a level in decibels ticks once per decibel. */
+    notches: Int = SLIDER_NOTCHES,
 ) {
     val span = (valueRange.endInclusive - valueRange.start).coerceAtLeast(0.0001f)
     val fraction = ((value - valueRange.start) / span).coerceIn(0f, 1f)
@@ -173,7 +175,8 @@ fun GlassSlider(
         val width = maxWidth
         var widthPx by remember { mutableStateOf(1f) }
 
-        // A notch every twentieth of the travel.
+        // A notch every twentieth of the travel, unless the caller counts its
+        // own (a level in decibels ticks once per decibel).
         //
         // The seek bar ticks every hundredth, and that is right for a bar whose
         // whole width is a film: a hundred notches there are seconds apart. A
@@ -189,7 +192,7 @@ fun GlassSlider(
 
         fun report(x: Float) {
             val f = (x / widthPx).coerceIn(0f, 1f)
-            val crossed = (f * SLIDER_NOTCHES).toInt()
+            val crossed = (f * notches).toInt()
             if (crossed != notch) {
                 notch = crossed
                 tick()
@@ -208,7 +211,7 @@ fun GlassSlider(
                 .fillMaxHeight()
                 .onKeyEvent { event ->
                     if (event.type != KeyEventType.KeyDown) return@onKeyEvent false
-                    val step = span / SLIDER_NOTCHES
+                    val step = span / notches
                     when (event.key) {
                         Key.DirectionLeft -> {
                             onValueChange((value - step).coerceIn(valueRange))

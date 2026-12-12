@@ -1,7 +1,6 @@
 package com.mytube.app.ui.settings
 
 import com.mytube.app.domain.model.AudioEffects
-import com.mytube.app.domain.model.EqPreset
 import com.mytube.app.ui.i18n.EnglishStrings
 import com.mytube.app.ui.i18n.VietnameseStrings
 import kotlin.test.Test
@@ -19,9 +18,10 @@ class AudioLabelsTest {
 
     @Test
     fun bandsAreNamedWithTheirUnit() {
-        assertEquals("32 Hz", bandLabel(32))
-        assertEquals("1 kHz", bandLabel(1000))
-        assertEquals("16 kHz", bandLabel(16000))
+        assertEquals("60 Hz", bandLabel(60))
+        assertEquals("910 Hz", bandLabel(910))
+        assertEquals("3.6 kHz", bandLabel(3600), "not 3 kHz")
+        assertEquals("14 kHz", bandLabel(14000))
     }
 
     @Test
@@ -32,9 +32,13 @@ class AudioLabelsTest {
 
     @Test
     fun theRowSaysWhatIsOn() {
-        val bass = AudioEffects.Off.withPreset(EqPreset.Bass)
-        assertEquals("Equalizer · Bass Boost", audioSummary(bass, EnglishStrings))
-        val custom = AudioEffects.Off.withPreset(EqPreset.Bass).withBand(3, 9f)
-        assertEquals("Equalizer · Tuỳ chỉnh", audioSummary(custom, VietnameseStrings))
+        assertEquals("Equalizer (EQ)", audioSummary(AudioEffects.Off.withBand(0, 6f), EnglishStrings))
+        assertEquals("Bộ chỉnh âm (EQ) · +5 dB", audioSummary(AudioEffects.Off.withBoost(5f), VietnameseStrings))
+    }
+
+    // The boost is not heard with the equaliser off, so the row does not claim it.
+    @Test
+    fun aBoostWithTheEqualiserOffIsOff() {
+        assertEquals("Off", audioSummary(AudioEffects.Off.withBoost(5f).withEqualizer(false), EnglishStrings))
     }
 }

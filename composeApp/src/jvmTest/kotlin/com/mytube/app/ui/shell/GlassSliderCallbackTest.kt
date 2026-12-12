@@ -81,13 +81,13 @@ class GlassSliderCallbackTest {
             val first = effects.equalizer.gainsDb[0]
             assertTrue(first > MAX_BAND_DB * 0.8f, "the first fader did not move: $first")
 
-            effects = effects.withPreamp(-6f)
+            effects = effects.withBoost(6f)
             frames(3)
 
             drag(width * 0.5f, width * 0.05f, row * 1.5f)
             assertTrue(effects.equalizer.gainsDb[1] < -MAX_BAND_DB * 0.8f, "the second fader did not move")
             assertEquals(first, effects.equalizer.gainsDb[0], "moving the second fader put the first one back")
-            assertEquals(-6f, effects.equalizer.preampDb, "moving a fader put back a value changed elsewhere")
+            assertEquals(6f, effects.equalizer.boostDb, "moving a fader put back a value changed elsewhere")
         } finally {
             scene.close()
         }

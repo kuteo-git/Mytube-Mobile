@@ -1,46 +1,41 @@
 package com.mytube.app.domain.model
 
-import kotlin.math.abs
+import kotlin.math.log2
 import kotlin.math.roundToInt
 
 /**
- * How this device shapes the sound of a video: the equaliser.
+ * How this device shapes the sound of a video: the equaliser and its boost.
  *
- * Copied from the web app's `eq-presets.ts`: the same ten bands, the same
- * limits and the same presets, so a curve means the same
- * thing in both clients. The web keeps it in `localStorage`, per device, and so
- * does this: **an equaliser corrects for the speakers**, and a phone's speaker,
- * its earbuds and the television's soundbar want different curves. It is not a
- * statement about taste for the household, which is why it is not on the server.
+ * Laid out like the household's R1 speaker app, which is what they reach for:
+ * five bands and a boost, no presets. Per device, as on the web: **an
+ * equaliser corrects for the speakers**, and a phone's speaker, its earbuds and
+ * a soundbar want different curves. Not a statement about taste for the
+ * household, which is why it is not on the server.
  *
  * Only the iPhone draws it (see `VideoPlayerFactory.shapesSound`): its videos
- * play through VLC, which carries an equaliser. The web's room (reverb) is not
- * offered. See the changelog, "The iPhone plays every video through VLC".
+ * play through VLC, which carries an equaliser. See the changelog, "The
+ * iPhone plays every video through VLC".
  */
 data class AudioEffects(
     val equalizer: Equalizer,
 ) {
-
-    /** A preset picked is a preset heard: choosing one switches the equaliser on. */
-    fun withPreset(preset: EqPreset): AudioEffects =
-        copy(equalizer = Equalizer(on = true, gainsDb = preset.gainsDb, preampDb = preset.preampDb))
-
-    /** Moving a band is wanting the equaliser, the same as the web's faders. */
+    /** Moving a band is wanting the equaliser. */
     fun withBand(index: Int, db: Float): AudioEffects {
         if (index !in EQ_BANDS_HZ.indices) return this
         val gains = equalizer.gainsDb.toMutableList().also { it[index] = clampBand(db) }
         return copy(equalizer = equalizer.copy(on = true, gainsDb = gains))
     }
 
-    fun withPreamp(db: Float): AudioEffects =
-        copy(equalizer = equalizer.copy(on = true, preampDb = clampPreamp(db)))
+    /** The boost is the equaliser's: moving it is wanting the equaliser too. */
+    fun withBoost(db: Float): AudioEffects =
+        copy(equalizer = equalizer.copy(on = true, boostDb = clampBoost(db)))
 
     fun withEqualizer(on: Boolean): AudioEffects = copy(equalizer = equalizer.copy(on = on))
 
     companion object {
-        /** A fresh install: off, the curve flat. */
+        /** A fresh install: off, flat, no boost. */
         val Off = AudioEffects(
-            equalizer = Equalizer(on = false, gainsDb = EqPreset.Flat.gainsDb, preampDb = 0f),
+            equalizer = Equalizer(on = false, gainsDb = List(EQ_BANDS_HZ.size) { 0f }, boostDb = 0f),
         )
     }
 }
@@ -49,66 +44,45 @@ data class Equalizer(
     val on: Boolean,
     /** One gain per entry in [EQ_BANDS_HZ], in decibels. */
     val gainsDb: List<Float>,
-    /** Output trim, at most 0: boosting bands adds gain to audio that may already be loud. */
-    val preampDb: Float,
+    /**
+     * Everything made louder, in decibels, heard only while the equaliser is
+     * on (the household's choice: unlike the R1's, it goes with the switch).
+     */
+    val boostDb: Float,
 ) {
     /**
-     * Which preset these values are, or [EqPreset.Custom] once anything moved.
-     *
-     * Derived rather than stored, as the web's `identifyPreset` does: a curve
-     * dragged back onto a preset *is* that preset, and a stored name would say
-     * otherwise.
+     * The curve at [hz]: the bands joined by straight lines on a logarithmic
+     * axis, and held flat beyond the first and the last. For an engine whose
+     * own bands sit at other frequencies (VLC's ten).
      */
-    val preset: EqPreset
-        get() = EqPreset.choices.firstOrNull { it.matches(gainsDb, preampDb) } ?: EqPreset.Custom
-}
-
-/**
- * The web's presets, in its order. `Custom` is not a choice — it is the name of
- * a curve that is none of them, and it carries no values of its own.
- */
-enum class EqPreset(val gainsDb: List<Float>, val preampDb: Float) {
-    Flat(listOf(0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f), 0f),
-    Bass(listOf(6f, 5f, 4f, 2f, 0f, 0f, 0f, 0f, 0f, 0f), -6f),
-    Vocal(listOf(-2f, -2f, -1f, 0f, 2f, 3f, 3f, 2f, 0f, 0f), -3f),
-    Treble(listOf(0f, 0f, 0f, 0f, 0f, 1f, 2f, 4f, 5f, 5f), -5f),
-    Loudness(listOf(6f, 5f, 3f, 0f, -2f, -2f, 0f, 3f, 5f, 6f), -6f),
-    Custom(emptyList(), 0f),
-    ;
-
-    internal fun matches(gains: List<Float>, preamp: Float): Boolean =
-        gains.size == gainsDb.size &&
-            gains.zip(gainsDb).all { (a, b) -> abs(a - b) < PRESET_TOLERANCE_DB } &&
-            abs(preamp - preampDb) < PRESET_TOLERANCE_DB
-
-    companion object {
-        /** What a person can pick. */
-        val choices: List<EqPreset> = entries.filter { it != Custom }
+    fun gainAt(hz: Double): Float {
+        val points = EQ_BANDS_HZ.map { log2(it.toDouble()) }
+        val at = log2(hz)
+        if (at <= points.first()) return gainsDb.first()
+        if (at >= points.last()) return gainsDb.last()
+        val upper = points.indexOfFirst { it >= at }
+        val f = (at - points[upper - 1]) / (points[upper] - points[upper - 1])
+        return (gainsDb[upper - 1] + (gainsDb[upper] - gainsDb[upper - 1]) * f).toFloat()
     }
 }
 
-/**
- * Ten ISO bands. The bottom and top are shelves on the web, so "bass boost"
- * lifts everything under 32 Hz rather than a narrow bell; the label is the
- * centre frequency either way.
- */
-val EQ_BANDS_HZ: List<Int> = listOf(32, 64, 125, 250, 500, 1000, 2000, 4000, 8000, 16000)
+/** The R1's five bands, which are Android's own equaliser's. */
+val EQ_BANDS_HZ: List<Int> = listOf(60, 230, 910, 3600, 14000)
 
-const val MAX_BAND_DB = 12f
-const val MIN_PREAMP_DB = -12f
-const val MAX_PREAMP_DB = 0f
+const val MAX_BAND_DB = 15f
 
 /**
- * Half a decibel. A finger on a slider lands between whole numbers, and a curve
- * that is 0.02 dB from Bass Boost is Bass Boost to anybody listening.
+ * Twelve decibels: a sound heard as about twice as loud (loudness doubles near
+ * ten), which is what was asked for. The phone's own speaker crackles well
+ * before this on a loud video; the note under the slider says so.
  */
-private const val PRESET_TOLERANCE_DB = 0.25f
+const val MAX_BOOST_DB = 12f
 
 /** Bands move in half decibels, so a readout says "+3.5 dB" rather than "+3.4712". */
 fun clampBand(db: Float): Float =
     if (db.isNaN()) 0f else roundToHalf(db.coerceIn(-MAX_BAND_DB, MAX_BAND_DB))
 
-fun clampPreamp(db: Float): Float =
-    if (db.isNaN()) 0f else roundToHalf(db.coerceIn(MIN_PREAMP_DB, MAX_PREAMP_DB))
+fun clampBoost(db: Float): Float =
+    if (db.isNaN()) 0f else roundToHalf(db.coerceIn(0f, MAX_BOOST_DB))
 
 private fun roundToHalf(db: Float): Float = (db * 2).roundToInt() / 2f

@@ -313,7 +313,8 @@ class VlcVideoPlayer(engines: VlcEngineFactory) : VideoPlayer {
 
     override fun shapeSound(effects: AudioEffects) {
         val eq = effects.equalizer
-        engine.setEqualizer(eq.on, eq.preampDb, eq.gainsDb.toFloatArray())
+        // The boost is VLC's preamp: up to +20 dB, ahead of the bands.
+        engine.setEqualizer(eq.on, eq.boostDb, VLC_BANDS_HZ.map { eq.gainAt(it) }.toFloatArray())
     }
 
     override fun play() {

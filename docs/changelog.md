@@ -7952,3 +7952,28 @@ from the press on a restored miniplayer, `[DEBUG-vlc1]` logs since removed.
   Tried crudely first to see whether it was worth the code: background CPU
   2.50 / 2.53% before, 2.20 / 2.30% with both off, 2.27 / 2.17% as built.
   The foreground (38-40%) is VLC decoding and did not move.
+
+## The Sound page is the R1's, with a boost (2026-12-12)
+
+Asked after hearing the VLC build on the iPhone: lay the page out like the
+household's R1 speaker app, whose screen they know, and let the sound go
+louder than it does.
+
+- **Five bands at the R1's frequencies** (60, 230, 910, 3600, 14000 Hz,
+  Android's own equaliser's), ±15 dB, no presets and no preamp: the R1 has
+  neither and nobody missed them. VLC's ten bands each take the curve where
+  they sit (`Equalizer.gainAt`, straight lines on a log axis, flat beyond the
+  ends).
+- **A boost up to +12 dB, VLC's preamp.** Twelve decibels is about twice as
+  loud to the ear, the most that was asked for. It goes with the equaliser's
+  switch (the household's choice, unlike the R1's, which is always on); off,
+  both are dimmed, and moving either switches the equaliser on. There is no
+  limiter: past +6 dB a loud video can crackle on the phone's own speaker,
+  and the note under the slider says so.
+- **A notch is felt at every decibel** (`GlassSlider(notches =)`): twelve
+  along the boost, thirty along a band.
+- A stored ten-band line reads as flat with its switch kept: its gains are
+  for other frequencies.
+- Seen on the simulator: the layout, the dimming, a drag on each slider
+  (`sim-touch` drops the first drag after the Simulator is activated, which
+  first looked like a dead row). Not yet heard on the phone.

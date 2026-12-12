@@ -2,7 +2,6 @@ package com.mytube.app.domain
 
 import com.mytube.app.domain.model.AudioEffects
 import com.mytube.app.domain.model.EQ_BANDS_HZ
-import com.mytube.app.domain.model.EqPreset
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -12,71 +11,61 @@ class AudioEffectsTest {
 
     @Test
     fun aFreshDeviceShapesNothing() {
-        assertFalse(AudioEffects.Off.equalizer.on)
-        assertEquals(EqPreset.Flat, AudioEffects.Off.equalizer.preset)
+        val eq = AudioEffects.Off.equalizer
+        assertFalse(eq.on)
+        assertEquals(List(EQ_BANDS_HZ.size) { 0f }, eq.gainsDb)
+        assertEquals(0f, eq.boostDb)
     }
 
     @Test
-    fun everyPresetHasABandForEachFrequency() {
-        EqPreset.choices.forEach { assertEquals(EQ_BANDS_HZ.size, it.gainsDb.size, it.name) }
+    fun movingABandWantsTheEqualiser() {
+        val moved = AudioEffects.Off.withBand(4, 3f)
+        assertTrue(moved.equalizer.on)
+        assertEquals(3f, moved.equalizer.gainsDb[4])
     }
 
+    // The boost is heard only with the equaliser on, so moving it is wanting it.
     @Test
-    fun customIsNotAChoice() {
-        assertFalse(EqPreset.Custom in EqPreset.choices)
-    }
-
-    // The web's numbers, copied: a curve means the same thing in both clients.
-    @Test
-    fun bassBoostIsTheWebsCurve() {
-        assertEquals(listOf(6f, 5f, 4f, 2f, 0f, 0f, 0f, 0f, 0f, 0f), EqPreset.Bass.gainsDb)
-        assertEquals(-6f, EqPreset.Bass.preampDb)
-    }
-
-    @Test
-    fun pickingAPresetSwitchesTheEqualiserOnAndIsThatPreset() {
-        val picked = AudioEffects.Off.withPreset(EqPreset.Vocal)
-        assertTrue(picked.equalizer.on)
-        assertTrue(picked.equalizer.on)
-        assertEquals(EqPreset.Vocal, picked.equalizer.preset)
-    }
-
-    @Test
-    fun movingABandMakesTheCurveCustom() {
-        val moved = AudioEffects.Off.withPreset(EqPreset.Bass).withBand(9, 3f)
-        assertEquals(EqPreset.Custom, moved.equalizer.preset)
-        assertEquals(3f, moved.equalizer.gainsDb[9])
-    }
-
-    @Test
-    fun aCurveDraggedBackOntoAPresetIsThatPreset() {
-        val back = AudioEffects.Off.withPreset(EqPreset.Bass).withBand(0, 2f).withBand(0, 6f)
-        assertEquals(EqPreset.Bass, back.equalizer.preset)
+    fun movingTheBoostWantsTheEqualiser() {
+        val boosted = AudioEffects.Off.withBoost(5f)
+        assertTrue(boosted.equalizer.on)
+        assertEquals(5f, boosted.equalizer.boostDb)
     }
 
     @Test
     fun bandsAreClampedAndMoveInHalfDecibels() {
         val e = AudioEffects.Off.withBand(0, 30f).withBand(1, -30f).withBand(2, 3.3f)
-        assertEquals(12f, e.equalizer.gainsDb[0])
-        assertEquals(-12f, e.equalizer.gainsDb[1])
+        assertEquals(15f, e.equalizer.gainsDb[0])
+        assertEquals(-15f, e.equalizer.gainsDb[1])
         assertEquals(3.5f, e.equalizer.gainsDb[2])
     }
 
     @Test
-    fun aBandOutsideTheTenIsIgnored() {
-        assertEquals(AudioEffects.Off, AudioEffects.Off.withBand(10, 6f))
+    fun theBoostOnlyBoosts() {
+        assertEquals(12f, AudioEffects.Off.withBoost(40f).equalizer.boostDb)
+        assertEquals(0f, AudioEffects.Off.withBoost(-6f).equalizer.boostDb)
     }
 
     @Test
-    fun thePreampNeverBoosts() {
-        assertEquals(0f, AudioEffects.Off.withPreamp(5f).equalizer.preampDb)
-        assertEquals(-12f, AudioEffects.Off.withPreamp(-40f).equalizer.preampDb)
+    fun aBandOutsideTheFiveIsIgnored() {
+        assertEquals(AudioEffects.Off, AudioEffects.Off.withBand(5, 6f))
     }
 
     @Test
-    fun switchingOffKeepsTheCurve() {
-        val off = AudioEffects.Off.withPreset(EqPreset.Treble).withEqualizer(false)
+    fun switchingOffKeepsTheCurveAndTheBoost() {
+        val off = AudioEffects.Off.withBand(0, 6f).withBoost(4f).withEqualizer(false)
         assertFalse(off.equalizer.on)
-        assertEquals(EqPreset.Treble, off.equalizer.preset)
+        assertEquals(6f, off.equalizer.gainsDb[0])
+        assertEquals(4f, off.equalizer.boostDb)
+    }
+
+    // VLC's bands are ten, at other frequencies: each takes the curve where it sits.
+    @Test
+    fun theCurveIsReadBetweenTheBands() {
+        val eq = AudioEffects.Off.withBand(0, 12f).withBand(1, 0f).withBand(4, -6f).equalizer
+        assertEquals(12f, eq.gainAt(31.25), "below the first band, the first band's")
+        assertEquals(12f, eq.gainAt(60.0))
+        assertEquals(6f, eq.gainAt(117.47), 0.05f, "half-way to 230 Hz on a log axis")
+        assertEquals(-6f, eq.gainAt(16000.0), "above the last band, the last band's")
     }
 }

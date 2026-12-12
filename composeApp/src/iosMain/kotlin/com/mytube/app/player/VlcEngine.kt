@@ -62,7 +62,7 @@ interface VlcEngine {
     fun setVolume(level: Float)
 
     /**
-     * The ten bands, in decibels, in `EQ_BANDS_HZ` order, and the preamp.
+     * VLC's ten bands, in decibels, at [VLC_BANDS_HZ], and the preamp.
      * Off removes the equaliser from the chain.
      */
     fun setEqualizer(on: Boolean, preampDb: Float, gainsDb: FloatArray)
@@ -82,3 +82,6 @@ interface VlcEngine {
 interface VlcEngineFactory {
     fun create(): VlcEngine
 }
+
+/** Where VLC's equaliser bands sit (libVLC's default ISO set): the curve is read at each. */
+internal val VLC_BANDS_HZ: List<Double> = listOf(31.25, 62.5, 125.0, 250.0, 500.0, 1000.0, 2000.0, 4000.0, 8000.0, 16000.0)

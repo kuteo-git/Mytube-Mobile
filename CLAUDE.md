@@ -337,9 +337,11 @@ Deliberately absent, with reasons:
   server*, and people fix servers sitting at a computer.
 - **Downloading to the phone** — §2.
 - **Equaliser on Android and the TV** — 709 lines of Web Audio with no
-  equivalent there. **On iOS it exists** (2026-12-11): Settings → Sound, the
-  web's ten bands, preamp and presets, per device, heard at once; every iOS
-  video plays on VLC. See changelog, "The iPhone plays every video through
+  equivalent there. **On iOS it exists** (2026-12-11): Settings → Sound, laid
+  out like the household's R1 speaker app (a boost up to +12 dB that goes
+  with the switch, five bands at the R1's frequencies, no presets), per
+  device, heard at once, a notch felt at every decibel; every iOS video plays
+  on VLC. See changelog, "The iPhone plays every video through
   VLC". **Narration ducking stays** everywhere, and the narrator's voice is
   never shaped.
 - **The room (reverb)** — anywhere. Built on iOS and dropped at the
@@ -477,7 +479,7 @@ Everything on the external volume; `source env.sh` before working.
 ## 10. Status (v0.2.10, 2026-12-11)
 
 - **Runs on Android (emulator and phone) and iOS (iPhone 16e simulator and the
-  household's iPhone, release build via AltStore).** 673 tests, eight guards.
+  household's iPhone, release build via AltStore).** 671 tests, eight guards.
 - **Runs on the household's Chromecast with Google TV** (release build over
   `adb`): rail, shelves, the full-screen player with D-pad seeking, search with
   an on-screen keyboard and voice, the profile question. Released in v0.1.12;
@@ -524,9 +526,9 @@ Everything on the external volume; `source env.sh` before working.
 - **Every press is felt** and the miniplayer is glass on every page (v0.2.8);
   Backdrop 2.0.0, compileSdk 37.
 - **An equaliser on the iPhone** (branch `feat/ios-equalizer`, not
-  released): Settings → Sound; every iOS video plays on VLC, no reflection
-  under the picture there — measured on the simulator only; not yet heard on
-  the phone.
+  released): Settings → Sound, the R1's layout with a boost; every iOS video
+  plays on VLC, no reflection under the picture there. Installed on the
+  household's iPhone 2026-12-12; the boost not yet heard there.
 - Background audio, the lock screen and narration have been heard on real
   phones.
 - **Known open items**: an iOS-only one-frame flicker of the watch layer during
