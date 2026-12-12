@@ -8176,3 +8176,17 @@ until answered or the video plays; not yet seen on a device, because a cast
 was playing on the R1. Server side still open: a premiere should answer
 `upcoming`.
 
+
+## A pinch to fill grows the picture instead of snapping (2026-12-12)
+
+Reported from the Android phone with a recording, landscape: a pinch jumped
+between fit and fill in one frame, with now and then a frame of the wrong
+size (read from the recording, the black bands went 11 rows to 0 between two
+frames, and single frames had a band on one side only). Fill made the VLC
+surface larger than the frame, so VLC drew the picture again at the new size.
+The surface now stays the frame's size, with the picture fitted in it, and
+fill scales it about its centre by `coverScale`, animated over 250 ms, as iOS
+animates its layer's gravity. On the emulator, with animations slowed ten
+times and screenshots taken through a pinch, the band went 240, 212, 106, 36,
+2, 0 px instead of 240 to 0. The phone itself refuses `sendevent`, so the
+pinch there is the household's to feel.

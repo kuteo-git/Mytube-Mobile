@@ -8,6 +8,7 @@ import android.os.Looper
 import android.view.TextureView
 import android.view.View
 import android.view.ViewGroup
+import android.view.animation.DecelerateInterpolator
 import android.widget.FrameLayout
 import com.mytube.app.domain.player.CoarseEngine
 import java.util.concurrent.ExecutorService
@@ -388,8 +389,13 @@ private const val MAX_PREAMP_DB = 20f
 /**
  * A place on screen for the picture: the frame the surface is moved into.
  *
- * Fit is the surface the frame's size; fill is the surface grown to the
- * picture's shape until it covers the frame, centred, and clipped by it.
+ * The surface is always the frame's size, with VLC fitting the picture inside
+ * it; fill scales the surface about its centre until the fitted picture covers
+ * the frame, and the frame clips it. A scale and not a larger surface: grown,
+ * the surface made VLC draw the picture again at the new size, so a pinch
+ * snapped between the two and showed a frame or two of the wrong one (the
+ * Android phone, landscape). A scale can be animated, as iOS animates its
+ * layer's gravity.
  */
 class PictureFrame(context: Context) : FrameLayout(context) {
     private var fill = false
@@ -397,38 +403,49 @@ class PictureFrame(context: Context) : FrameLayout(context) {
 
     fun place(fill: Boolean, aspect: Float) {
         if (this.fill == fill && this.aspect == aspect) return
+        val pinched = this.fill != fill && this.aspect == aspect && isLaidOut
         this.fill = fill
         this.aspect = aspect
-        requestLayout()
+        scaleSurface(animated = pinched)
     }
 
-    override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
-        val width = MeasureSpec.getSize(widthMeasureSpec)
-        val height = MeasureSpec.getSize(heightMeasureSpec)
-        setMeasuredDimension(width, height)
-        val (w, h) = coverOrFit(width, height)
-        for (i in 0 until childCount) {
-            getChildAt(i).measure(
-                MeasureSpec.makeMeasureSpec(w, MeasureSpec.EXACTLY),
-                MeasureSpec.makeMeasureSpec(h, MeasureSpec.EXACTLY),
-            )
-        }
+    override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
+        super.onSizeChanged(w, h, oldw, oldh)
+        scaleSurface(animated = false)
     }
 
-    override fun onLayout(changed: Boolean, left: Int, top: Int, right: Int, bottom: Int) {
-        val width = right - left
-        val height = bottom - top
+    override fun onViewAdded(child: View) {
+        super.onViewAdded(child)
+        scaleSurface(animated = false)
+    }
+
+    private fun scaleSurface(animated: Boolean) {
+        val scale = coverScale(width, height, aspect, fill)
         for (i in 0 until childCount) {
             val child = getChildAt(i)
-            val x = (width - child.measuredWidth) / 2
-            val y = (height - child.measuredHeight) / 2
-            child.layout(x, y, x + child.measuredWidth, y + child.measuredHeight)
+            child.animate().cancel()
+            if (animated) {
+                child.animate().scaleX(scale).scaleY(scale)
+                    .setDuration(FILL_MILLIS)
+                    .setInterpolator(DecelerateInterpolator())
+                    .start()
+            } else {
+                child.scaleX = scale
+                child.scaleY = scale
+            }
         }
     }
-
-    private fun coverOrFit(width: Int, height: Int): Pair<Int, Int> {
-        if (!fill || width == 0 || height == 0 || aspect <= 0f) return width to height
-        val wide = (height * aspect).toInt()
-        return if (wide >= width) wide to height else width to (width / aspect).toInt()
-    }
 }
+
+/**
+ * How much a frame-sized surface with the picture fitted inside it is scaled
+ * so the picture covers the frame: 1 to fit.
+ */
+internal fun coverScale(width: Int, height: Int, aspect: Float, fill: Boolean): Float {
+    if (!fill || width <= 0 || height <= 0 || aspect <= 0f) return 1f
+    val frameAspect = width.toFloat() / height
+    return if (frameAspect > aspect) frameAspect / aspect else aspect / frameAspect
+}
+
+/** How long the picture takes to grow to fill, or shrink back to fit. */
+private const val FILL_MILLIS = 250L
