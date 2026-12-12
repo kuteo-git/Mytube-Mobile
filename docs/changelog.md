@@ -8056,3 +8056,44 @@ read part-way and then read again from its start. Android (ExoPlayer) did not.
 - **After**: two simulator runs of 60 s, 15 lines 15 distinct, no backward
   step, each line started 0-0.1 s after its cue. Android's VLC player will
   use the same clock.
+
+## Android plays every video through VLC (2026-12-12)
+
+The household asked for the equaliser on the Android phones and the TV too,
+with VLC replacing ExoPlayer outright. ExoPlayer could shape sound only
+through an `AudioProcessor` written and tuned here; VLC carries the iPhone's
+equaliser, so one curve sounds the same on every device.
+
+- **The player's logic moved to `commonMain`** (`CoarsePlayer`): the arrival
+  at a resume position, `SteppedClock`, playing as wanted *and* heard, stall
+  recovery, captions, narration. Each was a fault iOS paid for; Android
+  shares the code instead of a second copy. iOS was re-verified on it under
+  a test profile: pause/play 4/4, narration 15/15 and 25/25 distinct across
+  a trip to the background.
+- **What ExoPlayer did for free is done by hand**: audio focus (a call
+  pauses and resumes), becoming noisy, and the session, whose player is now a
+  `SimpleBasePlayer` describing VLC (`SessionPlayer`) so Media3 still keeps
+  the process in the foreground. Every call into libVLC is on one thread
+  (`Vlc.thread`); what it reports arrives as events and is kept, so a read
+  never waits on VLC.
+- **Measured on the emulator**: narration 17/17 and 18/18 lines once; 78 s
+  with the screen off, 21/21 lines, foreground service with its media
+  notification; the equaliser switched on, off and a band moved with no gap
+  (longest quiet 10 ms, the same as with nothing touched); the boost +7.9 dB
+  on the same passage played twice and aligned (correlation 0.99); all five
+  bands at -12 dB gave -16 dB, VLC's bands overlapping (the same core as iOS).
+- **The picture's surface**: one `VLCVideoLayout` per engine moved between
+  the miniplayer and the page. Rebuilt per frame, every expand was 0.5-1.3 s
+  of black (VLC waits for a keyframe on a new surface); kept, the picture is
+  there at the first frame after the animation, 4 of 4. It must be built
+  from the activity's context: libVLC's helper reports a new size only from
+  an activity, and the page drew the picture at its first size in a corner.
+  VLC's crop (`FIT_SCREEN`) drew nothing into the miniplayer's square;
+  `PictureFrame` crops by growing the surface.
+- **Open**: behind the lock screen for more than 30 s the picture stops
+  being decoded, as on iOS; coming back, the video stalls 2-3 s while VLC
+  restarts it (emulator). The APK grows from 14 to 57 MB (two ABIs). A
+  broadcast's DVR window (ExoPlayer's live seek) is gone: LIVE, as on iOS.
+  Not yet on the Chromecast or a real phone.
+- `SubtitleGuardTest` went with Media3's `SubtitleView`.
+

@@ -12,9 +12,10 @@ import kotlin.math.roundToInt
  * a soundbar want different curves. Not a statement about taste for the
  * household, which is why it is not on the server.
  *
- * Only the iPhone draws it (see `VideoPlayerFactory.shapesSound`): its videos
- * play through VLC, which carries an equaliser. See the changelog, "The
- * iPhone plays every video through VLC".
+ * Drawn where the player can shape sound (`VideoPlayerFactory.shapesSound`):
+ * the iPhone, the Android phones and the TV, whose videos all play through
+ * VLC. See the changelog, "The iPhone plays every video through VLC" and
+ * "Android plays every video through VLC".
  */
 data class AudioEffects(
     val equalizer: Equalizer,

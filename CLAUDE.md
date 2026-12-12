@@ -68,7 +68,7 @@ composeApp/src/
     ui/<screen>/         Composable + ViewModel
     ui/shell/            AppShell, bars, glass material, press, BarTravel, focus
     ui/tv/               the television's shell, Home, player, search, profile question
-  androidMain/           Media3/ExoPlayer, MediaSessionService, foreground service
+  androidMain/           libVLC (VlcAndroidEngine), MediaSessionService, foreground service
   iosMain/               VLC (through VlcEngine), AVAudioSession, MPNowPlayingInfoCenter
   jvmTest/               the guards — see §8
 iosApp/                  Swift entry point, hand-written .xcodeproj, PlayerGlass.swift
@@ -105,11 +105,11 @@ iOS are built together rather than one after the other.
 
 | in `commonMain` | Android | iOS |
 |---|---|---|
-| `VideoPlayer` (incl. `narrate(clips)`) | Media3 controller to a `MediaSessionService`, `PlayerView` in `AndroidView`; narration on two `ExoPlayer`s used in turn, ducking the video | VLC (MobileVLCKit 3.7.5, `VlcEngine.swift`) in `UIKitView`; narration on two `AVPlayer`s in the same `AVAudioSession` |
-| background + lock screen | `MediaSessionService` + foreground service, `MediaMetadata` | `AVAudioSessionCategoryPlayback` + `UIBackgroundModes: audio`, `MPNowPlayingInfoCenter` + `MPRemoteCommandCenter` |
+| `VideoPlayer` (incl. `narrate(clips)`) | libVLC 3.7.8 (`VlcAndroidEngine`) over the shared `CoarsePlayer`, one `VLCVideoLayout` (TextureView) moved into the `PictureFrame` that asked last; narration on two `ExoPlayer`s used in turn, ducking VLC's volume | VLC (MobileVLCKit 3.7.5, `VlcEngine.swift`) in `UIKitView`; narration on two `AVPlayer`s in the same `AVAudioSession` |
+| background + lock screen | `MediaSessionService` + foreground service, its player a `SimpleBasePlayer` describing VLC (`SessionPlayer`); audio focus and becoming noisy by hand | `AVAudioSessionCategoryPlayback` + `UIBackgroundModes: audio`, `MPNowPlayingInfoCenter` + `MPRemoteCommandCenter` |
 | `ApplyFullscreen`, `KeepScreenOn`, `TabGlyph` | window calls | view controller / `idleTimerDisabled` / SF Symbols |
 | `GlassPane` / `GlassItem` | paints `glassSurface` | SwiftUI `.glassEffect()` over the whole hosting view, iOS 26+ (`LocalNativeGlass`) |
-| `VideoPlayer.shapeSound` (equaliser) | none — `shapesSound` false, no row | VLC's equaliser |
+| `VideoPlayer.shapeSound` (equaliser) | VLC's equaliser, phone and TV | VLC's equaliser |
 | `ReflectedVideo` (the band under the picture) | the picture's recording drawn flipped, `BlurEffect`; none below API 31 (`effectsSupported`) | none: VLC draws into one view (the band stays black) |
 
 - **Narration is on `VideoPlayer`, not a second port.** Only the player knows the
@@ -155,6 +155,7 @@ deliberately older than what is published.
 | Ktor | 3.5.2 | 3.2.0 fails to dex below minSdk 30 |
 | lifecycle | 2.10.0 | 2.11.0 demands AGP ≥ 9.1.0, same as Compose 1.12.0 |
 | Backdrop (`io.github.kyant0:backdrop`) | 2.0.0 | 2.0.1 needs Kotlin 2.4.10 + Compose 1.12, 2.0.2 Compose 1.13 (AGP 9.1) |
+| libVLC Android (`org.videolan.android:libvlc-all`) | 3.7.8 | the newest 3.x (the libVLC 3.0 core MobileVLCKit uses); 4.0 is an EAP. Without `androidx.legacy`, whose Fragment 1.0 release lint refuses |
 
 **The AGP 9.1 trap bites once per dependency.** Any androidx artifact of the
 newest generation declares it. Before adding one, take the version *below* the
@@ -336,8 +337,9 @@ Deliberately absent, with reasons:
 - **Storage, Activity, ranking constants, the proxy** — screens for *fixing the
   server*, and people fix servers sitting at a computer.
 - **Downloading to the phone** — §2.
-- **Equaliser on Android and the TV** — 709 lines of Web Audio with no
-  equivalent there. **On iOS it exists** (2026-12-11): Settings → Sound, laid
+- **Equaliser on the web** — 709 lines of Web Audio, not ported. **On iOS
+  and Android (phone and TV) it exists** (2026-12-11, Android 2026-12-12),
+  every video playing on VLC: Settings → Sound, laid
   out like the household's R1 speaker app (a boost up to +8 dB, heard with
   the switch on or off as on the R1, five bands at the R1's frequencies, no presets), per
   device, heard at once with no break, a notch felt at every decibel, the
@@ -393,8 +395,7 @@ Guards, each **proven to fail** before it was believed: `ArchitectureGuardTest`
 <reason>`; and is felt, or says `haptic-guard: <reason>`), `SkeletonGuardTest` (`skeletonShade()` only inside a `*Skeleton`), `FocusGuardTest` (every pointer gesture has a key handler, or says
 `focus-guard: <reason>`), `ManifestGuardTest` (`MainActivity` is
 `singleTask`), `ScrollRoomGuardTest` (a horizontal scroll row carries padding so a
-press bloom is not clipped), `SubtitleGuardTest` (Media3's `SubtitleView` hidden ⇔
-`rendersSubtitles = false`). They read source at run time, so `jvmTest` declares
+press bloom is not clipped). They read source at run time, so `jvmTest` declares
 `src` as a task input — otherwise Gradle calls them up to date. Guards count
 **lines of code**, not comments.
 
@@ -482,7 +483,7 @@ Everything on the external volume; `source env.sh` before working.
 ## 10. Status (v0.2.10, 2026-12-11)
 
 - **Runs on Android (emulator and phone) and iOS (iPhone 16e simulator and the
-  household's iPhone, release build via AltStore).** 671 tests, eight guards.
+  household's iPhone, release build via AltStore).** 677 tests, seven guards.
 - **Runs on the household's Chromecast with Google TV** (release build over
   `adb`): rail, shelves, the full-screen player with D-pad seeking, search with
   an on-screen keyboard and voice, the profile question. Released in v0.1.12;
@@ -670,8 +671,15 @@ the measurement. Search `docs/changelog.md` for it before arguing with the rule.
 - **Two `VideoSurface`s on one player steal it**; exactly one holds the surface.
 - **An interop view ignores Compose alpha and sits over earlier ones**: dispose
   it, don't fade it. [The picture is reflected under it]
-- **Media3 `PlayerView` draws subtitles itself** — hidden; captions come from the
-  Compose `SubtitleOverlay` on both platforms.
+- **VLC draws only a broadcast's captions** (`rendersSubtitles` is `isLive`,
+  in `CoarsePlayer`); a recording's come from the Compose `SubtitleOverlay`
+  on both platforms.
+- **On Android the picture's surface is the engine's, moved, never rebuilt**:
+  a new surface waits for VLC's next keyframe (0.5-1.3 s of black on every
+  expand), so a texture leaving the window is kept and handed back. It is
+  built from the activity's context, or libVLC never reports its new size.
+  VLC's own crop drew nothing into a square: `PictureFrame` crops. [Android
+  plays every video through VLC]
 
 ### Gestures and press
 
