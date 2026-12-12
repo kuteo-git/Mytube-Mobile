@@ -62,7 +62,9 @@ import com.mytube.app.ui.shell.pressableGlassControl
  * ## What is here, and what is not
  *
  * Subtitles, narration and autoplay — the three things that are about *this*
- * video and are changed while it plays.
+ * video and are changed while it plays — and, on the iPhone, the equaliser's
+ * switch: a curve that suits music is turned off for a talk without leaving
+ * the video. Only the switch; the curve is set once, in Settings → Sound.
  *
  * The first two arrived once this app could actually render a track and follow a
  * queue; an earlier note here recorded their absence as deliberate, on the
@@ -104,6 +106,9 @@ fun BoxScope.PlayerSettingsPanel(
     onSelectSubtitles: (String) -> Unit,
     onToggleNarration: () -> Unit,
     onToggleAutoplay: () -> Unit,
+    equalizer: Boolean,
+    /** Null where the device has no equaliser: no row. */
+    onToggleEqualizer: (() -> Unit)?,
     onDismiss: () -> Unit,
 ) {
     val strings = LocalStrings.current
@@ -184,6 +189,14 @@ fun BoxScope.PlayerSettingsPanel(
                 checked = autoplay,
                 onToggle = onToggleAutoplay,
             )
+            if (onToggleEqualizer != null) {
+                Spacer(Modifier.height(Space.md))
+                SwitchRow(
+                    label = strings.equalizer,
+                    checked = equalizer,
+                    onToggle = onToggleEqualizer,
+                )
+            }
 
             // The voice's levels and its name are **not** here.
             //

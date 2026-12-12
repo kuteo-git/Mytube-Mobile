@@ -72,11 +72,13 @@ val EQ_BANDS_HZ: List<Int> = listOf(60, 230, 910, 3600, 14000)
 const val MAX_BAND_DB = 15f
 
 /**
- * Twelve decibels: a sound heard as about twice as loud (loudness doubles near
- * ten), which is what was asked for. The phone's own speaker crackles well
- * before this on a loud video; the note under the slider says so.
+ * Eight decibels, about 1.75 times as loud to the ear (loudness doubles near
+ * ten), inside the 1.5 to 2 times asked for. It is VLC's ceiling: its preamp
+ * stops at +20 dB and twelve of those only give back what its equaliser takes
+ * away. The phone's own speaker can crackle before this on a loud video; the
+ * note under the slider says so.
  */
-const val MAX_BOOST_DB = 12f
+const val MAX_BOOST_DB = 8f
 
 /** Bands move in half decibels, so a readout says "+3.5 dB" rather than "+3.4712". */
 fun clampBand(db: Float): Float =

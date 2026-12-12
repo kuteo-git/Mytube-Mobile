@@ -41,6 +41,8 @@ import platform.Foundation.timeIntervalSince1970
 import platform.UIKit.UIApplicationDidEnterBackgroundNotification
 import platform.UIKit.UIApplicationWillEnterForegroundNotification
 import platform.UIKit.UIView
+import platform.darwin.dispatch_async
+import platform.darwin.dispatch_queue_create
 
 /**
  * VLC behind the port: the one engine every video plays on.
@@ -149,7 +151,7 @@ class VlcVideoPlayer(engines: VlcEngineFactory) : VideoPlayer {
     /** The video's sound for the narrator. */
     private val videoSound = object : VideoSound {
         override val isPlaying: Boolean
-            get() = arrival == Arrival.There && engine.isPlaying && !engine.hasEnded
+            get() = arrival == Arrival.There && playing()
 
         override val positionSeconds: Double get() = shownPosition()
 
@@ -185,7 +187,7 @@ class VlcVideoPlayer(engines: VlcEngineFactory) : VideoPlayer {
             AVAudioSessionInterruptionTypeEnded -> {
                 val mayResume = options and AVAudioSessionInterruptionOptionShouldResume != 0uL
                 if (interruptedWhilePlaying && mayResume && loaded != null) {
-                    AVAudioSession.sharedInstance().setActive(true, null)
+                    activateSession(true)
                     play()
                 }
                 interruptedWhilePlaying = false
@@ -216,7 +218,7 @@ class VlcVideoPlayer(engines: VlcEngineFactory) : VideoPlayer {
 
     init {
         AVAudioSession.sharedInstance().setCategory(AVAudioSessionCategoryPlayback, null)
-        AVAudioSession.sharedInstance().setActive(true, null)
+        activateSession(true)
     }
 
     override fun load(media: PlayingMedia, startAtSeconds: Double) {
@@ -313,7 +315,6 @@ class VlcVideoPlayer(engines: VlcEngineFactory) : VideoPlayer {
 
     override fun shapeSound(effects: AudioEffects) {
         val eq = effects.equalizer
-        // The boost is VLC's preamp: up to +20 dB, ahead of the bands.
         engine.setEqualizer(eq.on, eq.boostDb, VLC_BANDS_HZ.map { eq.gainAt(it) }.toFloatArray())
     }
 
@@ -377,7 +378,7 @@ class VlcVideoPlayer(engines: VlcEngineFactory) : VideoPlayer {
         // VLCKit asserts its player is stopped before it is let go.
         engine.stop()
         // Handing the session back, so another app's audio can resume.
-        AVAudioSession.sharedInstance().setActive(false, null)
+        activateSession(false)
     }
 
     /** Runs the tick while a video is wanted and has not ended, slower behind the lock screen, and not at all otherwise. */
@@ -417,9 +418,17 @@ class VlcVideoPlayer(engines: VlcEngineFactory) : VideoPlayer {
         schedule()
     }
 
+    /**
+     * Playing is wanted *and* heard. VLC pauses on its own thread: read straight
+     * after `pause()` it still says it plays, and with the tick stopped by the
+     * pause nothing read it again, so the button stayed on Pause and took two
+     * presses to play (simulator: `engine.isPlaying=true` after the pause).
+     */
+    private fun playing(): Boolean = wantsToPlay && engine.isPlaying && !engine.hasEnded
+
     private fun refresh() {
         val ended = engine.hasEnded
-        val playing = engine.isPlaying && !ended
+        val playing = playing()
         val duration = engine.durationSeconds
         val failure = if (engine.hasFailed) "playback failed" else null
         _state.update {
@@ -479,6 +488,21 @@ class VlcVideoPlayer(engines: VlcEngineFactory) : VideoPlayer {
  */
 private const val TICK_SECONDS = 0.25
 private const val BEHIND_TICK_SECONDS = 1.0
+
+/**
+ * Every activation and deactivation of the audio session, in the order asked.
+ *
+ * `setActive` waits on the audio hardware: deactivating after the close button
+ * held the main thread 593 and 631 ms on the iPhone, the close's last frames
+ * frozen. Off the main thread, and on one serial queue so a close followed at
+ * once by another video still ends active.
+ */
+private val sessionQueue = dispatch_queue_create("com.mytube.app.audio-session", null)
+
+@OptIn(ExperimentalForeignApi::class)
+private fun activateSession(active: Boolean) {
+    dispatch_async(sessionQueue) { AVAudioSession.sharedInstance().setActive(active, null) }
+}
 
 class VlcVideoPlayerFactory(private val engines: VlcEngineFactory) : VideoPlayerFactory {
     override fun create(): VideoPlayer = VlcVideoPlayer(engines)

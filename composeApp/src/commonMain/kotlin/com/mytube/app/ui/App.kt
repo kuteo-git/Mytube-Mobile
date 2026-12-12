@@ -932,9 +932,15 @@ fun App(
             var voiceLevel by remember { mutableStateOf(DEFAULT_VOICE_LEVEL) }
             var duckLevel by remember { mutableStateOf(DEFAULT_DUCK_LEVEL) }
             var voice by remember { mutableStateOf("") }
-            // The equaliser and the room: this device's, edited in Settings and
-            // heard in the player, so held above both like the levels.
+            // The equaliser: this device's, edited in Settings, switched from the
+            // player's sheet too, and heard in the player, so held above all
+            // three like the levels.
             var audioEffects by remember { mutableStateOf(AudioEffects.Off) }
+            // Heard immediately, written after, as the levels are.
+            fun changeAudio(changed: AudioEffects) {
+                audioEffects = changed
+                scope.launch { container.preferencesRepository.setAudioEffects(changed) }
+            }
             // What was open when the app was last closed, put back as the
             // miniplayer.
             //
@@ -1572,11 +1578,7 @@ fun App(
 
                     is Route.Audio -> AudioScreen(
                         effects = audioEffects,
-                        // Heard immediately, written after, as the levels are.
-                        onChange = { changed ->
-                            audioEffects = changed
-                            scope.launch { container.preferencesRepository.setAudioEffects(changed) }
-                        },
+                        onChange = ::changeAudio,
                         onBack = { goBack() },
                     )
 
@@ -2313,6 +2315,10 @@ fun App(
                                     else -> null
                                 },
                                 casting = castState.casting,
+                                equalizer = audioEffects.equalizer.on,
+                                onToggleEqualizer = {
+                                    changeAudio(audioEffects.withEqualizer(!audioEffects.equalizer.on))
+                                }.takeIf { container.playerFactory.shapesSound },
                                 cast = castSpeaker?.let { speaker ->
                                     WatchCast(
                                         artwork = { CastArtwork(speaker, baseUrl) },

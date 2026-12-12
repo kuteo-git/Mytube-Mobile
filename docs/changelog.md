@@ -7964,8 +7964,8 @@ louder than it does.
   neither and nobody missed them. VLC's ten bands each take the curve where
   they sit (`Equalizer.gainAt`, straight lines on a log axis, flat beyond the
   ends).
-- **A boost up to +12 dB, VLC's preamp.** Twelve decibels is about twice as
-  loud to the ear, the most that was asked for. It goes with the equaliser's
+- **A boost up to +12 dB, VLC's preamp** (+8 the same day, below). Twelve
+  decibels is about twice as loud to the ear, the most that was asked for. It goes with the equaliser's
   switch (the household's choice, unlike the R1's, which is always on); off,
   both are dimmed, and moving either switches the equaliser on. There is no
   limiter: past +6 dB a loud video can crackle on the phone's own speaker,
@@ -7977,3 +7977,52 @@ louder than it does.
 - Seen on the simulator: the layout, the dimming, a drag on each slider
   (`sim-touch` drops the first drag after the Simulator is activated, which
   first looked like a dead row). Not yet heard on the phone.
+
+## Four faults from the iPhone, and the equaliser on the player's sheet (2026-12-12)
+
+Reported after a morning on the VLC build.
+
+- **The miniplayer's X froze the screen for most of a second.** Not the
+  engine: `engine.stop()` took 0 ms. On the iPhone, with a main-thread stall
+  watch, `AVAudioSession.setActive(false)` in `release()` took 593 and
+  631 ms, and the main thread was held 656 and 695 ms, as the layer closed.
+  The simulator showed 0 ms: only the phone has hardware to wait on. Every
+  activation and deactivation now goes through one serial background queue
+  (`activateSession`), in the order asked, so a close followed at once by
+  another video still ends active.
+- **The play button said Pause after a pause, and took two presses.**
+  `refresh()` read `engine.isPlaying` straight after `engine.pause()`;
+  VLC pauses on its own thread and still said it played
+  (`engine.isPlaying=true` logged after the press, 2 of 2 runs on the
+  simulator), and the pause stops the tick, so nothing read it again.
+  Playing is now wanted *and* heard (`playing()`). Watch page and
+  miniplayer both read Play after the press (simulator loop, `mini.sh`).
+- **Every equaliser change was 1.6 s of silence.**
+  `VLCMediaPlayer.equalizer` calls `libvlc_media_player_set_equalizer`,
+  which writes the audio output's `audio-filter` and so rebuilds the output;
+  VLC's output takes that long to start (system audio recorded through
+  ScreenCaptureKit, the Mac muted: silence from 16.4 s to 18.0 s on a band
+  drag). libVLC 3.0's `equalizer.c` listens on the output's
+  `equalizer-bands` and `equalizer-preamp`, so those are now set in place
+  (`vlc_internals_set_equalizer`), and the equaliser is in the chain from
+  the start, flat when off. Band and boost drags: no quiet stretch; the
+  switch: 100 ms at most, under the 130 ms of the speech's own pauses.
+- **The boost was 12 dB short.** The same source: the filter's output is
+  `preamp × (0.25 × input + bands)`, and libVLC's own Flat preset is +12 dB.
+  At preamp 0, "no boost" was a quarter of the sound, and +6 dB still half.
+  Unity is now preamp 12 (`unityPreamp`), and since the preamp stops at +20
+  the boost's ceiling is +8 dB, about 1.75 times as loud. Measured: preamp 20
+  against 12, set in place, 7 dB louder on average over four six-second
+  stretches of speech.
+- **Narration was late: the gateway, not the phone.** Four passes were
+  running at once (two Russian videos of 4,738 and 903 lines among them,
+  left running by design since only the close button cancels) on the one
+  VieNeu instance: 0.4-1.1 s to make a line, 4-6 s per request waiting in
+  line, about one line every 7.5 s for the video being watched. Not changed
+  here; a server change (the watched pass first) is the fix.
+- **The equaliser's switch is on the player's sheet** (iPhone only, a null
+  callback elsewhere draws no row), under Autoplay; the curve stays in
+  Settings → Sound. Both write through one function in `App` (`changeAudio`).
+- Measuring on the simulator: the switch and the pill's buttons are UIKit
+  views that `sim-touch`'s events do not reach, and its first touch after a
+  pause is lost; `idb ui tap` reaches both, every time.

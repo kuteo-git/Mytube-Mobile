@@ -62,10 +62,10 @@ interface VlcEngine {
     fun setVolume(level: Float)
 
     /**
-     * VLC's ten bands, in decibels, at [VLC_BANDS_HZ], and the preamp.
-     * Off removes the equaliser from the chain.
+     * VLC's ten bands, in decibels, at [VLC_BANDS_HZ], and the boost over the
+     * sound as recorded. Changed in place, heard at once; off is flat.
      */
-    fun setEqualizer(on: Boolean, preampDb: Float, gainsDb: FloatArray)
+    fun setEqualizer(on: Boolean, boostDb: Float, gainsDb: FloatArray)
 
     /**
      * Show the stream's own caption track in [language], or none for empty.

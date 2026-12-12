@@ -42,7 +42,7 @@ class AudioEffectsTest {
 
     @Test
     fun theBoostOnlyBoosts() {
-        assertEquals(12f, AudioEffects.Off.withBoost(40f).equalizer.boostDb)
+        assertEquals(8f, AudioEffects.Off.withBoost(40f).equalizer.boostDb)
         assertEquals(0f, AudioEffects.Off.withBoost(-6f).equalizer.boostDb)
     }
 

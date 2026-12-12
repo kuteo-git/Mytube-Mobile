@@ -338,10 +338,10 @@ Deliberately absent, with reasons:
 - **Downloading to the phone** — §2.
 - **Equaliser on Android and the TV** — 709 lines of Web Audio with no
   equivalent there. **On iOS it exists** (2026-12-11): Settings → Sound, laid
-  out like the household's R1 speaker app (a boost up to +12 dB that goes
+  out like the household's R1 speaker app (a boost up to +8 dB that goes
   with the switch, five bands at the R1's frequencies, no presets), per
-  device, heard at once, a notch felt at every decibel; every iOS video plays
-  on VLC. See changelog, "The iPhone plays every video through
+  device, heard at once with no break, a notch felt at every decibel, the
+  switch also on the player's sheet; every iOS video plays on VLC. See changelog, "The iPhone plays every video through
   VLC". **Narration ducking stays** everywhere, and the narrator's voice is
   never shaped.
 - **The room (reverb)** — anywhere. Built on iOS and dropped at the
@@ -470,10 +470,13 @@ Everything on the external volume; `source env.sh` before working.
   `tools/altstore-setup.sh` is the old route, kept while AltStore is broken.
 - **Simulator builds need `-destination 'platform=iOS Simulator,id=<udid>'`**;
   `-sdk iphonesimulator` alone also builds x86_64 and fails.
-- **Driving the simulator**: `tools/sim-touch.swift` (CGEvent tap/drag/hold —
-  `idb`'s tap does not reach this Compose scene; activate the Simulator first) and
-  `tools/sim-ui.py` (labels and centres from `idb ui describe-all`). Find
-  elements by label at the moment of the tap, not by remembered coordinates.
+- **Driving the simulator**: taps with `idb ui tap` (on Xcode 26.6 it reaches
+  Compose and the UIKit switches and glass buttons alike, every time; it once
+  did not reach Compose), drags with `tools/sim-touch.swift` (CGEvent; its
+  first touch after a pause is lost and it never reaches a UIKit view;
+  activate the Simulator first), and `tools/sim-ui.py` (labels and centres
+  from `idb ui describe-all`). Find elements by label at the moment of the
+  tap, not by remembered coordinates.
 - **When Data2 is not mounted, this project cannot be built.**
 
 ## 10. Status (v0.2.10, 2026-12-11)
@@ -736,6 +739,17 @@ the measurement. Search `docs/changelog.md` for it before arguing with the rule.
   cross with `alignStart`.
 
 ### Player
+
+- **`AVAudioSession.setActive` never runs on the main thread**: it waits on
+  the hardware (630 ms on the iPhone, 0 on the simulator); one serial queue
+  keeps the calls in order. [Four faults from the iPhone…]
+- **A player's playing is wanted and heard**, never the engine's word alone
+  just after a command: VLC pauses on its own thread. [Four faults from the
+  iPhone…]
+- **VLC's equaliser is changed in place, never swapped**: setting
+  `VLCMediaPlayer.equalizer` rebuilds the audio output (1.6 s of silence);
+  it stays in the chain, flat when off, at preamp +12, which is unity.
+  [Four faults from the iPhone…]
 
 - **iOS plays every video on VLC, one engine**: a second engine swapped in
   behind the first cost a second of silence nobody could remove (VLC's

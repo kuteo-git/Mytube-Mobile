@@ -59,7 +59,7 @@ class AudioEffectsCodecTest {
         val read = decodeAudioEffects("eq=on;gains=40,0,0,0,-40;boost=99")
         assertEquals(15f, read.equalizer.gainsDb[0])
         assertEquals(-15f, read.equalizer.gainsDb[4])
-        assertEquals(12f, read.equalizer.boostDb)
+        assertEquals(8f, read.equalizer.boostDb)
     }
 
     // What a phone stored with the ten-band equaliser and its preamp.

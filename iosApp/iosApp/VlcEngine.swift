@@ -13,14 +13,8 @@ final class VlcKitEngine: NSObject, VlcEngine, VLCMediaPlayerDelegate {
     private let player = VLCMediaPlayer()
     private let surface = UIView()
 
-    private var equalizerOn = false
-    private var preamp: Float = 0
-    private var gains: [Float] = []
-
-    /// A slider dragged sends a curve every frame, and every curve restarts
-    /// VLC's filter chain. The latest one is applied at most this often.
-    private var curveDue: Timer?
-    private var curveAppliedAt: CFTimeInterval = 0
+    /// The curve VLC was last given, as libVLC's band string and preamp.
+    private var appliedCurve = ""
 
     private var cropKey = ""
 
@@ -41,6 +35,12 @@ final class VlcKitEngine: NSObject, VlcEngine, VLCMediaPlayerDelegate {
         surface.isUserInteractionEnabled = false
         player.drawable = surface
         player.delegate = self
+        // The equaliser is in the chain from the start, flat when it is off:
+        // putting it in or taking it out rebuilds VLC's audio output, 1.6 s
+        // of silence, where a curve changed in place is heard at once.
+        let flat = VLCAudioEqualizer()
+        flat.preAmplification = Self.unityPreamp
+        player.equalizer = flat
         let center = NotificationCenter.default
         center.addObserver(self, selector: #selector(leftForeground), name: UIApplication.didEnterBackgroundNotification, object: nil)
         center.addObserver(self, selector: #selector(returnedToForeground), name: UIApplication.willEnterForegroundNotification, object: nil)
@@ -70,8 +70,6 @@ final class VlcKitEngine: NSObject, VlcEngine, VLCMediaPlayerDelegate {
     func pause() { player.pause() }
 
     func stop() {
-        curveDue?.invalidate()
-        curveDue = nil
         player.stop()
     }
 
@@ -103,23 +101,16 @@ final class VlcKitEngine: NSObject, VlcEngine, VLCMediaPlayerDelegate {
         player.audio?.volume = Int32(max(0, min(2, level)) * 100)
     }
 
-    func setEqualizer(on: Bool, preampDb: Float, gainsDb: KotlinFloatArray) {
-        let curve = (0..<gainsDb.size).map { gainsDb.get(index: $0) }
-        if on == equalizerOn && preampDb == preamp && curve == gains { return }
-        let switched = on != equalizerOn
-        equalizerOn = on
-        preamp = preampDb
-        gains = curve
-        // On or off is applied at once; a curve moving under a finger waits
-        // its turn.
-        let wait = Self.curveInterval - (CACurrentMediaTime() - curveAppliedAt)
-        if switched || wait <= 0 {
-            applyCurve()
-        } else if curveDue == nil {
-            curveDue = Timer.scheduledTimer(withTimeInterval: wait, repeats: false) { [weak self] _ in
-                self?.applyCurve()
-            }
-        }
+    /// Off is a flat curve at unity rather than no equaliser: see `init`.
+    func setEqualizer(on: Bool, boostDb: Float, gainsDb: KotlinFloatArray) {
+        let gains = (0..<gainsDb.size).map { on ? gainsDb.get(index: $0) : 0 }
+        let preamp = Self.unityPreamp + (on ? boostDb : 0)
+        let bands = gains.map { String(format: "%.1f", locale: Locale(identifier: "en_US_POSIX"), $0) }
+            .joined(separator: " ")
+        let curve = "\(preamp) \(bands)"
+        if curve == appliedCurve { return }
+        appliedCurve = curve
+        vlc_internals_set_equalizer(player, preamp, bands)
     }
 
     /// A broadcast's own captions, matched by language in the track's name.
@@ -149,22 +140,6 @@ final class VlcKitEngine: NSObject, VlcEngine, VLCMediaPlayerDelegate {
             player.videoCropGeometry = nil
         } else {
             key.withCString { player.videoCropGeometry = UnsafeMutablePointer(mutating: $0) }
-        }
-    }
-
-    private func applyCurve() {
-        curveDue?.invalidate()
-        curveDue = nil
-        curveAppliedAt = CACurrentMediaTime()
-        if equalizerOn {
-            let equalizer = VLCAudioEqualizer()
-            for band in equalizer.bands where Int(band.index) < gains.count {
-                band.amplification = gains[Int(band.index)]
-            }
-            equalizer.preAmplification = preamp
-            player.equalizer = equalizer
-        } else {
-            player.equalizer = nil
         }
     }
 
@@ -209,7 +184,10 @@ final class VlcKitEngine: NSObject, VlcEngine, VLCMediaPlayerDelegate {
     }
 
     private static let pictureGrace: TimeInterval = 30
-    private static let curveInterval: CFTimeInterval = 0.15
+    /// VLC's equaliser takes its input down by 12 dB to leave room for the
+    /// bands (`EQZ_IN_FACTOR`, a quarter) and its preamp gives it back: libVLC's
+    /// own Flat preset is +12. At 0 the "boost" was 12 dB under no equaliser.
+    static let unityPreamp: Float = 12
 }
 
 /// Handed to Kotlin through `MainViewController`.
