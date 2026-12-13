@@ -259,12 +259,23 @@ fun markedWatched(detail: FilmDetail, target: String, watched: Boolean): FilmDet
  */
 sealed interface PosterPress {
     data class Play(val id: String, val queue: List<QueueItem>) : PosterPress
-    data class OpenShow(val id: String) : PosterPress
+    data class OpenPage(val id: String) : PosterPress
 }
 
 fun posterPress(card: FilmCard, beside: List<FilmCard>): PosterPress = when (card) {
-    is FilmCard.Show -> PosterPress.OpenShow(card.id)
+    is FilmCard.Show -> PosterPress.OpenPage(card.id)
     else -> PosterPress.Play(card.id, filmQueue(beside))
+}
+
+/**
+ * The television's: a movie opens its page too, since its player is the whole
+ * screen and has no page under it; what [continuing] (Continue watching) holds
+ * plays at once, as the phone's does.
+ */
+fun tvPosterPress(card: FilmCard, beside: List<FilmCard>, continuing: Boolean): PosterPress = when {
+    card is FilmCard.Show -> PosterPress.OpenPage(card.id)
+    continuing || card is FilmCard.Episode -> PosterPress.Play(card.id, filmQueue(beside))
+    else -> PosterPress.OpenPage(card.id)
 }
 
 /**

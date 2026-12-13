@@ -71,7 +71,7 @@ private fun LazyGridScope.posters(
             onClick = {
                 when (val press = posterPress(card, cards)) {
                     is PosterPress.Play -> onPlay(press.id, press.queue)
-                    is PosterPress.OpenShow -> onOpenShow(press.id)
+                    is PosterPress.OpenPage -> onOpenShow(press.id)
                 }
             },
             modifier = Modifier.fillMaxWidth(),

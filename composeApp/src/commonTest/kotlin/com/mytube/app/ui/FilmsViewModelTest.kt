@@ -22,6 +22,7 @@ import com.mytube.app.ui.films.FilmsState
 import com.mytube.app.ui.films.FilmsViewModel
 import com.mytube.app.ui.films.PosterPress
 import com.mytube.app.ui.films.posterPress
+import com.mytube.app.ui.films.tvPosterPress
 import com.mytube.app.ui.films.filmQueue
 import com.mytube.app.ui.films.markedWatched
 import kotlinx.coroutines.CompletableDeferred
@@ -220,7 +221,19 @@ class FilmsViewModelTest {
         assertEquals("plex-923", movie.id)
         assertEquals(listOf(episodeCard.id, movieCard.id), movie.queue.map { it.video.id })
         assertEquals("plex-295", assertIs<PosterPress.Play>(posterPress(episodeCard, beside)).id)
-        assertEquals(PosterPress.OpenShow("plex-284"), posterPress(showCard, beside))
+        assertEquals(PosterPress.OpenPage("plex-284"), posterPress(showCard, beside))
+    }
+
+    /** On a television a movie opens its page like a show; only what is being continued plays at once. */
+    @Test
+    fun onATelevisionAMovieOpensItsPageAndContinueWatchingPlays() {
+        val beside = listOf(episodeCard, movieCard)
+        assertEquals(PosterPress.OpenPage("plex-923"), tvPosterPress(movieCard, beside, continuing = false))
+        assertEquals(PosterPress.OpenPage("plex-284"), tvPosterPress(showCard, beside, continuing = false))
+        assertEquals(PosterPress.OpenPage("plex-284"), tvPosterPress(showCard, beside, continuing = true))
+        val resumed = assertIs<PosterPress.Play>(tvPosterPress(movieCard, beside, continuing = true))
+        assertEquals(listOf(episodeCard.id, movieCard.id), resumed.queue.map { it.video.id })
+        assertEquals("plex-295", assertIs<PosterPress.Play>(tvPosterPress(episodeCard, beside, continuing = true)).id)
     }
 
     /** Shows are not videos: a shelf's queue is its movies and episodes, in order. */

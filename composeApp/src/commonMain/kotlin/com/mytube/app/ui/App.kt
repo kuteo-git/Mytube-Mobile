@@ -85,6 +85,7 @@ import com.mytube.app.ui.films.FilmShelfViewModel
 import com.mytube.app.ui.films.FilmsScreen
 import com.mytube.app.ui.films.FilmsViewModel
 import com.mytube.app.ui.films.posterPress
+import com.mytube.app.ui.films.tvPosterPress
 import com.mytube.app.ui.films.PosterPress
 import com.mytube.app.ui.films.FilmAsk
 import com.mytube.app.ui.films.filmMenu
@@ -195,6 +196,7 @@ import com.mytube.app.ui.subscriptions.SubscriptionsScreen
 import com.mytube.app.ui.subscriptions.SubscriptionsViewModel
 import com.mytube.app.ui.theme.MytubeTheme
 import com.mytube.app.ui.tv.TvFilmsScreen
+import com.mytube.app.ui.tv.TvFilmPageScreen
 import com.mytube.app.ui.tv.TvHomeScreen
 import com.mytube.app.ui.tv.TvHomeViewModel
 import com.mytube.app.ui.tv.TvSearchScreen
@@ -1341,7 +1343,7 @@ fun App(
                                         viewModel = films,
                                         mediaBaseUrl = baseUrl,
                                         onPlay = { id, queue -> openVideo(id, queue) },
-                                        onOpenShow = { navigate(Route.Film(it)) },
+                                        onOpenPage = { navigate(Route.Film(it)) },
                                         onOpenSettings = { navigate(Route.Setup) },
                                     )
                                 }
@@ -1832,13 +1834,22 @@ fun App(
                     LaunchedEffect(watching?.minimised, watching == null, filmEdit.count) {
                         if (watching?.minimised != false || filmEdit.count > 0) film.reread()
                     }
-                    FilmDetailScreen(
-                        viewModel = film,
-                        mediaBaseUrl = baseUrl,
-                        onBack = { goBack() },
-                        onOpenSettings = { navigate(Route.Setup) },
-                        onPlay = { openVideo(it) },
-                    )
+                    if (television) {
+                        TvFilmPageScreen(
+                            viewModel = film,
+                            mediaBaseUrl = baseUrl,
+                            onOpenSettings = { navigate(Route.Setup) },
+                            onPlay = { openVideo(it) },
+                        )
+                    } else {
+                        FilmDetailScreen(
+                            viewModel = film,
+                            mediaBaseUrl = baseUrl,
+                            onBack = { goBack() },
+                            onOpenSettings = { navigate(Route.Setup) },
+                            onPlay = { openVideo(it) },
+                        )
+                    }
                 }
 
                 is Route.Chart -> ChartScreen(
@@ -1870,9 +1881,9 @@ fun App(
                         onOpenChannel = openChannel,
                         onSaveToPlaylist = openSaveSheet,
                         onOpenFilm = { card, beside ->
-                            when (val press = posterPress(card, beside)) {
+                            when (val press = tvPosterPress(card, beside, continuing = false)) {
                                 is PosterPress.Play -> openVideo(press.id, press.queue)
-                                is PosterPress.OpenShow -> navigate(Route.Film(press.id))
+                                is PosterPress.OpenPage -> navigate(Route.Film(press.id))
                             }
                         },
                     )
@@ -1886,7 +1897,7 @@ fun App(
                         onOpenFilm = { card, beside ->
                             when (val press = posterPress(card, beside)) {
                                 is PosterPress.Play -> openVideo(press.id, press.queue)
-                                is PosterPress.OpenShow -> navigate(Route.Film(press.id))
+                                is PosterPress.OpenPage -> navigate(Route.Film(press.id))
                             }
                         },
                     )

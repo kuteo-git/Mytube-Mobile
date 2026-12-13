@@ -52,7 +52,7 @@ import com.mytube.app.ui.films.FilmsState
 import com.mytube.app.ui.films.FilmsViewModel
 import com.mytube.app.ui.films.LocalFilmMenus
 import com.mytube.app.ui.films.PosterPress
-import com.mytube.app.ui.films.posterPress
+import com.mytube.app.ui.films.tvPosterPress
 import com.mytube.app.ui.films.posterProgress
 import com.mytube.app.ui.films.posterSubtitle
 import com.mytube.app.ui.home.Radius
@@ -72,15 +72,15 @@ import com.mytube.app.ui.films.shelfTitle as filmShelfTitle
 
 /**
  * The television's Films tab: the library's shelves as rows of posters, the
- * way Home is rows of videos. A movie or an episode plays at once, followed by
- * the posters after it; a show opens its page of seasons.
+ * way Home is rows of videos. A movie or a show opens its page; what
+ * Continue watching holds plays at once, followed by the posters after it.
  */
 @Composable
 fun TvFilmsScreen(
     viewModel: FilmsViewModel,
     mediaBaseUrl: String,
     onPlay: (String, List<QueueItem>) -> Unit,
-    onOpenShow: (String) -> Unit,
+    onOpenPage: (String) -> Unit,
     onOpenSettings: () -> Unit,
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -90,7 +90,7 @@ fun TvFilmsScreen(
         onPress = { press ->
             when (press) {
                 is PosterPress.Play -> onPlay(press.id, press.queue)
-                is PosterPress.OpenShow -> onOpenShow(press.id)
+                is PosterPress.OpenPage -> onOpenPage(press.id)
             }
         },
         onOpenSettings = onOpenSettings,
@@ -227,7 +227,10 @@ private fun PosterRow(
                     card = card,
                     mediaBaseUrl = mediaBaseUrl,
                     strings = strings,
-                    onClick = { onPress(posterPress(card, shelf.cards.drop(index + 1))) },
+                    onClick = {
+                        val continuing = shelf.kind == FilmShelfKind.ContinueWatching
+                        onPress(tvPosterPress(card, shelf.cards.drop(index + 1), continuing))
+                    },
                     width = posterWidth,
                     modifier = Modifier
                         .focusRequester(requester)
