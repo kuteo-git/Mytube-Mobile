@@ -8528,3 +8528,18 @@ the test provides touch mode, or it measures the wrong thing.
 
 A held poster or episode settles like a video row. Released for the
 household to try on the phone.
+
+## Films on the television, driven on the TV emulator (2026-12-13)
+
+With room on Data2 again, the release (v0.3.6) on the `mytube_tv` emulator,
+by D-pad only, as the "Thử nghiệm" profile: Films on the rail between Home
+and Watch history; the tab's shelves with the current one larger and
+rimmed; down to TV shows; OK on a show opens its page with focus on Play;
+Back returns to the poster; a held OK opens Mark as watched / unwatched and
+no Delete; a movie plays, its Settings panel lists Quality, the file's
+audio tracks (TrueHD ones and the narration track) and Subtitles; search
+for "titan" answers with a TV shows row above "From YouTube".
+
+Seen, not fixed: the last shelf cannot scroll to the top (the list ends),
+and the Settings panel opens focused on Subtitles: Off with Quality scrolled
+above it. Not yet on the Chromecast, which refused adb.

@@ -539,7 +539,8 @@ Everything on the external volume; `source env.sh` before working.
   Films is on the bar only while it answers; one search; a held row opens
   every video's menu (no three dots anywhere); a film's row says its year
   or episode, never views.
-  On the TV (branch `feat/tv-films`, not yet seen on the set): Films on
+  On the TV (v0.3.5, measured on the TV emulator, not yet on the
+  Chromecast): Films on
   the rail while Plex answers, shelves of posters, a held OK marks watched
   (never deletes), films in search, quality and audio in the player's
   panel; a show's page is the phone's, reached by focus. Not on the web yet.
