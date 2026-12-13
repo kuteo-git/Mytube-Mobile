@@ -80,8 +80,6 @@ import com.mytube.app.domain.model.AudioEffects
 import com.mytube.app.domain.model.isFilmId
 import com.mytube.app.ui.films.FilmDetailScreen
 import com.mytube.app.ui.films.FilmDetailViewModel
-import com.mytube.app.ui.films.FilmSearchScreen
-import com.mytube.app.ui.films.FilmSearchViewModel
 import com.mytube.app.ui.films.FilmShelfScreen
 import com.mytube.app.ui.films.FilmShelfViewModel
 import com.mytube.app.ui.films.FilmsScreen
@@ -144,6 +142,7 @@ import com.mytube.app.ui.playlist.PlaylistViewModel
 import com.mytube.app.ui.playlist.PlaylistsScreen
 import com.mytube.app.ui.playlist.PlaylistsState
 import com.mytube.app.ui.playlist.PlaylistsViewModel
+import com.mytube.app.ui.playlist.PlaylistEdit
 import com.mytube.app.ui.playlist.SavePlaylistSheet
 import com.mytube.app.ui.playlist.SavePlaylistViewModel
 import com.mytube.app.ui.playlist.SaveTarget
@@ -272,7 +271,6 @@ internal sealed interface Route {
     /** YouTube's music charts, reached from the More page (a chip page). */
     data object Chart : Route
     data class FilmShelf(val key: String) : Route
-    data object FilmSearch : Route
     /** The household's playlists and Saved, a row in Settings. */
     data object Playlists : Route
     data class Film(val id: String) : Route
@@ -403,9 +401,9 @@ private fun depth(route: Route): Int = when (route) {
     // One: News, Live and Charts open over Home from the More page (itself a
     // chip page of Home, not a route), so they slide back onto Home.
     is Route.News, is Route.Live, is Route.Chart -> 1
-    // A shelf and the films' search open from the Films tab; a film's page
-    // opens from either, or from the tab itself, so it sits one deeper.
-    is Route.FilmShelf, is Route.FilmSearch -> 1
+    // A shelf opens from the Films tab; a film's page opens from it, or from
+    // the tab itself, so it sits one deeper.
+    is Route.FilmShelf -> 1
     is Route.Film -> 2
     // Opened from Settings.
     is Route.Profile, is Route.Playlists -> 1
@@ -1378,9 +1376,8 @@ fun App(
                             }
                             tab = picked
                         },
-                        // The search circle searches what the tab shows: on
-                        // Films, the household's films; everywhere else, YouTube.
-                        onSearch = { navigate(if (tab == Tab.Films) Route.FilmSearch else Route.Search) },
+                        // One search on every tab: the library's films first, then YouTube.
+                        onSearch = { navigate(Route.Search) },
                     ) {
                             when (tab) {
                                 // A horizontal pager over the fixed chip feeds:
@@ -1493,9 +1490,11 @@ fun App(
                         // into from the bar rather than a page pushed onto a
                         // stack, and a push/pop read as travel it is not. Asked
                         // for. Both directions cross-fade over ROUTE_MILLIS.
-                        // A show's page fades too, as a film's watch page does.
+                        // A show's page and a shelf's grid fade too, as a
+                        // film's watch page does.
                         if (targetState is Route.Search || initialState is Route.Search ||
-                            targetState is Route.Film || initialState is Route.Film
+                            targetState is Route.Film || initialState is Route.Film ||
+                            targetState is Route.FilmShelf || initialState is Route.FilmShelf
                         ) {
                             fadeIn(tween(ROUTE_MILLIS)) togetherWith fadeOut(tween(ROUTE_MILLIS))
                         } else {
@@ -1708,13 +1707,6 @@ fun App(
                         onOpenVideo = { id, queue -> openVideo(id, queue) },
                         onOpenChannel = openChannel,
                         edits = playlistEdits,
-                        onDeleted = { deleted ->
-                            // Told rather than refetched: the page knows which
-                            // row went, and asking the server again would draw
-                            // the old list for as long as that round trip takes.
-                            playlists.forget(deleted)
-                            goBack()
-                        },
                     )
 
                     is Route.Playlists -> PlaylistsScreen(
@@ -1781,16 +1773,6 @@ fun App(
                     mediaBaseUrl = baseUrl,
                     onBack = { goBack() },
                     onOpenSettings = { navigate(Route.Setup) },
-                    onPlay = { id, queue -> openVideo(id, queue) },
-                    onOpenShow = { navigate(Route.Film(it)) },
-                )
-
-                is Route.FilmSearch -> FilmSearchScreen(
-                    viewModel = viewModel(key = "film-search-$baseUrl-$profileId-${chosen.code}") {
-                        FilmSearchViewModel(container.filmRepository)
-                    }.also { search -> LaunchedEffect(filmEdit.count) { if (filmEdit.count > 0) search.reread() } },
-                    mediaBaseUrl = baseUrl,
-                    onBack = { goBack() },
                     onPlay = { id, queue -> openVideo(id, queue) },
                     onOpenShow = { navigate(Route.Film(it)) },
                 )
@@ -1939,7 +1921,7 @@ fun App(
             // owns Home's, so the term differs by route — and both the bar's
             // padding and the drag's landing point are built from this one
             // value. See [miniPlayerBottomInset].
-            val fieldRow = if (route is Route.Search || route is Route.FilmShelf || route is Route.FilmSearch) SEARCH_FIELD_ROW else 0.dp
+            val fieldRow = if (route is Route.Search || route is Route.FilmShelf) SEARCH_FIELD_ROW else 0.dp
             val miniBottomInset = with(density) {
                 miniPlayerBottomInset(
                     navigationInset = navigationInsetPx,
@@ -1966,7 +1948,7 @@ fun App(
             val browsing = route is Route.Home || route is Route.Search ||
                 route is Route.Channel || route is Route.ChannelPlaylist ||
                 route is Route.News || route is Route.Live || route is Route.Chart ||
-                route is Route.FilmShelf || route is Route.FilmSearch || route is Route.Film ||
+                route is Route.FilmShelf || route is Route.Film ||
                 route is Route.Saved || route is Route.Playlists ||
                 route is Route.Subscriptions || route is Route.Playlist ||
                 route is Route.Voice || route is Route.Language ||
@@ -2566,6 +2548,27 @@ fun App(
                 onNameChanged = playlists::nameChanged,
                 onDismiss = playlists::cancelCreating,
                 onConfirm = playlists::create,
+            )
+            // A held row's rename and delete, drawn here for the same reason.
+            val playlistEdit = (playlistsState as? PlaylistsState.Ready)?.editing ?: PlaylistEdit.None
+            PlaylistNameAlert(
+                visible = playlistEdit is PlaylistEdit.Renaming,
+                title = playlistStrings.renamePlaylist,
+                name = (playlistEdit as? PlaylistEdit.Renaming)?.name.orEmpty(),
+                backdrop = backdrop,
+                confirmLabel = playlistStrings.savePlaylist,
+                onNameChanged = playlists::renameChanged,
+                onDismiss = playlists::stopEditing,
+                onConfirm = playlists::rename,
+            )
+            ConfirmAlert(
+                visible = playlistEdit is PlaylistEdit.Deleting,
+                title = playlistStrings.deletePlaylist,
+                detail = playlistStrings.deletePlaylistConfirm,
+                confirmLabel = playlistStrings.deletePlaylist,
+                backdrop = backdrop,
+                onDismiss = playlists::stopEditing,
+                onConfirm = playlists::delete,
             )
 
             val savingFor = savingTarget

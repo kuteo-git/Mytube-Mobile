@@ -18,7 +18,15 @@ sealed interface PlaylistsState {
         val playlists: List<Playlist>,
         val creating: Boolean = false,
         val newName: String = "",
+        val editing: PlaylistEdit = PlaylistEdit.None,
     ) : PlaylistsState
+}
+
+/** What a held row on the list has opened: one alert at a time. */
+sealed interface PlaylistEdit {
+    data object None : PlaylistEdit
+    data class Renaming(val playlist: Playlist, val name: String) : PlaylistEdit
+    data class Deleting(val playlist: Playlist) : PlaylistEdit
 }
 
 /**
@@ -68,16 +76,43 @@ class PlaylistsViewModel(private val videos: VideoRepository) : ViewModel() {
         }
     }
 
-    /**
-     * Drop a playlist that has just been deleted from inside it.
-     *
-     * Told rather than refetched: this ViewModel lives in the activity's store
-     * and outlives the route, so without being told the deleted row stayed on
-     * the page and opened a collection the server no longer had. Refetching
-     * would work too and would draw the stale list for the length of a round
-     * trip — and this side already knows exactly which row went.
-     */
-    fun forget(playlistId: String) = update { ready ->
+    fun startRenaming(playlist: Playlist) = update { it.copy(editing = PlaylistEdit.Renaming(playlist, playlist.title)) }
+
+    fun renameChanged(name: String) = update { ready ->
+        val renaming = ready.editing as? PlaylistEdit.Renaming ?: return@update ready
+        ready.copy(editing = renaming.copy(name = name))
+    }
+
+    fun askDelete(playlist: Playlist) = update { it.copy(editing = PlaylistEdit.Deleting(playlist)) }
+
+    fun stopEditing() = update { it.copy(editing = PlaylistEdit.None) }
+
+    /** Drawn first and sent second; the old name comes back if the server refuses. */
+    fun rename() {
+        val ready = _state.value as? PlaylistsState.Ready ?: return
+        val renaming = ready.editing as? PlaylistEdit.Renaming ?: return
+        val name = renaming.name.trim()
+        if (name.isEmpty()) return
+        val id = renaming.playlist.id
+        _state.value = ready.copy(editing = PlaylistEdit.None, playlists = ready.playlists.retitled(id, name))
+        viewModelScope.launch {
+            runCatching { videos.updatePlaylist(id, name) }.onFailure {
+                update { it.copy(playlists = it.playlists.retitled(id, renaming.playlist.title)) }
+            }
+        }
+    }
+
+    /** Taken off the list only once the server has deleted it: a row is not drawn gone and then put back. */
+    fun delete() {
+        val ready = _state.value as? PlaylistsState.Ready ?: return
+        val deleting = ready.editing as? PlaylistEdit.Deleting ?: return
+        _state.value = ready.copy(editing = PlaylistEdit.None)
+        viewModelScope.launch {
+            runCatching { videos.deletePlaylist(deleting.playlist.id) }.onSuccess { forget(deleting.playlist.id) }
+        }
+    }
+
+    private fun forget(playlistId: String) = update { ready ->
         ready.copy(playlists = ready.playlists.filterNot { it.id == playlistId })
     }
 
@@ -92,6 +127,9 @@ class PlaylistsViewModel(private val videos: VideoRepository) : ViewModel() {
             )
         }
     }
+
+    private fun List<Playlist>.retitled(id: String, title: String) =
+        map { if (it.id == id) it.copy(title = title) else it }
 
     private inline fun update(block: (PlaylistsState.Ready) -> PlaylistsState.Ready) {
         val ready = _state.value as? PlaylistsState.Ready ?: return

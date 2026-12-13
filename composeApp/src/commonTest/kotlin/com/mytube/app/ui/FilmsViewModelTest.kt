@@ -16,7 +16,6 @@ import com.mytube.app.domain.repository.ServerNotConfigured
 import com.mytube.app.ui.films.FilmAsk
 import com.mytube.app.ui.films.FilmDetailViewModel
 import com.mytube.app.ui.films.FilmEditsViewModel
-import com.mytube.app.ui.films.FilmSearchViewModel
 import com.mytube.app.ui.films.FilmShelfViewModel
 import com.mytube.app.ui.films.FilmsState
 import com.mytube.app.ui.films.FilmsViewModel
@@ -169,35 +168,6 @@ class FilmsViewModelTest {
         assertEquals(1, films.refreshes)
     }
 
-    @Test
-    fun aSearchAsksOnceTypingPauses() = runTest(dispatcher) {
-        val films = FakeFilms()
-        val model = FilmSearchViewModel(films)
-
-        model.type("k")
-        model.type("ke")
-        model.type("ke toan")
-        advanceTimeBy(100)
-        assertEquals(emptyList(), films.searches)
-        advanceUntilIdle()
-
-        assertEquals(listOf("ke toan"), films.searches)
-        assertEquals(listOf("plex-923"), assertIs<FilmsState.Ready<List<FilmCard>>>(model.state.value).content.map { it.id })
-    }
-
-    @Test
-    fun clearingTheSearchEmptiesItWithoutAsking() = runTest(dispatcher) {
-        val films = FakeFilms()
-        val model = FilmSearchViewModel(films)
-        model.type("ke")
-        advanceUntilIdle()
-        model.type("  ")
-        advanceUntilIdle()
-        assertEquals(listOf("ke"), films.searches)
-        assertEquals(emptyList(), assertIs<FilmsState.Ready<List<FilmCard>>>(model.state.value).content)
-    }
-
-    /** The tick moves under the finger, and the page is read again after. */
     @Test
     fun markingASeasonWatchedTicksItsEpisodesAtOnce() = runTest(dispatcher) {
         val films = FakeFilms()

@@ -32,7 +32,6 @@ import com.mytube.app.ui.i18n.Strings
 import com.mytube.app.ui.i18n.VietnameseStrings
 import com.mytube.app.ui.search.SEARCH_FIELD_ROW
 import com.mytube.app.ui.search.SearchField
-import com.mytube.app.ui.shell.DetailBack
 import com.mytube.app.ui.shell.EmptyState
 import com.mytube.app.ui.shell.LocalMiniPlayerShowing
 import com.mytube.app.ui.shell.ScreenTitle
@@ -82,12 +81,12 @@ private fun LazyGridScope.posters(
 /**
  * A grid page: the posters, recorded for the glass, and the search field at
  * the bottom like the app's search, outside the recording because it samples.
+ * No back arrow, as on Search: the field's X is the way out.
  */
 @Composable
 private fun GridPage(
     query: String,
     asking: Boolean,
-    focusOnArrival: Boolean,
     onType: (String) -> Unit,
     onBack: () -> Unit,
     content: @Composable BoxScope.() -> Unit,
@@ -96,12 +95,11 @@ private fun GridPage(
     Box(Modifier.fillMaxSize()) {
         Box(Modifier.fillMaxSize().glassSource()) {
             content()
-            DetailBack(onBack, strings.back)
         }
         SearchField(
             query = query,
             hint = strings.filmsSearchHint,
-            focusOnArrival = focusOnArrival,
+            focusOnArrival = false,
             asking = asking,
             onType = onType,
             onClear = { onType("") },
@@ -140,7 +138,7 @@ fun FilmShelfContent(
 ) {
     val strings = LocalStrings.current
     val ready = state as? FilmsState.Ready
-    GridPage(query, asking = ready?.refreshing == true, focusOnArrival = false, onType = onType, onBack = onBack) {
+    GridPage(query, asking = ready?.refreshing == true, onType = onType, onBack = onBack) {
         TabScaffold(
             loading = state is FilmsState.Loading,
             needsServer = state is FilmsState.NeedsServer,
@@ -172,61 +170,6 @@ fun FilmShelfContent(
                         item(key = "nomatch", span = { GridItemSpan(maxLineSpan) }) { EmptyState(strings.filmsNoMatch, "") }
                     shelf != null -> posters(shelf.cards, mediaBaseUrl, strings, onPlay, onOpenShow)
                 }
-            }
-        }
-    }
-}
-
-/** The tab's own search, over films only. */
-@Composable
-fun FilmSearchScreen(
-    viewModel: FilmSearchViewModel,
-    mediaBaseUrl: String,
-    onBack: () -> Unit,
-    onPlay: (String, List<QueueItem>) -> Unit,
-    onOpenShow: (String) -> Unit,
-) {
-    val state by viewModel.state.collectAsStateWithLifecycle()
-    val query by viewModel.query.collectAsStateWithLifecycle()
-    FilmSearchContent(state, query, mediaBaseUrl, onBack, viewModel::type, onPlay, onOpenShow)
-}
-
-@Composable
-fun FilmSearchContent(
-    state: FilmsState<List<FilmCard>>,
-    query: String,
-    mediaBaseUrl: String,
-    onBack: () -> Unit,
-    onType: (String) -> Unit,
-    onPlay: (String, List<QueueItem>) -> Unit,
-    onOpenShow: (String) -> Unit,
-) {
-    val strings = LocalStrings.current
-    val asking = state is FilmsState.Loading || (state as? FilmsState.Ready)?.refreshing == true
-    GridPage(query, asking = asking, focusOnArrival = true, onType = onType, onBack = onBack) {
-        LazyVerticalGrid(
-            columns = PosterGrid,
-            modifier = Modifier.fillMaxSize(),
-            contentPadding = gridPadding(),
-            horizontalArrangement = Arrangement.spacedBy(Space.md),
-            verticalArrangement = Arrangement.spacedBy(Space.lg),
-        ) {
-            when (state) {
-                is FilmsState.Ready -> if (state.content.isEmpty() && query.isNotBlank() && !state.refreshing) {
-                    item(key = "none", span = { GridItemSpan(maxLineSpan) }) { EmptyState(strings.filmsNoMatch, "") }
-                } else {
-                    posters(state.content, mediaBaseUrl, strings, onPlay, onOpenShow)
-                }
-                FilmsState.NoLibrary -> item(key = "nolib", span = { GridItemSpan(maxLineSpan) }) {
-                    EmptyState(strings.filmsNoLibrary, strings.filmsNoLibraryDetail)
-                }
-                FilmsState.NeedsServer -> item(key = "noserver", span = { GridItemSpan(maxLineSpan) }) {
-                    EmptyState(strings.noServerTitle, strings.setTheAddress)
-                }
-                is FilmsState.Failed -> item(key = "failed", span = { GridItemSpan(maxLineSpan) }) {
-                    EmptyState(strings.couldNotReach, state.message)
-                }
-                FilmsState.Loading -> items(6, key = { "skeleton-$it" }) { PosterSkeleton(Modifier.fillMaxWidth()) }
             }
         }
     }
@@ -266,24 +209,4 @@ private fun FilmShelfLoadingPreview() = MytubeTheme {
 @Composable
 private fun FilmShelfFailedPreview() = MytubeTheme {
     FilmShelfContent(FilmsState.Failed("gateway answered 502"), "", "", {}, {}, {}, {}, { _, _ -> }, {})
-}
-
-@Preview
-@Composable
-private fun FilmSearchPreview() = MytubeTheme {
-    FilmSearchContent(FilmsState.Ready(sampleShelf.cards), "ke toan", "", {}, {}, { _, _ -> }, {})
-}
-
-@Preview
-@Composable
-private fun FilmSearchNoMatchPreview() = MytubeTheme {
-    FilmSearchContent(FilmsState.Ready(emptyList()), "zzz", "", {}, {}, { _, _ -> }, {})
-}
-
-@Preview
-@Composable
-private fun FilmSearchVietnamesePreview() {
-    CompositionLocalProvider(LocalStrings provides VietnameseStrings) {
-        MytubeTheme { FilmSearchContent(FilmsState.Ready(emptyList()), "", "", {}, {}, { _, _ -> }, {}) }
-    }
 }

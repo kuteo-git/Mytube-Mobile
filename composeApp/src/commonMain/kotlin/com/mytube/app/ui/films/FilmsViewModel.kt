@@ -162,50 +162,6 @@ class FilmShelfViewModel(private val films: FilmRepository, private val key: Str
     }
 }
 
-/**
- * The tab's own search: films only, as the household's library spells them,
- * accents or not. The app's search stays YouTube's.
- */
-class FilmSearchViewModel(private val films: FilmRepository) : ViewModel() {
-
-    private val _query = MutableStateFlow("")
-    val query: StateFlow<String> = _query.asStateFlow()
-
-    private val _state = MutableStateFlow<FilmsState<List<FilmCard>>>(FilmsState.Ready(emptyList()))
-    val state: StateFlow<FilmsState<List<FilmCard>>> = _state.asStateFlow()
-
-    private var job: Job? = null
-
-    fun type(query: String) {
-        _query.value = query
-        job?.cancel()
-        if (query.isBlank()) {
-            _state.value = FilmsState.Ready(emptyList())
-            return
-        }
-        job = viewModelScope.launch {
-            // Typing is a burst: ask once it pauses, not once a letter.
-            delay(SEARCH_PAUSE_MILLIS)
-            val shown = _state.value as? FilmsState.Ready
-            _state.value = shown?.copy(refreshing = true) ?: FilmsState.Loading
-            _state.value = try {
-                FilmsState.Ready(films.search(query.trim()))
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Throwable) {
-                e.toFilmsState()
-            }
-        }
-    }
-
-    fun retry() = type(_query.value)
-
-    /** Asked again after a film was changed elsewhere; nothing to ask with no query. */
-    fun reread() {
-        if (_query.value.isNotBlank()) type(_query.value)
-    }
-}
-
 internal const val SEARCH_PAUSE_MILLIS = 250L
 
 /**

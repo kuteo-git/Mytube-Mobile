@@ -40,8 +40,11 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
-import com.mohamedrejeb.calf.ui.gesture.adaptiveClickable
 import com.mytube.app.domain.model.Video
+import com.mytube.app.domain.model.VideoKind
+import com.mytube.app.domain.model.isFilmId
+import com.mytube.app.ui.films.LocalFilmMenus
+import androidx.compose.foundation.combinedClickable
 import com.mytube.app.ui.i18n.Strings
 import com.mytube.app.ui.shell.MenuAction
 import com.mytube.app.ui.shell.pressable
@@ -132,6 +135,14 @@ fun VideoCard(
         label = "card-press",
     )
 
+    // A held card opens its menu, as a held poster does; there is no button
+    // for it. A film's row offers the film's own actions before the card's.
+    val filmMenus = LocalFilmMenus.current
+    val isFilm = isFilmId(video.id)
+    val hasMenu = isFilm || onSave != null || onNotInterested != null
+    val (anchor, showMenu) = rememberMenuAnchor()
+    val tick = rememberSelectionTick()
+
     Column(
         modifier = modifier
             .fillMaxWidth()
@@ -139,16 +150,16 @@ fun VideoCard(
                 scaleX = scale
                 scaleY = scale
             }
-            // Calf's, not Compose's. On iOS it replaces the ripple with the
-            // scale UIKit applies to a pressed cell, which is what the
-            // hand-rolled 0.98 spring below was reaching for — that stays,
-            // because Android gets nothing from this and still needs to say the
-            // touch landed.
-            .adaptiveClickable(
+            .combinedClickable(
                 interactionSource = press,
                 indication = null,
                 enabled = !opening,
-                onClick = onClick,
+                onClick = { tick(); onClick() },
+                onLongClick = if (!hasMenu) null else ({
+                    tick()
+                    val film = if (isFilm) filmMenus.of(video.id, video.title, deletable = true) else emptyList()
+                    showMenu(film + videoMenu(strings, onSave, saveLabel, onNotInterested))
+                }),
             ),
     ) {
         Box(
@@ -186,6 +197,7 @@ fun VideoCard(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
+                .then(anchor)
                 // The pressed fill goes on the row, edge to edge, before the
                 // padding — so it reaches the screen's edges rather than stopping
                 // where the text starts.
@@ -241,11 +253,6 @@ fun VideoCard(
                     overflow = TextOverflow.Ellipsis,
                 )
             }
-
-            // The overflow button. On the web it appears on hover or focus;
-            // a phone has neither, so it is always there — which is what the
-            // web app itself shows on a phone.
-            VideoCardMenu(strings, onSave, saveLabel, onNotInterested)
         }
 
         // The gap between cards. Smaller than the web's 40px because the meta
@@ -256,8 +263,18 @@ fun VideoCard(
     }
 }
 
-/** `157K views · 1 day ago`, or just the views when the date is unknown. */
+/**
+ * `157K views · 1 day ago`, or just the views when the date is unknown.
+ *
+ * A film has no views to count and was not uploaded "3 years ago": a movie
+ * says its year, an episode where it sits in its show.
+ */
 internal fun metaLine(video: Video, strings: Strings): String {
+    when (val kind = video.kind) {
+        VideoKind.Movie -> return if (video.hasPublishedDate) video.publishedAt.take(4) else ""
+        is VideoKind.Episode -> return strings.episodeCode(kind.season, kind.number)
+        VideoKind.YouTube -> Unit
+    }
     val views = formatViews(video.viewCount, strings)
     if (!video.hasPublishedDate) return views
     val age = formatRelative(video.publishedAt, strings)
@@ -280,53 +297,6 @@ object Radius {
     val thumbnail = 12.dp
     val badge = 4.dp
     val chip = 8.dp
-}
-
-/**
- * The overflow menu on a card.
- *
- * Its own composable because two different cards draw it — the feed's and the
- * Continue watching rail's — and the rail was missing it entirely. A card that
- * looks like the others and has one fewer control is a card somebody presses
- * twice before deciding it is broken.
- *
- * Null callbacks draw **no button at all**. A card in a list of upstream
- * results, where neither action means anything, gets no dot rather than a dead
- * one.
- */
-@Composable
-fun VideoCardMenu(
-    strings: Strings,
-    onSave: (() -> Unit)?,
-    saveLabel: String = "",
-    onNotInterested: (() -> Unit)?,
-) {
-    if (onSave == null && onNotInterested == null) return
-
-    // The button is here; the panel is drawn at the root of the app.
-    //
-    // It was a `DropdownMenu`, which is a popup — its own layer with its own
-    // coordinate space — and a sampled backdrop there reads the wrong slice of
-    // the screen, while this anchor sits inside the layer the shell records,
-    // where sampling is a segfault. Both are facts about *where a popup draws*,
-    // so the menu moved instead of settling for paint. See [MenuHost].
-    val (anchor, show) = rememberMenuAnchor()
-    // Opening a menu is a selection about to be made, and this is the one
-    // control on a card that opens anything.
-    val tick = rememberSelectionTick()
-
-    val items = videoMenu(strings, onSave, saveLabel, onNotInterested)
-
-    Icon(
-        imageVector = MoreVertical,
-        contentDescription = strings.moreOptions,
-        tint = Tokens.text2,
-        modifier = anchor
-            .size(Size.iconButton)
-            .clip(CircleShape)
-            .clickable { tick(); show(items) }
-            .padding(Space.sm),
-    )
 }
 
 /**

@@ -13,6 +13,7 @@ import com.mytube.app.domain.model.RatingSource
 import com.mytube.app.domain.model.Video
 import com.mytube.app.domain.model.VideoKind
 import com.mytube.app.ui.films.detailFacts
+import com.mytube.app.ui.home.metaLine
 import com.mytube.app.ui.films.playLabel
 import com.mytube.app.ui.films.ratingText
 import com.mytube.app.ui.films.seasonLabel
@@ -28,6 +29,34 @@ import kotlin.test.assertEquals
 
 /** The words and numbers a film's pages put on screen. */
 class FilmLabelsTest {
+
+    private fun row(kind: VideoKind) = Video(
+        id = "plex-923",
+        title = "The Accountant 2",
+        channel = Channel("plex-library-1", "Phim ảnh", "", ""),
+        durationSeconds = 7900,
+        viewCount = 0,
+        publishedAt = "2025-04-24T00:00:00Z",
+        thumbnailPath = "",
+        kind = kind,
+    )
+
+    /** History drew "0 views · 1 year ago" under a film. */
+    @Test
+    fun aMoviesRowSaysItsYearNotItsViews() {
+        assertEquals("2025", metaLine(row(VideoKind.Movie), EnglishStrings))
+    }
+
+    @Test
+    fun anEpisodesRowSaysWhereItSitsInItsShow() {
+        assertEquals("S2 · E6", metaLine(row(VideoKind.Episode(2, 6)), EnglishStrings))
+        assertEquals("P2 · T6", metaLine(row(VideoKind.Episode(2, 6)), VietnameseStrings))
+    }
+
+    @Test
+    fun aYouTubeRowStillCountsItsViews() {
+        assertEquals(true, metaLine(row(VideoKind.YouTube), EnglishStrings).startsWith("0 views"))
+    }
 
     @Test
     fun scoresAreWrittenTheWayTheirSourceWritesThem() {

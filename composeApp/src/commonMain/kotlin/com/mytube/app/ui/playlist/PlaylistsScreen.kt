@@ -1,5 +1,7 @@
 package com.mytube.app.ui.playlist
 
+import androidx.compose.runtime.remember
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -62,6 +64,8 @@ import com.mytube.app.ui.shell.detailContentPadding
 import com.mytube.app.ui.shell.glassControl
 import com.mytube.app.ui.shell.glassSource
 import com.mytube.app.ui.shell.pressable
+import com.mytube.app.ui.shell.MenuAction
+import com.mytube.app.ui.shell.rememberMenuAnchor
 import com.mytube.app.ui.shell.pressableGlassControl
 import com.mytube.app.ui.shell.tabContentPadding
 import com.mytube.app.ui.theme.Tokens
@@ -117,6 +121,8 @@ fun PlaylistsScreen(
         onOpenPlaylist = onOpenPlaylist,
         onRetry = viewModel::refresh,
         onStartCreating = viewModel::startCreating,
+        onStartRenaming = viewModel::startRenaming,
+        onAskDelete = viewModel::askDelete,
     )
 }
 
@@ -131,6 +137,9 @@ fun PlaylistsContent(
     onOpenPlaylist: (String) -> Unit,
     onRetry: () -> Unit,
     onStartCreating: () -> Unit,
+    /** A held row: rename it or delete it, asked by an alert `App` draws. */
+    onStartRenaming: (Playlist) -> Unit,
+    onAskDelete: (Playlist) -> Unit,
 ) {
     val strings = LocalStrings.current
 
@@ -243,6 +252,12 @@ fun PlaylistsContent(
                         mediaBaseUrl = mediaBaseUrl,
                         onClick = { onOpenPlaylist(playlist.id) },
                         icon = PlaylistIcon,
+                        menu = remember(playlist, strings) {
+                            listOf(
+                                MenuAction(strings.renamePlaylist, checked = false, onClick = { onStartRenaming(playlist) }),
+                                MenuAction(strings.deletePlaylist, checked = false, onClick = { onAskDelete(playlist) }),
+                            )
+                        },
                     )
                 }
 
@@ -313,11 +328,15 @@ internal fun PlaylistRow(
     icon: androidx.compose.ui.graphics.vector.ImageVector,
     /** Whether to draw the edge of a card behind the picture. */
     stacked: Boolean = true,
+    /** What a held row offers; empty for none. */
+    menu: List<MenuAction> = emptyList(),
 ) {
+    val (anchor, showMenu) = rememberMenuAnchor()
     Row(
         Modifier
             .fillMaxWidth()
-            .pressable(onClick = onClick)
+            .then(anchor)
+            .pressable(onLongClick = if (menu.isEmpty()) null else ({ showMenu(menu) }), onClick = onClick)
             .padding(horizontal = Space.lg, vertical = Space.sm),
         verticalAlignment = Alignment.CenterVertically,
     ) {

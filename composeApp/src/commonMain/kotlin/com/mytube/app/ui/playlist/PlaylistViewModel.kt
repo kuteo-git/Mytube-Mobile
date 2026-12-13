@@ -21,18 +21,7 @@ sealed interface PlaylistState {
     data class Ready(
         val playlist: Playlist,
         val videos: List<Video>,
-        val renaming: Boolean = false,
-        val newName: String = "",
-        val confirmingDelete: Boolean = false,
     ) : PlaylistState
-
-    /**
-     * The playlist was deleted from this page; the caller leaves it.
-     *
-     * Carries the id, so the page behind can drop the row rather than refetch
-     * the list it is about to draw.
-     */
-    data class Deleted(val playlistId: String) : PlaylistState
 }
 
 /** One collection, and what is in it. */
@@ -50,45 +39,6 @@ class PlaylistViewModel(
 
     /** Ask again, keeping what is drawn. See `PlaylistsViewModel.refresh`. */
     fun refresh() = load(showLoading = _state.value !is PlaylistState.Ready)
-
-    fun startRenaming() = update { it.copy(renaming = true, newName = it.playlist.title) }
-
-    fun cancelRenaming() = update { it.copy(renaming = false, newName = "") }
-
-    fun nameChanged(name: String) = update { it.copy(newName = name) }
-
-    fun rename() {
-        val ready = _state.value as? PlaylistState.Ready ?: return
-        val name = ready.newName.trim()
-        if (name.isEmpty()) return
-        // Drawn first and sent second, as every other opinion in this app is —
-        // and put back if the server refuses, which is the other half of that
-        // rule and the half people forget.
-        _state.value = ready.copy(
-            playlist = ready.playlist.copy(title = name),
-            renaming = false,
-            newName = "",
-        )
-        viewModelScope.launch {
-            runCatching { videos.updatePlaylist(playlistId, name) }.onFailure {
-                update { it.copy(playlist = it.playlist.copy(title = ready.playlist.title)) }
-            }
-        }
-    }
-
-    fun askDelete() = update { it.copy(confirmingDelete = true) }
-
-    fun cancelDelete() = update { it.copy(confirmingDelete = false) }
-
-    fun delete() {
-        val ready = _state.value as? PlaylistState.Ready ?: return
-        viewModelScope.launch {
-            runCatching { videos.deletePlaylist(ready.playlist.id) }.fold(
-                onSuccess = { _state.value = PlaylistState.Deleted(ready.playlist.id) },
-                onFailure = { update { it.copy(confirmingDelete = false) } },
-            )
-        }
-    }
 
     /**
      * Take one video off this page.

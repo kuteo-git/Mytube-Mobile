@@ -53,7 +53,6 @@ interface Strings {
     val setTheAddress: String
     val couldNotReach: String
     val tryAgain: String
-    val moreOptions: String
     val continueWatching: String
     val chipAll: String
 
@@ -477,7 +476,6 @@ object EnglishStrings : Strings {
     override val setTheAddress = "Set the address"
     override val couldNotReach = "Could not reach the library"
     override val tryAgain = "Try again"
-    override val moreOptions = "More"
     override val continueWatching = "Continue watching"
     override val chipAll = "All"
     override val chipMissed = "Missed"
@@ -775,7 +773,6 @@ object VietnameseStrings : Strings {
     override val setTheAddress = "Nhập địa chỉ"
     override val couldNotReach = "Không kết nối được tới thư viện"
     override val tryAgain = "Thử lại"
-    override val moreOptions = "Thêm"
     override val continueWatching = "Xem tiếp"
     override val chipAll = "Tất cả"
     override val chipMissed = "Bỏ lỡ"
