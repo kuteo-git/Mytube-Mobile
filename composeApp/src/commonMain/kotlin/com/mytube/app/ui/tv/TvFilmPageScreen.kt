@@ -458,10 +458,10 @@ private fun Person(person: FilmPerson) {
                 .background(Tokens.surface),
             contentAlignment = Alignment.Center,
         ) {
-            // An empty circle read as a picture that failed: no photo is said.
-            if (person.photoUrl.isEmpty()) {
-                Text(person.name.take(1), color = Tokens.text2, fontSize = 28.sp, lineHeight = 32.sp, fontWeight = FontWeight.Medium)
-            } else {
+            // The initial under the photo: an empty circle read as a picture
+            // that failed, and some do (Plex answers 403 for a few).
+            Text(person.name.take(1), color = Tokens.text2, fontSize = 28.sp, lineHeight = 32.sp, fontWeight = FontWeight.Medium)
+            if (person.photoUrl.isNotEmpty()) {
                 AsyncImage(
                     model = person.photoUrl,
                     contentDescription = person.name,
