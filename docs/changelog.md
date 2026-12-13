@@ -8602,3 +8602,10 @@ counted one channel opened; a YouTube row's avatar is pressed beside it
 and still opens its channel. Seen on the TV emulator (a film's row ends at
 ⓘ, a YouTube video's still at its channel) and the iPhone simulator (the
 "P" opens the film).
+
+## v0.3.7 (45), 2026-12-13
+
+A film's and a show's page laid out for the television's remote, and a
+film's library no longer opens as a channel (the "P" at the end of the
+player's controls). The first build on the household's Chromecast since
+v0.1.21. Released for the household to try.

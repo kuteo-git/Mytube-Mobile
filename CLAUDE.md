@@ -522,7 +522,7 @@ Everything on the external volume; `source env.sh` before working.
   tap, not by remembered coordinates.
 - **When Data2 is not mounted, this project cannot be built.**
 
-## 10. Status (v0.3.6, 2026-12-13)
+## 10. Status (v0.3.7, 2026-12-13)
 
 - **Films** (v0.3.0, server v0.1.22; second round v0.3.1, server v0.1.23):
   the household's Plex as a tab on the phone. Three shelves (Continue
@@ -540,16 +540,16 @@ Everything on the external volume; `source env.sh` before working.
   Films is on the bar only while it answers; one search; a held row opens
   every video's menu (no three dots anywhere); a film's row says its year
   or episode, never views.
-  On the TV (v0.3.5, measured on the TV emulator, not yet on the
-  Chromecast): Films on
+  On the TV (v0.3.5; v0.3.7 on the household's Chromecast): Films on
   the rail while Plex answers, shelves of posters, a held OK marks watched
   (never deletes), films in search, quality and audio in the player's
   panel. A movie's and a show's page laid out for a remote
   (`TvFilmPageScreen`): OK on a movie or a show opens it, Continue watching
-  plays at once (`tvPosterPress`). Not on the web yet.
+  plays at once (`tvPosterPress`); a film wears no channel button
+  (`hasChannelPage`). Not on the web yet.
 
 - **Runs on Android (emulator and phone) and iOS (iPhone 16e simulator and the
-  household's iPhone, release build via AltStore).** 748 tests, seven guards.
+  household's iPhone, release build via AltStore).** 759 tests, seven guards.
 - **Runs on the household's Chromecast with Google TV** (release build over
   `adb`): rail, shelves, the full-screen player with D-pad seeking, search with
   an on-screen keyboard and voice, the profile question. Released in v0.1.12;
