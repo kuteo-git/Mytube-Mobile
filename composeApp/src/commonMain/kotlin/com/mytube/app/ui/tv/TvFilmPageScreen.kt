@@ -164,17 +164,34 @@ private fun Page(
                         onReached = { scope.launch { listState.animateScrollToItem(0) } },
                     )
                 }
+                // A section the remote reaches goes to the top, whole: only
+                // into sight, an episode's still showed and its title did not.
+                // The seasons and their episodes go up together.
+                val toTop: (Int) -> Modifier = { index ->
+                    Modifier.onFocusChanged { if (it.hasFocus) scope.launch { listState.animateScrollToItem(index) } }
+                }
+                var index = 1
                 if (detail.seasons.isNotEmpty() && shown != null) {
+                    val seasonsAt = index
                     item(key = "seasons") {
-                        Seasons(detail.seasons, shown, strings, onPick = { season = it })
+                        Box(toTop(seasonsAt)) { Seasons(detail.seasons, shown, strings, onPick = { season = it }) }
                     }
                     item(key = "episodes-${shown.number}") {
-                        Episodes(shown.episodes, mediaBaseUrl, strings, onPlay)
+                        val first = (detail.play as? FilmPlay.Start)
+                            ?.takeIf { it.season == shown.number }
+                            ?.let { play -> shown.episodes.indexOfFirst { it.id == play.videoId } }
+                            ?.coerceAtLeast(0) ?: 0
+                        Box(toTop(seasonsAt)) { Episodes(shown.episodes, first, mediaBaseUrl, strings, onPlay) }
                     }
+                    index += 2
                 }
-                if (detail.cast.isNotEmpty()) item(key = "cast") { Cast(detail.cast, strings) }
+                if (detail.cast.isNotEmpty()) {
+                    val castAt = index++
+                    item(key = "cast") { Box(toTop(castAt)) { Cast(detail.cast, strings) } }
+                }
                 if (detail.directors.isNotEmpty() || !detail.tracks.isEmpty) {
-                    item(key = "facts") { Facts(detail.directors, detail.tracks, strings) }
+                    val factsAt = index
+                    item(key = "facts") { Box(toTop(factsAt)) { Facts(detail.directors, detail.tracks, strings) } }
                 }
             }
         }
@@ -324,8 +341,16 @@ internal fun seasonLabel(season: FilmSeason, strings: Strings): String =
     if (season.number > 0 || season.title.isEmpty()) strings.filmSeason(season.number) else season.title
 
 @Composable
-private fun Episodes(episodes: List<FilmEpisode>, mediaBaseUrl: String, strings: Strings, onPlay: (String) -> Unit) {
+private fun Episodes(
+    episodes: List<FilmEpisode>,
+    /** The episode the row opens on: the next to watch, so the remote enters there. */
+    first: Int,
+    mediaBaseUrl: String,
+    strings: Strings,
+    onPlay: (String) -> Unit,
+) {
     LazyRow(
+        state = rememberLazyListState(initialFirstVisibleItemIndex = first),
         contentPadding = PaddingValues(horizontal = FOCUS_MAX_OUTSET, vertical = FOCUS_MAX_OUTSET / 2),
         horizontalArrangement = Arrangement.spacedBy(TV_CARD_GAP),
     ) {
