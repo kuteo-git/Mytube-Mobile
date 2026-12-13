@@ -2,6 +2,10 @@ package com.mytube.app.data.repository
 
 import com.mytube.app.data.remote.GatewayDataSource
 import com.mytube.app.data.remote.GatewayException
+import com.mytube.app.data.remote.GatewayRefusal
+import com.mytube.app.data.remote.dto.plexRefusalOf
+import com.mytube.app.domain.model.PlexServer
+import com.mytube.app.domain.repository.PlexRefused
 import com.mytube.app.data.remote.dto.toDomain
 import com.mytube.app.domain.model.FilmCard
 import com.mytube.app.domain.model.FilmDetail
@@ -39,6 +43,18 @@ class FilmRepositoryImpl(
 
     override suspend fun delete(id: String) =
         library { gateway.deleteFilm(server.requireBaseUrl(), server.profileId(), id) }
+
+    override suspend fun plexServer(): PlexServer =
+        gateway.plexServer(server.requireBaseUrl(), server.profileId()).toDomain()
+
+    override suspend fun setPlexServer(url: String, token: String): PlexServer = try {
+        gateway.setPlexServer(server.requireBaseUrl(), server.profileId(), url, token).toDomain()
+    } catch (e: GatewayRefusal) {
+        throw PlexRefused(plexRefusalOf(e.error))
+    }
+
+    override suspend fun forgetPlexServer() =
+        gateway.forgetPlexServer(server.requireBaseUrl(), server.profileId())
 
     /** "No film library" is a 404 on the tab's own route, and named as such. */
     private suspend fun <T> library(call: suspend () -> T): T = try {

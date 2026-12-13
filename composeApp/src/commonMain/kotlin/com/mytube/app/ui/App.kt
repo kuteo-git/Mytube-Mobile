@@ -143,6 +143,11 @@ import com.mytube.app.ui.playlist.PlaylistsScreen
 import com.mytube.app.ui.playlist.PlaylistsState
 import com.mytube.app.ui.playlist.PlaylistsViewModel
 import com.mytube.app.ui.playlist.PlaylistEdit
+import kotlinx.coroutines.CancellationException
+import com.mytube.app.ui.shell.phoneTabs
+import com.mytube.app.domain.model.PlexServer
+import com.mytube.app.ui.settings.PlexViewModel
+import com.mytube.app.ui.settings.PlexScreen
 import com.mytube.app.ui.playlist.SavePlaylistSheet
 import com.mytube.app.ui.playlist.SavePlaylistViewModel
 import com.mytube.app.ui.playlist.SaveTarget
@@ -234,6 +239,8 @@ import kotlinx.coroutines.launch
 internal sealed interface Route {
     data object Deciding : Route
     data object Setup : Route
+    /** The household's Plex, a row in Settings under the server's address. */
+    data object Plex : Route
     /**
      * The television's "who's watching?", asked before Home on every launch.
      * See `WhoIsWatchingScreen` for why a phone never asks.
@@ -360,7 +367,7 @@ private fun depth(route: Route): Int = when (route) {
     // one screen in the menu whose animation disagreed with its neighbours. A
     // fresh install now slides in from the right on first launch, which is what
     // arriving somewhere looks like.
-    is Route.Setup -> 1
+    is Route.Setup, is Route.Plex -> 1
     is Route.Search -> 1
     is Route.Subscriptions -> 1
     /**
@@ -493,6 +500,12 @@ fun App(
             var history by remember { mutableStateOf(BackStack()) }
             var tab by remember { mutableStateOf(Tab.Home) }
             var baseUrl by remember { mutableStateOf("") }
+            // The household's Plex as the server last said, asked when the
+            // address is known and told again by the Plex page. Films is on
+            // the bar only while it answers; it is not asked again while the
+            // app is open, so a Plex that drops for a moment does not take
+            // the tab away from under somebody.
+            var plexServer by remember { mutableStateOf(PlexServer.None) }
             // Null when nothing is playing. Held above the routes so that
             // changing tab, or stepping into settings, does not take the video
             // with it.
@@ -1063,6 +1076,18 @@ fun App(
             val currentProfile = profiles.firstOrNull { it.id == profileId }
                 ?: profiles.firstOrNull()
 
+            LaunchedEffect(baseUrl) {
+                plexServer = if (baseUrl.isBlank()) PlexServer.None else try {
+                    container.filmRepository.plexServer()
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: Throwable) {
+                    PlexServer.None
+                }
+            }
+            val tabs = phoneTabs(filmsShown = plexServer.connected)
+            LaunchedEffect(tabs) { if (tab !in tabs) tab = Tab.Home }
+
             // Which screen opens is a question for the settings store, and that
             // cannot be answered during composition. Nothing is drawn until it is:
             // showing the setup form for one frame to somebody who configured this
@@ -1245,6 +1270,8 @@ fun App(
                             baseUrl = baseUrl,
                             language = chosen,
                             onOpenServer = { navigate(Route.Setup) },
+                            plexUrl = plexServer.url,
+                            onOpenPlex = if (television) null else ({ navigate(Route.Plex) }),
                             onOpenProfile = { navigate(Route.Profile) },
                             onOpenPlaylists = { navigate(Route.Playlists) },
                             onOpenSubscriptions = { navigate(Route.Subscriptions) },
@@ -1312,6 +1339,7 @@ fun App(
                     } else {
                     AppShell(
                         current = tab,
+                        tabs = tabs,
                         barsHidden = barsHidden,
                         topHidden = topHidden,
                         collapse = collapse,
@@ -1582,6 +1610,13 @@ fun App(
                             }
                             startOver()
                         },
+                    )
+
+                    is Route.Plex -> PlexScreen(
+                        viewModel = viewModel(key = "plex-$baseUrl") {
+                            PlexViewModel(container.filmRepository) { plexServer = it }
+                        },
+                        onBack = { goBack() },
                     )
 
                     is Route.Setup -> ServerSetupScreen(
@@ -1952,7 +1987,7 @@ fun App(
                 route is Route.Saved || route is Route.Playlists ||
                 route is Route.Subscriptions || route is Route.Playlist ||
                 route is Route.Voice || route is Route.Language ||
-                route is Route.Audio || route is Route.Profile
+                route is Route.Audio || route is Route.Profile || route is Route.Plex
 
             // The ViewModel is held whenever something is playing; `browsing`
             // only decides whether it is *drawn*. Both lived under one `if`, so

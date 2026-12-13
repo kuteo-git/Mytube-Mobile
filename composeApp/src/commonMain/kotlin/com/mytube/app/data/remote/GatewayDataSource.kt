@@ -4,6 +4,8 @@ import com.mytube.app.data.remote.dto.ChartDto
 import com.mytube.app.data.remote.dto.FilmDetailDto
 import com.mytube.app.data.remote.dto.FilmHomeDto
 import com.mytube.app.data.remote.dto.FilmSearchDto
+import com.mytube.app.data.remote.dto.PlexErrorDto
+import com.mytube.app.data.remote.dto.PlexStatusDto
 import com.mytube.app.data.remote.dto.FilmShelfDto
 import com.mytube.app.data.remote.dto.VideoTranslationDto
 import com.mytube.app.data.remote.dto.wireName
@@ -348,6 +350,25 @@ class GatewayDataSource(private val client: HttpClient) {
         client.delete("${baseUrl.trimEnd('/')}/api/films/$id") {
             identify(userId)
         }.orThrow()
+    }
+
+    /** Which Plex the gateway reads, and whether it answers now. */
+    suspend fun plexServer(baseUrl: String, userId: String): PlexStatusDto =
+        client.get("${baseUrl.trimEnd('/')}/api/films/plex") { identify(userId) }.orThrow().body()
+
+    /** The Plex to read; a 422 is Plex not answering with it, and says why. */
+    suspend fun setPlexServer(baseUrl: String, userId: String, url: String, token: String): PlexStatusDto {
+        val response = client.put("${baseUrl.trimEnd('/')}/api/films/plex") {
+            identify(userId)
+            contentType(ContentType.Application.Json)
+            setBody(PlexServerBody(url, token))
+        }
+        if (response.status.value == 422) throw GatewayRefusal(response.body<PlexErrorDto>().error)
+        return response.orThrow().body()
+    }
+
+    suspend fun forgetPlexServer(baseUrl: String, userId: String) {
+        client.delete("${baseUrl.trimEnd('/')}/api/films/plex") { identify(userId) }.orThrow()
     }
 
     /**
@@ -779,10 +800,16 @@ private data class PinnedBody(val pinned: Boolean)
 private data class FilmWatchedBody(val watched: Boolean)
 
 @kotlinx.serialization.Serializable
+private data class PlexServerBody(val url: String, val token: String)
+
+@kotlinx.serialization.Serializable
 private data class SubscribedBody(val subscribed: Boolean)
 
 class GatewayException(val status: Int, val url: String) :
     Exception("gateway answered $status for $url")
+
+/** A request the gateway understood and would not do, with its own word for why. */
+class GatewayRefusal(val error: String) : Exception("gateway refused: $error")
 
 @kotlinx.serialization.Serializable
 data class CastIdBody(@kotlinx.serialization.SerialName("video_id") val videoId: String)

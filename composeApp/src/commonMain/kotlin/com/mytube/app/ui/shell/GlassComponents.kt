@@ -27,6 +27,7 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.text.input.TextFieldValue
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.CircularProgressIndicator
@@ -294,6 +295,8 @@ fun GlassTextField(
      * takes it and never raises a keyboard.
      */
     focusRequester: FocusRequester? = null,
+    /** Dots for a secret, such as a token. */
+    visualTransformation: VisualTransformation = VisualTransformation.None,
 ) = GlassFieldPane(value.isEmpty(), placeholder, modifier, focusRequester) { fieldModifier, style ->
     BasicTextField(
         value = value,
@@ -301,6 +304,7 @@ fun GlassTextField(
         singleLine = true,
         keyboardOptions = keyboardOptions,
         keyboardActions = keyboardActions,
+        visualTransformation = visualTransformation,
         textStyle = style,
         cursorBrush = SolidColor(Tokens.brand),
         modifier = fieldModifier,

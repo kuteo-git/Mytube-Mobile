@@ -328,6 +328,22 @@ interface Strings {
 
     // --- settings ----------------------------------------------------------
     val settingsServer: String
+    /** The Plex row and page: the household's films come from it. */
+    val settingsPlex: String
+    val plexNotSet: String
+    val plexSubtitle: String
+    val plexAddressLabel: String
+    val plexTokenLabel: String
+    /** The token field's placeholder once one is saved; the token itself never comes back. */
+    val plexTokenSaved: String
+    /** Where to find a Plex token, under its field. */
+    val plexTokenHint: String
+    val plexConnected: String
+    val plexNotAnswering: String
+    val plexRefusedAddress: String
+    val plexRefusedToken: String
+    val plexUnreachable: String
+    val plexDisconnect: String
     /** The Profile row in Settings, which used to be the avatar in the bar. */
     val settingsProfile: String
     val settingsLanguage: String
@@ -652,6 +668,19 @@ object EnglishStrings : Strings {
     override val noHistoryDetail = "Videos you play show up here, most recent first."
 
     override val settingsServer = "Server address"
+    override val settingsPlex = "Plex"
+    override val plexNotSet = "Not set"
+    override val plexSubtitle = "The household's films come from Plex. Films appears on the tab bar once Plex answers."
+    override val plexAddressLabel = "Plex address"
+    override val plexTokenLabel = "Plex token"
+    override val plexTokenSaved = "•••• saved"
+    override val plexTokenHint = "In Plex Web, open a film's ⋯ → Get Info → View XML: the token is the end of the address, after X-Plex-Token="
+    override val plexConnected = "Connected"
+    override val plexNotAnswering = "Saved, but Plex is not answering"
+    override val plexRefusedAddress = "The address must start with http:// or https://"
+    override val plexRefusedToken = "Plex refused this token"
+    override val plexUnreachable = "Plex did not answer at this address"
+    override val plexDisconnect = "Disconnect"
     override val settingsProfile = "Profile"
     override val settingsLanguage = "Language"
     override val settingsEffects = "Glass and blur"
@@ -944,6 +973,19 @@ object VietnameseStrings : Strings {
     override val noHistoryDetail = "Video bạn mở sẽ nằm ở đây, mới nhất lên trước."
 
     override val settingsServer = "Địa chỉ máy chủ"
+    override val settingsPlex = "Plex"
+    override val plexNotSet = "Chưa cài"
+    override val plexSubtitle = "Phim của cả nhà lấy từ Plex. Tab Phim hiện ra khi Plex trả lời."
+    override val plexAddressLabel = "Địa chỉ Plex"
+    override val plexTokenLabel = "Token Plex"
+    override val plexTokenSaved = "•••• đã lưu"
+    override val plexTokenHint = "Trong Plex Web, mở ⋯ của một phim → Get Info → View XML: token nằm cuối địa chỉ, sau X-Plex-Token="
+    override val plexConnected = "Đã kết nối"
+    override val plexNotAnswering = "Đã lưu, nhưng Plex không trả lời"
+    override val plexRefusedAddress = "Địa chỉ phải bắt đầu bằng http:// hoặc https://"
+    override val plexRefusedToken = "Plex từ chối token này"
+    override val plexUnreachable = "Plex không trả lời ở địa chỉ này"
+    override val plexDisconnect = "Ngắt kết nối"
     override val settingsProfile = "Người xem"
     override val settingsLanguage = "Ngôn ngữ"
     override val settingsEffects = "Kính và hiệu ứng mờ"

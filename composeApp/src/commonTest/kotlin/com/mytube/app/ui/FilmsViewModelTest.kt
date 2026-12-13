@@ -11,6 +11,7 @@ import com.mytube.app.domain.model.FilmShelfKind
 import com.mytube.app.domain.model.FilmTracks
 import com.mytube.app.domain.model.VideoKind
 import com.mytube.app.domain.repository.FilmLibraryMissing
+import com.mytube.app.domain.model.PlexServer
 import com.mytube.app.domain.repository.FilmRepository
 import com.mytube.app.domain.repository.ServerNotConfigured
 import com.mytube.app.ui.films.FilmAsk
@@ -291,6 +292,11 @@ private class FakeFilms(
         if (deleteFails) error("plex refused")
         deleted += id
     }
+
+    override suspend fun plexServer() = PlexServer.None
+    override suspend fun setPlexServer(url: String, token: String) = PlexServer.None
+    override suspend fun forgetPlexServer() = Unit
+
 
     private fun check() {
         if (missing) throw FilmLibraryMissing()

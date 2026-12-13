@@ -11,6 +11,8 @@ import com.mytube.app.domain.model.FilmSeason
 import com.mytube.app.domain.model.FilmShelf
 import com.mytube.app.domain.model.FilmShelfKind
 import com.mytube.app.domain.model.FilmTracks
+import com.mytube.app.domain.model.PlexRefusal
+import com.mytube.app.domain.model.PlexServer
 import com.mytube.app.domain.model.RatingSource
 import kotlinx.serialization.Serializable
 
@@ -198,3 +200,20 @@ fun FilmDetailDto.toDomain(): FilmDetail = FilmDetail(
     tracks = FilmTracks(media.video, media.audio, media.subtitles),
     showTitle = showTitle,
 )
+
+/** `GET /api/films/plex`, and the answer to a save. The token never comes back. */
+@Serializable
+data class PlexStatusDto(val url: String? = null, val hasToken: Boolean? = null, val connected: Boolean? = null)
+
+fun PlexStatusDto.toDomain() = PlexServer(url = url.orEmpty(), hasToken = hasToken == true, connected = connected == true)
+
+/** The `error` of a refused save; anything this app does not know is a server it could not reach. */
+fun plexRefusalOf(error: String): PlexRefusal = when (error) {
+    "address" -> PlexRefusal.Address
+    "token" -> PlexRefusal.Token
+    else -> PlexRefusal.Unreachable
+}
+
+/** `422` from `PUT /api/films/plex`. */
+@Serializable
+data class PlexErrorDto(val error: String = "")

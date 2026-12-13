@@ -86,6 +86,10 @@ fun SettingsScreen(
     baseUrl: String,
     language: Language,
     onOpenServer: () -> Unit,
+    /** The Plex the server reads, for the row's line; empty when none is set. */
+    plexUrl: String,
+    /** Null on a television, which has no Films tab yet: no row. */
+    onOpenPlex: (() -> Unit)?,
     onOpenProfile: () -> Unit,
     onOpenPlaylists: () -> Unit,
     onOpenSubscriptions: () -> Unit,
@@ -130,6 +134,18 @@ fun SettingsScreen(
                     value = baseUrl.ifEmpty { strings.setTheAddress },
                     onClick = onOpenServer,
                 )
+            }
+
+            // Under the server, because it is the server's: the household's
+            // Plex, set once for everyone, and the Films tab with it.
+            if (onOpenPlex != null) {
+                item(key = "plex") {
+                    SettingRow(
+                        label = strings.settingsPlex,
+                        value = plexUrl.ifEmpty { strings.plexNotSet },
+                        onClick = onOpenPlex,
+                    )
+                }
             }
 
             // Who is watching. It was the avatar in the top bar, which is where
@@ -341,6 +357,8 @@ private fun SettingsPreview() {
             baseUrl = "http://192.168.1.42:8180",
             language = Language.English,
             onOpenServer = {},
+            plexUrl = "http://127.0.0.1:32400",
+            onOpenPlex = {},
             onOpenProfile = {},
             onOpenPlaylists = {},
             onOpenVoice = {},
@@ -363,6 +381,8 @@ private fun SettingsUnconfiguredPreview() {
             baseUrl = "",
             language = Language.English,
             onOpenServer = {},
+            plexUrl = "http://127.0.0.1:32400",
+            onOpenPlex = {},
             onOpenProfile = {},
             onOpenPlaylists = {},
             onOpenVoice = {},
@@ -385,6 +405,8 @@ private fun SettingsVietnamesePreview() {
                 baseUrl = "http://192.168.1.42:8180",
                 language = Language.Vietnamese,
                 onOpenServer = {},
+            plexUrl = "http://127.0.0.1:32400",
+            onOpenPlex = {},
             onOpenProfile = {},
             onOpenPlaylists = {},
                 onOpenVoice = {},
@@ -409,6 +431,8 @@ private fun SettingsEffectsUnavailablePreview() {
             baseUrl = "http://192.168.1.42:8180",
             language = Language.English,
             onOpenServer = {},
+            plexUrl = "http://127.0.0.1:32400",
+            onOpenPlex = {},
             onOpenProfile = {},
             onOpenPlaylists = {},
             onOpenVoice = {},
