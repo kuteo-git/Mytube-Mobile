@@ -34,11 +34,13 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.foundation.focusGroup
 import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.runtime.key
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -152,8 +154,13 @@ private fun Page(
     LaunchedEffect(current) { listState.animateScrollToItem(current) }
     val reached: (Int) -> Modifier = { index -> Modifier.onFocusChanged { if (it.hasFocus) current = index } }
 
+    // Under a section moved to the top the picture is dimmed: the cast's
+    // names were lost over a bright face.
+    val scrolled by remember { derivedStateOf { listState.firstVisibleItemIndex > 0 } }
+    val dim by animateFloatAsState(if (scrolled) BACKDROP_DIM else 0f)
     Box(Modifier.fillMaxSize().background(Tokens.bg)) {
         Backdrop(detail, mediaBaseUrl)
+        Box(Modifier.fillMaxSize().graphicsLayer { alpha = dim }.background(Tokens.bg))
         val rowSpec = LocalBringIntoViewSpec.current
         CompositionLocalProvider(LocalBringIntoViewSpec provides OnlyIntoSight) {
             BoxWithConstraints(Modifier.fillMaxSize()) {
@@ -339,13 +346,22 @@ private fun Head(
 
 @Composable
 private fun Seasons(seasons: List<FilmSeason>, shown: FilmSeason, strings: Strings, onPick: (Int) -> Unit) {
-    // Entered on the season shown, not on the chip above the episode left.
+    // Entered from above or below on the season shown: a restorer went back
+    // to the last chip walked over, which is not the season on show.
     val selected = remember { FocusRequester() }
     Column {
         TvSectionTitle(strings.filmSeasons(seasons.size))
         LazyRow(
-            modifier = Modifier.focusRestorer(selected),
             contentPadding = PaddingValues(horizontal = FOCUS_MAX_OUTSET, vertical = FOCUS_MAX_OUTSET / 2),
+            modifier = Modifier
+                .focusProperties {
+                    onEnter = {
+                        if (requestedFocusDirection == FocusDirection.Up || requestedFocusDirection == FocusDirection.Down) {
+                            selected.requestFocus()
+                        }
+                    }
+                }
+                .focusGroup(),
             horizontalArrangement = Arrangement.spacedBy(Space.sm),
         ) {
             items(seasons, key = { it.id }) { season ->
@@ -440,8 +456,12 @@ private fun Person(person: FilmPerson) {
                 .focusStop(CircleShape)
                 .clip(CircleShape)
                 .background(Tokens.surface),
+            contentAlignment = Alignment.Center,
         ) {
-            if (person.photoUrl.isNotEmpty()) {
+            // An empty circle read as a picture that failed: no photo is said.
+            if (person.photoUrl.isEmpty()) {
+                Text(person.name.take(1), color = Tokens.text2, fontSize = 28.sp, lineHeight = 32.sp, fontWeight = FontWeight.Medium)
+            } else {
                 AsyncImage(
                     model = person.photoUrl,
                     contentDescription = person.name,
@@ -518,6 +538,7 @@ private fun TvFilmPageSkeleton() {
 }
 
 private const val BACKDROP_WIDTH = 0.7f
+private const val BACKDROP_DIM = 0.7f
 private const val SUMMARY_LINES = 4
 private val HEAD_WIDTH = 520.dp
 private val EPISODE_WIDTH = 240.dp
