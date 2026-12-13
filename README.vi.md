@@ -27,6 +27,19 @@ thoại đi quanh nhà — và, cùng một APK đó, xem trên TV bằng remote
   <img src="docs/screenshots/settings.png" width="30%" alt="Cài đặt: địa chỉ máy chủ, hồ sơ, lịch sử, kênh đăng ký, giọng đọc, ngôn ngữ" />
 </p>
 
+### Phim
+
+Thư viện Plex của cả nhà, thành một tab cạnh Trang chủ.
+
+<p align="center">
+  <img src="docs/screenshots/films.png" width="30%" alt="Tab Phim: Xem tiếp, Phim lẻ và Phim bộ thành các hàng poster" />
+  <img src="docs/screenshots/film-movie.png" width="30%" alt="Một phim lẻ đang phát trên trang của nó: điểm, tóm tắt, đạo diễn, diễn viên, Lưu, Đánh dấu đã xem và Xoá" />
+  <img src="docs/screenshots/film-show.png" width="30%" alt="Trang một phim bộ: Xem tiếp tập kế, điểm, tóm tắt, chip các phần trên danh sách tập" />
+</p>
+<p align="center">
+  <em>Simulator iPhone 16e, bản v0.3.7.</em>
+</p>
+
 ### Trên TV
 
 Cùng một APK, chạy trên Android TV và Google TV, bố cục cho remote.
@@ -41,6 +54,13 @@ Cùng một APK, chạy trên Android TV và Google TV, bố cục cho remote.
 </p>
 <p align="center">
   <em>Emulator Android TV, 1920×1080, bản v0.1.12.</em>
+</p>
+<p align="center">
+  <img src="docs/screenshots/tv-films.jpg" width="48%" alt="Phim trên TV: kệ Phim lẻ lớn ở trên cùng, Phim bộ bên dưới" />
+  <img src="docs/screenshots/tv-film.jpg" width="48%" alt="Trang một phim lẻ trên TV: ảnh nền bên phải, điểm, tóm tắt, Xem tiếp và Đánh dấu đã xem, diễn viên dọc phía dưới" />
+</p>
+<p align="center">
+  <em>Emulator Android TV, 1920×1080, bản v0.3.7.</em>
 </p>
 
 ## Nó làm được gì
@@ -64,12 +84,24 @@ Cùng một APK, chạy trên Android TV và Google TV, bố cục cho remote.
 - **Tìm kiếm** thẳng từ YouTube, kèm video gợi ý của trang chủ khi chưa gõ gì
   hoặc không có kết quả. Mở một kết quả thì hàng trong catalogue được ghi trước,
   nên trình phát không bao giờ mở vào chỗ trống; bấm avatar thì mở kênh.
+- **Phim**, lấy từ Plex của cả nhà qua gateway: Xem tiếp, mỗi thư viện một kệ,
+  lưới "Xem tất cả" có ô lọc ở dưới. Phim lẻ phát ngay trên trang của nó (điểm,
+  tóm tắt, diễn viên, track); trang phim bộ có các phần. Chất lượng, track
+  tiếng, phụ đề và thuyết minh được nhớ theo từng phim trên từng máy; giữ một
+  poster để đánh dấu đã xem, chưa xem, hoặc xoá (cả tệp, sau một hộp hỏi lại).
+  Địa chỉ và token Plex đặt trong Cài đặt → Plex và do gateway giữ; không có
+  Plex nào trả lời thì tab này không hiện.
+- **Equaliser**, trên iPhone, điện thoại Android và TV, cho mọi video: Cài đặt →
+  Âm thanh, bố cục giống app của loa R1, tăng tới +8 dB và năm dải, nghe thấy
+  ngay không ngắt quãng. Giọng thuyết minh không bao giờ bị chỉnh.
 - **Tiếng Anh và tiếng Việt**, chọn theo từng máy.
 - **TV**, cùng một APK trên Android TV và Google TV: thanh rail thay cho thanh
   tab, trang chủ dạng kệ, trình phát toàn màn hình tua bằng D-pad có ảnh xem
   trước, Tiếp theo nằm dưới điều khiển, giữ OK để mở menu của thẻ, tìm kiếm với
   bàn phím trên màn hình và giọng nói, và câu hỏi *Ai đang xem* chỉ hỏi một lần,
-  đổi trong Cài đặt.
+  đổi trong Cài đặt. Có cả Phim: các kệ poster, trang phim lẻ và phim bộ bố cục
+  cho remote, chất lượng và track tiếng trong bảng của trình phát, và Xem tiếp
+  thì phát ngay.
 - **Cast sang loa trong nhà**: loa **R1**, chạy
   [xiaozhi-android](https://github.com/kuteo-git/xiaozhi-android) và phát qua
   [xiaozhi-server](https://github.com/kuteo-git/robot-esp32), cùng các **loa
@@ -96,6 +128,9 @@ nào nằm trên điện thoại.
   không chạy trên đường đi làm.
 - Địa chỉ máy chủ được **gõ tay** ở lần chạy đầu, như Home Assistant. mDNS chết
   trên router thường, còn địa chỉ của máy Mac thì do DHCP cấp.
+- **Plex là tuỳ chọn.** Tab Phim cần một Plex Media Server mà gateway với tới
+  được; app không bao giờ tự nói chuyện với Plex, và không có Plex thì nó vẫn là
+  một app YouTube đủ đầy.
 
 ## Dựng thế nào
 
@@ -164,6 +199,9 @@ Vài quyết định giải thích được phần lớn code:
 Chạy trên cả Android và iOS. Phát nền, màn hình khoá và việc hạ tiếng khi thuyết
 minh đều đã được nghe trên máy thật với màn hình tắt; ở đây không có gì được gọi
 là xong chỉ vì nó biên dịch được.
+
+Phim (từ v0.3.0 tới v0.3.7) chạy trên điện thoại, và từ v0.3.7 trên
+Chromecast with Google TV của nhà.
 
 Cast (v0.1.18) đã dùng trên loa R1 và loa Nest trong nhà. Thuyết minh trên loa là
 phần mới nhất, mới được đo trên máy chủ, chưa được nghe thử trong phòng.

@@ -28,6 +28,19 @@ APK, on the television, with a remote.
   <img src="docs/screenshots/settings.png" width="30%" alt="Settings: server address, profile, history, subscriptions, voice, language" />
 </p>
 
+### Films
+
+The household's Plex library, as a tab beside Home.
+
+<p align="center">
+  <img src="docs/screenshots/films.png" width="30%" alt="The Films tab: Continue watching, Movies and TV shows as rows of posters" />
+  <img src="docs/screenshots/film-movie.png" width="30%" alt="A movie playing on its own page: scores, summary, director, cast, Save, Mark as watched and Delete" />
+  <img src="docs/screenshots/film-show.png" width="30%" alt="A show's page: Resume on the next episode, scores, summary, season chips over the season's episodes" />
+</p>
+<p align="center">
+  <em>iPhone 16e simulator, v0.3.7.</em>
+</p>
+
 ### On the television
 
 The same APK, on Android TV and Google TV, laid out for a remote.
@@ -42,6 +55,13 @@ The same APK, on Android TV and Google TV, laid out for a remote.
 </p>
 <p align="center">
   <em>Android TV emulator, 1920×1080, v0.1.12.</em>
+</p>
+<p align="center">
+  <img src="docs/screenshots/tv-films.jpg" width="48%" alt="Films on a television: the Movies shelf large at the top, TV shows under it" />
+  <img src="docs/screenshots/tv-film.jpg" width="48%" alt="A movie's page on a television: the backdrop to the right, scores, summary, Resume and Mark as watched, the cast along the bottom" />
+</p>
+<p align="center">
+  <em>Android TV emulator, 1920×1080, v0.3.7.</em>
 </p>
 
 ## What it does
@@ -67,12 +87,26 @@ The same APK, on Android TV and Google TV, laid out for a remote.
 - **Search**, straight from YouTube, with Home's suggestions under an empty or
   answerless query. Opening a result writes its catalogue row first, so the
   player never lands on nothing; its avatar opens the channel.
+- **Films**, from the household's Plex, through the gateway: Continue watching,
+  one shelf per library, posters searched from the bottom of a See-all grid. A
+  movie plays on its own page (scores, summary, cast, tracks); a show's page
+  has its seasons. Quality, audio track, subtitles and narration are remembered
+  per film on the device, and a held poster marks it watched or unwatched or
+  deletes it (with its file, after an alert). The Plex address and token are
+  set in Settings → Plex and kept by the gateway; without a Plex that answers,
+  the tab is not there at all.
+- **An equaliser**, on the iPhone, the Android phone and the television, for
+  every video: Settings → Sound, laid out like the R1 speaker's app, a boost
+  up to +8 dB and five bands, heard at once with no break. Narration is never
+  shaped.
 - **English and Vietnamese**, chosen per device.
 - **The television**, from the same APK on Android TV and Google TV: a rail
   instead of the tab bar, Home as shelves, a full-screen player with D-pad
   seeking over a storyboard preview, up next under the controls, a held OK for a
   card's menu, search with an on-screen keyboard and voice, and *Who's watching*
-  asked once and changed in Settings.
+  asked once and changed in Settings. Films there too: shelves of posters, a
+  movie's or a show's page laid out for a remote, quality and audio in the
+  player's panel, and Continue watching playing at once.
 - **Casting to the house's speakers**: the **R1**, which runs
   [xiaozhi-android](https://github.com/kuteo-git/xiaozhi-android) and plays
   through [xiaozhi-server](https://github.com/kuteo-git/robot-esp32), and
@@ -101,6 +135,9 @@ library on the phone.
   around the house and not on a commute.
 - The server's address is typed by hand on first run, like Home Assistant. mDNS
   dies on ordinary routers, and the Mac's address is DHCP.
+- **Plex is optional.** Films needs a Plex Media Server the gateway can reach;
+  the app never talks to Plex itself, and without one it is a YouTube client
+  with nothing missing.
 
 ## Building it
 
@@ -169,6 +206,9 @@ measurement that produced it, including the ones that turned out wrong.
 Runs on Android and on iOS. Background audio, the lock screen and the narration
 ducking have been heard on real hardware with the screen off; nothing here is
 called done because it compiled.
+
+Films (v0.3.0 to v0.3.7) runs on the phones and, since v0.3.7, on the
+household's Chromecast with Google TV.
 
 Casting (v0.1.18) has been used on the house's R1 and Nest speakers. Narration
 on a speaker is the newest part, and has been measured on the server rather
