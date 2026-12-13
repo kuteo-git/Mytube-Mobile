@@ -85,6 +85,19 @@ class WatchFilmTest {
     }
 
     @Test
+    fun `a quality picked while paused plays, since a paused VLC shows no picture and no length`() = runTest(dispatcher) {
+        val players = RecordingPlayers()
+        val model = open("plex-863", players)
+        players.player.state.value = PlaybackState(isPlaying = false, positionSeconds = 1234.0, durationSeconds = 9000.0)
+        val before = players.player.played
+
+        model.pickFilmQuality(FilmQuality.P720)
+
+        assertEquals(1234.0, players.player.loads.last().second)
+        assertTrue(players.player.played > before, "the film reopened paused, black at 0:00")
+    }
+
+    @Test
     fun `another track on the film's own file switches without opening it again`() = runTest(dispatcher) {
         val players = RecordingPlayers()
         val model = open("plex-863", players)
