@@ -8426,3 +8426,10 @@ sitting. App v0.3.3, server v0.1.25.
 - Measured: the gateway refused a wrong token (422 `token`) and a closed
   port (422 `unreachable`) live, keeping the saved Plex both times; the
   simulator showed "Plex refused this token" and kept Films on the bar.
+
+## The See-all grid's title sits where the tab's do (2026-12-13)
+
+App v0.3.4. The grid kept the removed back arrow's row in its top padding
+(`detailTopChrome`): its title stood at y=125 on the simulator against the
+Films tab's 79. Its top is now the status bar and `Space.sm`, which puts the
+title's text where the tab's headings start (81).
