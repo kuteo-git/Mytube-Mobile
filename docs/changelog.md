@@ -8459,3 +8459,38 @@ decided while they were away and said so in the report.
   the TV emulator would not start with Data2 full, and the Chromecast
   refused adb. Focus on the set, and the show page under a remote, are
   unmeasured.
+
+## The equaliser crackled (2026-12-13)
+
+Reported: raising the bass or the boost crackles. Measured with a harness
+that plays a loud song (Shakira, "Dai Dai", peaks −3 dBFS) through libVLC
+3.0.21 the way both apps do (`libvlc_media_player_set_equalizer`, preamp
++12 as unity) into float samples, counting those past full scale:
+
+| | peak | past full scale |
+|---|---|---|
+| flat | −3.0 dBFS | 0 |
+| bass +10 | +8.1 dBFS | 8.98% |
+| boost +8 | +5.0 dBFS | 4.05% |
+
+- **Bands**: the preamp now stands under unity by the highest raised band
+  (`equalizerHeadroomDb`): bass +10 has none past full scale, 1.4 dB quieter
+  overall. Red first in `raisedBandsAreGivenBackInThePreampSoTheyCannotClip`.
+- **Boost**: no headroom makes +8 dB fit over a song mastered near full
+  scale, so it goes through a limiter. A compressor given to the library is
+  dropped: `set_equalizer` writes `audio-filter` back to `equalizer` alone,
+  and a media option never reaches the output. Set on the audio output
+  itself, `equalizer:compressor` holds (threshold −3 dB, ratio 20, attack
+  1.5 ms, release 60 ms, peak): boost +8 had 0.00% past full scale and was
+  still 4.1 dB louder; without those values the compressor's defaults made
+  it worse (7.4%).
+  - **iOS**: `vlc_internals_add_limiter` sets them on the player and its
+    output once, after the flat equaliser. Measured on the simulator: one
+    output took it at launch.
+  - **Android** has no way to the output's variables from Java, so VLC's
+    AudioTrack is given an app-made session (`--audiotrack-session-id`) and
+    the boost is Android's `LoudnessEnhancer` on it, a gain with its own
+    limiter. Without an enhancer the boost goes on the preamp, as before.
+    Measured on the Huawei phone (Android 12): VLC's track plays in the
+    app's session, the enhancer is on it, enabled with the boost at +5.5.
+- Not heard yet on a phone. The harness is the measure.

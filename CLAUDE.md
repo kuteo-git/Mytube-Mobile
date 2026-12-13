@@ -458,7 +458,7 @@ press bloom is not clipped). They read source at run time, so `jvmTest` declares
   `isFilmId`, `markedWatched`, `shownSeason`, `filmQueue`, `readsOwnVietnamese`,
   `playableQuality`, `filmOpening`, `posterPress`, `inPageLanguage`,
   `filmMenu`, `FilmMatches.of`, `playerAudio`, `metaLine`, `phoneTabs`,
-  `plexStatusLine`.
+  `plexStatusLine`, `equalizerHeadroomDb`.
 - **Regression tests go red on the reported symptom first.** Test bodies for wire
   mapping are copied from the running gateway, not invented.
 - **A `jvm` target exists only to run tests.** It does not contradict "no desktop".
@@ -861,6 +861,13 @@ the measurement. Search `docs/changelog.md` for it before arguing with the rule.
 - **A player's playing is wanted and heard**, never the engine's word alone
   just after a command: VLC pauses on its own thread. [Four faults from the
   iPhone…]
+- **Nothing the equaliser adds may pass full scale**: raised bands are given
+  back in the preamp (`equalizerHeadroomDb`), and the boost goes through a
+  limiter, VLC's compressor in the chain on iOS (set on the audio output,
+  since `set_equalizer` writes the chain back to the equaliser alone) and
+  Android's `LoudnessEnhancer` on VLC's AudioTrack session. Bass +10 put 9%
+  of a loud song past full scale through libVLC 3, boost +8 4%: the
+  crackle. [The equaliser crackled]
 - **VLC's equaliser is changed in place, never swapped**: setting
   `VLCMediaPlayer.equalizer` rebuilds the audio output (1.6 s of silence);
   it stays in the chain, flat when off, at preamp +12, which is unity.
