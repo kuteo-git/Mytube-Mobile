@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.LocalBringIntoViewSpec
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -51,7 +52,7 @@ import com.mytube.app.ui.films.FilmsState
 import com.mytube.app.ui.films.FilmsViewModel
 import com.mytube.app.ui.films.LocalFilmMenus
 import com.mytube.app.ui.films.PosterPress
-import com.mytube.app.ui.films.posterPress
+import com.mytube.app.ui.films.tvPosterPress
 import com.mytube.app.ui.films.posterProgress
 import com.mytube.app.ui.films.posterSubtitle
 import com.mytube.app.ui.home.Radius
@@ -71,15 +72,15 @@ import com.mytube.app.ui.films.shelfTitle as filmShelfTitle
 
 /**
  * The television's Films tab: the library's shelves as rows of posters, the
- * way Home is rows of videos. A movie or an episode plays at once, followed by
- * the posters after it; a show opens its page of seasons.
+ * way Home is rows of videos. A movie or a show opens its page; what
+ * Continue watching holds plays at once, followed by the posters after it.
  */
 @Composable
 fun TvFilmsScreen(
     viewModel: FilmsViewModel,
     mediaBaseUrl: String,
     onPlay: (String, List<QueueItem>) -> Unit,
-    onOpenShow: (String) -> Unit,
+    onOpenPage: (String) -> Unit,
     onOpenSettings: () -> Unit,
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -89,7 +90,7 @@ fun TvFilmsScreen(
         onPress = { press ->
             when (press) {
                 is PosterPress.Play -> onPlay(press.id, press.queue)
-                is PosterPress.OpenShow -> onOpenShow(press.id)
+                is PosterPress.OpenPage -> onOpenPage(press.id)
             }
         },
         onOpenSettings = onOpenSettings,
@@ -155,13 +156,17 @@ private fun PosterShelves(
 
     val rowSpec = LocalBringIntoViewSpec.current
     CompositionLocalProvider(LocalBringIntoViewSpec provides OnlyIntoSight) {
+      BoxWithConstraints(Modifier.fillMaxSize()) {
+        // Room under the last shelf to scroll it to the top too: the list
+        // ended under it, and it stayed below the shelf before it.
+        val belowLast = (maxHeight - SHELVES_TOP).coerceAtLeast(TV_SAFE_VERTICAL)
         LazyColumn(
             Modifier
                 .fillMaxSize()
                 .focusRequester(focus)
                 .focusRestorer(),
             state = columnState,
-            contentPadding = PaddingValues(top = SHELVES_TOP, bottom = TV_SAFE_VERTICAL),
+            contentPadding = PaddingValues(top = SHELVES_TOP, bottom = belowLast),
             verticalArrangement = Arrangement.spacedBy(SHELF_GAP),
         ) {
             itemsIndexed(shelves, key = { _, shelf -> shelf.key }) { index, shelf ->
@@ -180,6 +185,7 @@ private fun PosterShelves(
                 }
             }
         }
+      }
     }
 }
 
@@ -221,7 +227,10 @@ private fun PosterRow(
                     card = card,
                     mediaBaseUrl = mediaBaseUrl,
                     strings = strings,
-                    onClick = { onPress(posterPress(card, shelf.cards.drop(index + 1))) },
+                    onClick = {
+                        val continuing = shelf.kind == FilmShelfKind.ContinueWatching
+                        onPress(tvPosterPress(card, shelf.cards.drop(index + 1), continuing))
+                    },
                     width = posterWidth,
                     modifier = Modifier
                         .focusRequester(requester)

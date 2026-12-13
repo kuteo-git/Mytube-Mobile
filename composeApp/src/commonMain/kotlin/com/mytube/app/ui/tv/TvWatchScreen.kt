@@ -31,6 +31,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.focus.FocusDirection
@@ -439,12 +440,22 @@ private fun Playing(
         runCatching {
             when {
                 panel != TvPanel.None -> panelFocus.requestFocus()
+                // Before up next: controls opened with down kept that entry
+                // while the panel was open, and closing it went to up next.
+                controls && reopened.restore() -> Unit
                 controls && entry == ControlsEntry.UpNext && state.upNext.isNotEmpty() ->
                     upNextMemory.enter(state.upNext.map { it.id })
-                controls -> if (!reopened.restore()) playFocus.requestFocus()
+                controls -> playFocus.requestFocus()
                 else -> surfaceFocus.requestFocus()
             }
         }
+    }
+
+    // The comments arriving take away the loading row that held focus.
+    LaunchedEffect(state.commentsLoaded) {
+        if (panel != TvPanel.Comments || !state.commentsLoaded) return@LaunchedEffect
+        awaitPlaced()
+        runCatching { panelFocus.requestFocus() }
     }
 
     // The draft is sent once the remote goes quiet — see [SeekDraft].
@@ -580,7 +591,7 @@ private fun Playing(
             Column(
                 Modifier
                     .fillMaxWidth()
-                    .scrim(BOTTOM_SCRIM)
+                    .scrim(BOTTOM_SCRIM, ScrimAxis.Down)
                     .padding(horizontal = TV_SAFE_HORIZONTAL, vertical = TV_SAFE_VERTICAL),
             ) {
                 SeekBar(
@@ -751,7 +762,7 @@ private fun Controls(
             Modifier
                 .weight(1f, fill = false)
                 .fillMaxWidth()
-                .scrim(TOP_SCRIM)
+                .scrim(TOP_SCRIM, ScrimAxis.Down)
                 // Only the top is a screen edge. The safe margin under it too
                 // was what a two-line title cost the channel's name.
                 .padding(start = TV_SAFE_HORIZONTAL, end = TV_SAFE_HORIZONTAL, top = TV_SAFE_VERTICAL, bottom = Space.sm),
@@ -778,7 +789,7 @@ private fun Controls(
         Column(
             Modifier
                 .fillMaxWidth()
-                .scrim(BOTTOM_SCRIM)
+                .scrim(BOTTOM_SCRIM, ScrimAxis.Down)
                 .padding(top = Space.md, bottom = TV_SAFE_VERTICAL),
         ) {
             Column(Modifier.padding(horizontal = TV_SAFE_HORIZONTAL)) {
@@ -1212,8 +1223,21 @@ private fun SidePanel(
             .width(PANEL_WIDTH)
             .background(Tokens.bg.copy(alpha = 0.94f)),
     ) {
+        // Opened at its top: focus opening on a quality below the first had
+        // the pivot scroll the title away. Only once a panel: later moves are
+        // the pivot's, which brings the title back on the way up.
+        val listState = rememberLazyListState()
+        var holdsFocus by remember { mutableStateOf(false) }
+        var atTop by remember(panel) { mutableStateOf(false) }
+        LaunchedEffect(panel, holdsFocus) {
+            if (panel != TvPanel.Settings || !holdsFocus || atTop) return@LaunchedEffect
+            awaitPlaced()
+            listState.scrollToItem(0)
+            atTop = true
+        }
         LazyColumn(
-            Modifier.fillMaxSize(),
+            Modifier.fillMaxSize().onFocusChanged { holdsFocus = it.hasFocus },
+            state = listState,
             contentPadding = PaddingValues(
                 start = Space.xl,
                 end = TV_SAFE_HORIZONTAL,
@@ -1267,6 +1291,9 @@ private fun androidx.compose.foundation.lazy.LazyListScope.settingsRows(
     panelTitle(strings.settingsInPlayer)
     // A film's quality and its audio first, as on the phone's sheet: on a
     // television the language spoken is the commonest reason to open this.
+    // Focus lands on the quality in use, the panel's first rows: on Off
+    // below them, the panel opened scrolled past its own top.
+    val focusedQuality = (film as? FilmPlaying.Film)?.let { f -> f.qualities.firstOrNull { it == f.quality } ?: f.qualities.firstOrNull() }
     if (film is FilmPlaying.Film) {
         item(key = "quality-heading") { PanelHeading(strings.filmQuality) }
         items(film.qualities, key = { "quality-${it.height}" }) { quality ->
@@ -1274,6 +1301,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.settingsRows(
                 label = qualityLabel(quality, strings),
                 selected = film.quality == quality,
                 onClick = { onPickFilmQuality(quality) },
+                modifier = if (quality == focusedQuality) Modifier.focusRequester(focus) else Modifier,
             )
         }
         if (film.offersAudio) {
@@ -1295,7 +1323,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.settingsRows(
             label = strings.off,
             selected = subtitleLanguage.isEmpty(),
             onClick = { if (subtitleLanguage.isNotEmpty()) onSelectSubtitles(subtitleLanguage) },
-            modifier = Modifier.focusRequester(focus),
+            modifier = if (focusedQuality != null) Modifier else Modifier.focusRequester(focus),
         )
     }
     items(subtitles, key = { "subtitles-${it.language}" }) { track ->
@@ -1488,34 +1516,6 @@ private val BOTTOM_SCRIM = Brush.verticalGradient(
     1f to Color.Black.copy(alpha = 0.85f),
 )
 
-/**
- * A vertical scrim, baked once into a strip [SCRIM_STEPS] pixels tall and
- * stretched over the block.
- *
- * Drawn as a gradient, the scrims were most of the player's frame on the
- * Chromecast: framestats p50 75-79ms a frame and 27-28ms of GPU with the
- * controls up, 39-43ms and 10ms baked. A stretched texture is a lookup per
- * pixel where the gradient was a shader.
- */
-@Composable
-private fun Modifier.scrim(brush: Brush): Modifier {
-    val strip = remember(brush) {
-        ImageBitmap(1, SCRIM_STEPS).also { image ->
-            CanvasDrawScope().draw(
-                Density(1f), LayoutDirection.Ltr, Canvas(image), Size(1f, SCRIM_STEPS.toFloat()),
-            ) { drawRect(brush) }
-        }
-    }
-    return this.drawBehind {
-        drawImage(
-            strip,
-            dstSize = IntSize(size.width.roundToInt(), size.height.roundToInt()),
-            filterQuality = FilterQuality.Low,
-        )
-    }
-}
-
-private const val SCRIM_STEPS = 256
 
 // --- previews ---------------------------------------------------------------
 

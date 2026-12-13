@@ -209,7 +209,7 @@ private fun Shelf(
                 onClick = {
                     when (val press = posterPress(card, shelf.cards)) {
                         is PosterPress.Play -> onPlay(press.id, press.queue)
-                        is PosterPress.OpenShow -> onOpenShow(press.id)
+                        is PosterPress.OpenPage -> onOpenShow(press.id)
                     }
                 },
             )

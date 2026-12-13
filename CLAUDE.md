@@ -126,8 +126,9 @@ to reach for ExoPlayer directly.
 
 - **`television` is decided once, by `MainActivity`, from the UI mode** — never
   the window's size — and passed to `App` with no default. `LocalTelevision`
-  carries it. Only the shell, Home, Films, the player, search, and the profile question
-  have TV versions (`ui/tv/`); every other page is the phone's, reached by focus.
+  carries it. Only the shell, Home, Films, a film's page, the player, search, and the
+  profile question have TV versions (`ui/tv/`); every other page is the phone's,
+  reached by focus.
 - **The player's `PlayerView` is a TextureView** (`player_view.xml`), on the TV
   and the phone: a SurfaceView left stale pixels over the film on the TV, and
   has nothing Compose can sample for the glass over it.
@@ -458,7 +459,7 @@ press bloom is not clipped). They read source at run time, so `jvmTest` declares
   `isFilmId`, `markedWatched`, `shownSeason`, `filmQueue`, `readsOwnVietnamese`,
   `playableQuality`, `filmOpening`, `posterPress`, `inPageLanguage`,
   `filmMenu`, `FilmMatches.of`, `playerAudio`, `metaLine`, `phoneTabs`,
-  `plexStatusLine`, `equalizerHeadroomDb`.
+  `plexStatusLine`, `equalizerHeadroomDb`, `tvPosterPress`.
 - **Regression tests go red on the reported symptom first.** Test bodies for wire
   mapping are copied from the running gateway, not invented.
 - **A `jvm` target exists only to run tests.** It does not contradict "no desktop".
@@ -543,7 +544,9 @@ Everything on the external volume; `source env.sh` before working.
   Chromecast): Films on
   the rail while Plex answers, shelves of posters, a held OK marks watched
   (never deletes), films in search, quality and audio in the player's
-  panel; a show's page is the phone's, reached by focus. Not on the web yet.
+  panel. A movie's and a show's page laid out for a remote
+  (`TvFilmPageScreen`): OK on a movie or a show opens it, Continue watching
+  plays at once (`tvPosterPress`). Not on the web yet.
 
 - **Runs on Android (emulator and phone) and iOS (iPhone 16e simulator and the
   household's iPhone, release build via AltStore).** 748 tests, seven guards.
@@ -940,6 +943,15 @@ the measurement. Search `docs/changelog.md` for it before arguing with the rule.
 
 ### Television
 
+- **A section is moved to the top from an effect, never from the focus
+  callback**: started there, the focus system's own bring-into-view
+  cancelled it. Only into sight is the column's; its rows keep the pivot,
+  or a card walked back to sits clipped at the row's edge. [The film page
+  laid out for a remote]
+- **A row entered by position must not put a shared write one press
+  away**: the film page's buttons are entered on Play from below, not on
+  Mark as watched; a restorer forgets once the row scrolls out of the list.
+  [The film page laid out for a remote]
 - **The focus target sits between the lift and the bloom** (`pressLift` →
   target → `pressBloom`). Inside the scale it reports grown bounds and the list
   scrolls to fit them on every key. [Android TV, built for a remote…]

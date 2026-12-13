@@ -8543,3 +8543,42 @@ for "titan" answers with a TV shows row above "From YouTube".
 Seen, not fixed: the last shelf cannot scroll to the top (the list ends),
 and the Settings panel opens focused on Subtitles: Off with Quality scrolled
 above it. Not yet on the Chromecast, which refused adb.
+
+## The film page laid out for a remote (2026-12-13)
+
+Asked "why is there no movie or TV-show page like the app?": on the TV a
+movie's poster played at once, and its scores, summary, cast and tracks
+were nowhere, because the phone keeps them on the watch page under the
+picture and the TV's player is the whole screen; a show's page was the
+phone's, reached by focus. The household chose a TV page for both.
+
+`TvFilmPageScreen`, on `FilmDetailViewModel` as the phone's: the backdrop
+to the right fading left and to the edges, title, facts, scores, tagline,
+summary, Play/Resume (focused on arrival) and Mark watched; a show's
+seasons as chips over a row of episodes, opened at the next to watch;
+cast; director and tracks, a stop per row. OK on a movie or a show opens
+it (`tvPosterPress`); Continue watching plays at once.
+
+Four QA rounds on the emulator, each driven by a separate agent with a
+screenshot per check, found and paid for:
+
+- the last Films shelf could not reach the top (room under the list);
+- the player's Settings panel opened on Subtitles: Off, below Quality;
+  then on a non-first quality it scrolled its title away; "only into
+  sight" fixed that and broke the way back up (title gone, row against
+  the edge): it pivots again and is scrolled to its top once as it opens;
+- closing a panel went to up next when the controls had been entered
+  with down; the comments arriving dropped focus;
+- a quality picked while paused reopened VLC paused: black, 0:00 (now it
+  plays; the phone too);
+- on the page: a section moved to the top from the focus callback was
+  cancelled by the focus system's own scroll (cast names under the
+  screen, the head not shown again); rows inheriting "only into sight"
+  left cards clipped; Up entered the buttons by position on Mark as
+  watched; thirty-five subtitle tracks made one block taller than the
+  screen; the backdrop sat inside the page margins with a black band.
+
+Open, older: search's Back puts focus on the keyboard (by design for a
+page come back to) or the microphone after a video; Home's last shelf does
+not reach the top; Vietnamese titles in an English app's Continue watching
+and the film player's up next.

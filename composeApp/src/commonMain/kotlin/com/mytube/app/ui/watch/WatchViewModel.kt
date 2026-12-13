@@ -938,12 +938,15 @@ class WatchViewModel(
         }
     }
 
-    /** From the player's own playhead: the screen's copy of it can be a tick behind. */
+    /**
+     * From the player's own playhead: the screen's copy of it can be a tick
+     * behind. It plays even if it was paused: a paused VLC opened again shows
+     * a black picture and no length until it is played.
+     */
     private fun reopenFilm(current: WatchState.Playing, film: FilmPlaying.Film) {
         val now = player.state.value
-        val wasPlaying = now.isPlaying
         player.load(playingMedia(current.video, film.url, isLive = false, audio = film.playerAudio), now.positionSeconds)
-        if (wasPlaying && !playsElsewhere) player.play()
+        if (!playsElsewhere) player.play()
         _state.value = current.copy(film = film)
     }
 

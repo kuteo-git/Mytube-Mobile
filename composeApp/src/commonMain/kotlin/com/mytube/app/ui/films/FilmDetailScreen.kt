@@ -249,7 +249,7 @@ internal fun ratingText(rating: FilmRating): String = when (rating.source) {
         "${kotlin.math.round(rating.value * 10).toInt()}%"
 }
 
-private fun ratingSourceLabel(source: RatingSource, strings: Strings): String = when (source) {
+internal fun ratingSourceLabel(source: RatingSource, strings: Strings): String = when (source) {
     RatingSource.Imdb -> strings.ratingImdb
     RatingSource.RottenTomatoesCritics -> strings.ratingCritics
     RatingSource.RottenTomatoesAudience -> strings.ratingAudience
