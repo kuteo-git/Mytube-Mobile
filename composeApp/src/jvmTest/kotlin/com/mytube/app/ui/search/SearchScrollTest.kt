@@ -11,6 +11,7 @@ import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.unit.Density
+import com.mytube.app.ui.search.FilmMatches
 import com.mytube.app.domain.model.Channel
 import com.mytube.app.domain.model.Video
 import com.mytube.app.screenshot.coilReady
@@ -47,6 +48,7 @@ class SearchScrollTest {
                     openFailed = false, query = query, mediaBaseUrl = "",
                     onBack = {}, onType = {}, onClear = {}, onRetry = {},
                     onOpen = {}, onLoadMore = {}, onOpenChannel = {}, onNotInterested = {},
+                    films = FilmMatches.None, onOpenFilm = { _, _ -> },
                 )
             }
         }

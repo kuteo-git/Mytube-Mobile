@@ -4,6 +4,7 @@ import com.mytube.app.StubVideoRepository
 import com.mytube.app.domain.model.Channel
 import com.mytube.app.domain.repository.FeedPage
 import com.mytube.app.domain.model.Video
+import com.mytube.app.ui.watch.NoFilms
 import com.mytube.app.ui.search.SearchState
 import com.mytube.app.ui.search.SearchViewModel
 import com.mytube.app.ui.search.UPSTREAM_PAGE
@@ -19,6 +20,8 @@ import kotlinx.coroutines.test.setMain
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
+import com.mytube.app.domain.model.FilmCard
+import com.mytube.app.domain.repository.FilmRepository
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
@@ -50,7 +53,7 @@ class SearchViewModelTest {
     @Test
     fun aSearchCancelledByTypingIsNotAFailure() = runTest(dispatcher) {
         val repo = FakeVideos(upstream = listOf(external("b")), answerAfterMillis = 1_000)
-        val model = SearchViewModel(repo)
+        val model = SearchViewModel(repo, NoFilms)
 
         model.type("nothing")
         advanceTimeBy(400)
@@ -66,7 +69,7 @@ class SearchViewModelTest {
     @Test
     fun asksYouTubeAndNotTheLibrary() = runTest(dispatcher) {
         val repo = FakeVideos(upstream = listOf(external("b")))
-        val model = SearchViewModel(repo)
+        val model = SearchViewModel(repo, NoFilms)
 
         model.type("nothing phone")
         advanceUntilIdle()
@@ -80,7 +83,7 @@ class SearchViewModelTest {
     @Test
     fun oneRequestPerIntent() = runTest(dispatcher) {
         val repo = FakeVideos()
-        val model = SearchViewModel(repo)
+        val model = SearchViewModel(repo, NoFilms)
 
         // Thirteen keystrokes for one intent. Without the debounce *and* the
         // cancellation this is thirteen yt-dlp runs.
@@ -92,7 +95,7 @@ class SearchViewModelTest {
 
     @Test
     fun aSearchYouTubeRefusesSaysSo() = runTest(dispatcher) {
-        val model = SearchViewModel(FakeVideos(discoverFails = true))
+        val model = SearchViewModel(FakeVideos(discoverFails = true), NoFilms)
 
         model.type("nothing")
         advanceUntilIdle()
@@ -102,7 +105,7 @@ class SearchViewModelTest {
 
     @Test
     fun aFullPageMeansThereMayBeMore() = runTest(dispatcher) {
-        val model = SearchViewModel(FakeVideos(upstream = List(UPSTREAM_PAGE) { external("v$it") }))
+        val model = SearchViewModel(FakeVideos(upstream = List(UPSTREAM_PAGE) { external("v$it") }), NoFilms)
 
         model.type("nothing")
         advanceUntilIdle()
@@ -114,7 +117,7 @@ class SearchViewModelTest {
     fun aShortPageMeansThereIsNoMore() = runTest(dispatcher) {
         // Upstream has no cursor, so this is the only signal there is: an answer
         // shorter than what was asked for is the end of the answers.
-        val model = SearchViewModel(FakeVideos(upstream = List(3) { external("v$it") }))
+        val model = SearchViewModel(FakeVideos(upstream = List(3) { external("v$it") }), NoFilms)
 
         model.type("nothing")
         advanceUntilIdle()
@@ -125,7 +128,7 @@ class SearchViewModelTest {
     @Test
     fun moreMeansALargerPage() = runTest(dispatcher) {
         val repo = FakeVideos(upstream = List(UPSTREAM_PAGE) { external("v$it") })
-        val model = SearchViewModel(repo)
+        val model = SearchViewModel(repo, NoFilms)
 
         model.type("nothing")
         advanceUntilIdle()
@@ -138,7 +141,7 @@ class SearchViewModelTest {
     @Test
     fun aFinishedListIsNotAskedAgain() = runTest(dispatcher) {
         val repo = FakeVideos(upstream = List(3) { external("v$it") })
-        val model = SearchViewModel(repo)
+        val model = SearchViewModel(repo, NoFilms)
 
         model.type("nothing")
         advanceUntilIdle()
@@ -158,7 +161,7 @@ class SearchViewModelTest {
     @Test
     fun aLargerPageOfTheOldQuestionDoesNotLandOnTheNewOne() = runTest(dispatcher) {
         val repo = FakeVideos(upstream = List(UPSTREAM_PAGE * 2) { external("v$it") }, answerAfterMillis = 1_000)
-        val model = SearchViewModel(repo)
+        val model = SearchViewModel(repo, NoFilms)
 
         model.type("nothing")
         advanceUntilIdle()
@@ -175,7 +178,7 @@ class SearchViewModelTest {
     @Test
     fun aNewQueryStartsAtTheFirstPageAgain() = runTest(dispatcher) {
         val repo = FakeVideos(upstream = List(UPSTREAM_PAGE) { external("v$it") })
-        val model = SearchViewModel(repo)
+        val model = SearchViewModel(repo, NoFilms)
 
         model.type("nothing")
         advanceUntilIdle()
@@ -192,7 +195,7 @@ class SearchViewModelTest {
     @Test
     fun openingWritesTheRowFirstAndThenNavigates() = runTest(dispatcher) {
         val repo = FakeVideos(ensured = "written-id")
-        val model = SearchViewModel(repo)
+        val model = SearchViewModel(repo, NoFilms)
         var opened = ""
 
         model.open(external("b"), onOpened = { opened = it })
@@ -209,7 +212,7 @@ class SearchViewModelTest {
     @Test
     fun aVideoAlreadyInTheLibraryIsOpenedWithoutARoundTrip() = runTest(dispatcher) {
         val repo = FakeVideos()
-        val model = SearchViewModel(repo)
+        val model = SearchViewModel(repo, NoFilms)
         var opened = ""
 
         model.open(external("b").copy(inLibrary = true), onOpened = { opened = it })
@@ -222,7 +225,7 @@ class SearchViewModelTest {
     @Test
     fun aSecondTapWhileOpeningIsIgnored() = runTest(dispatcher) {
         val repo = FakeVideos(ensured = "written-id")
-        val model = SearchViewModel(repo)
+        val model = SearchViewModel(repo, NoFilms)
 
         model.open(external("b"), onOpened = {})
         model.open(external("c"), onOpened = {})
@@ -233,7 +236,7 @@ class SearchViewModelTest {
 
     @Test
     fun anOpenThatFailsSaysSoAndNavigatesNowhere() = runTest(dispatcher) {
-        val model = SearchViewModel(FakeVideos(ensureFails = true))
+        val model = SearchViewModel(FakeVideos(ensureFails = true), NoFilms)
         var opened = ""
 
         model.open(external("b"), onOpened = { opened = it })
@@ -253,7 +256,7 @@ class SearchViewModelTest {
      */
     @Test
     fun anEmptyIdIsNotAnOpening() = runTest(dispatcher) {
-        val model = SearchViewModel(FakeVideos(ensured = ""))
+        val model = SearchViewModel(FakeVideos(ensured = ""), NoFilms)
         var opened = "untouched"
 
         model.open(external("b"), onOpened = { opened = it })
@@ -272,7 +275,7 @@ class SearchViewModelTest {
      */
     @Test
     fun aPastedChannelAddressNamesAChannel() = runTest(dispatcher) {
-        val model = SearchViewModel(FakeVideos(resolved = "UCBJycsmduvYEL83R_U4JriQ"))
+        val model = SearchViewModel(FakeVideos(resolved = "UCBJycsmduvYEL83R_U4JriQ"), NoFilms)
 
         model.type("https://www.youtube.com/@mkbhd")
         advanceUntilIdle()
@@ -285,7 +288,7 @@ class SearchViewModelTest {
         // The gateway is asked about every query and answers `{"channel":null}`
         // for most of them, which is not an error and must not read as one.
         val repo = FakeVideos(resolved = "")
-        val model = SearchViewModel(repo)
+        val model = SearchViewModel(repo, NoFilms)
 
         model.type("nothing phone")
         advanceUntilIdle()
@@ -296,7 +299,7 @@ class SearchViewModelTest {
 
     @Test
     fun theScreenSaysWhenItHasGoneThere() = runTest(dispatcher) {
-        val model = SearchViewModel(FakeVideos(resolved = "UC123"))
+        val model = SearchViewModel(FakeVideos(resolved = "UC123"), NoFilms)
 
         model.type("https://www.youtube.com/@mkbhd")
         advanceUntilIdle()
@@ -308,11 +311,41 @@ class SearchViewModelTest {
     }
 
     @Test
+    fun theLibrarysFilmsAnswerAboveYouTubesMoviesThenShows() = runTest(dispatcher) {
+        val movie = FilmCard.Movie("plex-923", "The Accountant 2", 2025, "", 0f, "", 7900)
+        val show = FilmCard.Show("plex-284", "Game of Thrones", 2011, "", 7, 73, 0)
+        val asked = mutableListOf<String>()
+        val library = object : FilmRepository by NoFilms {
+            override suspend fun search(query: String): List<FilmCard> = listOf(movie, show).also { asked += query }
+        }
+        val model = SearchViewModel(FakeVideos(upstream = listOf(external("b"))), library)
+
+        model.type("accountant ")
+        advanceUntilIdle()
+        assertEquals(listOf("accountant"), asked)
+        assertEquals(listOf<FilmCard>(movie), model.films.value.movies)
+        assertEquals(listOf<FilmCard>(show), model.films.value.shows)
+
+        model.type("")
+        assertTrue(model.films.value.isEmpty, "a cleared field kept the last question's films")
+    }
+
+    @Test
+    fun noFilmLibraryIsNoFilmsNotAFailedSearch() = runTest(dispatcher) {
+        val model = SearchViewModel(FakeVideos(upstream = listOf(external("b"))), NoFilms)
+        model.type("anything")
+        advanceUntilIdle()
+        assertTrue(model.films.value.isEmpty)
+        assertTrue(model.state.value is SearchState.Ready)
+    }
+
+    @Test
     fun aResolveThatFailsIsSilent() = runTest(dispatcher) {
         // Nothing is wrong with a search that could not be checked for being an
         // address, and the two halves that matter have already answered.
         val model = SearchViewModel(
             FakeVideos(upstream = listOf(external("b")), resolveFails = true),
+            NoFilms,
         )
 
         model.type("nothing")
@@ -324,7 +357,7 @@ class SearchViewModelTest {
 
     @Test
     fun clearingGoesBackToIdle() = runTest(dispatcher) {
-        val model = SearchViewModel(FakeVideos(upstream = listOf(external("b"))))
+        val model = SearchViewModel(FakeVideos(upstream = listOf(external("b"))), NoFilms)
 
         model.type("nothing")
         advanceUntilIdle()
@@ -336,7 +369,7 @@ class SearchViewModelTest {
     @Test
     fun suggestionsAreHomesFirstPageAskedOnce() = runTest(dispatcher) {
         val repo = FakeVideos(suggested = listOf(external("s1"), external("s2")))
-        val model = SearchViewModel(repo)
+        val model = SearchViewModel(repo, NoFilms)
         advanceUntilIdle()
 
         model.type("nothing")
@@ -350,7 +383,7 @@ class SearchViewModelTest {
 
     @Test
     fun suggestionsThatFailAreNone() = runTest(dispatcher) {
-        val model = SearchViewModel(FakeVideos(feedFails = true))
+        val model = SearchViewModel(FakeVideos(feedFails = true), NoFilms)
         advanceUntilIdle()
 
         assertEquals(emptyList(), model.suggestions.value)
@@ -359,7 +392,7 @@ class SearchViewModelTest {
     @Test
     fun notInterestedTakesASuggestionOffAndTellsTheFeed() = runTest(dispatcher) {
         val repo = FakeVideos(suggested = listOf(external("s1"), external("s2")))
-        val model = SearchViewModel(repo)
+        val model = SearchViewModel(repo, NoFilms)
         advanceUntilIdle()
 
         model.notInterested(external("s1"))
@@ -376,7 +409,7 @@ class SearchViewModelTest {
     @Test
     fun askingCoversTheWaitTheRefineAndALargerPage() = runTest(dispatcher) {
         val repo = FakeVideos(upstream = List(UPSTREAM_PAGE * 2) { external("v$it") }, answerAfterMillis = 1_000)
-        val model = SearchViewModel(repo)
+        val model = SearchViewModel(repo, NoFilms)
 
         model.type("nothing")
         assertTrue(model.asking.value, "asking from the keystroke")
@@ -398,7 +431,7 @@ class SearchViewModelTest {
 
     @Test
     fun askingStopsWhenTheFieldIsCleared() = runTest(dispatcher) {
-        val model = SearchViewModel(FakeVideos(answerAfterMillis = 1_000))
+        val model = SearchViewModel(FakeVideos(answerAfterMillis = 1_000), NoFilms)
 
         model.type("nothing")
         advanceTimeBy(500)
@@ -411,7 +444,7 @@ class SearchViewModelTest {
 
     @Test
     fun aSearchThatFailsStopsAsking() = runTest(dispatcher) {
-        val model = SearchViewModel(FakeVideos(discoverFails = true))
+        val model = SearchViewModel(FakeVideos(discoverFails = true), NoFilms)
 
         model.type("nothing")
         advanceUntilIdle()
@@ -424,7 +457,7 @@ class SearchViewModelTest {
     @Test
     fun aLargerPageThatFailsKeepsTheList() = runTest(dispatcher) {
         val repo = FakeVideos(upstream = List(UPSTREAM_PAGE) { external("v$it") }, discoverFailsFromCall = 2)
-        val model = SearchViewModel(repo)
+        val model = SearchViewModel(repo, NoFilms)
 
         model.type("nothing")
         advanceUntilIdle()
@@ -439,7 +472,7 @@ class SearchViewModelTest {
 
     @Test
     fun aFailedOpenIsForgottenByTheNextQuestion() = runTest(dispatcher) {
-        val model = SearchViewModel(FakeVideos(upstream = listOf(external("b")), ensureFails = true))
+        val model = SearchViewModel(FakeVideos(upstream = listOf(external("b")), ensureFails = true), NoFilms)
 
         model.type("nothing")
         advanceUntilIdle()

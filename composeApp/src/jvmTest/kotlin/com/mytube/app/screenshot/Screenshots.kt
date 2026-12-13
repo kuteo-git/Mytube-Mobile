@@ -1,5 +1,6 @@
 package com.mytube.app.screenshot
 
+import com.mytube.app.ui.search.FilmMatches
 import com.mytube.app.domain.model.Channel
 import com.mytube.app.domain.model.Video
 import com.mytube.app.ui.home.HomeContent
@@ -114,6 +115,7 @@ class Screenshots {
                     openFailed = false, query = query, mediaBaseUrl = mediaBase,
                     onBack = {}, onType = {}, onClear = {}, onRetry = {}, onOpen = {},
                     onLoadMore = {}, onOpenChannel = {}, onNotInterested = {},
+                    films = FilmMatches.None, onOpenFilm = { _, _ -> },
                 )
             }
             tv.render("tv-search-$name", EnglishStrings) {

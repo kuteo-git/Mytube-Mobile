@@ -86,6 +86,8 @@ import com.mytube.app.ui.films.FilmShelfScreen
 import com.mytube.app.ui.films.FilmShelfViewModel
 import com.mytube.app.ui.films.FilmsScreen
 import com.mytube.app.ui.films.FilmsViewModel
+import com.mytube.app.ui.films.posterPress
+import com.mytube.app.ui.films.PosterPress
 import com.mytube.app.ui.films.FilmAsk
 import com.mytube.app.ui.films.filmMenu
 import com.mytube.app.ui.films.LocalFilmDelete
@@ -1491,7 +1493,10 @@ fun App(
                         // into from the bar rather than a page pushed onto a
                         // stack, and a push/pop read as travel it is not. Asked
                         // for. Both directions cross-fade over ROUTE_MILLIS.
-                        if (targetState is Route.Search || initialState is Route.Search) {
+                        // A show's page fades too, as a film's watch page does.
+                        if (targetState is Route.Search || initialState is Route.Search ||
+                            targetState is Route.Film || initialState is Route.Film
+                        ) {
                             fadeIn(tween(ROUTE_MILLIS)) togetherWith fadeOut(tween(ROUTE_MILLIS))
                         } else {
                             // From what was done, not from the pages: back between
@@ -1826,8 +1831,8 @@ fun App(
                 // A keyboard on the page beside the results, on a television —
                 // see `TvSearchScreen`. The same ViewModel either way.
                 is Route.Search -> {
-                    val search = viewModel(key = "search-$baseUrl-$profileId") {
-                        SearchViewModel(container.videoRepository)
+                    val search = viewModel(key = "search-$baseUrl-$profileId-${chosen.code}") {
+                        SearchViewModel(container.videoRepository, container.filmRepository)
                     }
                     if (television) TvSearchScreen(
                         viewModel = search,
@@ -1844,6 +1849,12 @@ fun App(
                         onOpenVideo = { openVideo(it) },
                         onOpenChannel = openChannel,
                         onSaveToPlaylist = openSaveSheet,
+                        onOpenFilm = { card, beside ->
+                            when (val press = posterPress(card, beside)) {
+                                is PosterPress.Play -> openVideo(press.id, press.queue)
+                                is PosterPress.OpenShow -> navigate(Route.Film(press.id))
+                            }
+                        },
                     )
                 }
 
@@ -2351,12 +2362,21 @@ fun App(
                         )
                     }
 
+                    // A film's page fades in and out, as Search does: asked
+                    // for, a poster opening its page rather than a video rising.
+                    val fades = isFilmId(session.videoId)
                     AnimatedVisibility(
                         visibleState = rise,
-                        enter = slideInVertically(tween(ROUTE_MILLIS)) { it } +
-                            fadeIn(tween(ROUTE_MILLIS)),
-                        exit = slideOutVertically(tween(ROUTE_MILLIS)) { it } +
-                            fadeOut(tween(ROUTE_MILLIS)),
+                        enter = if (fades) {
+                            fadeIn(tween(ROUTE_MILLIS))
+                        } else {
+                            slideInVertically(tween(ROUTE_MILLIS)) { it } + fadeIn(tween(ROUTE_MILLIS))
+                        },
+                        exit = if (fades) {
+                            fadeOut(tween(ROUTE_MILLIS))
+                        } else {
+                            slideOutVertically(tween(ROUTE_MILLIS)) { it } + fadeOut(tween(ROUTE_MILLIS))
+                        },
                     ) {
                     WatchLayer(
                         onMinimise = {

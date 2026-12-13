@@ -4,6 +4,8 @@ import com.mytube.app.ui.toScreenState
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.mytube.app.domain.model.Video
+import com.mytube.app.domain.model.FilmCard
+import com.mytube.app.domain.repository.FilmRepository
 import com.mytube.app.domain.repository.VideoRepository
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
@@ -58,7 +60,10 @@ sealed interface SearchState {
     ) : SearchState
 }
 
-class SearchViewModel(private val videos: VideoRepository) : ViewModel() {
+class SearchViewModel(
+    private val videos: VideoRepository,
+    private val library: FilmRepository,
+) : ViewModel() {
 
     private val _query = MutableStateFlow("")
     val query: StateFlow<String> = _query.asStateFlow()
@@ -85,6 +90,14 @@ class SearchViewModel(private val videos: VideoRepository) : ViewModel() {
      * field is not a reason to ask again. A failure is an empty list and the
      * section is not drawn — the search still works without it.
      */
+    /**
+     * The household's own films matching the question, drawn above YouTube's
+     * answer: its movies, then its shows. Empty with no library, and for a
+     * question that matches none.
+     */
+    private val _films = MutableStateFlow(FilmMatches.None)
+    val films: StateFlow<FilmMatches> = _films.asStateFlow()
+
     private val _suggestions = MutableStateFlow<List<Video>>(emptyList())
     val suggestions: StateFlow<List<Video>> = _suggestions.asStateFlow()
 
@@ -143,6 +156,7 @@ class SearchViewModel(private val videos: VideoRepository) : ViewModel() {
 
         if (text.isBlank()) {
             _state.value = SearchState.Idle
+            _films.value = FilmMatches.None
             _asking.value = false
             return
         }
@@ -156,8 +170,17 @@ class SearchViewModel(private val videos: VideoRepository) : ViewModel() {
         pending = viewModelScope.launch {
             delay(DEBOUNCE_MILLIS)
             launch { search(text) }
+            launch { searchFilms(text) }
             launch { resolveChannel(text) }
         }
+    }
+
+    /** The library's answer; a failure (no Plex, a library asleep) is no films, never a failed search. */
+    private suspend fun searchFilms(text: String) {
+        val found = runCatching { library.search(text.trim()) }
+            .onFailure { if (it is CancellationException) throw it }
+            .getOrDefault(emptyList())
+        _films.value = FilmMatches.of(found)
     }
 
     private suspend fun search(text: String) {
@@ -281,4 +304,18 @@ class SearchViewModel(private val videos: VideoRepository) : ViewModel() {
 
     private fun asState(error: Throwable): SearchState =
         error.toScreenState(SearchState.NeedsServer, SearchState::Failed)
+}
+
+/** The library's films matching a question, split as the search draws them. */
+data class FilmMatches(val movies: List<FilmCard>, val shows: List<FilmCard>) {
+    val isEmpty: Boolean get() = movies.isEmpty() && shows.isEmpty()
+
+    companion object {
+        val None = FilmMatches(emptyList(), emptyList())
+
+        fun of(cards: List<FilmCard>) = FilmMatches(
+            movies = cards.filterIsInstance<FilmCard.Movie>(),
+            shows = cards.filterIsInstance<FilmCard.Show>(),
+        )
+    }
 }
