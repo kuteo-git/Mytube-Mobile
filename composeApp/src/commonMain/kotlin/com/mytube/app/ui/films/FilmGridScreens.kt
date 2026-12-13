@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
@@ -36,7 +37,6 @@ import com.mytube.app.ui.shell.EmptyState
 import com.mytube.app.ui.shell.LocalMiniPlayerShowing
 import com.mytube.app.ui.shell.ScreenTitle
 import com.mytube.app.ui.shell.TabScaffold
-import com.mytube.app.ui.shell.detailTopChrome
 import com.mytube.app.ui.shell.glassSource
 import com.mytube.app.ui.theme.MytubeTheme
 import com.mytube.app.ui.watch.QueueItem
@@ -50,7 +50,9 @@ private val PosterGrid = GridCells.Adaptive(minSize = 104.dp)
 private fun gridPadding() = PaddingValues(
     start = Space.lg,
     end = Space.lg,
-    top = detailTopChrome(),
+    // No back arrow over the grid (the search field's X is the way out), so no
+    // arrow row to clear: the title sits where the Films tab's headings do.
+    top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + Space.sm,
     bottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() + SEARCH_FIELD_ROW +
         (if (LocalMiniPlayerShowing.current) Size.miniPlayer else 0.dp) + Space.md,
 )
