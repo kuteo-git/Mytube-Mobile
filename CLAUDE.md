@@ -126,7 +126,7 @@ to reach for ExoPlayer directly.
 
 - **`television` is decided once, by `MainActivity`, from the UI mode** — never
   the window's size — and passed to `App` with no default. `LocalTelevision`
-  carries it. Only the shell, Home, the player, search, and the profile question
+  carries it. Only the shell, Home, Films, the player, search, and the profile question
   have TV versions (`ui/tv/`); every other page is the phone's, reached by focus.
 - **The player's `PlayerView` is a TextureView** (`player_view.xml`), on the TV
   and the phone: a SurfaceView left stale pixels over the film on the TV, and
@@ -539,7 +539,10 @@ Everything on the external volume; `source env.sh` before working.
   Films is on the bar only while it answers; one search; a held row opens
   every video's menu (no three dots anywhere); a film's row says its year
   or episode, never views.
-  Not on the TV or the web yet.
+  On the TV (branch `feat/tv-films`, not yet seen on the set): Films on
+  the rail while Plex answers, shelves of posters, a held OK marks watched
+  (never deletes), films in search, quality and audio in the player's
+  panel; a show's page is the phone's, reached by focus. Not on the web yet.
 
 - **Runs on Android (emulator and phone) and iOS (iPhone 16e simulator and the
   household's iPhone, release build via AltStore).** 748 tests, seven guards.

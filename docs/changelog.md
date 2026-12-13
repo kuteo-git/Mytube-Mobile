@@ -8433,3 +8433,29 @@ App v0.3.4. The grid kept the removed back arrow's row in its top padding
 (`detailTopChrome`): its title stood at y=125 on the simulator against the
 Films tab's 79. Its top is now the status bar and `Space.sm`, which puts the
 title's text where the tab's headings start (81).
+
+## Films on the television (2026-12-13, branch `feat/tv-films`)
+
+Asked for after v0.3.4; the layout was the household's answer, the rest
+decided while they were away and said so in the report.
+
+- **Films is a tab on the rail** (Search · Home · Films · History ·
+  Settings), only while the server's Plex answers: the rail and the phone's
+  bar take their tabs from one function (`shellTabs`, was `phoneTabs`), and
+  `Tab.onTelevision` is gone.
+- **The tab is the library's shelves as rows of posters** (`TvFilmsScreen`),
+  built on `TvThumbnail` at 2:3, so a poster rises, wears the rim and holds
+  its menu like every TV card. The shelf the remote is on moves to the top
+  with larger posters, Home's rule. OK plays a movie or an episode, the
+  posters after it as up next, and opens a show's page, which is the
+  phone's, reached by focus.
+- **A held OK marks a film watched or unwatched; nothing is deleted from a
+  remote.**
+- **Search answers with the library's films above YouTube**, smaller posters
+  than a shelf's so YouTube's answer starts on screen.
+- **The player's Settings panel has a film's quality and audio tracks**,
+  above the subtitles.
+- Seen only in jvm renders (`Screenshots.renderTvFilms`, `tv-search-results`):
+  the TV emulator would not start with Data2 full, and the Chromecast
+  refused adb. Focus on the set, and the show page under a remote, are
+  unmeasured.
