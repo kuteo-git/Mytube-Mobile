@@ -34,6 +34,7 @@ import com.mytube.app.ui.home.imageModel
 import com.mytube.app.ui.home.stroke
 import com.mytube.app.ui.i18n.Strings
 import com.mytube.app.ui.shell.pressable
+import com.mytube.app.ui.shell.pressableCard
 import com.mytube.app.ui.shell.rememberMenuAnchor
 import com.mytube.app.ui.shell.skeletonShade
 import com.mytube.app.ui.theme.Tokens
@@ -76,7 +77,7 @@ internal fun PosterCard(
     Column(
         modifier
             .then(anchor)
-            .pressable(onLongClick = if (menu.isEmpty()) null else ({ showMenu(menu) }), onClick = onClick),
+            .pressableCard(onLongClick = if (menu.isEmpty()) null else ({ showMenu(menu) }), onClick = onClick),
     ) {
         Box(
             Modifier

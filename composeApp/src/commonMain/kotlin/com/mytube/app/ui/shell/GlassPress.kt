@@ -229,7 +229,7 @@ internal fun Modifier.pressLift(press: GlassPress): Modifier {
 
 /** The half of [pressSquish] that grows the control and draws the focus rim. */
 @Composable
-internal fun Modifier.pressBloom(press: GlassPress, rimShape: Shape? = null): Modifier {
+internal fun Modifier.pressBloom(press: GlassPress, rimShape: Shape? = null, under: PressUnder = PressUnder.Bloom): Modifier {
     // Only when the app is being driven by keys. A finger is its own pointer:
     // a phone showing a rim round the last thing touched would be drawing a
     // cursor nobody asked for, and in touch mode nothing takes focus from a
@@ -259,7 +259,10 @@ internal fun Modifier.pressBloom(press: GlassPress, rimShape: Shape? = null): Mo
             val outset = PRESS_INSET.toPx() * press.fraction
             val byWidth = if (size.width > 0f) (size.width + outset * 2f) / size.width else 1f
             val byHeight = if (size.height > 0f) (size.height + outset * 2f) / size.height else 1f
-            val pressed = minOf(byWidth, byHeight).coerceIn(1f, 1.5f)
+            val pressed = when (under) {
+                PressUnder.Bloom -> minOf(byWidth, byHeight).coerceIn(1f, 1.5f)
+                PressUnder.Settle -> 1f - (1f - CARD_PRESS_SCALE) * press.fraction
+            }
             // Focus is a ratio with a ceiling, where the press is a distance:
             // see [focusScale]. The larger of the two wins, so pressing OK on a
             // focused card blooms it from where it already stands rather than
@@ -274,7 +277,8 @@ internal fun Modifier.pressBloom(press: GlassPress, rimShape: Shape? = null): Mo
             } else {
                 1f
             }
-            val scale = maxOf(pressed, lifted)
+            // A card settles under a finger from wherever focus has it.
+            val scale = if (under == PressUnder.Settle) lifted * pressed else maxOf(pressed, lifted)
             scaleX = scale
             scaleY = scale
         }
@@ -522,6 +526,28 @@ fun Modifier.pressable(
      */
     onLongClick: (() -> Unit)? = null,
     onClick: () -> Unit,
+): Modifier = pressableAs(PressUnder.Bloom, enabled, rimShape, onLongClick, onClick)
+
+/**
+ * [pressable] for a picture or a row of one: a film's poster, an episode. It
+ * settles under a finger as a video row does ([CARD_PRESS_SCALE]) instead of
+ * blooming like a button: held, a poster grew while a YouTube row beside it
+ * shrank ("bấm giữ vào item của movie/tv show thì nó to ra"). Focus on a
+ * television wears the same rise and rim as any control.
+ */
+@Composable
+fun Modifier.pressableCard(
+    onLongClick: (() -> Unit)?,
+    onClick: () -> Unit,
+): Modifier = pressableAs(PressUnder.Settle, true, null, onLongClick, onClick)
+
+@Composable
+private fun Modifier.pressableAs(
+    under: PressUnder,
+    enabled: Boolean,
+    rimShape: Shape?,
+    onLongClick: (() -> Unit)?,
+    onClick: () -> Unit,
 ): Modifier {
     // A container above may have claimed the bloom — see [LocalPressHost].
     val host = LocalPressHost.current
@@ -562,8 +588,18 @@ fun Modifier.pressable(
     return this
         .pressLift(press)
         .then(click)
-        .pressBloom(press, rimShape)
+        .pressBloom(press, rimShape, under)
 }
+
+/** What a press does to what is pressed: a button blooms, a picture settles. */
+enum class PressUnder { Bloom, Settle }
+
+/**
+ * How far a card settles under a finger. Measured against the YouTube app:
+ * enough to say the touch landed here, not so much that a picture reads as a
+ * button.
+ */
+const val CARD_PRESS_SCALE = 0.98f
 
 /**
  * Write this control into the [FocusMemory] when it gains focus, where there is

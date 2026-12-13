@@ -778,6 +778,9 @@ the measurement. Search `docs/changelog.md` for it before arguing with the rule.
   belongs to a container, the container claims it via `LocalPressHost`. Squash
   modifiers go *outside* `animateContentSize` and outside the painting node.
   A press blooms by `PRESS_INSET`, and scroll rows leave that much room.
+  **A picture settles instead** (a video row, a poster, an episode:
+  `CARD_PRESS_SCALE`, `pressableCard`): held, a poster bloomed while the
+  YouTube row beside it shrank. [A held poster grew]
 - **A `pointerInput(Unit)` keeps the callbacks of its first touch** — Compose
   restarts it only for a new key or a new lambda class. Read callbacks there
   through `rememberUpdatedState`. [The equaliser's faders put each other back]

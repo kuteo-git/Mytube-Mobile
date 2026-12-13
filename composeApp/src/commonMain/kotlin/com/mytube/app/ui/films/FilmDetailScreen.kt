@@ -65,6 +65,7 @@ import com.mytube.app.ui.shell.PRESS_INSET
 import com.mytube.app.ui.shell.TabScaffold
 import com.mytube.app.ui.shell.glassSource
 import com.mytube.app.ui.shell.pressable
+import com.mytube.app.ui.shell.pressableCard
 import com.mytube.app.ui.shell.rememberMenuAnchor
 import com.mytube.app.ui.home.Size
 import com.mytube.app.ui.theme.MytubeTheme
@@ -329,7 +330,7 @@ internal fun EpisodeRow(
         Modifier
             .fillMaxWidth()
             .then(anchor)
-            .pressable(onLongClick = if (menu.isEmpty()) null else ({ showMenu(menu) }), onClick = onPlay)
+            .pressableCard(onLongClick = if (menu.isEmpty()) null else ({ showMenu(menu) }), onClick = onPlay)
             .then(if (current) Modifier.background(Tokens.surface) else Modifier)
             .padding(horizontal = Space.lg, vertical = Space.sm),
         verticalAlignment = Alignment.CenterVertically,
