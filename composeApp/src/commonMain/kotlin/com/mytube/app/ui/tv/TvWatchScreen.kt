@@ -44,6 +44,8 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.gestures.LocalBringIntoViewSpec
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableIntStateOf
@@ -439,9 +441,12 @@ private fun Playing(
         runCatching {
             when {
                 panel != TvPanel.None -> panelFocus.requestFocus()
+                // Before up next: controls opened with down kept that entry
+                // while the panel was open, and closing it went to up next.
+                controls && reopened.restore() -> Unit
                 controls && entry == ControlsEntry.UpNext && state.upNext.isNotEmpty() ->
                     upNextMemory.enter(state.upNext.map { it.id })
-                controls -> if (!reopened.restore()) playFocus.requestFocus()
+                controls -> playFocus.requestFocus()
                 else -> surfaceFocus.requestFocus()
             }
         }
@@ -1184,6 +1189,7 @@ private fun ChannelControl(
  * Painted, not sampled: it opens over moving video, which nothing here can
  * blur on a television's GPU at sixty frames.
  */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun SidePanel(
     panel: TvPanel,
@@ -1212,6 +1218,10 @@ private fun SidePanel(
             .width(PANEL_WIDTH)
             .background(Tokens.bg.copy(alpha = 0.94f)),
     ) {
+      // Settings fits on the screen: the pivot scrolled its title away when
+      // focus opened on a quality below the first.
+      val spec = if (panel == TvPanel.Settings) OnlyIntoSight else LocalBringIntoViewSpec.current
+      CompositionLocalProvider(LocalBringIntoViewSpec provides spec) {
         LazyColumn(
             Modifier.fillMaxSize(),
             contentPadding = PaddingValues(
@@ -1233,6 +1243,7 @@ private fun SidePanel(
                 TvPanel.Description -> descriptionRows(video, paragraphs, strings, focus)
             }
         }
+      }
     }
 }
 
