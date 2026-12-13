@@ -144,7 +144,7 @@ import com.mytube.app.ui.playlist.PlaylistsState
 import com.mytube.app.ui.playlist.PlaylistsViewModel
 import com.mytube.app.ui.playlist.PlaylistEdit
 import kotlinx.coroutines.CancellationException
-import com.mytube.app.ui.shell.phoneTabs
+import com.mytube.app.ui.shell.shellTabs
 import com.mytube.app.domain.model.PlexServer
 import com.mytube.app.ui.settings.PlexViewModel
 import com.mytube.app.ui.settings.PlexScreen
@@ -194,6 +194,7 @@ import com.mytube.app.ui.shell.rememberLandingKnock
 import com.mytube.app.ui.subscriptions.SubscriptionsScreen
 import com.mytube.app.ui.subscriptions.SubscriptionsViewModel
 import com.mytube.app.ui.theme.MytubeTheme
+import com.mytube.app.ui.tv.TvFilmsScreen
 import com.mytube.app.ui.tv.TvHomeScreen
 import com.mytube.app.ui.tv.TvHomeViewModel
 import com.mytube.app.ui.tv.TvSearchScreen
@@ -1085,7 +1086,7 @@ fun App(
                     PlexServer.None
                 }
             }
-            val tabs = phoneTabs(filmsShown = plexServer.connected)
+            val tabs = shellTabs(filmsShown = plexServer.connected)
             LaunchedEffect(tabs) { if (tab !in tabs) tab = Tab.Home }
 
             // Which screen opens is a question for the settings store, and that
@@ -1220,9 +1221,10 @@ fun App(
             CompositionLocalProvider(
                 LocalMiniPlayerShowing provides (watching?.minimised == true),
                 LocalBackdrop provides backdrop,
-                // No film menu on a television: a held OK there is a card's own menu.
+                // On a television a film is marked watched or not from a held
+                // OK, and never deleted: one press of a remote is too near.
                 LocalFilmMenus provides if (television) {
-                    FilmMenus { _, _, _ -> emptyList() }
+                    FilmMenus { id, title, _ -> filmMenu(id, title, false, filmLabels, filmEdits) }
                 } else {
                     FilmMenus { id, title, deletable -> filmMenu(id, title, deletable, filmLabels, filmEdits) }
                 },
@@ -1306,6 +1308,7 @@ fun App(
                         }
                         TvShell(
                             current = tab,
+                            tabs = tabs,
                             onSelect = { tab = it },
                             onSearch = { navigate(Route.Search) },
                         ) {
@@ -1331,9 +1334,17 @@ fun App(
                                     settingsTab()
                                 }
 
-                                // Not on the rail yet (`Tab.onTelevision`): the
-                                // television's films are the next release.
-                                Tab.Films -> Unit
+                                Tab.Films -> {
+                                    // Continue watching has the film just put away.
+                                    LaunchedEffect(tvPlayerUp) { if (!tvPlayerUp) films.reread() }
+                                    TvFilmsScreen(
+                                        viewModel = films,
+                                        mediaBaseUrl = baseUrl,
+                                        onPlay = { id, queue -> openVideo(id, queue) },
+                                        onOpenShow = { navigate(Route.Film(it)) },
+                                        onOpenSettings = { navigate(Route.Setup) },
+                                    )
+                                }
                             }
                         }
                     } else {
@@ -1858,6 +1869,12 @@ fun App(
                         onOpenVideo = { openVideo(it) },
                         onOpenChannel = openChannel,
                         onSaveToPlaylist = openSaveSheet,
+                        onOpenFilm = { card, beside ->
+                            when (val press = posterPress(card, beside)) {
+                                is PosterPress.Play -> openVideo(press.id, press.queue)
+                                is PosterPress.OpenShow -> navigate(Route.Film(press.id))
+                            }
+                        },
                     )
                     else SearchScreen(
                         viewModel = search,

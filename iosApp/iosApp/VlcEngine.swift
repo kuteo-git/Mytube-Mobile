@@ -41,6 +41,7 @@ final class VlcKitEngine: NSObject, VlcEngine, VLCMediaPlayerDelegate {
         let flat = VLCAudioEqualizer()
         flat.preAmplification = Self.unityPreamp
         player.equalizer = flat
+        vlc_internals_add_limiter(player)
         let center = NotificationCenter.default
         center.addObserver(self, selector: #selector(leftForeground), name: UIApplication.didEnterBackgroundNotification, object: nil)
         center.addObserver(self, selector: #selector(returnedToForeground), name: UIApplication.willEnterForegroundNotification, object: nil)
@@ -111,10 +112,10 @@ final class VlcKitEngine: NSObject, VlcEngine, VLCMediaPlayerDelegate {
     }
 
     /// Off is a flat curve rather than no equaliser: see `init`. The boost is
-    /// heard either way.
-    func setEqualizer(on: Bool, boostDb: Float, gainsDb: KotlinFloatArray) {
-        let gains = (0..<gainsDb.size).map { on ? gainsDb.get(index: $0) : 0 }
-        let preamp = Self.unityPreamp + boostDb
+    /// heard either way, kept under full scale by the limiter after it.
+    func setEqualizer(gainsDb: KotlinFloatArray, headroomDb: Float, boostDb: Float) {
+        let gains = (0..<gainsDb.size).map { gainsDb.get(index: $0) }
+        let preamp = Self.unityPreamp - headroomDb + boostDb
         let bands = gains.map { String(format: "%.1f", locale: Locale(identifier: "en_US_POSIX"), $0) }
             .joined(separator: " ")
         let curve = "\(preamp) \(bands)"

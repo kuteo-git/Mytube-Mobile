@@ -63,11 +63,13 @@ fun TvThumbnail(
     placeholder: ImageVector? = null,
     /** A chart's place, drawn in the picture's top corner; [NO_RANK] for none. */
     rank: Int = NO_RANK,
+    /** Width over height: a video's 16:9, or a film poster's 2:3. */
+    aspectRatio: Float = 16f / 9f,
 ) {
     val (anchor, show) = rememberMenuAnchor()
     Box(
         modifier
-            .aspectRatio(16f / 9f)
+            .aspectRatio(aspectRatio)
             .then(if (menu.isEmpty()) Modifier else anchor)
             // Before the clip, so the rise is the picture's and the rim is not
             // shaved by the corner it follows.

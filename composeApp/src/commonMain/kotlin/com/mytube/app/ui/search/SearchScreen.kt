@@ -81,6 +81,7 @@ import com.mytube.app.ui.shell.EmptyState
 import com.mytube.app.ui.shell.GLASS_MARGIN
 import com.mytube.app.ui.shell.GLASS_SHAPE
 import com.mytube.app.ui.shell.SearchIcon
+import com.mytube.app.ui.shell.arrowlessTopPadding
 import com.mytube.app.ui.shell.detailContentPadding
 import com.mytube.app.ui.shell.glassSource
 import com.mytube.app.ui.shell.liquidGlass
@@ -489,10 +490,9 @@ private fun SectionNote(text: String) {
 }
 
 /**
- * The same padding Saved uses, plus the room this screen's field takes.
- *
- * The field is the only difference: it floats over the bottom of this page the
- * way the tab bar floats over a tab's, so the list ends above it rather than
+ * The same padding Saved uses, with no arrow row at the top, plus the room
+ * this screen's field takes: it floats over the bottom of this page the way
+ * the tab bar floats over a tab's, so the list ends above it rather than
  * behind it.
  */
 @Composable
@@ -500,7 +500,7 @@ private fun searchContentPadding(): PaddingValues {
     val detail = detailContentPadding()
     val layout = LocalLayoutDirection.current
     return PaddingValues(
-        top = detail.calculateTopPadding(),
+        top = arrowlessTopPadding(),
         start = detail.calculateStartPadding(layout),
         end = detail.calculateEndPadding(layout),
         bottom = detail.calculateBottomPadding() + SEARCH_FIELD_ROW,

@@ -89,6 +89,7 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.mytube.app.domain.model.Channel
 import com.mytube.app.domain.model.Comment
+import com.mytube.app.domain.model.FilmQuality
 import com.mytube.app.domain.model.SubtitleTrack
 import com.mytube.app.domain.model.Reaction
 import com.mytube.app.domain.model.StoryboardState
@@ -114,6 +115,8 @@ import com.mytube.app.ui.shell.pressableGlassSurface
 import com.mytube.app.ui.theme.MytubeTheme
 import com.mytube.app.ui.theme.Tokens
 import com.mytube.app.ui.watch.CaptionsIcon
+import com.mytube.app.ui.watch.FilmPlaying
+import com.mytube.app.ui.watch.qualityLabel
 import com.mytube.app.ui.watch.CommentsIcon
 import com.mytube.app.ui.watch.DescriptionIcon
 import com.mytube.app.ui.watch.KeepScreenOn
@@ -219,6 +222,8 @@ fun TvWatchScreen(
         onOpenChannel = onOpenChannel,
         onSaveVideo = onSaveVideo,
         onBackStep = onBackStep,
+        onPickFilmQuality = viewModel::pickFilmQuality,
+        onPickFilmAudio = viewModel::pickFilmAudio,
     )
 }
 
@@ -262,6 +267,9 @@ fun TvWatchContent(
      * for exactly this.
      */
     onBackStep: (step: () -> Boolean) -> Unit,
+    /** A film's quality and audio track, from the Settings panel. */
+    onPickFilmQuality: (FilmQuality) -> Unit,
+    onPickFilmAudio: (position: Int) -> Unit,
 ) {
     val strings = LocalStrings.current
 
@@ -313,6 +321,8 @@ fun TvWatchContent(
                 onToggleSaved = onToggleSaved,
                 onToggleNarration = onToggleNarration,
                 onToggleAutoplay = onToggleAutoplay,
+                onPickFilmQuality = onPickFilmQuality,
+                onPickFilmAudio = onPickFilmAudio,
                 onSelectSubtitles = onSelectSubtitles,
                 onPlayNext = onPlayNext,
                 onPlayPrevious = onPlayPrevious,
@@ -341,6 +351,8 @@ private fun Playing(
     onToggleSaved: () -> Unit,
     onToggleNarration: () -> Unit,
     onToggleAutoplay: () -> Unit,
+    onPickFilmQuality: (FilmQuality) -> Unit,
+    onPickFilmAudio: (position: Int) -> Unit,
     onSelectSubtitles: (String) -> Unit,
     onPlayNext: () -> Unit,
     onPlayPrevious: () -> Unit,
@@ -650,6 +662,7 @@ private fun Playing(
                 canNarrate = state.canNarrate,
                 narrating = state.narrating,
                 autoplay = state.autoplay,
+                film = state.film,
                 comments = state.comments,
                 loadingComments = state.loadingComments,
                 commentsLoaded = state.commentsLoaded,
@@ -658,6 +671,8 @@ private fun Playing(
                 onSelectSubtitles = onSelectSubtitles,
                 onToggleNarration = onToggleNarration,
                 onToggleAutoplay = onToggleAutoplay,
+                onPickFilmQuality = onPickFilmQuality,
+                onPickFilmAudio = onPickFilmAudio,
             )
         }
     }
@@ -1177,6 +1192,7 @@ private fun SidePanel(
     canNarrate: Boolean,
     narrating: Boolean,
     autoplay: Boolean,
+    film: FilmPlaying,
     comments: List<Comment>,
     loadingComments: Boolean,
     commentsLoaded: Boolean,
@@ -1185,6 +1201,8 @@ private fun SidePanel(
     onSelectSubtitles: (String) -> Unit,
     onToggleNarration: () -> Unit,
     onToggleAutoplay: () -> Unit,
+    onPickFilmQuality: (FilmQuality) -> Unit,
+    onPickFilmAudio: (position: Int) -> Unit,
 ) {
     // Split once per description, not on every recomposition of the panel.
     val paragraphs = remember(video.description) { paragraphsOf(video.description) }
@@ -1207,8 +1225,9 @@ private fun SidePanel(
             when (panel) {
                 TvPanel.None -> Unit
                 TvPanel.Settings -> settingsRows(
-                    video.subtitles, subtitleLanguage, canNarrate, narrating, autoplay,
+                    video.subtitles, subtitleLanguage, canNarrate, narrating, autoplay, film,
                     strings, focus, onSelectSubtitles, onToggleNarration, onToggleAutoplay,
+                    onPickFilmQuality, onPickFilmAudio,
                 )
                 TvPanel.Comments -> commentRows(comments, loadingComments, commentsLoaded, strings, focus)
                 TvPanel.Description -> descriptionRows(video, paragraphs, strings, focus)
@@ -1236,13 +1255,38 @@ private fun androidx.compose.foundation.lazy.LazyListScope.settingsRows(
     canNarrate: Boolean,
     narrating: Boolean,
     autoplay: Boolean,
+    film: FilmPlaying,
     strings: Strings,
     focus: FocusRequester,
     onSelectSubtitles: (String) -> Unit,
     onToggleNarration: () -> Unit,
     onToggleAutoplay: () -> Unit,
+    onPickFilmQuality: (FilmQuality) -> Unit,
+    onPickFilmAudio: (position: Int) -> Unit,
 ) {
     panelTitle(strings.settingsInPlayer)
+    // A film's quality and its audio first, as on the phone's sheet: on a
+    // television the language spoken is the commonest reason to open this.
+    if (film is FilmPlaying.Film) {
+        item(key = "quality-heading") { PanelHeading(strings.filmQuality) }
+        items(film.qualities, key = { "quality-${it.height}" }) { quality ->
+            PanelRow(
+                label = qualityLabel(quality, strings),
+                selected = film.quality == quality,
+                onClick = { onPickFilmQuality(quality) },
+            )
+        }
+        if (film.offersAudio) {
+            item(key = "audio-heading") { PanelHeading(strings.filmAudio) }
+            items(film.source.audio, key = { "audio-${it.position}" }) { track ->
+                PanelRow(
+                    label = track.label,
+                    selected = film.audioTrack?.position == track.position,
+                    onClick = { onPickFilmAudio(track.position) },
+                )
+            }
+        }
+    }
     item(key = "subtitles-heading") { PanelHeading(strings.subtitles) }
     // Off first, and it is where focus lands: the commonest reason to open this
     // is to turn captions on or off, and Off is the one row every video has.
@@ -1498,7 +1542,7 @@ private fun preview(state: WatchState, vietnamese: Boolean = false) = MytubeThem
         LocalTelevision provides true,
         LocalStrings provides if (vietnamese) VietnameseStrings else LocalStrings.current,
     ) {
-        TvWatchContent(state, null, "", false, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {})
+        TvWatchContent(state, null, "", false, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {})
     }
 }
 

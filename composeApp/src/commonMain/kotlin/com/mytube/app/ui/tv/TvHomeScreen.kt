@@ -267,7 +267,7 @@ private fun Shelves(
  * Scrolls only as far as it takes to bring a rectangle into sight, and not at
  * all when it is already in sight. See the column in [Shelves].
  */
-private object OnlyIntoSight : BringIntoViewSpec {
+internal object OnlyIntoSight : BringIntoViewSpec {
     override fun calculateScrollDistance(offset: Float, size: Float, containerSize: Float): Float =
         when {
             offset < 0f -> offset
@@ -509,13 +509,13 @@ private fun ShelvesSkeleton() {
 }
 
 /** Above the first shelf's heading. */
-private val SHELVES_TOP = 32.dp
+internal val SHELVES_TOP = 32.dp
 
 /**
  * Between one shelf's last line of text and the next shelf's heading, less the
  * room left for a focused card's rise — YouTube's TV app's 34dp, measured.
  */
-private val SHELF_GAP = 20.dp
+internal val SHELF_GAP = 20.dp
 
 /** How many cards before a shelf's end its next page is asked for. */
 private const val LOAD_AHEAD = 4

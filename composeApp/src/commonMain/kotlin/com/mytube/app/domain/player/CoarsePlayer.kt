@@ -54,11 +54,13 @@ interface CoarseEngine {
     fun setVolume(level: Float)
 
     /**
-     * VLC's ten bands, in decibels, at [VLC_BANDS_HZ], and the boost over the
-     * sound as recorded. Changed in place, heard at once; off is flat, and
-     * the boost is heard on or off.
+     * VLC's ten bands, in decibels, at [VLC_BANDS_HZ] (flat when the
+     * equaliser is off), how far under unity the preamp stands so the bands
+     * cannot push the sound past full scale ([equalizerHeadroomDb]), and the
+     * boost over the sound as recorded, heard on or off. Changed in place,
+     * heard at once.
      */
-    fun setEqualizer(on: Boolean, boostDb: Float, gainsDb: FloatArray)
+    fun setEqualizer(gainsDb: FloatArray, headroomDb: Float, boostDb: Float)
 
     /**
      * Show the stream's own caption track in [language], or none for empty.
@@ -70,6 +72,15 @@ interface CoarseEngine {
     /** The audio track at [position] among the file's audio tracks, now. */
     fun pickAudio(position: Int)
 }
+
+/**
+ * How far under unity the equaliser's preamp stands for [gainsDb]: the highest
+ * band raised, so the curve takes the loudest part of the sound no higher than
+ * it was recorded. Measured through libVLC 3 on a loud song, bass at +10 dB
+ * put 9% of the samples past full scale (the crackle) and none with this.
+ * Louder is the boost's job, which goes through a limiter.
+ */
+fun equalizerHeadroomDb(gainsDb: List<Float>): Float = (gainsDb.maxOrNull() ?: 0f).coerceAtLeast(0f)
 
 /** Where VLC's equaliser bands sit (libVLC's default ISO set): the curve is read at each. */
 val VLC_BANDS_HZ: List<Double> = listOf(31.25, 62.5, 125.0, 250.0, 500.0, 1000.0, 2000.0, 4000.0, 8000.0, 16000.0)
@@ -305,7 +316,8 @@ class CoarsePlayer(
 
     override fun shapeSound(effects: AudioEffects) {
         val eq = effects.equalizer
-        engine.setEqualizer(eq.on, eq.boostDb, VLC_BANDS_HZ.map { eq.gainAt(it) }.toFloatArray())
+        val gains = VLC_BANDS_HZ.map { if (eq.on) eq.gainAt(it) else 0f }
+        engine.setEqualizer(gains.toFloatArray(), equalizerHeadroomDb(gains), eq.boostDb)
     }
 
     override fun play() {

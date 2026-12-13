@@ -141,6 +141,16 @@ fun BoxScope.DetailBack(onBack: () -> Unit, label: String) {
     }
 }
 
+/**
+ * The top of a page with no [DetailBack] arrow over it (search, a shelf's
+ * See-all grid, whose way out is the search field's X): its first line sits
+ * where a tab's headings do. Clearing the arrow's row there left a blank
+ * band under the status bar.
+ */
+@Composable
+fun arrowlessTopPadding(): Dp =
+    WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + Space.sm
+
 /** The status inset plus the row [DetailBack]'s arrow sits in. */
 @Composable
 fun detailTopChrome(): Dp =

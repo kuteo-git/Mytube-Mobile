@@ -20,6 +20,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import com.mytube.app.ui.search.FilmMatches
+import com.mytube.app.domain.model.FilmCard
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -89,8 +92,11 @@ fun TvSearchScreen(
     onOpenVideo: (String) -> Unit,
     onOpenChannel: (String) -> Unit,
     onSaveToPlaylist: (SaveTarget) -> Unit,
+    /** A poster from the library's rows, and the row it was in, for its up next. */
+    onOpenFilm: (FilmCard, List<FilmCard>) -> Unit,
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+    val films by viewModel.films.collectAsStateWithLifecycle()
     val query by viewModel.query.collectAsStateWithLifecycle()
     val opening by viewModel.opening.collectAsStateWithLifecycle()
     val openFailed by viewModel.openFailed.collectAsStateWithLifecycle()
@@ -122,6 +128,8 @@ fun TvSearchScreen(
         onMore = viewModel::loadMore,
         onNotInterested = viewModel::notInterested,
         onSaveToPlaylist = onSaveToPlaylist,
+        films = films,
+        onOpenFilm = onOpenFilm,
     )
 }
 
@@ -148,6 +156,9 @@ fun TvSearchContent(
     onNotInterested: (Video) -> Unit,
     /** A long press of OK on a row — see `TvThumbnail`. */
     onSaveToPlaylist: (SaveTarget) -> Unit,
+    /** The library's films for the question, drawn above YouTube's answer. */
+    films: FilmMatches,
+    onOpenFilm: (FilmCard, List<FilmCard>) -> Unit,
 ) {
     val strings = LocalStrings.current
     var layout by remember { mutableStateOf(startLayout) }
@@ -233,6 +244,9 @@ fun TvSearchContent(
             contentPadding = PaddingValues(top = Space.sm, bottom = Space.xl),
         ) {
             val found = (state as? SearchState.Ready)?.videos.orEmpty()
+            // The household's own first, a row each, then YouTube's under a
+            // heading of its own, as on the phone. Only for the question asked.
+            val showsFilms = query.isNotBlank() && !films.isEmpty
             val row: LazyListScope.(List<Video>, String, Boolean) -> Unit = { videos, prefix, suggested ->
                 itemsIndexed(videos, key = { _, video -> prefix + video.id }) { index, video ->
                     // A few rows before the end of an answer asks for more, the
@@ -254,9 +268,37 @@ fun TvSearchContent(
                                 onNotInterested = if (suggested) ({ onNotInterested(video) }) else null,
                             )
                         },
-                        modifier = if (index == 0) Modifier.focusRequester(results) else Modifier,
+                        modifier = if (index == 0 && (suggested || !showsFilms)) Modifier.focusRequester(results) else Modifier,
                     )
                 }
+            }
+            if (showsFilms) {
+                val firstRow = if (films.movies.isNotEmpty()) films.movies else films.shows
+                for ((key, cards) in listOf("films-movies" to films.movies, "films-shows" to films.shows)) {
+                    if (cards.isEmpty()) continue
+                    item(key = key) {
+                        Column {
+                            TvSectionTitle(if (cards === films.movies) strings.filmsMovies else strings.filmsShows)
+                            LazyRow(
+                                contentPadding = PaddingValues(horizontal = FOCUS_MAX_OUTSET, vertical = FOCUS_MAX_OUTSET / 2),
+                                horizontalArrangement = Arrangement.spacedBy(TV_CARD_GAP),
+                            ) {
+                                itemsIndexed(cards, key = { _, card -> card.id }) { index, card ->
+                                    TvPosterCard(
+                                        card = card,
+                                        mediaBaseUrl = mediaBaseUrl,
+                                        strings = strings,
+                                        onClick = { onOpenFilm(card, cards) },
+                                        // Smaller than a shelf's: YouTube's answer starts under them.
+                                        width = SEARCH_POSTER_WIDTH,
+                                        modifier = if (index == 0 && cards === firstRow) Modifier.focusRequester(results) else Modifier,
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+                if (found.isNotEmpty()) item(key = "from-youtube") { TvSectionTitle(strings.fromYouTube) }
             }
             if (openFailed) item(key = "open-failed") { Note(strings.youtubeUnreachable) }
             when (state) {
@@ -426,6 +468,11 @@ private fun preview(
                 onMore = {},
                 onNotInterested = {},
                 onSaveToPlaylist = {},
+                films = if (query.isBlank()) FilmMatches.None else FilmMatches(
+                    movies = listOf(FilmCard.Movie("plex-1", "Blades of the Guardians", 2026, "", 0f, "", 7555)),
+                    shows = listOf(FilmCard.Show("plex-9", "Game of Thrones", 2011, "", 7, 73, 61)),
+                ),
+                onOpenFilm = { _, _ -> },
             )
         }
     }
@@ -450,3 +497,5 @@ private fun TvSearchFailedPreview() = preview("iphone", SearchState.Failed("gate
 @Preview(widthDp = 960, heightDp = 540)
 @Composable
 private fun TvSearchVietnamesePreview() = preview("sơn tùng", SearchState.Ready("sơn tùng", emptyList()), vietnamese = true)
+
+private val SEARCH_POSTER_WIDTH = 96.dp

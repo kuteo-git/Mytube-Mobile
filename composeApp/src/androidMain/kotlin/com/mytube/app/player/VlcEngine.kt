@@ -2,6 +2,8 @@ package com.mytube.app.player
 
 import android.content.Context
 import android.graphics.SurfaceTexture
+import android.media.AudioManager
+import android.media.audiofx.LoudnessEnhancer
 import android.net.Uri
 import android.os.Handler
 import android.os.Looper
@@ -12,6 +14,7 @@ import android.widget.FrameLayout
 import com.mytube.app.domain.player.CoarseEngine
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
+import kotlin.math.roundToInt
 import org.videolan.libvlc.LibVLC
 import org.videolan.libvlc.Media
 import org.videolan.libvlc.MediaPlayer
@@ -31,9 +34,33 @@ internal object Vlc {
 
     private var library: LibVLC? = null
 
+    /**
+     * The boost, on the audio session every VLC player here plays into.
+     * Android's loudness enhancer is a gain with a limiter in it: raised in
+     * VLC's preamp, a song mastered near full scale went past it and
+     * crackled (4% of a loud song's samples at +8 dB, measured through
+     * libVLC 3). Null where the device offers none.
+     */
+    private var enhancer: LoudnessEnhancer? = null
+
     /** Only on [thread]. */
-    fun library(context: Context): LibVLC =
-        library ?: LibVLC(context, OPTIONS).also { library = it }
+    fun library(context: Context): LibVLC = library ?: run {
+        val session = context.getSystemService(AudioManager::class.java).generateAudioSessionId()
+        enhancer = runCatching { LoudnessEnhancer(session) }.getOrNull()
+        LibVLC(context, OPTIONS + "--audiotrack-session-id=$session")
+    }.also { library = it }
+
+    /**
+     * Raises every player's sound by [db] through the enhancer; false where
+     * there is none, and the caller boosts as it can. Only on [thread].
+     */
+    fun boost(db: Float): Boolean {
+        val loudness = enhancer ?: return false
+        return runCatching {
+            loudness.setTargetGain((db * 100).roundToInt())
+            loudness.enabled = db > 0f
+        }.isSuccess
+    }
 
     /** Loads the library before the first video asks for it. */
     fun warm(context: Context) = thread.execute { library(context.applicationContext) }
@@ -217,16 +244,16 @@ class VlcAndroidEngine(context: Context) : CoarseEngine {
         onVlc { it.volume = volume }
     }
 
-    override fun setEqualizer(on: Boolean, boostDb: Float, gainsDb: FloatArray) {
-        val preamp = (UNITY_PREAMP_DB + boostDb).coerceAtMost(MAX_PREAMP_DB)
-        val gains = FloatArray(gainsDb.size) { if (on) gainsDb[it] else 0f }
-        val key = "$preamp ${gains.joinToString(" ")}"
+    override fun setEqualizer(gainsDb: FloatArray, headroomDb: Float, boostDb: Float) {
+        val key = "$headroomDb $boostDb ${gainsDb.joinToString(" ")}"
         if (key == curve) return
         curve = key
         onVlc { mp ->
             val eq = equalizer ?: return@onVlc
-            eq.setPreAmp(preamp)
-            gains.forEachIndexed { band, db -> eq.setAmp(band, db) }
+            // Without an enhancer the boost rides on the preamp, as it did.
+            val onPreamp = if (Vlc.boost(boostDb)) 0f else boostDb
+            eq.setPreAmp((UNITY_PREAMP_DB - headroomDb + onPreamp).coerceAtMost(MAX_PREAMP_DB))
+            gainsDb.forEachIndexed { band, db -> eq.setAmp(band, db) }
             mp.setEqualizer(eq)
         }
     }

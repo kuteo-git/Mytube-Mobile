@@ -8433,3 +8433,80 @@ App v0.3.4. The grid kept the removed back arrow's row in its top padding
 (`detailTopChrome`): its title stood at y=125 on the simulator against the
 Films tab's 79. Its top is now the status bar and `Space.sm`, which puts the
 title's text where the tab's headings start (81).
+
+## Films on the television (2026-12-13, branch `feat/tv-films`)
+
+Asked for after v0.3.4; the layout was the household's answer, the rest
+decided while they were away and said so in the report.
+
+- **Films is a tab on the rail** (Search · Home · Films · History ·
+  Settings), only while the server's Plex answers: the rail and the phone's
+  bar take their tabs from one function (`shellTabs`, was `phoneTabs`), and
+  `Tab.onTelevision` is gone.
+- **The tab is the library's shelves as rows of posters** (`TvFilmsScreen`),
+  built on `TvThumbnail` at 2:3, so a poster rises, wears the rim and holds
+  its menu like every TV card. The shelf the remote is on moves to the top
+  with larger posters, Home's rule. OK plays a movie or an episode, the
+  posters after it as up next, and opens a show's page, which is the
+  phone's, reached by focus.
+- **A held OK marks a film watched or unwatched; nothing is deleted from a
+  remote.**
+- **Search answers with the library's films above YouTube**, smaller posters
+  than a shelf's so YouTube's answer starts on screen.
+- **The player's Settings panel has a film's quality and audio tracks**,
+  above the subtitles.
+- Seen only in jvm renders (`Screenshots.renderTvFilms`, `tv-search-results`):
+  the TV emulator would not start with Data2 full, and the Chromecast
+  refused adb. Focus on the set, and the show page under a remote, are
+  unmeasured.
+
+## The equaliser crackled (2026-12-13)
+
+Reported: raising the bass or the boost crackles. Measured with a harness
+that plays a loud song (Shakira, "Dai Dai", peaks −3 dBFS) through libVLC
+3.0.21 the way both apps do (`libvlc_media_player_set_equalizer`, preamp
++12 as unity) into float samples, counting those past full scale:
+
+| | peak | past full scale |
+|---|---|---|
+| flat | −3.0 dBFS | 0 |
+| bass +10 | +8.1 dBFS | 8.98% |
+| boost +8 | +5.0 dBFS | 4.05% |
+
+- **Bands**: the preamp now stands under unity by the highest raised band
+  (`equalizerHeadroomDb`): bass +10 has none past full scale, 1.4 dB quieter
+  overall. Red first in `raisedBandsAreGivenBackInThePreampSoTheyCannotClip`.
+- **Boost**: no headroom makes +8 dB fit over a song mastered near full
+  scale, so it goes through a limiter. A compressor given to the library is
+  dropped: `set_equalizer` writes `audio-filter` back to `equalizer` alone,
+  and a media option never reaches the output. Set on the audio output
+  itself, `equalizer:compressor` holds (threshold −3 dB, ratio 20, attack
+  1.5 ms, release 60 ms, peak): boost +8 had 0.00% past full scale and was
+  still 4.1 dB louder; without those values the compressor's defaults made
+  it worse (7.4%).
+  - **iOS**: `vlc_internals_add_limiter` sets them on the player and its
+    output once, after the flat equaliser. Measured on the simulator: one
+    output took it at launch.
+  - **Android** has no way to the output's variables from Java, so VLC's
+    AudioTrack is given an app-made session (`--audiotrack-session-id`) and
+    the boost is Android's `LoudnessEnhancer` on it, a gain with its own
+    limiter. Without an enhancer the boost goes on the preamp, as before.
+    Measured on the Huawei phone (Android 12): VLC's track plays in the
+    app's session, the enhancer is on it, enabled with the boost at +5.5.
+- Not heard yet on a phone. The harness is the measure.
+
+## Search's first line sits where a tab's heading does (2026-12-13)
+
+Reported from the iPhone: a blank band over "Video gợi ý". Search has had no
+back arrow since its field moved to the bottom, but its list still took
+`detailContentPadding`'s top, which clears the arrow's row. Measured on
+the iPhone 16e simulator: "Suggested videos" at y 123 pt, now 79, the Films
+tab's heading's height. The See-all grid had the same fault this morning;
+both now read `arrowlessTopPadding`.
+
+## v0.3.5 (43), 2026-12-13
+
+The equaliser no longer crackles (bands given back in the preamp, the
+boost through a limiter); search's first line sits where a tab's heading
+does; Films on the television (unseen on the set). Released for the
+household to hear on the phone.

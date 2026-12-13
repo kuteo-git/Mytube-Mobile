@@ -126,7 +126,7 @@ to reach for ExoPlayer directly.
 
 - **`television` is decided once, by `MainActivity`, from the UI mode** — never
   the window's size — and passed to `App` with no default. `LocalTelevision`
-  carries it. Only the shell, Home, the player, search, and the profile question
+  carries it. Only the shell, Home, Films, the player, search, and the profile question
   have TV versions (`ui/tv/`); every other page is the phone's, reached by focus.
 - **The player's `PlayerView` is a TextureView** (`player_view.xml`), on the TV
   and the phone: a SurfaceView left stale pixels over the film on the TV, and
@@ -458,7 +458,7 @@ press bloom is not clipped). They read source at run time, so `jvmTest` declares
   `isFilmId`, `markedWatched`, `shownSeason`, `filmQueue`, `readsOwnVietnamese`,
   `playableQuality`, `filmOpening`, `posterPress`, `inPageLanguage`,
   `filmMenu`, `FilmMatches.of`, `playerAudio`, `metaLine`, `phoneTabs`,
-  `plexStatusLine`.
+  `plexStatusLine`, `equalizerHeadroomDb`.
 - **Regression tests go red on the reported symptom first.** Test bodies for wire
   mapping are copied from the running gateway, not invented.
 - **A `jvm` target exists only to run tests.** It does not contradict "no desktop".
@@ -521,7 +521,7 @@ Everything on the external volume; `source env.sh` before working.
   tap, not by remembered coordinates.
 - **When Data2 is not mounted, this project cannot be built.**
 
-## 10. Status (v0.3.4, 2026-12-13)
+## 10. Status (v0.3.5, 2026-12-13)
 
 - **Films** (v0.3.0, server v0.1.22; second round v0.3.1, server v0.1.23):
   the household's Plex as a tab on the phone. Three shelves (Continue
@@ -539,7 +539,10 @@ Everything on the external volume; `source env.sh` before working.
   Films is on the bar only while it answers; one search; a held row opens
   every video's menu (no three dots anywhere); a film's row says its year
   or episode, never views.
-  Not on the TV or the web yet.
+  On the TV (branch `feat/tv-films`, not yet seen on the set): Films on
+  the rail while Plex answers, shelves of posters, a held OK marks watched
+  (never deletes), films in search, quality and audio in the player's
+  panel; a show's page is the phone's, reached by focus. Not on the web yet.
 
 - **Runs on Android (emulator and phone) and iOS (iPhone 16e simulator and the
   household's iPhone, release build via AltStore).** 748 tests, seven guards.
@@ -858,6 +861,13 @@ the measurement. Search `docs/changelog.md` for it before arguing with the rule.
 - **A player's playing is wanted and heard**, never the engine's word alone
   just after a command: VLC pauses on its own thread. [Four faults from the
   iPhone…]
+- **Nothing the equaliser adds may pass full scale**: raised bands are given
+  back in the preamp (`equalizerHeadroomDb`), and the boost goes through a
+  limiter, VLC's compressor in the chain on iOS (set on the audio output,
+  since `set_equalizer` writes the chain back to the equaliser alone) and
+  Android's `LoudnessEnhancer` on VLC's AudioTrack session. Bass +10 put 9%
+  of a loud song past full scale through libVLC 3, boost +8 4%: the
+  crackle. [The equaliser crackled]
 - **VLC's equaliser is changed in place, never swapped**: setting
   `VLCMediaPlayer.equalizer` rebuilds the audio output (1.6 s of silence);
   it stays in the chain, flat when off, at preamp +12, which is unity.
