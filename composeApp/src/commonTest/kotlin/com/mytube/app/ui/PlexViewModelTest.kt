@@ -13,7 +13,7 @@ import com.mytube.app.ui.settings.PlexStatus
 import com.mytube.app.ui.settings.PlexViewModel
 import com.mytube.app.ui.settings.plexStatusLine
 import com.mytube.app.ui.shell.Tab
-import com.mytube.app.ui.shell.phoneTabs
+import com.mytube.app.ui.shell.shellTabs
 import com.mytube.app.ui.watch.NoFilms
 import androidx.compose.ui.text.input.TextFieldValue
 import kotlinx.coroutines.Dispatchers
@@ -58,8 +58,8 @@ class PlexViewModelTest {
 
     @Test
     fun filmsIsOnTheBarOnlyWhilePlexAnswers() {
-        assertEquals(listOf(Tab.Home, Tab.History, Tab.Settings), phoneTabs(filmsShown = false))
-        assertEquals(listOf(Tab.Home, Tab.Films, Tab.History, Tab.Settings), phoneTabs(filmsShown = true))
+        assertEquals(listOf(Tab.Home, Tab.History, Tab.Settings), shellTabs(filmsShown = false))
+        assertEquals(listOf(Tab.Home, Tab.Films, Tab.History, Tab.Settings), shellTabs(filmsShown = true))
     }
 
     @Test

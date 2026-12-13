@@ -83,22 +83,19 @@ import kotlin.math.roundToInt
  */
 enum class Tab {
     Home, Films, History, Settings;
-
-    /** The television's rail. Films are the phone's first: the TV's turn is next. */
-    val onTelevision: Boolean get() = this != Films
 }
 
 /**
- * The phone's tabs: Films only while the server's Plex answers. A household
- * without Plex has no film library, and a tab that can only say so is a tab
- * it does not need.
+ * The tabs on the phone's bar and the television's rail: Films only while the
+ * server's Plex answers. A household without Plex has no film library, and a
+ * tab that can only say so is a tab it does not need.
  */
-fun phoneTabs(filmsShown: Boolean): List<Tab> = Tab.entries.filter { it != Tab.Films || filmsShown }
+fun shellTabs(filmsShown: Boolean): List<Tab> = Tab.entries.filter { it != Tab.Films || filmsShown }
 
 @Composable
 fun AppShell(
     current: Tab,
-    /** The tabs on the bar, in order; see [phoneTabs]. */
+    /** The tabs on the bar, in order; see [shellTabs]. */
     tabs: List<Tab>,
     onSelect: (Tab) -> Unit,
     /** Opens the search screen, from the button beside the tabs. */

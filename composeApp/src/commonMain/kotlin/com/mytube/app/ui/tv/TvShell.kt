@@ -90,6 +90,8 @@ import org.jetbrains.compose.ui.tooling.preview.Preview
 @Composable
 fun TvShell(
     current: Tab,
+    /** The rail's tabs, in order; see [com.mytube.app.ui.shell.shellTabs]. */
+    tabs: List<Tab>,
     onSelect: (Tab) -> Unit,
     onSearch: () -> Unit,
     content: @Composable () -> Unit,
@@ -182,7 +184,7 @@ fun TvShell(
                 onClick = onSearch,
             ) { tint -> Icon(SearchIcon, null, tint = tint, modifier = Modifier.size(GLYPH)) }
 
-            Tab.entries.filter { it.onTelevision }.forEach { tab ->
+            tabs.forEach { tab ->
                 RailItem(
                     label = tabLabel(tab, strings),
                     selected = tab == current,
@@ -320,7 +322,7 @@ private const val RAIL_MILLIS = 200
 @Composable
 private fun TvShellPreview() = MytubeTheme {
     CompositionLocalProvider(LocalTelevision provides true) {
-        TvShell(Tab.Home, {}, {}) { Box(Modifier.fillMaxSize()) }
+        TvShell(Tab.Home, Tab.entries, {}, {}) { Box(Modifier.fillMaxSize()) }
     }
 }
 
@@ -331,6 +333,6 @@ private fun TvShellVietnamesePreview() = MytubeTheme {
         LocalTelevision provides true,
         LocalStrings provides VietnameseStrings,
     ) {
-        TvShell(Tab.Settings, {}, {}) { Box(Modifier.fillMaxSize()) }
+        TvShell(Tab.Settings, Tab.entries, {}, {}) { Box(Modifier.fillMaxSize()) }
     }
 }

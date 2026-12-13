@@ -23,6 +23,13 @@ import com.mytube.app.ui.tv.KeyboardLayout
 import com.mytube.app.ui.tv.TvSearchContent
 import java.io.File
 import kotlin.test.Test
+import com.mytube.app.ui.tv.TvShell
+import com.mytube.app.ui.tv.TvFilmsContent
+import com.mytube.app.ui.shell.Tab
+import com.mytube.app.ui.films.FilmsState
+import com.mytube.app.domain.model.FilmShelfKind
+import com.mytube.app.domain.model.FilmShelf
+import com.mytube.app.domain.model.FilmCard
 
 /**
  * Writes a PNG of every screen, in both languages.
@@ -49,6 +56,41 @@ class Screenshots {
      * the same bytes either way.
      */
     private val mediaBase = "file:///Volumes/Data2/Youtube"
+
+    /** The television's Films tab, in its rail, at the Chromecast's 1080p. */
+    @Test
+    fun renderTvFilms() {
+        val tv = ScreenRenderer(File("build/screenshots"), width = 1920, height = 1080, density = 2f)
+        val shelves = listOf(
+            FilmShelf(
+                "continue", FilmShelfKind.ContinueWatching,
+                listOf(
+                    FilmCard.Movie("plex-1", "Blades of the Guardians", 2026, "", 0.3f, "", 7555),
+                    FilmCard.Show("plex-9", "Game of Thrones", 2011, "", 7, 73, 61),
+                ),
+                2,
+            ),
+            FilmShelf(
+                "section-1", FilmShelfKind.Movies,
+                (1..9).map { FilmCard.Movie("plex-m$it", "A film with a long title $it", 2020 + it % 6, "", 0f, "", 6000) },
+                9,
+            ),
+            FilmShelf(
+                "section-2", FilmShelfKind.Shows,
+                listOf(FilmCard.Show("plex-9", "Game of Thrones", 2011, "", 7, 73, 61)),
+                1,
+            ),
+        )
+        for ((name, strings) in listOf("tv-films" to EnglishStrings, "tv-films-vi" to VietnameseStrings)) {
+            tv.render(name, strings) {
+                CompositionLocalProvider(LocalTelevision provides true) {
+                    TvShell(Tab.Films, Tab.entries, {}, {}) {
+                        TvFilmsContent(FilmsState.Ready(shelves), "", {}, {}, {}, {})
+                    }
+                }
+            }
+        }
+    }
 
     @Test
     fun renderEveryScreen() {
