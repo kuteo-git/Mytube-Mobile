@@ -173,6 +173,11 @@ final class VlcKitEngine: NSObject, VlcEngine, VLCMediaPlayerDelegate {
         }
     }
 
+    /// The track comes back on, and a paused video is sent to where it is:
+    /// a paused decoder draws nothing, and the watch page came back black
+    /// until play was pressed (measured on the simulator, paused 45 s in the
+    /// background). A seek decodes from the keyframe before it and draws
+    /// the frame it stops on.
     @objc private func returnedToForeground() {
         pictureOffDue?.invalidate()
         pictureOffDue = nil
@@ -180,6 +185,9 @@ final class VlcKitEngine: NSObject, VlcEngine, VLCMediaPlayerDelegate {
         if pictureTrack >= 0 {
             player.currentVideoTrackIndex = pictureTrack
             pictureTrack = -1
+            if !player.isPlaying, let here = player.time.value {
+                player.time = VLCTime(number: here)
+            }
         }
     }
 

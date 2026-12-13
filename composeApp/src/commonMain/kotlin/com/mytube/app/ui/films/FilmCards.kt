@@ -29,16 +29,12 @@ import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
 import com.mytube.app.domain.model.FilmCard
 import com.mytube.app.domain.model.FilmSeason
-import com.mytube.app.ui.shell.PRESS_INSET
-import com.mytube.app.ui.watch.FilterChip
-import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.layout.Arrangement
 import com.mytube.app.ui.home.Space
 import com.mytube.app.ui.home.imageModel
 import com.mytube.app.ui.home.stroke
 import com.mytube.app.ui.i18n.Strings
 import com.mytube.app.ui.shell.pressable
+import com.mytube.app.ui.shell.rememberMenuAnchor
 import com.mytube.app.ui.shell.skeletonShade
 import com.mytube.app.ui.theme.Tokens
 
@@ -73,7 +69,15 @@ internal fun PosterCard(
     onClick: () -> Unit,
     modifier: Modifier = Modifier.width(PosterWidth),
 ) {
-    Column(modifier.pressable(onClick = onClick)) {
+    // Held, its menu: watched, unwatched, and for a movie or an episode,
+    // deleted. A whole show is never deleted from a poster.
+    val menu = LocalFilmMenus.current.of(card.id, card.title, deletable = card !is FilmCard.Show)
+    val (anchor, showMenu) = rememberMenuAnchor()
+    Column(
+        modifier
+            .then(anchor)
+            .pressable(onLongClick = if (menu.isEmpty()) null else ({ showMenu(menu) }), onClick = onClick),
+    ) {
         Box(
             Modifier
                 .fillMaxWidth()
@@ -182,35 +186,6 @@ internal fun ShelvesSkeleton() {
 internal val ShelfChevron: ImageVector by lazy {
     stroke("ShelfChevron") {
         moveTo(9f, 5.5f); lineTo(15.5f, 12f); lineTo(9f, 18.5f)
-    }
-}
-
-/**
- * A show's seasons as a row of chips. Painted, not `ChipStrip`'s sampled
- * glass: the show's page and the watch page are both recorded for the glass
- * over them, and a pane sampling the recording it sits in recursed until
- * Skia's stack ran out (the show's page crashed on the simulator).
- */
-@Composable
-internal fun SeasonChips(
-    seasons: List<FilmSeason>,
-    selected: FilmSeason,
-    strings: Strings,
-    onSelect: (FilmSeason) -> Unit,
-) {
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .horizontalScroll(rememberScrollState())
-            .padding(horizontal = Space.lg - PRESS_INSET)
-            .padding(horizontal = PRESS_INSET, vertical = PRESS_INSET),
-        horizontalArrangement = Arrangement.spacedBy(Space.sm),
-    ) {
-        seasons.forEach { season ->
-            FilterChip(seasonLabel(season, strings), season.id == selected.id) {
-                onSelect(season)
-            }
-        }
     }
 }
 

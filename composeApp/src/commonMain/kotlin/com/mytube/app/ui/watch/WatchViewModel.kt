@@ -37,6 +37,7 @@ import com.mytube.app.domain.repository.VideoPlayer
 import com.mytube.app.domain.repository.VideoPlayerFactory
 import com.mytube.app.domain.repository.FeedPage
 import com.mytube.app.domain.repository.VideoRepository
+import com.mytube.app.ui.films.markedWatched
 import com.mytube.app.ui.home.imageModel
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
@@ -921,7 +922,7 @@ class WatchViewModel(
         val page = film.page as? FilmPage.Known ?: return
         if (page.detail.isShow) return
         markedWatched = watched
-        _state.value = current.copy(film = film.copy(page = FilmPage.Known(page.detail.copy(watched = watched))))
+        _state.value = current.copy(film = film.copy(page = FilmPage.Known(markedWatched(page.detail, page.detail.id, watched))))
         val id = current.video.id
         viewModelScope.launch {
             val done = runCatching { films.setWatched(id, watched) }
@@ -933,7 +934,7 @@ class WatchViewModel(
             val nowFilm = now.film as? FilmPlaying.Film ?: return@launch
             val nowPage = nowFilm.page as? FilmPage.Known ?: return@launch
             if (now.video.id != id) return@launch
-            _state.value = now.copy(film = nowFilm.copy(page = FilmPage.Known(nowPage.detail.copy(watched = !watched))))
+            _state.value = now.copy(film = nowFilm.copy(page = FilmPage.Known(markedWatched(nowPage.detail, nowPage.detail.id, !watched))))
         }
     }
 
@@ -941,7 +942,7 @@ class WatchViewModel(
     private fun reopenFilm(current: WatchState.Playing, film: FilmPlaying.Film) {
         val now = player.state.value
         val wasPlaying = now.isPlaying
-        player.load(playingMedia(current.video, film.url, isLive = false, audio = film.audio), now.positionSeconds)
+        player.load(playingMedia(current.video, film.url, isLive = false, audio = film.playerAudio), now.positionSeconds)
         if (wasPlaying && !playsElsewhere) player.play()
         _state.value = current.copy(film = film)
     }
@@ -951,16 +952,17 @@ class WatchViewModel(
      * and tracks), or an episode's show's, season by season; its show is its
      * channel. A failure leaves it out: the picture and up next still play.
      */
+    /** A film's page read again: one of its episodes may have been marked from a menu. */
+    fun rereadFilmPage() {
+        viewModelScope.launch { loadFilmPage() }
+    }
+
     private suspend fun loadFilmPage() {
         val current = _state.value as? WatchState.Playing ?: return
         if (current.film !is FilmPlaying.Film) return
-        val page = when (current.video.kind) {
-            is VideoKind.Episode -> current.video.channel.id
-            VideoKind.Movie -> current.video.id
-            else -> return
-        }
+        if (current.video.kind !is VideoKind.Episode && current.video.kind != VideoKind.Movie) return
         val asked = current.video.id
-        val detail = runCatching { films.detail(page) }
+        val detail = runCatching { films.detail(asked) }
             .onFailure { if (it is CancellationException) throw it }
             .getOrNull() ?: return
         val now = _state.value as? WatchState.Playing ?: return
@@ -1490,7 +1492,7 @@ class WatchViewModel(
                                 video = video,
                                 url = (film as? FilmPlaying.Film)?.url ?: stream.url,
                                 isLive = stream.isLive,
-                                audio = (film as? FilmPlaying.Film)?.audio ?: AudioPick.FileDefault,
+                                audio = (film as? FilmPlaying.Film)?.playerAudio ?: AudioPick.FileDefault,
                             ),
                             // `isInProgress` still gates it: a video watched to
                             // the end has its position saved near the end, so

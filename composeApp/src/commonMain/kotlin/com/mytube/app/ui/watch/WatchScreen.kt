@@ -69,6 +69,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
 import com.kyant.backdrop.backdrops.layerBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
+import com.mytube.app.ui.films.LocalFilmDelete
 import com.mytube.app.ui.shell.BackdropRecordings
 import com.mohamedrejeb.calf.ui.progress.AdaptiveCircularProgressIndicator
 import com.mytube.app.domain.model.TranslationStyle
@@ -280,6 +281,7 @@ fun WatchContent(
     cast: WatchCast? = null,
 ) {
     val strings = LocalStrings.current
+    val askFilmDelete = LocalFilmDelete.current
     // Today, so the rail's "New" badge can be decided without a clock inside a
     // pure function. Read once per composition rather than per row.
     val today = remember { todayISO() }
@@ -987,6 +989,7 @@ fun WatchContent(
                             onToggleSummary = { descriptionOpen = !descriptionOpen },
                             onToggleSaved = onToggleSaved,
                             onSetWatched = onSetFilmWatched,
+                            onDelete = askFilmDelete?.let { ask -> { ask(video.id, video.title) } },
                             season = filmSeason,
                             onPickSeason = { filmSeason = it },
                             onPlayEpisode = onOpenVideo,

@@ -2,6 +2,8 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
+	<key>CADisableMinimumFrameDurationOnPhone</key>
+	<true/>
 	<key>CFBundleDevelopmentRegion</key>
 	<string>en</string>
 	<key>CFBundleDisplayName</key>
@@ -14,30 +16,12 @@
 	<string>$(PRODUCT_NAME)</string>
 	<key>CFBundlePackageType</key>
 	<string>APPL</string>
-	<!-- Kept in step with `versionName`/`versionCode` in composeApp's Gradle
-	     file and with the git tag. All four had drifted; this one being stuck
-	     at 1.0 is why a build on the phone could not be told from the one
-	     before it. -->
-	<key>UIUserInterfaceStyle</key>
-	<string>Dark</string>
 	<key>CFBundleShortVersionString</key>
-	<string>0.3.1</string>
+	<string>0.3.2</string>
 	<key>CFBundleVersion</key>
-	<string>39</string>
+	<string>40</string>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
-
-	<!--
-	  Without this key iOS caps a UIKit app at 60fps on a display that can draw
-	  faster, and Compose refuses to start rather than run at half the rate the
-	  device is capable of: `PlistSanityCheck` throws an IllegalStateException
-	  before the first frame. That is what "the app crashes when you tap it"
-	  was. The simulator does not perform the check at all, so the only way to
-	  find this was to run it on the phone.
-	-->
-	<key>CADisableMinimumFrameDurationOnPhone</key>
-	<true/>
-
 	<key>NSAppTransportSecurity</key>
 	<dict>
 		<key>NSAllowsLocalNetworking</key>
@@ -55,18 +39,13 @@
 	<array>
 		<string>armv7</string>
 	</array>
-	<!--
-	  The outer bound of what is ever possible, not what is allowed right now.
-	  iOS asks the app delegate which of these apply moment to moment, and the
-	  delegate answers from Kotlin's OrientationLock — portrait everywhere except
-	  a video filling the screen. Listing portrait alone here, as this did, makes
-	  that flag unable to do anything however it is set.
-	-->
 	<key>UISupportedInterfaceOrientations</key>
 	<array>
 		<string>UIInterfaceOrientationPortrait</string>
 		<string>UIInterfaceOrientationLandscapeLeft</string>
 		<string>UIInterfaceOrientationLandscapeRight</string>
 	</array>
+	<key>UIUserInterfaceStyle</key>
+	<string>Dark</string>
 </dict>
 </plist>

@@ -8329,3 +8329,52 @@ household's iPhone, all decided without a round of questions.
 - **The server's own fault on the way**: Plex sends `guid` and `Guid` on one
   item and Go's decoder matches without case. Every film page answered 502 for
   three minutes, until `Guid` had its own field (server charter).
+
+## Films, the third round: eleven things from the iPhone (2026-12-13)
+
+v0.3.2, server v0.1.24. Eleven reports from the morning after v0.3.1, all
+decided without a round of questions.
+
+- **A TrueHD 5.1 track was silent at 1080p, the 7.1 beside it was not.**
+  The server was measured first: a curl loop fetched the conversion's
+  segments for both tracks and `ffprobe`/`volumedetect` found AAC stereo
+  at -36 dB and -34 dB, sound in both. The cause was the player: a film is
+  opened with `:audio-track=<the track's place in the file>`, and a
+  conversion carries one audio track only, so the 5.1 (place 1) asked for
+  a track the stream did not have and VLC opened it without sound; the 7.1
+  (place 0) happened to work. A conversion is now opened in its own track
+  (`FilmPlaying.Film.playerAudio`). Red first in `WatchFilmTest`.
+- **Up next after an episode was in Vietnamese in an English app.** The
+  catalog keeps the library's words. The gateway now writes a film's row in
+  the member's language wherever one leaves it (`filmRow`: the video itself,
+  up next, History, Saved, Pinned, playlists), so the lock screen and
+  History read English too, which round two left open.
+- **An episode's watch page is a movie's**: Save, marked watched and
+  Delete, its own scores, summary, director, cast and tracks (the gateway
+  serves an episode's own page now, lent its show's cast, scores and genres
+  where Plex has none, with the show's seasons), then the show's episodes a
+  season to a page: Home's chips, painted, over a pager that swipes from
+  season to season (`SeasonPager`, also on the show's page).
+- **A held poster, episode or season opens a menu**: Mark as watched, Mark
+  as unwatched, and for a movie or an episode Delete. Delete asks first
+  (one alert at the root, `FilmEditsViewModel`) and removes the item and its
+  file through Plex (`DELETE /api/films/{id}`; the household's Plex has
+  "Allow media deletion" on). A whole show or season is never deleted from
+  a menu. Every page showing films reads them again when the count of edits
+  moves; the player closes a film deleted under it. The watch page has
+  Delete beside Save and Watched, the row scrolling when the three do not
+  fit. Not exercised against a real file: the confirm was cancelled on the
+  simulator and the delete is covered by the gateway's tests.
+- **The watch page came back black after a while in the background**,
+  paused. Reproduced on the simulator with a loop (play, pause, 45 s in
+  Settings, back, the picture band's mean luma: 43.9 before, 21.7 after,
+  black at 2, 5 and 10 s). VLC's video track is turned off after 30 s in
+  the background and turned back on at return, and a paused decoder draws
+  nothing. A paused video is now sent to where it is as the track comes
+  back, which decodes and draws the frame (48.3 at 2 s, twice).
+- **Search answers with the library's films first**: a row of movies and a
+  row of shows that scroll sideways, then "From YouTube". A show's page and
+  a film's watch page fade in and out, as Search does.
+- The space under Save and Mark as watched; a sheet as tall as what it
+  holds (up to 90% of the screen) rather than scrolling at 45%; no "From
+  <library>" chip in a film's up next; no Settings title on the phone.

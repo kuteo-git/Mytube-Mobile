@@ -150,4 +150,5 @@ object NoFilms : FilmRepository {
     override suspend fun search(query: String): List<FilmCard> = throw FilmLibraryMissing()
     override suspend fun detail(id: String): FilmDetail = throw FilmLibraryMissing()
     override suspend fun setWatched(id: String, watched: Boolean) = throw FilmLibraryMissing()
+    override suspend fun delete(id: String) = throw FilmLibraryMissing()
 }

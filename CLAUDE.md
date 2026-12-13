@@ -205,8 +205,9 @@ GET  /api/films                       shelves: Continue watching, one per librar
 POST /api/films/sync                  read Plex again now (the pull); otherwise every 15 min
 GET  /api/films/shelf?key=            one shelf whole
 GET  /api/films/search?q=             films only, accents or not
-GET  /api/films/{id}                  a movie's or a show's page
+GET  /api/films/{id}                  a movie's, a show's or an episode's page
 POST /api/films/{id}/watched          {"watched": bool}: a film, a season or an episode
+DELETE /api/films/{id}                a movie or an episode, its file with it (Plex)
 ```
 
 - **A film is a catalogue video of kind `movie` or `episode`, id `plex-<key>`**,
@@ -318,7 +319,9 @@ continue-watching rail on the phone's Home (the TV keeps its own catch-up shelf)
 `HomeScreen` serves both a pager page and a standalone page (News, Live):
 `onBack`/`title` switch it to the page chrome, the same duality `PlaylistsScreen`
 uses. **Search fades in and out** (`transitionSpec` special-cases `Route.Search`)
-where every other route slides.
+where every other route slides; so do a show's page (`Route.Film`) and a
+film's watch page. Search answers with the library's movies and shows in
+sideways rows above "From YouTube".
 
 On the TV: a rail instead of the tab bar; Home as shelves; the player always
 full screen with no miniplayer (Back closes it, after taking away whatever is
@@ -443,7 +446,8 @@ press bloom is not clipped). They read source at run time, so `jvmTest` declares
   `parkingTarget`, `hasMovedOn`, `swapIsDue`, `opened`, `ticked`,
   `interpolatedPlayhead`, `roomShape`, `audioSummary`, `refusalOf`,
   `isFilmId`, `markedWatched`, `shownSeason`, `filmQueue`, `readsOwnVietnamese`,
-  `playableQuality`, `filmOpening`, `posterPress`, `inPageLanguage`.
+  `playableQuality`, `filmOpening`, `posterPress`, `inPageLanguage`,
+  `filmMenu`, `FilmMatches.of`, `playerAudio`.
 - **Regression tests go red on the reported symptom first.** Test bodies for wire
   mapping are copied from the running gateway, not invented.
 - **A `jvm` target exists only to run tests.** It does not contradict "no desktop".
@@ -506,7 +510,7 @@ Everything on the external volume; `source env.sh` before working.
   tap, not by remembered coordinates.
 - **When Data2 is not mounted, this project cannot be built.**
 
-## 10. Status (v0.3.1, 2026-12-13)
+## 10. Status (v0.3.2, 2026-12-13)
 
 - **Films** (v0.3.0, server v0.1.22; second round v0.3.1, server v0.1.23):
   the household's Plex as a tab on the phone. Three shelves (Continue
@@ -516,10 +520,14 @@ Everything on the external volume; `source env.sh` before working.
   Quality, audio, subtitles and narration are remembered per film on the
   device; a TrueHD track plays through Plex's transcoder; an English app
   reads the library in English. Playlists live in Settings, under Profile.
+  Third round v0.3.2, server v0.1.24: an episode's watch page is a movie's
+  with its show's seasons a swipe apart; a held poster, episode or season
+  opens Mark watched / unwatched / Delete (through Plex, file included,
+  after an alert); Search shows the library's films first.
   Not on the TV or the web yet.
 
 - **Runs on Android (emulator and phone) and iOS (iPhone 16e simulator and the
-  household's iPhone, release build via AltStore).** 729 tests, seven guards.
+  household's iPhone, release build via AltStore).** 737 tests, seven guards.
 - **Runs on the household's Chromecast with Google TV** (release build over
   `adb`): rail, shelves, the full-screen player with D-pad seeking, search with
   an on-screen keyboard and voice, the profile question. Released in v0.1.12;
@@ -809,6 +817,12 @@ the measurement. Search `docs/changelog.md` for it before arguing with the rule.
 - **MobileVLCKit has no TrueHD decoder**: such a track plays silent from the
   file, so it goes through Plex's transcoder (`playableQuality`, by the
   track's `codec`). [Films, the second round]
+- **A conversion is opened in its own one track** (`playerAudio`), never by
+  the track's place in the file: VLC asked for place 1 of a one-track
+  stream plays silence. [Films, the third round]
+- **A paused VLC draws nothing when its picture comes back**: the track
+  turned on again at return is followed by a seek to where it is.
+  [Films, the third round]
 - **A film's choices are the device's, per film** (`FilmChoice`): quality,
   track, subtitles and narration are written together on every change and
   read before the first load, never the server's default over them.

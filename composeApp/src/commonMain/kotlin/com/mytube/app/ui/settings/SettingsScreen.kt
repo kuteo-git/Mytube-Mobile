@@ -43,6 +43,7 @@ import com.mytube.app.ui.i18n.Language
 import com.mytube.app.ui.i18n.LocalStrings
 import com.mytube.app.ui.i18n.VietnameseStrings
 import com.mytube.app.ui.shell.Effects
+import com.mytube.app.ui.shell.LocalTelevision
 import com.mytube.app.ui.shell.ScreenTitle
 import com.mytube.app.ui.shell.on
 import com.mytube.app.ui.shell.rememberSelectionTick
@@ -105,6 +106,7 @@ fun SettingsScreen(
     onOpenAudio: () -> Unit,
 ) {
     val strings = LocalStrings.current
+    val television = LocalTelevision.current
     val listState = rememberLazyListState()
     val focus = remember { FocusRequester() }
     // On a television, the rail's Settings picked again.
@@ -116,7 +118,8 @@ fun SettingsScreen(
             state = listState,
             contentPadding = tabContentPadding(),
         ) {
-            item(key = "title") { ScreenTitle(strings.navSettings) }
+            // The tab is its own title on the phone, as Films and History are.
+            if (television) item(key = "title") { ScreenTitle(strings.navSettings) }
 
             item(key = "server") {
                 SettingRow(

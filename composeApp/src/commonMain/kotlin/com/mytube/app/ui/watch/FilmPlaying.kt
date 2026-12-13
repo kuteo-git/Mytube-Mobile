@@ -25,6 +25,13 @@ sealed interface FilmPlaying {
     ) : FilmPlaying {
         val url: String get() = source.urlFor(quality, audio)
 
+        /**
+         * The track the player is asked to open: the file's own by its place
+         * in the file, but a conversion carries only the track it was made
+         * with, and asking it for a later place is silence.
+         */
+        val playerAudio: AudioPick get() = if (quality == FilmQuality.Original) audio else AudioPick.FileDefault
+
         /** The track playing, for the menu's tick; none when the file chose. */
         val audioTrack: FilmAudioTrack? get() = source.trackAt(audio)
 
@@ -81,3 +88,4 @@ fun filmOpening(source: FilmSource.Plex, sittingQuality: FilmQuality, choice: Fi
  */
 fun readsOwnVietnamese(isFilm: Boolean, subtitleLanguages: List<String>): Boolean =
     isFilm && "vi" in subtitleLanguages
+

@@ -23,6 +23,11 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import com.mytube.app.domain.model.FilmCard
+import com.mytube.app.ui.films.PosterCard
+import com.mytube.app.ui.i18n.Strings
+import com.mytube.app.ui.shell.PRESS_INSET
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.text.BasicTextField
@@ -102,8 +107,11 @@ fun SearchScreen(
      * address and has no catalogue row until the sheet writes one.
      */
     onSaveToPlaylist: (SaveTarget) -> Unit,
+    /** A film from the library's rows: a movie plays, a show opens its page. */
+    onOpenFilm: (FilmCard, List<FilmCard>) -> Unit,
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+    val films by viewModel.films.collectAsStateWithLifecycle()
     val query by viewModel.query.collectAsStateWithLifecycle()
     val opening by viewModel.opening.collectAsStateWithLifecycle()
     val openFailed by viewModel.openFailed.collectAsStateWithLifecycle()
@@ -145,6 +153,8 @@ fun SearchScreen(
         onOpenChannel = onOpenChannel,
         onNotInterested = viewModel::notInterested,
         onSaveToPlaylist = onSaveToPlaylist,
+        films = films,
+        onOpenFilm = onOpenFilm,
     )
 }
 
@@ -179,6 +189,9 @@ fun SearchContent(
     onOpenChannel: (String) -> Unit,
     onNotInterested: (Video) -> Unit,
     onSaveToPlaylist: (SaveTarget) -> Unit = {},
+    /** The library's films matching the question, drawn above YouTube's answer. */
+    films: FilmMatches,
+    onOpenFilm: (FilmCard, List<FilmCard>) -> Unit,
 ) {
     val strings = LocalStrings.current
     val keyboard = LocalSoftwareKeyboardController.current
@@ -343,6 +356,24 @@ fun SearchContent(
                         else -> Unit
                     }
 
+                    // The household's own first, a row each, then YouTube's
+                    // under a heading of its own. Only for the question asked.
+                    if (query.isNotBlank() && !films.isEmpty) {
+                        if (films.movies.isNotEmpty()) item(key = "films-movies") {
+                            FilmRow(strings.filmsMovies, films.movies, mediaBaseUrl, strings) { card ->
+                                keyboard?.hide()
+                                onOpenFilm(card, films.movies)
+                            }
+                        }
+                        if (films.shows.isNotEmpty()) item(key = "films-shows") {
+                            FilmRow(strings.filmsShows, films.shows, mediaBaseUrl, strings) { card ->
+                                keyboard?.hide()
+                                onOpenFilm(card, films.shows)
+                            }
+                        }
+                        if (found.isNotEmpty()) item(key = "from-youtube") { SectionHeading(strings.fromYouTube) }
+                    }
+
                     items(found, key = { it.id }) { video -> card(video, false) }
 
                     if (found.isEmpty() && suggestions.isNotEmpty()) {
@@ -394,6 +425,28 @@ internal fun rememberResultsState(state: SearchState): LazyListState =
     remember((state as? SearchState.Ready)?.query) { LazyListState() }
 
 /** The heading over the suggested videos. */
+/** A heading and a row of posters that scrolls sideways: the library's movies or shows. */
+@Composable
+private fun FilmRow(
+    title: String,
+    cards: List<FilmCard>,
+    mediaBaseUrl: String,
+    strings: Strings,
+    onOpen: (FilmCard) -> Unit,
+) {
+    Column {
+        SectionHeading(title)
+        LazyRow(
+            contentPadding = PaddingValues(horizontal = Space.lg, vertical = PRESS_INSET),
+            horizontalArrangement = Arrangement.spacedBy(Space.md),
+        ) {
+            items(cards, key = { it.id }) { card ->
+                PosterCard(card, mediaBaseUrl, strings, onClick = { onOpen(card) })
+            }
+        }
+    }
+}
+
 @Composable
 private fun SectionHeading(text: String) {
     Text(
@@ -779,6 +832,7 @@ private fun preview(
     asking: Boolean = false,
     opening: String = "",
     openFailed: Boolean = false,
+    films: FilmMatches = FilmMatches.None,
 ) {
     MytubeTheme {
         SearchContent(
@@ -797,6 +851,8 @@ private fun preview(
             onLoadMore = {},
             onOpenChannel = {},
             onNotInterested = {},
+            films = films,
+            onOpenFilm = { _, _ -> },
         )
     }
 }
@@ -813,6 +869,21 @@ private fun SearchResultsPreview() =
             ),
         ),
         query = "nothing",
+    )
+
+@Preview
+@Composable
+private fun SearchWithFilmsPreview() =
+    preview(
+        state = SearchState.Ready("accountant", listOf(sample("a", "The Accountant explained"))),
+        query = "accountant",
+        films = FilmMatches(
+            movies = listOf(
+                FilmCard.Movie("plex-923", "The Accountant 2", 2025, "", 0f, "", 7900),
+                FilmCard.Movie("plex-924", "The Accountant", 2016, "", 0f, "", 7680),
+            ),
+            shows = emptyList(),
+        ),
     )
 
 @Preview

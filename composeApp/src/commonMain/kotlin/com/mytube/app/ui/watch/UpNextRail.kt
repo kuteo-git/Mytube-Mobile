@@ -38,6 +38,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
 import com.mytube.app.domain.model.Video
+import com.mytube.app.domain.model.isFilmId
 import com.mytube.app.ui.home.BadgeBackground
 import com.mytube.app.ui.home.Space
 import com.mytube.app.ui.shell.SkeletonLine
@@ -169,8 +170,11 @@ fun UpNextRail(
                     horizontalArrangement = Arrangement.spacedBy(Space.sm),
                 ) {
                     FilterChip(strings.allSources, !channelOnly) { onSelectFilter(false) }
-                    FilterChip(strings.fromChannel(current.channel.name), channelOnly) {
-                        onSelectFilter(true)
+                    // A film's "channel" is its Plex library: every film is from it.
+                    if (!isFilmId(current.id)) {
+                        FilterChip(strings.fromChannel(current.channel.name), channelOnly) {
+                            onSelectFilter(true)
+                        }
                     }
                 }
 

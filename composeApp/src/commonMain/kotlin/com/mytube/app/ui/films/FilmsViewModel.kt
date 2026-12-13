@@ -106,8 +106,17 @@ class FilmShelfViewModel(private val films: FilmRepository, private val key: Str
     }
 
     fun retry() {
-        job?.cancel()
         _state.value = FilmsState.Loading
+        read()
+    }
+
+    /** Read again where it stands, after a film was changed elsewhere: no skeleton over the grid. */
+    fun reread() {
+        if (_state.value is FilmsState.Ready) read()
+    }
+
+    private fun read() {
+        job?.cancel()
         job = viewModelScope.launch {
             try {
                 whole = films.shelf(key)
@@ -190,6 +199,11 @@ class FilmSearchViewModel(private val films: FilmRepository) : ViewModel() {
     }
 
     fun retry() = type(_query.value)
+
+    /** Asked again after a film was changed elsewhere; nothing to ask with no query. */
+    fun reread() {
+        if (_query.value.isNotBlank()) type(_query.value)
+    }
 }
 
 internal const val SEARCH_PAUSE_MILLIS = 250L
@@ -260,7 +274,9 @@ class FilmDetailViewModel(private val films: FilmRepository, private val id: Str
  * finger.
  */
 fun markedWatched(detail: FilmDetail, target: String, watched: Boolean): FilmDetail {
-    val whole = target == detail.id
+    // A show's own id marks every episode; an episode's page's own id marks
+    // only its row among its show's.
+    val whole = target == detail.id && detail.isShow
     val seasons = detail.seasons.map { season ->
         val wholeSeason = whole || season.id == target
         season.copy(
@@ -272,7 +288,11 @@ fun markedWatched(detail: FilmDetail, target: String, watched: Boolean): FilmDet
     val episodes = seasons.flatMap { it.episodes }
     return detail.copy(
         seasons = seasons,
-        watched = if (detail.isShow) episodes.isNotEmpty() && episodes.all { it.watched } else if (whole) watched else detail.watched,
+        watched = when {
+            detail.isShow -> episodes.isNotEmpty() && episodes.all { it.watched }
+            target == detail.id -> watched
+            else -> detail.watched
+        },
     )
 }
 

@@ -2,6 +2,7 @@ package com.mytube.app.ui
 
 import com.mytube.app.domain.model.FilmCard
 import com.mytube.app.domain.model.FilmDetail
+import com.mytube.app.domain.model.FilmPageKind
 import com.mytube.app.domain.model.FilmEpisode
 import com.mytube.app.domain.model.FilmPlay
 import com.mytube.app.domain.model.FilmSeason
@@ -12,7 +13,9 @@ import com.mytube.app.domain.model.VideoKind
 import com.mytube.app.domain.repository.FilmLibraryMissing
 import com.mytube.app.domain.repository.FilmRepository
 import com.mytube.app.domain.repository.ServerNotConfigured
+import com.mytube.app.ui.films.FilmAsk
 import com.mytube.app.ui.films.FilmDetailViewModel
+import com.mytube.app.ui.films.FilmEditsViewModel
 import com.mytube.app.ui.films.FilmSearchViewModel
 import com.mytube.app.ui.films.FilmShelfViewModel
 import com.mytube.app.ui.films.FilmsState
@@ -57,6 +60,55 @@ class FilmsViewModelTest {
     }
 
     /** A server with no Plex is not a failure to retry: it is a fact to say. */
+    @Test
+    fun aFilmIsDeletedOnlyOnceTheAlertIsAnswered() = runTest(dispatcher) {
+        val films = FakeFilms()
+        val edits = FilmEditsViewModel(films)
+
+        edits.askDelete("plex-923", "The Accountant 2")
+        advanceUntilIdle()
+        assertEquals(FilmAsk.Delete("plex-923", "The Accountant 2"), edits.ask.value)
+        assertTrue(films.deleted.isEmpty(), "deleted before the alert was answered")
+
+        edits.confirmDelete()
+        advanceUntilIdle()
+        assertEquals(listOf("plex-923"), films.deleted)
+        assertEquals(FilmAsk.Nothing, edits.ask.value)
+        assertEquals(setOf("plex-923"), edits.edits.value.deleted)
+        assertEquals(1, edits.edits.value.count)
+    }
+
+    @Test
+    fun aDeleteDismissedDeletesNothing() = runTest(dispatcher) {
+        val films = FakeFilms()
+        val edits = FilmEditsViewModel(films)
+        edits.askDelete("plex-923", "The Accountant 2")
+        edits.dismiss()
+        edits.confirmDelete()
+        advanceUntilIdle()
+        assertTrue(films.deleted.isEmpty())
+        assertEquals(0, edits.edits.value.count)
+    }
+
+    @Test
+    fun aDeleteTheServerRefusesIsSaid() = runTest(dispatcher) {
+        val films = FakeFilms().apply { deleteFails = true }
+        val edits = FilmEditsViewModel(films)
+        edits.askDelete("plex-923", "The Accountant 2")
+        edits.confirmDelete()
+        advanceUntilIdle()
+        assertEquals(FilmAsk.DeleteFailed, edits.ask.value)
+        assertTrue(edits.edits.value.deleted.isEmpty())
+    }
+
+    @Test
+    fun anEpisodesOwnPageMarkedWatchedTicksOnlyItsRow() {
+        val page = show().copy(id = "plex-12", kind = FilmPageKind.Episode)
+        val marked = markedWatched(page, "plex-12", true)
+        assertTrue(marked.watched)
+        assertEquals(listOf("plex-12"), marked.seasons.flatMap { it.episodes }.filter { it.watched }.map { it.id })
+    }
+
     @Test
     fun aServerWithoutPlexSaysSo() = runTest(dispatcher) {
         val model = FilmsViewModel(FakeFilms(missing = true))
@@ -224,7 +276,7 @@ private val episodeCard = FilmCard.Episode(
 
 private fun show() = FilmDetail(
     id = "plex-284",
-    isShow = true,
+    kind = FilmPageKind.Show,
     title = "Trò Chơi Vương Quyền",
     originalTitle = "",
     tagline = "",
@@ -247,6 +299,7 @@ private fun show() = FilmDetail(
         )
     },
     tracks = FilmTracks("", emptyList(), emptyList()),
+    showTitle = "",
 )
 
 private class FakeFilms(
@@ -260,7 +313,14 @@ private class FakeFilms(
     var details = 0
     val searches = mutableListOf<String>()
     val marked = mutableListOf<Pair<String, Boolean>>()
+    val deleted = mutableListOf<String>()
+    var deleteFails = false
     private var watched = emptySet<String>()
+
+    override suspend fun delete(id: String) {
+        if (deleteFails) error("plex refused")
+        deleted += id
+    }
 
     private fun check() {
         if (missing) throw FilmLibraryMissing()

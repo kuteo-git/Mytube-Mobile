@@ -30,6 +30,9 @@ interface FilmRepository {
 
     /** A movie, an episode, a season or a whole show. */
     suspend fun setWatched(id: String, watched: Boolean)
+
+    /** A movie or an episode, taken out of the library and off the server's disk. */
+    suspend fun delete(id: String)
 }
 
 /** The server answered that it has no film library. */

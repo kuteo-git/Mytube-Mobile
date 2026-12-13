@@ -1,13 +1,14 @@
 package com.mytube.app.ui.watch
 
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyListScope
-import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Text
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
@@ -22,7 +23,7 @@ import com.mytube.app.ui.films.EpisodeRow
 import com.mytube.app.ui.films.Ratings
 import com.mytube.app.ui.films.Summary
 import com.mytube.app.ui.films.Technical
-import com.mytube.app.ui.films.SeasonChips
+import com.mytube.app.ui.films.SeasonPager
 import com.mytube.app.ui.home.Space
 import com.mytube.app.ui.i18n.Strings
 import com.mytube.app.ui.shell.pressable
@@ -35,15 +36,13 @@ import com.mytube.app.ui.theme.Tokens
  */
 internal fun inPageLanguage(video: Video, page: FilmPage): Video {
     val detail = (page as? FilmPage.Known)?.detail ?: return video
+    if (detail.id != video.id) return video
     return when (video.kind) {
-        is VideoKind.Episode -> {
-            val episode = detail.seasons.flatMap { it.episodes }.firstOrNull { it.id == video.id }
-            video.copy(
-                title = episode?.title?.ifEmpty { null } ?: video.title,
-                channel = video.channel.copy(name = detail.title.ifEmpty { video.channel.name }),
-            )
-        }
-        else -> if (detail.id != video.id) video else video.copy(
+        is VideoKind.Episode -> video.copy(
+            title = detail.title.ifEmpty { video.title },
+            channel = video.channel.copy(name = detail.showTitle.ifEmpty { video.channel.name }),
+        )
+        else -> video.copy(
             title = detail.title.ifEmpty { video.title },
             genres = detail.genres.ifEmpty { video.genres },
         )
@@ -67,10 +66,10 @@ internal fun filmFacts(video: Video, strings: Strings): String = when (val kind 
 
 /**
  * What a film shows under its title in place of a channel, its reactions and
- * its comments: the facts and Save; for a movie its page (marked watched beside
- * Save, scores, summary, who made it and who is in it, its tracks), since a
- * movie's poster plays at once and this is the only page it has; for an
- * episode the rest of its show, season by season.
+ * its comments: the facts, then Save, marked watched and Delete, then its own
+ * page (scores, summary, who made it and who is in it, its tracks), a movie's
+ * or an episode's alike; an episode then has the rest of its show, a season
+ * to a page.
  */
 internal fun LazyListScope.filmSection(
     video: Video,
@@ -81,6 +80,7 @@ internal fun LazyListScope.filmSection(
     onToggleSummary: () -> Unit,
     onToggleSaved: () -> Unit,
     onSetWatched: (Boolean) -> Unit,
+    onDelete: (() -> Unit)?,
     season: Int,
     onPickSeason: (Int) -> Unit,
     onPlayEpisode: (String) -> Unit,
@@ -97,26 +97,31 @@ internal fun LazyListScope.filmSection(
             )
         }
     }
-    val movie = (film.page as? FilmPage.Known)?.detail?.takeIf { !it.isShow && video.kind !is VideoKind.Episode }
+    val own = (film.page as? FilmPage.Known)?.detail?.takeIf { !it.isShow && it.id == video.id }
     item(key = "film-save") {
         Spacer(Modifier.height(Space.md))
         Row(
-            Modifier.padding(horizontal = Space.lg),
+            // Scrolls when the three do not fit; the padding is inside the
+            // scroll so a press blooms at either end.
+            Modifier
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState())
+                .padding(horizontal = Space.lg),
             horizontalArrangement = Arrangement.spacedBy(Space.sm),
         ) {
             SaveAction(video, onToggleSaved)
-            if (movie != null) WatchedAction(movie.watched) { onSetWatched(!movie.watched) }
+            if (own != null) WatchedAction(own.watched) { onSetWatched(!own.watched) }
+            if (own != null && onDelete != null) DeleteAction(onDelete)
         }
+        Spacer(Modifier.height(Space.md))
     }
-    if (movie != null) {
-        if (movie.ratings.isNotEmpty()) item(key = "film-ratings") { Ratings(movie.ratings, strings) }
-        if (movie.summary.isNotEmpty() || movie.tagline.isNotEmpty()) item(key = "film-summary") { Summary(movie) }
-        if (movie.directors.isNotEmpty()) item(key = "film-directors") { Directors(movie.directors, strings) }
-        if (movie.cast.isNotEmpty()) item(key = "film-cast") { CastRow(movie.cast, strings) }
-        if (!movie.tracks.isEmpty) item(key = "film-technical") { Technical(movie.tracks, strings) }
-        return
-    }
-    if (video.description.isNotEmpty()) {
+    if (own != null) {
+        if (own.ratings.isNotEmpty()) item(key = "film-ratings") { Ratings(own.ratings, strings) }
+        if (own.summary.isNotEmpty() || own.tagline.isNotEmpty()) item(key = "film-summary") { Summary(own) }
+        if (own.directors.isNotEmpty()) item(key = "film-directors") { Directors(own.directors, strings) }
+        if (own.cast.isNotEmpty()) item(key = "film-cast") { CastRow(own.cast, strings) }
+        if (!own.tracks.isEmpty) item(key = "film-technical") { Technical(own.tracks, strings) }
+    } else if (video.description.isNotEmpty()) {
         item(key = "film-summary") {
             Text(
                 text = video.description,
@@ -140,21 +145,20 @@ internal fun LazyListScope.filmSection(
             fontSize = 17.sp,
             lineHeight = 22.sp,
             fontWeight = FontWeight.Bold,
-            modifier = Modifier.padding(start = Space.lg, end = Space.lg, top = Space.md, bottom = Space.sm),
+            modifier = Modifier.padding(start = Space.lg, end = Space.lg, top = Space.lg, bottom = Space.sm),
         )
-        if (film.seasons.size > 1) {
-            SeasonChips(film.seasons, shown, strings) { onPickSeason(it.number) }
+        SeasonPager(film.seasons, shown.number, strings, onPick = onPickSeason) { page ->
+            page.episodes.forEach { episode ->
+                EpisodeRow(
+                    episode = episode,
+                    mediaBaseUrl = mediaBaseUrl,
+                    strings = strings,
+                    onPlay = { if (episode.id != video.id) onPlayEpisode(episode.id) },
+                    onSetWatched = null,
+                    current = episode.id == video.id,
+                )
+            }
         }
-    }
-    items(shown.episodes, key = { "film-episode-${it.id}" }) { episode ->
-        EpisodeRow(
-            episode = episode,
-            mediaBaseUrl = mediaBaseUrl,
-            strings = strings,
-            onPlay = { if (episode.id != video.id) onPlayEpisode(episode.id) },
-            onSetWatched = null,
-            current = episode.id == video.id,
-        )
     }
 }
 
