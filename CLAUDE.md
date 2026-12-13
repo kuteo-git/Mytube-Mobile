@@ -208,13 +208,18 @@ GET  /api/films/search?q=             films only, accents or not
 GET  /api/films/{id}                  a movie's, a show's or an episode's page
 POST /api/films/{id}/watched          {"watched": bool}: a film, a season or an episode
 DELETE /api/films/{id}                a movie or an episode, its file with it (Plex)
+GET|PUT|DELETE /api/films/plex        the household's Plex: {url, hasToken, connected}; PUT asks Plex first
 ```
 
 - **A film is a catalogue video of kind `movie` or `episode`, id `plex-<key>`**,
   so History, Saved, playlists, progress and narration work on it unchanged.
   Films never reach the feeds or the recommendations. `isFilmId` is the one
   place the app reads the id's shape.
-- **The gateway holds the Plex token**; the app never talks to Plex.
+- **The gateway holds the Plex token**; the app never talks to Plex. The
+  address and token are set in Settings → Plex and kept by the gateway
+  (`data/plex.json`, 0600); the token is never sent back. **Films is on the
+  tab bar only while that Plex answers** (`phoneTabs`), asked at launch and
+  after a change on the Plex page, never mid-use.
 - **It plays the file through VLC** (`/api/films/{id}/file`), Vietnamese
   audio first when the file has it; 1080p and 720p are Plex's transcoder
   (`/hls/start.m3u8?height=&audio=`). A track is switched live on the file and
@@ -284,7 +289,7 @@ page shape too (a non-null `onBack`) for any menu caller. Playlists is a page
 opened from Settings, under Profile, with a back arrow. **Routes**: Watch (a
 layer, not a route), Search, Channel, ChannelPlaylist, More, Live, Chart,
 Playlists, Playlist, Saved, Subscriptions, Profile, Voice, Language, Setup,
-FilmShelf, FilmSearch, Film — and, on a television
+Plex, FilmShelf, Film — and, on a television
 only, WhoIsWatching. The Channel page has a Videos/Playlists tab row on the phone
 (not the TV); ChannelPlaylist opens one of a channel's own YouTube playlists, its
 videos keeping each row's own uploader because a playlist mixes channels. The
@@ -319,9 +324,14 @@ continue-watching rail on the phone's Home (the TV keeps its own catch-up shelf)
 `HomeScreen` serves both a pager page and a standalone page (News, Live):
 `onBack`/`title` switch it to the page chrome, the same duality `PlaylistsScreen`
 uses. **Search fades in and out** (`transitionSpec` special-cases `Route.Search`)
-where every other route slides; so do a show's page (`Route.Film`) and a
-film's watch page. Search answers with the library's movies and shows in
-sideways rows above "From YouTube".
+where every other route slides; so do a show's page (`Route.Film`), a
+film's watch page and a shelf's See-all grid (`Route.FilmShelf`, no back
+arrow: its filter box's X is the way out). Search answers with the
+library's movies and shows in sideways rows above "From YouTube", and is
+the one search, the Films tab's too. **No video row has a menu button**: a
+held row opens its menu (Save to playlist, Not interested; a film's Mark
+watched / unwatched and Delete first), and a held playlist row on the
+Playlists page Rename and Delete.
 
 On the TV: a rail instead of the tab bar; Home as shelves; the player always
 full screen with no miniplayer (Back closes it, after taking away whatever is
@@ -447,7 +457,8 @@ press bloom is not clipped). They read source at run time, so `jvmTest` declares
   `interpolatedPlayhead`, `roomShape`, `audioSummary`, `refusalOf`,
   `isFilmId`, `markedWatched`, `shownSeason`, `filmQueue`, `readsOwnVietnamese`,
   `playableQuality`, `filmOpening`, `posterPress`, `inPageLanguage`,
-  `filmMenu`, `FilmMatches.of`, `playerAudio`.
+  `filmMenu`, `FilmMatches.of`, `playerAudio`, `metaLine`, `phoneTabs`,
+  `plexStatusLine`.
 - **Regression tests go red on the reported symptom first.** Test bodies for wire
   mapping are copied from the running gateway, not invented.
 - **A `jvm` target exists only to run tests.** It does not contradict "no desktop".
@@ -510,7 +521,7 @@ Everything on the external volume; `source env.sh` before working.
   tap, not by remembered coordinates.
 - **When Data2 is not mounted, this project cannot be built.**
 
-## 10. Status (v0.3.2, 2026-12-13)
+## 10. Status (v0.3.3, 2026-12-13)
 
 - **Films** (v0.3.0, server v0.1.22; second round v0.3.1, server v0.1.23):
   the household's Plex as a tab on the phone. Three shelves (Continue
@@ -524,10 +535,14 @@ Everything on the external volume; `source env.sh` before working.
   with its show's seasons a swipe apart; a held poster, episode or season
   opens Mark watched / unwatched / Delete (through Plex, file included,
   after an alert); Search shows the library's films first.
+  Fourth round v0.3.3, server v0.1.25: Plex is set in Settings → Plex and
+  Films is on the bar only while it answers; one search; a held row opens
+  every video's menu (no three dots anywhere); a film's row says its year
+  or episode, never views.
   Not on the TV or the web yet.
 
 - **Runs on Android (emulator and phone) and iOS (iPhone 16e simulator and the
-  household's iPhone, release build via AltStore).** 737 tests, seven guards.
+  household's iPhone, release build via AltStore).** 748 tests, seven guards.
 - **Runs on the household's Chromecast with Google TV** (release build over
   `adb`): rail, shelves, the full-screen player with D-pad seeking, search with
   an on-screen keyboard and voice, the profile question. Released in v0.1.12;
@@ -596,6 +611,10 @@ the measurement. Search `docs/changelog.md` for it before arguing with the rule.
 
 ### Honesty of the screen
 
+- **A tab that can only say "none" is not drawn**: Films is on the bar only
+  while the server's Plex answers, and decided at launch or on a change,
+  never taken away mid-use. [Films, the fourth round, and Plex is set in
+  Settings]
 - **Nothing drawn that is not wired, and nothing wired that is not drawn.** A dead
   button is forbidden (server charter §5); a null callback draws no control at
   all. An action that does something real must have a page that shows the result.
