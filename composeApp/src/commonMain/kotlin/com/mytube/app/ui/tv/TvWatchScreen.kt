@@ -95,6 +95,7 @@ import com.mytube.app.domain.model.SubtitleTrack
 import com.mytube.app.domain.model.Reaction
 import com.mytube.app.domain.model.StoryboardState
 import com.mytube.app.domain.model.Video
+import com.mytube.app.domain.model.hasChannelPage
 import com.mytube.app.domain.repository.PlaybackState
 import com.mytube.app.domain.repository.VideoPlayer
 import com.mytube.app.ui.home.ChannelAvatar
@@ -882,12 +883,14 @@ private fun Controls(
                         onFocused = { focusedLabel = it },
                         onClick = { onOpenPanel(TvPanel.Description) },
                     )
-                    ChannelControl(
-                        channel = video.channel,
-                        mediaBaseUrl = mediaBaseUrl,
-                        onFocused = { focusedLabel = it },
-                        onClick = { onOpenChannel(video.channel.id) },
-                    )
+                    if (hasChannelPage(video)) {
+                        ChannelControl(
+                            channel = video.channel,
+                            mediaBaseUrl = mediaBaseUrl,
+                            onFocused = { focusedLabel = it },
+                            onClick = { onOpenChannel(video.channel.id) },
+                        )
+                    }
                 }
                 // Held at one line's height whether or not anything is named,
                 // so the up next row below does not jump as focus moves.
