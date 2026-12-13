@@ -30,11 +30,18 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.foundation.focusGroup
+import androidx.compose.ui.focus.FocusDirection
+import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.focus.focusRestorer
+import androidx.compose.runtime.key
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -81,7 +88,6 @@ import com.mytube.app.ui.shell.skeletonShade
 import com.mytube.app.ui.theme.MytubeTheme
 import com.mytube.app.ui.theme.Tokens
 import com.mytube.app.ui.watch.FilterChip
-import kotlinx.coroutines.launch
 import org.jetbrains.compose.ui.tooling.preview.Preview
 
 /**
@@ -137,61 +143,69 @@ private fun Page(
     }
     val shown = detail.seasons.firstOrNull { it.number == season } ?: detail.seasons.firstOrNull()
     val listState = rememberLazyListState()
-    val scope = rememberCoroutineScope()
+
+    // The section the remote is on goes to the top, whole, as a shelf does on
+    // the Films tab; the seasons and their episodes are one section. Moved from
+    // an effect, not from the focus callback: started there, the focus
+    // system's own scroll cancelled it.
+    var current by remember { mutableIntStateOf(0) }
+    LaunchedEffect(current) { listState.animateScrollToItem(current) }
+    val reached: (Int) -> Modifier = { index -> Modifier.onFocusChanged { if (it.hasFocus) current = index } }
 
     Box(Modifier.fillMaxSize().background(Tokens.bg)) {
         Backdrop(detail, mediaBaseUrl)
-        // Only as far as the row being reached: the TV's pivot pulled the
-        // title off the screen for a move onto the first row under it.
+        val rowSpec = LocalBringIntoViewSpec.current
         CompositionLocalProvider(LocalBringIntoViewSpec provides OnlyIntoSight) {
-            LazyColumn(
-                state = listState,
-                modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(
-                    start = TV_SAFE_HORIZONTAL - FOCUS_MAX_OUTSET,
-                    top = TV_SAFE_VERTICAL + Space.xl,
-                    bottom = TV_SAFE_VERTICAL,
-                ),
-                verticalArrangement = Arrangement.spacedBy(Space.lg),
-            ) {
-                item(key = "head") {
-                    // Back on the buttons, the whole head is shown again.
-                    Head(
-                        detail = detail,
-                        strings = strings,
-                        onPlay = onPlay,
-                        onSetWatched = onSetWatched,
-                        onReached = { scope.launch { listState.animateScrollToItem(0) } },
-                    )
-                }
-                // A section the remote reaches goes to the top, whole: only
-                // into sight, an episode's still showed and its title did not.
-                // The seasons and their episodes go up together.
-                val toTop: (Int) -> Modifier = { index ->
-                    Modifier.onFocusChanged { if (it.hasFocus) scope.launch { listState.animateScrollToItem(index) } }
-                }
-                var index = 1
-                if (detail.seasons.isNotEmpty() && shown != null) {
-                    val seasonsAt = index
-                    item(key = "seasons") {
-                        Box(toTop(seasonsAt)) { Seasons(detail.seasons, shown, strings, onPick = { season = it }) }
+            BoxWithConstraints(Modifier.fillMaxSize()) {
+                // Room under the last section to bring it to the top too.
+                val belowLast = (maxHeight - TV_SAFE_VERTICAL).coerceAtLeast(TV_SAFE_VERTICAL)
+                LazyColumn(
+                    state = listState,
+                    modifier = Modifier.fillMaxSize(),
+                    // The gap wider than the top: a section at the top hides the
+                    // one before it rather than show a sliver of its buttons.
+                    contentPadding = PaddingValues(
+                        start = TV_SAFE_HORIZONTAL - FOCUS_MAX_OUTSET,
+                        top = Space.lg,
+                        bottom = belowLast,
+                    ),
+                    verticalArrangement = Arrangement.spacedBy(Space.xl),
+                ) {
+                    item(key = "head") {
+                        Box(reached(0)) { Head(detail, strings, onPlay, onSetWatched) }
                     }
-                    item(key = "episodes-${shown.number}") {
-                        val first = (detail.play as? FilmPlay.Start)
-                            ?.takeIf { it.season == shown.number }
-                            ?.let { play -> shown.episodes.indexOfFirst { it.id == play.videoId } }
-                            ?.coerceAtLeast(0) ?: 0
-                        Box(toTop(seasonsAt)) { Episodes(shown.episodes, first, mediaBaseUrl, strings, onPlay) }
+                    var index = 1
+                    if (detail.seasons.isNotEmpty() && shown != null) {
+                        val at = index++
+                        item(key = "seasons") {
+                            // The rows keep the TV's pivot, so a card walked to
+                            // is never left at the row's clipped edge.
+                            CompositionLocalProvider(LocalBringIntoViewSpec provides rowSpec) {
+                                Column(reached(at)) {
+                                    Seasons(detail.seasons, shown, strings, onPick = { season = it })
+                                    key(shown.number) {
+                                        val first = (detail.play as? FilmPlay.Start)
+                                            ?.takeIf { it.season == shown.number }
+                                            ?.let { play -> shown.episodes.indexOfFirst { it.id == play.videoId } }
+                                            ?.coerceAtLeast(0) ?: 0
+                                        Episodes(shown.episodes, first, mediaBaseUrl, strings, onPlay)
+                                    }
+                                }
+                            }
+                        }
                     }
-                    index += 2
-                }
-                if (detail.cast.isNotEmpty()) {
-                    val castAt = index++
-                    item(key = "cast") { Box(toTop(castAt)) { Cast(detail.cast, strings) } }
-                }
-                if (detail.directors.isNotEmpty() || !detail.tracks.isEmpty) {
-                    val factsAt = index
-                    item(key = "facts") { Box(toTop(factsAt)) { Facts(detail.directors, detail.tracks, strings) } }
+                    if (detail.cast.isNotEmpty()) {
+                        val at = index++
+                        item(key = "cast") {
+                            CompositionLocalProvider(LocalBringIntoViewSpec provides rowSpec) {
+                                Box(reached(at)) { Cast(detail.cast, strings) }
+                            }
+                        }
+                    }
+                    if (detail.directors.isNotEmpty() || !detail.tracks.isEmpty) {
+                        val at = index
+                        item(key = "facts") { Box(reached(at)) { Facts(detail.directors, detail.tracks, strings) } }
+                    }
                 }
             }
         }
@@ -227,9 +241,8 @@ private fun Head(
     strings: Strings,
     onPlay: (String) -> Unit,
     onSetWatched: (String, Boolean) -> Unit,
-    onReached: () -> Unit,
 ) {
-    Column(Modifier.padding(start = FOCUS_MAX_OUTSET).widthIn(max = HEAD_WIDTH)) {
+    Column(Modifier.padding(start = FOCUS_MAX_OUTSET, top = TV_SAFE_VERTICAL + Space.lg).widthIn(max = HEAD_WIDTH)) {
         Text(
             text = detail.title,
             color = Tokens.text,
@@ -296,8 +309,15 @@ private fun Head(
         // nothing to play, the watched button.
         val entry = LocalPageEntry.current ?: remember { FocusRequester() }
         val play = detail.play as? FilmPlay.Start
+        // Entered from below on Play: by position it was Mark as watched, the
+        // household's shared Plex one press away. Not a restorer: the row
+        // scrolls out of the list and forgets which button it held.
         Row(
-            Modifier.onFocusChanged { if (it.hasFocus) onReached() },
+            Modifier
+                .focusProperties {
+                    onEnter = { if (requestedFocusDirection == FocusDirection.Up) entry.requestFocus() }
+                }
+                .focusGroup(),
             horizontalArrangement = Arrangement.spacedBy(Space.md),
         ) {
             if (play != null) {
@@ -319,18 +339,24 @@ private fun Head(
 
 @Composable
 private fun Seasons(seasons: List<FilmSeason>, shown: FilmSeason, strings: Strings, onPick: (Int) -> Unit) {
+    // Entered on the season shown, not on the chip above the episode left.
+    val selected = remember { FocusRequester() }
     Column {
         TvSectionTitle(strings.filmSeasons(seasons.size))
         LazyRow(
+            modifier = Modifier.focusRestorer(selected),
             contentPadding = PaddingValues(horizontal = FOCUS_MAX_OUTSET, vertical = FOCUS_MAX_OUTSET / 2),
             horizontalArrangement = Arrangement.spacedBy(Space.sm),
         ) {
             items(seasons, key = { it.id }) { season ->
-                FilterChip(
-                    label = seasonLabel(season, strings),
-                    selected = season.number == shown.number,
-                    onClick = { onPick(season.number) },
-                )
+                val isShown = season.number == shown.number
+                Box(if (isShown) Modifier.focusRequester(selected) else Modifier) {
+                    FilterChip(
+                        label = seasonLabel(season, strings),
+                        selected = isShown,
+                        onClick = { onPick(season.number) },
+                    )
+                }
             }
         }
     }
@@ -386,7 +412,8 @@ private fun EpisodeCard(episode: FilmEpisode, mediaBaseUrl: String, strings: Str
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
-        if (episode.watched) TvMetaText(strings.filmWatched)
+        // Always one line, so the row keeps its height as it scrolls.
+        TvMetaText(if (episode.watched) strings.filmWatched else strings.filmLength(episode.durationSeconds))
     }
 }
 
@@ -429,6 +456,7 @@ private fun Person(person: FilmPerson) {
             color = Tokens.text,
             fontSize = 14.sp,
             lineHeight = 18.sp,
+            textAlign = TextAlign.Center,
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,
         )
@@ -445,18 +473,18 @@ private fun Person(person: FilmPerson) {
     }
 }
 
-/** Who directed it and what its file holds, as a block the remote can stop on. */
+/**
+ * Who directed it and what its file holds. A stop per row, its values run on
+ * in one wrapped line: one block was taller than the screen for a file with
+ * thirty-five subtitle tracks, and the remote could not read past it.
+ */
 @Composable
 private fun Facts(directors: List<String>, tracks: FilmTracks, strings: Strings) {
     Column(
-        Modifier
-            .padding(start = FOCUS_MAX_OUTSET)
-            .widthIn(max = HEAD_WIDTH)
-            .focusStop(RoundedCornerShape(Radius.thumbnail))
-            .padding(Space.sm),
+        Modifier.padding(start = FOCUS_MAX_OUTSET - Space.sm).widthIn(max = HEAD_WIDTH),
         verticalArrangement = Arrangement.spacedBy(Space.xs),
     ) {
-        if (directors.isNotEmpty()) FactRow(strings.filmDirectedBy, directors)
+        FactRow(strings.filmDirectedBy, directors)
         FactRow(strings.filmVideoTrack, listOf(tracks.video).filter { it.isNotEmpty() })
         FactRow(strings.filmAudioTracks, tracks.audio)
         FactRow(strings.subtitles, tracks.subtitles)
@@ -466,9 +494,9 @@ private fun Facts(directors: List<String>, tracks: FilmTracks, strings: Strings)
 @Composable
 private fun FactRow(label: String, values: List<String>) {
     if (values.isEmpty()) return
-    Row {
+    Row(Modifier.fillMaxWidth().focusStop(RoundedCornerShape(Radius.chip)).padding(Space.sm)) {
         Text(label, color = Tokens.text2, fontSize = 14.sp, lineHeight = 20.sp, modifier = Modifier.width(FACT_LABEL))
-        Text(values.joinToString("\n"), color = Tokens.text, fontSize = 14.sp, lineHeight = 20.sp)
+        Text(values.joinToString(", "), color = Tokens.text, fontSize = 14.sp, lineHeight = 20.sp)
     }
 }
 

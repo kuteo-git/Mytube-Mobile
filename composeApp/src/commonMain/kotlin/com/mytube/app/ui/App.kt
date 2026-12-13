@@ -1587,9 +1587,10 @@ fun App(
                         // keep inside the overscan margins — at the sides and
                         // the top. Not the bottom: a page's list runs off it, as
                         // Home's shelves do, and a margin there drew every grid
-                        // cut short above the screen's edge. Home and the
-                        // profile question lay out their own margins.
-                        television -> if (depth(current) > 0) {
+                        // cut short above the screen's edge. Home, the
+                        // profile question and a film's page (its picture
+                        // runs to the edges) lay out their own margins.
+                        television -> if (depth(current) > 0 && current !is Route.Film) {
                             Modifier
                                 .fillMaxSize()
                                 .background(Tokens.bg)
