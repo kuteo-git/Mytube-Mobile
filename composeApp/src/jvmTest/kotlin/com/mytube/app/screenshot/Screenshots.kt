@@ -168,6 +168,11 @@ class Screenshots {
                             opening = "", openFailed = false, mediaBaseUrl = mediaBase, startLayout = KeyboardLayout.Latin,
                             voice = {}, onType = {}, onRetry = {}, onOpen = {}, onMore = {},
                             onNotInterested = {}, onSaveToPlaylist = {},
+                            films = if (name == "results") FilmMatches(
+                                movies = listOf(FilmCard.Movie("plex-1", "Blades of the Guardians", 2026, "", 0f, "", 7555)),
+                                shows = listOf(FilmCard.Show("plex-9", "Game of Thrones", 2011, "", 7, 73, 61)),
+                            ) else FilmMatches.None,
+                            onOpenFilm = { _, _ -> },
                         )
                     }
                 }

@@ -51,6 +51,8 @@ class TvSearchFocusTest {
                         opening = "", openFailed = false, mediaBaseUrl = "", startLayout = KeyboardLayout.Latin, voice = null,
                         onType = {}, onRetry = {}, onOpen = {}, onMore = {}, onNotInterested = {},
                         onSaveToPlaylist = {},
+                        films = com.mytube.app.ui.search.FilmMatches.None,
+                        onOpenFilm = { _, _ -> },
                     )
                 }
             }

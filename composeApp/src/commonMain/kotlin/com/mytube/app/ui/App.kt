@@ -1869,6 +1869,12 @@ fun App(
                         onOpenVideo = { openVideo(it) },
                         onOpenChannel = openChannel,
                         onSaveToPlaylist = openSaveSheet,
+                        onOpenFilm = { card, beside ->
+                            when (val press = posterPress(card, beside)) {
+                                is PosterPress.Play -> openVideo(press.id, press.queue)
+                                is PosterPress.OpenShow -> navigate(Route.Film(press.id))
+                            }
+                        },
                     )
                     else SearchScreen(
                         viewModel = search,
