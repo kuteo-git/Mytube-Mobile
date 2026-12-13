@@ -8503,3 +8503,10 @@ back arrow since its field moved to the bottom, but its list still took
 the iPhone 16e simulator: "Suggested videos" at y 123 pt, now 79, the Films
 tab's heading's height. The See-all grid had the same fault this morning;
 both now read `arrowlessTopPadding`.
+
+## v0.3.5 (43), 2026-12-13
+
+The equaliser no longer crackles (bands given back in the preamp, the
+boost through a limiter); search's first line sits where a tab's heading
+does; Films on the television (unseen on the set). Released for the
+household to hear on the phone.
