@@ -1267,6 +1267,9 @@ private fun androidx.compose.foundation.lazy.LazyListScope.settingsRows(
     panelTitle(strings.settingsInPlayer)
     // A film's quality and its audio first, as on the phone's sheet: on a
     // television the language spoken is the commonest reason to open this.
+    // Focus lands on the quality in use, the panel's first rows: on Off
+    // below them, the panel opened scrolled past its own top.
+    val focusedQuality = (film as? FilmPlaying.Film)?.let { f -> f.qualities.firstOrNull { it == f.quality } ?: f.qualities.firstOrNull() }
     if (film is FilmPlaying.Film) {
         item(key = "quality-heading") { PanelHeading(strings.filmQuality) }
         items(film.qualities, key = { "quality-${it.height}" }) { quality ->
@@ -1274,6 +1277,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.settingsRows(
                 label = qualityLabel(quality, strings),
                 selected = film.quality == quality,
                 onClick = { onPickFilmQuality(quality) },
+                modifier = if (quality == focusedQuality) Modifier.focusRequester(focus) else Modifier,
             )
         }
         if (film.offersAudio) {
@@ -1295,7 +1299,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.settingsRows(
             label = strings.off,
             selected = subtitleLanguage.isEmpty(),
             onClick = { if (subtitleLanguage.isNotEmpty()) onSelectSubtitles(subtitleLanguage) },
-            modifier = Modifier.focusRequester(focus),
+            modifier = if (focusedQuality != null) Modifier else Modifier.focusRequester(focus),
         )
     }
     items(subtitles, key = { "subtitles-${it.language}" }) { track ->

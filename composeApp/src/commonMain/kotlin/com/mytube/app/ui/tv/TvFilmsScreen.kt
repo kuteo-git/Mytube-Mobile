@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.LocalBringIntoViewSpec
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -155,13 +156,17 @@ private fun PosterShelves(
 
     val rowSpec = LocalBringIntoViewSpec.current
     CompositionLocalProvider(LocalBringIntoViewSpec provides OnlyIntoSight) {
+      BoxWithConstraints(Modifier.fillMaxSize()) {
+        // Room under the last shelf to scroll it to the top too: the list
+        // ended under it, and it stayed below the shelf before it.
+        val belowLast = (maxHeight - SHELVES_TOP).coerceAtLeast(TV_SAFE_VERTICAL)
         LazyColumn(
             Modifier
                 .fillMaxSize()
                 .focusRequester(focus)
                 .focusRestorer(),
             state = columnState,
-            contentPadding = PaddingValues(top = SHELVES_TOP, bottom = TV_SAFE_VERTICAL),
+            contentPadding = PaddingValues(top = SHELVES_TOP, bottom = belowLast),
             verticalArrangement = Arrangement.spacedBy(SHELF_GAP),
         ) {
             itemsIndexed(shelves, key = { _, shelf -> shelf.key }) { index, shelf ->
@@ -180,6 +185,7 @@ private fun PosterShelves(
                 }
             }
         }
+      }
     }
 }
 
