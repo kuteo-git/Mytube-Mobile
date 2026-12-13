@@ -11,12 +11,12 @@ import com.mytube.app.domain.model.FilmShelfKind
 import com.mytube.app.domain.model.FilmTracks
 import com.mytube.app.domain.model.VideoKind
 import com.mytube.app.domain.repository.FilmLibraryMissing
+import com.mytube.app.domain.model.PlexServer
 import com.mytube.app.domain.repository.FilmRepository
 import com.mytube.app.domain.repository.ServerNotConfigured
 import com.mytube.app.ui.films.FilmAsk
 import com.mytube.app.ui.films.FilmDetailViewModel
 import com.mytube.app.ui.films.FilmEditsViewModel
-import com.mytube.app.ui.films.FilmSearchViewModel
 import com.mytube.app.ui.films.FilmShelfViewModel
 import com.mytube.app.ui.films.FilmsState
 import com.mytube.app.ui.films.FilmsViewModel
@@ -170,35 +170,6 @@ class FilmsViewModelTest {
     }
 
     @Test
-    fun aSearchAsksOnceTypingPauses() = runTest(dispatcher) {
-        val films = FakeFilms()
-        val model = FilmSearchViewModel(films)
-
-        model.type("k")
-        model.type("ke")
-        model.type("ke toan")
-        advanceTimeBy(100)
-        assertEquals(emptyList(), films.searches)
-        advanceUntilIdle()
-
-        assertEquals(listOf("ke toan"), films.searches)
-        assertEquals(listOf("plex-923"), assertIs<FilmsState.Ready<List<FilmCard>>>(model.state.value).content.map { it.id })
-    }
-
-    @Test
-    fun clearingTheSearchEmptiesItWithoutAsking() = runTest(dispatcher) {
-        val films = FakeFilms()
-        val model = FilmSearchViewModel(films)
-        model.type("ke")
-        advanceUntilIdle()
-        model.type("  ")
-        advanceUntilIdle()
-        assertEquals(listOf("ke"), films.searches)
-        assertEquals(emptyList(), assertIs<FilmsState.Ready<List<FilmCard>>>(model.state.value).content)
-    }
-
-    /** The tick moves under the finger, and the page is read again after. */
-    @Test
     fun markingASeasonWatchedTicksItsEpisodesAtOnce() = runTest(dispatcher) {
         val films = FakeFilms()
         val model = FilmDetailViewModel(films, "plex-284")
@@ -321,6 +292,11 @@ private class FakeFilms(
         if (deleteFails) error("plex refused")
         deleted += id
     }
+
+    override suspend fun plexServer() = PlexServer.None
+    override suspend fun setPlexServer(url: String, token: String) = PlexServer.None
+    override suspend fun forgetPlexServer() = Unit
+
 
     private fun check() {
         if (missing) throw FilmLibraryMissing()

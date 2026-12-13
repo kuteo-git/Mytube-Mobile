@@ -8378,3 +8378,51 @@ decided without a round of questions.
 - The space under Save and Mark as watched; a sheet as tall as what it
   holds (up to 90% of the screen) rather than scrolling at 45%; no "From
   <library>" chip in a film's up next; no Settings title on the phone.
+
+## Films, the fourth round, and Plex is set in Settings (2026-12-13)
+
+Reported on the iPhone after v0.3.2, then a feature asked for in the same
+sitting. App v0.3.3, server v0.1.25.
+
+- **A show's page had a Mark as watched for the whole show and one for
+  the season**, and nobody could tell which one a press would mark. Both
+  are gone. A season or an episode is marked from its held menu (round
+  three), and the episode rows keep their tick, which also says what has
+  been watched. The movie and episode watch pages keep their button.
+- **Search is one search.** The Films tab opened a films-only search page
+  (`Route.FilmSearch`); it is deleted, and the search button on every tab
+  opens the shared Search, whose films rows come first. The See-all grid
+  keeps its filter box at the bottom, has no back arrow (the box's X is the
+  way out) and fades in and out, as Search does.
+- **A film in History said "0 views".** A row's line under the title is
+  now the library and the year for a movie ("Phim ảnh · 2026") and the
+  show with the season and episode for an episode ("Game of Thrones · S2 ·
+  E6"), and never a view count (`metaLine`, three tests).
+- **The three dots are gone from every video row**: Home, History,
+  channels, Saved, a playlist, Search, up next. A held row opens the menu
+  the dots did (Save to playlist, Not interested), with a film's Mark as
+  watched, Mark as unwatched and Delete first. A playlist row on the
+  Playlists page holds Rename and Delete; the playlist's own page lost its
+  dots, and both alerts are drawn at the root (`PlaylistEdit`). Measured on
+  the simulator with a throwaway playlist: renamed and deleted from the
+  hold, the server agreeing each time.
+- **Plex is set in Settings** (a row under the server's address), not in
+  the gateway's environment. The page has the address and a token (shown
+  as dots; the saved token never comes back, `hasToken` only, and an empty
+  field keeps it), and a line on where Plex Web shows one. Save sends both
+  to the gateway (`PUT /api/films/plex`), which asks Plex for its sections
+  before it keeps anything: a wrong token, a bad address or no answer is a
+  422 with its reason, shown under the fields, and nothing is written. The
+  config is `data/plex.json`, mode 0600, gitignored. Disconnect
+  (`DELETE`) forgets it. Any profile may change it; it is the household's.
+  `PLEX_URL` and `PLEX_TOKEN` are gone from `dev.sh`.
+- **Films is on the bar only while the server's Plex answers**
+  (`phoneTabs`), asked when the app learns the server's address and again
+  after every change on the Plex page, never in between: a Plex that drops
+  for a moment does not take the tab from under somebody. On the gateway the
+  film store is swapped whole (`atomic.Pointer`): each request and each
+  background pass takes it once and stops when it has been replaced, so a
+  Disconnect during a sync cannot dereference a store that is gone.
+- Measured: the gateway refused a wrong token (422 `token`) and a closed
+  port (422 `unreachable`) live, keeping the saved Plex both times; the
+  simulator showed "Plex refused this token" and kept Films on the bar.

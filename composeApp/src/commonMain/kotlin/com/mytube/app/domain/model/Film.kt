@@ -228,3 +228,17 @@ enum class FilmQuality(val height: Int) {
  * (a film never goes to a speaker) where only an id is at hand.
  */
 fun isFilmId(id: String): Boolean = id.startsWith("plex-")
+
+/**
+ * The household's Plex, as the server holds it. The token is never sent back:
+ * only whether one is saved. [connected] is Plex answering at the moment the
+ * server was asked, and is what puts the Films tab on the bar.
+ */
+data class PlexServer(val url: String, val hasToken: Boolean, val connected: Boolean) {
+    companion object {
+        val None = PlexServer(url = "", hasToken = false, connected = false)
+    }
+}
+
+/** Why the server would not keep a Plex address. */
+enum class PlexRefusal { Address, Token, Unreachable }

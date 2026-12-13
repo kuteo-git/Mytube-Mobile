@@ -88,9 +88,18 @@ enum class Tab {
     val onTelevision: Boolean get() = this != Films
 }
 
+/**
+ * The phone's tabs: Films only while the server's Plex answers. A household
+ * without Plex has no film library, and a tab that can only say so is a tab
+ * it does not need.
+ */
+fun phoneTabs(filmsShown: Boolean): List<Tab> = Tab.entries.filter { it != Tab.Films || filmsShown }
+
 @Composable
 fun AppShell(
     current: Tab,
+    /** The tabs on the bar, in order; see [phoneTabs]. */
+    tabs: List<Tab>,
     onSelect: (Tab) -> Unit,
     /** Opens the search screen, from the button beside the tabs. */
     onSearch: () -> Unit = {},
@@ -217,6 +226,7 @@ fun AppShell(
 
             BottomBar(
                 current = current,
+                tabs = tabs,
                 onSelect = onSelect,
                 strings = { tab -> tabLabel(tab, strings) },
                 onSearch = onSearch,
@@ -317,6 +327,7 @@ private fun TopBar(
 @Composable
 private fun BottomBar(
     current: Tab,
+    tabs: List<Tab>,
     onSelect: (Tab) -> Unit,
     strings: (Tab) -> String,
     onSearch: () -> Unit,
@@ -403,7 +414,7 @@ private fun BottomBar(
         // others leave.
         val tabsWhole = total - circle - gap
         val tabsWidth = lerp(tabsWhole, circle, collapse)
-        val itemWhole = tabsWhole / Tab.entries.size
+        val itemWhole = tabsWhole / tabs.size
 
         Row(
             Modifier.fillMaxWidth().height(Size.topBar),
@@ -429,7 +440,7 @@ private fun BottomBar(
             // while a finger is dragging across the bar: the pill is a picker
             // that follows the thumb, and the screen only changes when the
             // thumb lifts.
-            val currentIndex = Tab.entries.indexOf(current)
+            val currentIndex = tabs.indexOf(current)
             var dragFrom by remember { mutableStateOf<Int?>(null) }
             var dragAt by remember { mutableStateOf(currentIndex) }
             var leftItsTab by remember { mutableStateOf(false) }
@@ -455,7 +466,7 @@ private fun BottomBar(
                     // into a tab is a share of it, and on `collapse` because a
                     // narrowed bar has nowhere to drag to — see the guard on the
                     // first line.
-                    .pointerInput(tabsWidth, collapse, currentIndex) {
+                    .pointerInput(tabsWidth, collapse, currentIndex, tabs) {
                         // Collapsed, the capsule is one circle and the other two
                         // tabs are zero wide. There is nothing to drag *to*, and
                         // a press there means "open the bar" — `TabPress.Reveal`.
@@ -490,12 +501,12 @@ private fun BottomBar(
                                 dragFrom = null
                                 when (dragOutcome(from, dragAt, leftItsTab)) {
                                     // A different tab: go there.
-                                    TabDragOutcome.Switch -> onSelect(Tab.entries[dragAt])
+                                    TabDragOutcome.Switch -> onSelect(tabs[dragAt])
                                     // A thumb that wobbled past the slop
                                     // threshold still meant to press. Routed
                                     // through `onSelect` so it reaches
                                     // `tabPress` and keeps its scroll-to-top.
-                                    TabDragOutcome.Press -> onSelect(Tab.entries[from])
+                                    TabDragOutcome.Press -> onSelect(tabs[from])
                                     // Went somewhere and came back. Changing
                                     // your mind is the way out of this gesture.
                                     TabDragOutcome.Cancel -> Unit
@@ -509,7 +520,7 @@ private fun BottomBar(
                                 // The position, not the delta: the tab under the
                                 // thumb is a fact about where the thumb *is*, and
                                 // a sum of deltas drifts.
-                                val at = tabAt(change.position.x, widthPx, Tab.entries.size)
+                                val at = tabAt(change.position.x, widthPx, tabs.size)
                                 if (at == dragAt) return@detectHorizontalDragGestures
                                 dragAt = at
                                 if (at != dragFrom) leftItsTab = true
@@ -612,7 +623,7 @@ private fun BottomBar(
                         .height(Size.topBar),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Tab.entries.forEachIndexed { index, tab ->
+                    tabs.forEachIndexed { index, tab ->
                         val selected = tab == current
                         CompositionLocalProvider(LocalPressHost provides barPress) {
                         TabItem(

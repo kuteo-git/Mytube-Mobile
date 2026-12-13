@@ -143,7 +143,7 @@ private fun Detail(
         ),
     ) {
         item(key = "backdrop") { Backdrop(detail, mediaBaseUrl) }
-        item(key = "head") { Head(detail, strings, onPlay, onSetWatched) }
+        item(key = "head") { Head(detail, strings, onPlay) }
         if (detail.ratings.isNotEmpty()) item(key = "ratings") { Ratings(detail.ratings, strings) }
         if (detail.summary.isNotEmpty() || detail.tagline.isNotEmpty()) item(key = "summary") { Summary(detail) }
         if (detail.directors.isNotEmpty()) item(key = "directors") { Directors(detail.directors, strings) }
@@ -153,13 +153,6 @@ private fun Detail(
                 SeasonPager(detail.seasons, shown.number, strings, onPick = { season = it }) { page ->
                     page.episodes.forEach { episode ->
                         EpisodeRow(episode, mediaBaseUrl, strings, onPlay = { onPlay(episode.id) }, onSetWatched = onSetWatched)
-                    }
-                    val all = page.episodes.isNotEmpty() && page.episodes.all { it.watched }
-                    Box(Modifier.padding(horizontal = Space.lg, vertical = Space.sm)) {
-                        GlassButton(
-                            label = if (all) strings.filmMarkUnwatched else strings.filmMarkWatched,
-                            onClick = { onSetWatched(page.id, !all) },
-                        )
                     }
                 }
             }
@@ -194,7 +187,6 @@ private fun Head(
     detail: FilmDetail,
     strings: Strings,
     onPlay: (String) -> Unit,
-    onSetWatched: (String, Boolean) -> Unit,
 ) {
     Column(Modifier.fillMaxWidth().padding(horizontal = Space.lg)) {
         Text(
@@ -225,12 +217,6 @@ private fun Head(
             )
             Spacer(Modifier.height(Space.sm))
         }
-        GlassButton(
-            label = if (detail.watched) strings.filmMarkUnwatched else strings.filmMarkWatched,
-            onClick = { onSetWatched(detail.id, !detail.watched) },
-            modifier = Modifier.fillMaxWidth(),
-        )
-        Spacer(Modifier.height(Space.sm))
     }
 }
 

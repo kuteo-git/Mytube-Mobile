@@ -3,6 +3,8 @@ package com.mytube.app.domain.repository
 import com.mytube.app.domain.model.FilmCard
 import com.mytube.app.domain.model.FilmDetail
 import com.mytube.app.domain.model.FilmShelf
+import com.mytube.app.domain.model.PlexRefusal
+import com.mytube.app.domain.model.PlexServer
 
 /**
  * The household's films, as the server mirrors them from its Plex.
@@ -33,7 +35,22 @@ interface FilmRepository {
 
     /** A movie or an episode, taken out of the library and off the server's disk. */
     suspend fun delete(id: String)
+
+    /** Which Plex the server reads, and whether it answers now. */
+    suspend fun plexServer(): PlexServer
+
+    /**
+     * The Plex the server is to read, kept only once Plex answers with it;
+     * throws [PlexRefused] otherwise. An empty [token] keeps the saved one.
+     */
+    suspend fun setPlexServer(url: String, token: String): PlexServer
+
+    /** No Plex: the Films tab goes. */
+    suspend fun forgetPlexServer()
 }
 
 /** The server answered that it has no film library. */
 class FilmLibraryMissing : Exception("no film library")
+
+/** The server would not keep a Plex address, and why. */
+class PlexRefused(val reason: PlexRefusal) : Exception("plex refused: $reason")

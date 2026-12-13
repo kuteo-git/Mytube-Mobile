@@ -7,6 +7,9 @@ import com.mytube.app.domain.model.Video
 import com.mytube.app.domain.repository.PlaylistPage
 import com.mytube.app.ui.playlist.PlaylistState
 import com.mytube.app.ui.playlist.PlaylistViewModel
+import com.mytube.app.ui.playlist.PlaylistsViewModel
+import com.mytube.app.ui.playlist.PlaylistsState
+import com.mytube.app.ui.playlist.PlaylistEdit
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -97,34 +100,67 @@ class PlaylistViewModelTest {
         assertEquals(listOf("v1", "v2"), ready.videos.map { it.id })
     }
 
-    /** Renaming is drawn first, sent second — and put back if refused. */
+    /** A held row on the list renames it: drawn first, sent second. */
     @Test
-    fun aRefusedRenameKeepsTheOldName() = runTest(dispatcher) {
-        val repo = FakePlaylist(updateFails = true)
-        val model = PlaylistViewModel("pl_music", repo)
+    fun aRowRenamedFromTheListTakesItsNewName() = runTest(dispatcher) {
+        val repo = FakePlaylist()
+        val model = PlaylistsViewModel(repo)
         advanceUntilIdle()
 
-        model.startRenaming()
-        model.nameChanged("Nhạc Việt")
+        model.startRenaming(repo.music)
+        model.renameChanged("Nhạc Việt")
         model.rename()
         advanceUntilIdle()
 
-        val ready = assertIs<PlaylistState.Ready>(model.state.value)
-        assertEquals("Nhạc", ready.playlist.title)
+        val ready = assertIs<PlaylistsState.Ready>(model.state.value)
+        assertEquals(listOf("Nhạc Việt"), ready.playlists.map { it.title })
+        assertEquals(PlaylistEdit.None, ready.editing)
     }
 
     @Test
-    fun deletingLeavesThePageWithNothingToDraw() = runTest(dispatcher) {
-        val repo = FakePlaylist()
-        val model = PlaylistViewModel("pl_music", repo)
+    fun aRefusedRenameKeepsTheOldName() = runTest(dispatcher) {
+        val repo = FakePlaylist(updateFails = true)
+        val model = PlaylistsViewModel(repo)
         advanceUntilIdle()
 
-        model.askDelete()
+        model.startRenaming(repo.music)
+        model.renameChanged("Nhạc Việt")
+        model.rename()
+        advanceUntilIdle()
+
+        val ready = assertIs<PlaylistsState.Ready>(model.state.value)
+        assertEquals(listOf("Nhạc"), ready.playlists.map { it.title })
+    }
+
+    @Test
+    fun aRowDeletedFromTheListLeavesIt() = runTest(dispatcher) {
+        val repo = FakePlaylist()
+        val model = PlaylistsViewModel(repo)
+        advanceUntilIdle()
+
+        model.askDelete(repo.music)
+        assertIs<PlaylistEdit.Deleting>(assertIs<PlaylistsState.Ready>(model.state.value).editing)
         model.delete()
         advanceUntilIdle()
 
-        assertIs<PlaylistState.Deleted>(model.state.value)
+        val ready = assertIs<PlaylistsState.Ready>(model.state.value)
+        assertEquals(emptyList(), ready.playlists)
         assertEquals(listOf("pl_music"), repo.deleted)
+    }
+
+    @Test
+    fun aDismissedDeleteKeepsTheRow() = runTest(dispatcher) {
+        val repo = FakePlaylist()
+        val model = PlaylistsViewModel(repo)
+        advanceUntilIdle()
+
+        model.askDelete(repo.music)
+        model.stopEditing()
+        model.delete()
+        advanceUntilIdle()
+
+        assertEquals(1, assertIs<PlaylistsState.Ready>(model.state.value).playlists.size)
+        assertEquals(emptyList(), repo.deleted)
     }
 
     /**
@@ -174,6 +210,9 @@ class PlaylistViewModelTest {
     ) : StubVideoRepository() {
         val removed = mutableListOf<Pair<String, String>>()
         val deleted = mutableListOf<String>()
+        val music = Playlist("pl_music", "Nhạc", "", 2, false, emptyList())
+
+        override suspend fun playlists(videoId: String) = listOf(music)
 
         override suspend fun playlist(playlistId: String, pageToken: String) = PlaylistPage(
             playlist = Playlist(playlistId, "Nhạc", "", 2, false, emptyList()),

@@ -42,7 +42,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.mytube.app.domain.model.Video
 import com.mytube.app.ui.watch.QueueItem
 import com.mytube.app.ui.watch.asQueueItem
-import com.mytube.app.ui.home.MoreVertical
 import com.mytube.app.ui.home.Size
 import com.mytube.app.ui.home.Space
 import com.mytube.app.ui.home.VideoCard
@@ -76,7 +75,6 @@ fun PlaylistScreen(
     onOpenSettings: () -> Unit,
     onOpenVideo: (String, List<QueueItem>) -> Unit,
     onOpenChannel: (String) -> Unit,
-    onDeleted: (playlistId: String) -> Unit,
     /**
      * How many times the save sheet has applied something, from anywhere.
      *
@@ -89,19 +87,10 @@ fun PlaylistScreen(
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
 
-    // Leaving is the caller's, not this screen's: the page has no contents left
-    // to draw, and which list to fall back to is a question about the route.
-    // The id goes with it, so the page behind can drop the row without asking
-    // the server what it already knows.
     // Same reason as the page behind it: the contents can have changed from a
     // sheet on another screen since this was last drawn — or from the sheet
     // over this one, which is what [edits] counts.
     LaunchedEffect(edits) { viewModel.refresh() }
-
-    val deleted = state as? PlaylistState.Deleted
-    if (deleted != null) {
-        LaunchedEffect(deleted.playlistId) { onDeleted(deleted.playlistId) }
-    }
 
     PlaylistContent(
         state = state,
@@ -112,13 +101,6 @@ fun PlaylistScreen(
         onOpenChannel = onOpenChannel,
         onRetry = viewModel::refresh,
         onRemove = viewModel::remove,
-        onStartRenaming = viewModel::startRenaming,
-        onCancelRenaming = viewModel::cancelRenaming,
-        onNameChanged = viewModel::nameChanged,
-        onRename = viewModel::rename,
-        onAskDelete = viewModel::askDelete,
-        onCancelDelete = viewModel::cancelDelete,
-        onDelete = viewModel::delete,
     )
 }
 
@@ -132,23 +114,9 @@ fun PlaylistContent(
     onOpenChannel: (String) -> Unit,
     onRetry: () -> Unit,
     onRemove: (Video) -> Unit,
-    onStartRenaming: () -> Unit,
-    onCancelRenaming: () -> Unit,
-    onNameChanged: (String) -> Unit,
-    onRename: () -> Unit,
-    onAskDelete: () -> Unit,
-    onCancelDelete: () -> Unit,
-    onDelete: () -> Unit,
 ) {
     val strings = LocalStrings.current
 
-    // Two boxes, and the nesting is load-bearing. `glassSource` registers the
-    // inner one as the layer every floating pane samples — so an alert drawn
-    // *inside* it samples a recording of itself, which is not a bad look but a
-    // crash: `SkBlurImageFilter::onGetOutputLayerBounds` recurses until the
-    // stack goes. The charter records it from the pull-to-refresh pane, and
-    // this is the second time it has been paid for.
-    Box(Modifier.fillMaxSize()) {
     Box(Modifier.fillMaxSize().glassSource()) {
         TabScaffold(
             loading = state is PlaylistState.Loading,
@@ -188,13 +156,6 @@ fun PlaylistContent(
                         val shuffled = queue.shuffled()
                         shuffled.firstOrNull()?.let { onOpenVideo(it.id, shuffled) }
                     },
-                    onStartRenaming = onStartRenaming,
-                    onCancelRenaming = onCancelRenaming,
-                    onNameChanged = onNameChanged,
-                    onRename = onRename,
-                    onAskDelete = onAskDelete,
-                    onCancelDelete = onCancelDelete,
-                    onDelete = onDelete,
                 )
             }
 
@@ -256,34 +217,6 @@ fun PlaylistContent(
         }
 
         DetailBack(onBack, strings.back)
-        }
-
-        // Outside the recorded node — see the comment on the boxes above.
-        val ready = state as? PlaylistState.Ready
-
-        // Prefilled with the name it has: renaming is editing a word, not
-        // typing one from nothing, and an empty field asks somebody to
-        // remember what they are changing.
-        PlaylistNameAlert(
-            visible = ready?.renaming == true,
-            title = strings.renamePlaylist,
-            name = ready?.newName.orEmpty(),
-            backdrop = LocalBackdrop.current,
-            confirmLabel = strings.savePlaylist,
-            onNameChanged = onNameChanged,
-            onDismiss = onCancelRenaming,
-            onConfirm = onRename,
-        )
-
-        ConfirmAlert(
-            visible = ready?.confirmingDelete == true,
-            title = strings.deletePlaylist,
-            detail = strings.deletePlaylistConfirm,
-            confirmLabel = strings.deletePlaylist,
-            backdrop = LocalBackdrop.current,
-            onDismiss = onCancelDelete,
-            onConfirm = onDelete,
-        )
     }
 }
 
@@ -293,13 +226,6 @@ private fun PlaylistHeader(
     canPlay: Boolean,
     onPlayAll: () -> Unit,
     onShuffle: () -> Unit,
-    onStartRenaming: () -> Unit,
-    onCancelRenaming: () -> Unit,
-    onNameChanged: (String) -> Unit,
-    onRename: () -> Unit,
-    onAskDelete: () -> Unit,
-    onCancelDelete: () -> Unit,
-    onDelete: () -> Unit,
 ) {
     val strings = LocalStrings.current
 
@@ -318,7 +244,6 @@ private fun PlaylistHeader(
                     fontSize = 13.sp,
                 )
             }
-            PlaylistMenu(onStartRenaming, onAskDelete)
         }
 
         Spacer(Modifier.height(Space.md))
@@ -338,42 +263,3 @@ private fun PlaylistHeader(
     }
 }
 
-/**
- * Rename and delete, on the page they act on.
- *
- * **Absent on the saved shelf**, which is a different screen entirely — the
- * pinned set has no row to rename and no row to delete, so it is not offered a
- * menu that would have to refuse.
- */
-@Composable
-private fun PlaylistMenu(onRename: () -> Unit, onDelete: () -> Unit) {
-    val strings = LocalStrings.current
-    // Drawn at the root and made of real glass — see [MenuHost]. It was a
-    // popup, which cannot sample: its own coordinate space reads the wrong
-    // slice, and this anchor sits inside the recorded layer where sampling is a
-    // segfault.
-    val (anchor, show) = rememberMenuAnchor()
-    // The same tick a card's overflow gives. Two menus that open the same way
-    // must feel the same way, or the feedback becomes a fact about which screen
-    // you are on rather than about what you pressed.
-    val tick = rememberSelectionTick()
-
-    Icon(
-        imageVector = MoreVertical,
-        contentDescription = strings.moreOptions,
-        tint = Tokens.text2,
-        modifier = anchor
-            .size(Size.iconButton)
-            .clip(CircleShape)
-            .clickable {
-                tick()
-                show(
-                    listOf(
-                        MenuAction(strings.renamePlaylist, checked = false, onClick = onRename),
-                        MenuAction(strings.deletePlaylist, checked = false, onClick = onDelete),
-                    ),
-                )
-            }
-            .padding(Space.sm),
-    )
-}
