@@ -230,6 +230,13 @@ enum class FilmQuality(val height: Int) {
 fun isFilmId(id: String): Boolean = id.startsWith("plex-")
 
 /**
+ * Whether pressing a video's channel opens a page. A film's channel is its
+ * Plex library ("Phim ảnh"), which the gateway has no channel page for: the
+ * press opened one that said it could not reach the library.
+ */
+fun hasChannelPage(video: Video): Boolean = !isFilmId(video.id)
+
+/**
  * The household's Plex, as the server holds it. The token is never sent back:
  * only whether one is saved. [connected] is Plex answering at the moment the
  * server was asked, and is what puts the Films tab on the bar.

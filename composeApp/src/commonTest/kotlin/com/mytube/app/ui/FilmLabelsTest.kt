@@ -1,5 +1,6 @@
 package com.mytube.app.ui
 
+import com.mytube.app.domain.model.hasChannelPage
 import com.mytube.app.domain.model.Channel
 import com.mytube.app.domain.model.FilmDetail
 import com.mytube.app.domain.model.FilmPageKind
@@ -149,6 +150,13 @@ class FilmLabelsTest {
     fun aNumberedSeasonIsNamedInTheAppsLanguage() {
         assertEquals("Phần 2", seasonLabel(season(2).copy(title = "Season 2"), VietnameseStrings))
         assertEquals("Specials", seasonLabel(season(0).copy(title = "Specials"), VietnameseStrings))
+    }
+
+    @Test
+    fun aFilmsLibraryIsNoChannelToOpen() {
+        assertEquals(false, hasChannelPage(video(VideoKind.Movie)))
+        assertEquals(false, hasChannelPage(video(VideoKind.Episode(2, 6))))
+        assertEquals(true, hasChannelPage(video(VideoKind.YouTube).copy(id = "abc123", channel = Channel("UC1", "Corridor Crew", "", ""))))
     }
 
     private fun season(n: Int) = FilmSeason("plex-s$n", n, "", "", listOf(FilmEpisode("plex-$n", n, 1, "", "", "", 0, 0f, false)))

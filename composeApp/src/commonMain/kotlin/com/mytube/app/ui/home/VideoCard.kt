@@ -42,6 +42,7 @@ import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
 import com.mytube.app.domain.model.Video
 import com.mytube.app.domain.model.VideoKind
+import com.mytube.app.domain.model.hasChannelPage
 import com.mytube.app.domain.model.isFilmId
 import com.mytube.app.ui.films.LocalFilmMenus
 import androidx.compose.foundation.combinedClickable
@@ -216,7 +217,7 @@ fun VideoCard(
                 mediaBaseUrl = mediaBaseUrl,
                 path = video.channel.avatarPath,
                 size = Size.avatar,
-                modifier = if (onOpenChannel != null) {
+                modifier = if (onOpenChannel != null && hasChannelPage(video)) {
                     Modifier.pressable(onClick = onOpenChannel)
                 } else {
                     Modifier

@@ -8582,3 +8582,23 @@ Open, older: search's Back puts focus on the keyboard (by design for a
 page come back to) or the microphone after a video; Home's last shelf does
 not reach the top; Vietnamese titles in an English app's Continue watching
 and the film player's up next.
+
+## A film's library is not a channel (2026-12-13)
+
+Reported on the television, watching a film: the player's row of controls
+ended in a round "P", and pressing it went somewhere wrong. A film is a
+catalogue video whose channel is its Plex library ("Phim ảnh",
+`plex-library-1`), and that "P" was the channel button every video wears.
+Pressed, it closed the film and opened a channel page the gateway answers
+with 500: "Could not reach the library". The phone did the same from a film
+row's avatar (History, Search, Saved, a playlist).
+
+`hasChannelPage(video)`, beside `isFilmId`, is the one answer both read: the
+television draws no channel button for a film (the row ends at
+Description), and a film row's avatar on the phone is not a button of its
+own, so a press on it opens the film like the rest of the row. Red first:
+`FilmAvatarPressTest` presses a film row's avatar in a jvm render and
+counted one channel opened; a YouTube row's avatar is pressed beside it
+and still opens its channel. Seen on the TV emulator (a film's row ends at
+ⓘ, a YouTube video's still at its channel) and the iPhone simulator (the
+"P" opens the film).
