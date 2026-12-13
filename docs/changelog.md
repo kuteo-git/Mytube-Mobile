@@ -8510,3 +8510,21 @@ The equaliser no longer crackles (bands given back in the preamp, the
 boost through a limiter); search's first line sits where a tab's heading
 does; Films on the television (unseen on the set). Released for the
 household to hear on the phone.
+
+## A held poster grew (2026-12-13)
+
+Reported: held, a movie's or a show's poster grows before its menu, where a
+YouTube row shrinks. The poster and the episode row went through
+`pressable`, the buttons' bloom (`PRESS_INSET`); a video row settles to
+0.98 with its own code, measured once against the YouTube app. Measured in
+a jvm render in touch mode (`HeldFilmPressTest`): a 112dp poster painted
+240 px held against 224 at rest, an episode row 264 against 240. Both now
+settle (`pressableCard`, `CARD_PRESS_SCALE`, which the video row reads too);
+a television's focus keeps its rise and rim. A desktop scene starts in
+keyboard mode, where a press also focuses and wears the television's lift:
+the test provides touch mode, or it measures the wrong thing.
+
+## v0.3.6 (44), 2026-12-13
+
+A held poster or episode settles like a video row. Released for the
+household to try on the phone.

@@ -521,7 +521,7 @@ Everything on the external volume; `source env.sh` before working.
   tap, not by remembered coordinates.
 - **When Data2 is not mounted, this project cannot be built.**
 
-## 10. Status (v0.3.5, 2026-12-13)
+## 10. Status (v0.3.6, 2026-12-13)
 
 - **Films** (v0.3.0, server v0.1.22; second round v0.3.1, server v0.1.23):
   the household's Plex as a tab on the phone. Three shelves (Continue
@@ -778,6 +778,9 @@ the measurement. Search `docs/changelog.md` for it before arguing with the rule.
   belongs to a container, the container claims it via `LocalPressHost`. Squash
   modifiers go *outside* `animateContentSize` and outside the painting node.
   A press blooms by `PRESS_INSET`, and scroll rows leave that much room.
+  **A picture settles instead** (a video row, a poster, an episode:
+  `CARD_PRESS_SCALE`, `pressableCard`): held, a poster bloomed while the
+  YouTube row beside it shrank. [A held poster grew]
 - **A `pointerInput(Unit)` keeps the callbacks of its first touch** — Compose
   restarts it only for a new key or a new lambda class. Read callbacks there
   through `rememberUpdatedState`. [The equaliser's faders put each other back]

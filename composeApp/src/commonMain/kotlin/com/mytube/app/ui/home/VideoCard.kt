@@ -47,6 +47,7 @@ import com.mytube.app.ui.films.LocalFilmMenus
 import androidx.compose.foundation.combinedClickable
 import com.mytube.app.ui.i18n.Strings
 import com.mytube.app.ui.shell.MenuAction
+import com.mytube.app.ui.shell.CARD_PRESS_SCALE
 import com.mytube.app.ui.shell.pressable
 import com.mytube.app.ui.shell.rememberMenuAnchor
 import com.mytube.app.ui.shell.rememberSelectionTick
@@ -130,7 +131,7 @@ fun VideoCard(
     // moment before the player rises. A spring rather than a tween, because
     // release is the half people feel.
     val scale by animateFloatAsState(
-        targetValue = if (pressed) 0.98f else 1f,
+        targetValue = if (pressed) CARD_PRESS_SCALE else 1f,
         animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy),
         label = "card-press",
     )
