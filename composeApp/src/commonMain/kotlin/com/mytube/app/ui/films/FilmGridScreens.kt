@@ -34,6 +34,7 @@ import com.mytube.app.ui.i18n.VietnameseStrings
 import com.mytube.app.ui.search.SEARCH_FIELD_ROW
 import com.mytube.app.ui.search.SearchField
 import com.mytube.app.ui.shell.EmptyState
+import com.mytube.app.ui.shell.arrowlessTopPadding
 import com.mytube.app.ui.shell.LocalMiniPlayerShowing
 import com.mytube.app.ui.shell.ScreenTitle
 import com.mytube.app.ui.shell.TabScaffold
@@ -50,9 +51,7 @@ private val PosterGrid = GridCells.Adaptive(minSize = 104.dp)
 private fun gridPadding() = PaddingValues(
     start = Space.lg,
     end = Space.lg,
-    // No back arrow over the grid (the search field's X is the way out), so no
-    // arrow row to clear: the title sits where the Films tab's headings do.
-    top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + Space.sm,
+    top = arrowlessTopPadding(),
     bottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() + SEARCH_FIELD_ROW +
         (if (LocalMiniPlayerShowing.current) Size.miniPlayer else 0.dp) + Space.md,
 )

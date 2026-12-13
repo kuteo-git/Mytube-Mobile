@@ -8494,3 +8494,12 @@ that plays a loud song (Shakira, "Dai Dai", peaks −3 dBFS) through libVLC
     Measured on the Huawei phone (Android 12): VLC's track plays in the
     app's session, the enhancer is on it, enabled with the boost at +5.5.
 - Not heard yet on a phone. The harness is the measure.
+
+## Search's first line sits where a tab's heading does (2026-12-13)
+
+Reported from the iPhone: a blank band over "Video gợi ý". Search has had no
+back arrow since its field moved to the bottom, but its list still took
+`detailContentPadding`'s top, which clears the arrow's row. Measured on
+the iPhone 16e simulator: "Suggested videos" at y 123 pt, now 79, the Films
+tab's heading's height. The See-all grid had the same fault this morning;
+both now read `arrowlessTopPadding`.
