@@ -225,8 +225,10 @@ GET|PUT|DELETE /api/films/plex        the household's Plex: {url, hasToken, conn
   audio first when the file has it; 1080p and 720p are Plex's transcoder
   (`/hls/start.m3u8?height=&audio=`). A track is switched live on the file and
   by reopening on a transcode.
-- **A film never goes to a speaker**: no cast item, and a film opened while one
-  plays plays on the phone.
+- **A film never goes to a speaker**: no cast item, and opening a film
+  ends the phone's casts (`CastStore.filmOpened`), as the stop button
+  would; it plays on the phone, and what is opened after it plays there
+  too until a speaker is picked again.
 
 ### Narration comes from the server, as a manifest
 
@@ -549,7 +551,7 @@ Everything on the external volume; `source env.sh` before working.
   (`hasChannelPage`). Not on the web yet.
 
 - **Runs on Android (emulator and phone) and iOS (iPhone 16e simulator and the
-  household's iPhone, release build via AltStore).** 759 tests, seven guards.
+  household's iPhone, release build via AltStore).** 761 tests, seven guards.
 - **Runs on the household's Chromecast with Google TV** (release build over
   `adb`): rail, shelves, the full-screen player with D-pad seeking, search with
   an on-screen keyboard and voice, the profile question. Released in v0.1.12;
