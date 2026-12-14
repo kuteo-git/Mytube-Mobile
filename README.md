@@ -139,6 +139,28 @@ library on the phone.
   the app never talks to Plex itself, and without one it is a YouTube client
   with nothing missing.
 
+### Setting up Plex
+
+Settings → Plex asks for two things. The Mytube server keeps both (the token
+in `plex.json` in its config folder, readable by its owner only) and is the one that talks to
+Plex, so the address is the one *the server* reaches Plex at, not the phone.
+
+1. **The address**, with Plex's port, 32400:
+   - Plex on the same Mac as the Mytube server: `http://127.0.0.1:32400`.
+   - Plex on another machine: that machine's address on the house network,
+     e.g. `http://192.168.1.10:32400`. Give it a fixed address in the router,
+     or the films go when it changes.
+2. **The token** (`X-Plex-Token`), signed in to Plex Web as the server's owner:
+   open any film → **⋯** → **Get Info** → **View XML**. The page that opens
+   has the token at the end of its address, after `X-Plex-Token=`. Copy what
+   follows, up to the end. Plex's own article:
+   [Finding an authentication token](https://support.plex.tv/articles/204059436-finding-an-authentication-token-x-plex-token/).
+
+Save: the server asks Plex before keeping anything, and the page says whether
+the address or the token was refused. Films appears on the tab bar once Plex
+answers. To delete films from the app, turn on **Allow media deletion** in
+Plex Web → Settings → Library.
+
 ## Building it
 
 Kotlin Multiplatform with Compose Multiplatform. Everything shared except three

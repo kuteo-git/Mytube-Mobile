@@ -132,6 +132,27 @@ nào nằm trên điện thoại.
   được; app không bao giờ tự nói chuyện với Plex, và không có Plex thì nó vẫn là
   một app YouTube đủ đầy.
 
+### Cài Plex
+
+Cài đặt → Plex hỏi hai thứ. Máy chủ Mytube giữ cả hai (token nằm trong
+`plex.json` ở thư mục config của nó, chỉ chủ máy đọc được) và chính nó nói chuyện với Plex, nên địa
+chỉ là địa chỉ *máy chủ* gọi tới Plex, không phải của điện thoại.
+
+1. **Địa chỉ**, kèm cổng của Plex là 32400:
+   - Plex chạy cùng máy Mac với máy chủ Mytube: `http://127.0.0.1:32400`.
+   - Plex ở máy khác: địa chỉ của máy đó trong mạng nhà, ví dụ
+     `http://192.168.1.10:32400`. Nên đặt IP cố định cho máy đó trong router,
+     không thì địa chỉ đổi là mất phim.
+2. **Token** (`X-Plex-Token`), đăng nhập Plex Web bằng tài khoản chủ server:
+   mở một phim bất kỳ → **⋯** → **Get Info** → **View XML**. Trang mở ra có
+   token ở cuối địa chỉ, sau `X-Plex-Token=`. Chép phần phía sau tới hết. Bài
+   hướng dẫn của Plex:
+   [Finding an authentication token](https://support.plex.tv/articles/204059436-finding-an-authentication-token-x-plex-token/).
+
+Bấm Lưu: máy chủ hỏi Plex trước rồi mới lưu, và trang báo rõ địa chỉ hay token
+bị từ chối. Tab Phim hiện ra khi Plex trả lời. Muốn xoá phim từ app thì bật
+**Allow media deletion** trong Plex Web → Settings → Library.
+
 ## Dựng thế nào
 
 Kotlin Multiplatform với Compose Multiplatform. Mọi thứ dùng chung, trừ ba đường
