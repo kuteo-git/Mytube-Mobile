@@ -795,9 +795,10 @@ fun App(
             // The speaker this phone's watch screen and miniplayer stand for, or
             // null. While there is one the watch screen follows its song and is
             // the remote; the phone's own player sits paused underneath.
-            val castSpeaker = castState.speaker.takeIf {
-                !television && !playingHere && watching?.videoId?.let(::isFilmId) != true
-            }
+            // A film is no exception: opening one ends the casts, and a film
+            // only put back as the miniplayer at launch gives way to a
+            // speaker found playing, as any video does.
+            val castSpeaker = castState.speaker.takeIf { !television && !playingHere }
             // The queue row held by its handle, above the list so every row reads it.
             val queueDrag = remember { QueueDrag() }
             // The song the screen should be on: the one just sent, until the
@@ -833,9 +834,15 @@ fun App(
             // video goes to the speaker and the watch screen opens on it — the
             // remote; otherwise it plays here.
             fun openVideo(id: String, queue: List<QueueItem> = emptyList()) {
-                // A film plays here: the speakers are for music, and the server
-                // casts nothing of Plex's.
-                if (!television && !playingHere && !isFilmId(id) && cast.pick(castQueueOf(id, queue))) {
+                // A film plays here, and only here: the speakers are for music,
+                // and the server casts nothing of Plex's. Opening one ends the
+                // phone's casts (`filmOpened`); a television casts nothing.
+                if (isFilmId(id)) {
+                    if (!television) cast.filmOpened()
+                    watching = WatchSession(id, queue = queue)
+                    return
+                }
+                if (!television && !playingHere && cast.pick(castQueueOf(id, queue))) {
                     watching = watching?.copy(videoId = id, queue = queue, startAtBeginning = false, minimised = false)
                         ?: WatchSession(id, queue = queue, autoPlay = false)
                     return

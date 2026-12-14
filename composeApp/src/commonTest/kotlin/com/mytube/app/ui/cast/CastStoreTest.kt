@@ -72,7 +72,10 @@ private class FakeCast : CastRepository {
     override suspend fun pause(id: String) = cmd("pause")
     override suspend fun resume(id: String) = cmd("resume")
     override suspend fun next(id: String) = cmd("next")
-    override suspend fun stop(id: String) = cmd("stop")
+    override suspend fun stop(id: String): CastAnswer<CastSession> {
+        running = running.filterNot { it.id == id }
+        return cmd("stop")
+    }
     override suspend fun seek(id: String, positionSeconds: Int) = cmd("seek $positionSeconds")
     override suspend fun volume(id: String, percent: Int) = cmd("volume $percent")
     override suspend fun jump(id: String, index: Int) = cmd("jump $index")
@@ -135,6 +138,41 @@ class CastStoreTest {
         advanceTimeBy(5_100)
         assertEquals(first + 1, fake.sessionsCalls)
         assertEquals(0, fake.sessionCalls)
+    }
+
+    /**
+     * A film plays on the phone only, so opening one ends this profile's
+     * casts: the speaker went on with its song under the film, and the watch
+     * screen and the miniplayer fought over which of the two they stood for.
+     */
+    @Test
+    fun aFilmOpenedEndsEveryCastOfThisProfile() = runTest {
+        val fake = FakeCast()
+        fake.running = listOf(session(), session().copy(id = "s2"))
+        val store = store(fake)
+        store.setForeground(true)
+        runCurrent()
+        assertTrue(store.state.value.casting, "the running casts were not seen")
+
+        store.filmOpened()
+        runCurrent()
+        assertEquals(listOf("stop", "stop"), fake.sent)
+        assertNull(store.state.value.speaker)
+        assertFalse(store.state.value.casting, "the cast button still lit")
+
+        advanceTimeBy(5_100)
+        assertFalse(store.state.value.casting, "the next poll took the speaker back")
+    }
+
+    @Test
+    fun aFilmOpenedWithNothingCastSendsNothing() = runTest {
+        val fake = FakeCast()
+        val store = store(fake)
+        store.setForeground(true)
+        runCurrent()
+        store.filmOpened()
+        runCurrent()
+        assertEquals(emptyList(), fake.sent)
     }
 
     @Test

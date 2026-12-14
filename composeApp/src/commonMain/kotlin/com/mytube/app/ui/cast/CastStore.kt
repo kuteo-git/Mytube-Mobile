@@ -375,6 +375,25 @@ class CastStore(
 
     fun dismissAsking() = _state.update { it.copy(asking = false) }
 
+    /**
+     * A film plays on the phone only, so opening one ends every cast of this
+     * profile, as the stop button would. Left playing, the speaker went on
+     * under the film, and the watch screen and the miniplayer fought over
+     * which of the two they stood for. Dropped from the screen at once; the
+     * poll is held until the speakers have been told, or it would bring
+     * them back.
+     */
+    fun filmOpened() {
+        val ids = (_state.value.running.map { it.id } + remoteId).filter(String::isNotEmpty).distinct()
+        if (ids.isEmpty()) return
+        poller?.cancel()
+        _state.update { it.copy(remote = CastRemote.Closed, running = emptyList(), pending = "") }
+        scope.launch {
+            ids.forEach { repository.stop(it) }
+            repoll()
+        }
+    }
+
     /** Stops the speaker and hands its position to [onHandback], which carries on here. */
     fun handoff(onHandback: (CastHandback) -> Unit) = handoff(remoteId, onHandback)
 
