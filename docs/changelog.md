@@ -8609,3 +8609,32 @@ A film's and a show's page laid out for the television's remote, and a
 film's library no longer opens as a channel (the "P" at the end of the
 player's controls). The first build on the household's Chromecast since
 v0.1.21. Released for the household to try.
+
+## A film opened ends the cast (2026-12-14)
+
+Reported: cast a YouTube video to a speaker, then open a film, and the flow
+fought itself. A film never goes to a speaker, so it played on the phone,
+but the speaker went on with its song under it, and the watch screen and
+the miniplayer were each the film's or the speaker's depending on which
+rule read them first (`castSpeaker` skipped a film, `pick` skipped a
+film, `playsElsewhere` skipped a film).
+
+Casting films was weighed and set aside at the household's word: a film's
+sound is EAC3, TrueHD or DTS inside a 3-35 GB file, and cutting it to AAC
+took 64 s for a 9.2 GB film (the whole file read from disk), so a speaker
+would wait one to four minutes on its first cast of each film.
+
+Instead, opening a film ends every cast of this profile
+(`CastStore.filmOpened`), as the stop button would: dropped from the
+screen at once, the poll held until the speakers are told so it cannot
+bring them back. A television casts nothing and stops nothing. The
+miniplayer no longer skips a speaker for a film: a film only put back at
+launch gave way to nothing, and the speaker played on with no remote; it
+now gives way to the speaker's song like any video.
+
+Red first: `aFilmOpenedEndsEveryCastOfThisProfile` (two running casts,
+nothing stopped). Seen on the iPhone simulator with the Nest Mini at
+volume 0: relaunched mid-cast over a restored film, the remote came back;
+a movie opened, the session list went empty and the Nest idle; the film
+closed left no miniplayer; a YouTube video then played on the phone with
+the cast button off.
