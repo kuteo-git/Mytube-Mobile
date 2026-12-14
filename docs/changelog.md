@@ -8638,3 +8638,40 @@ volume 0: relaunched mid-cast over a restored film, the remote came back;
 a movie opened, the session list went empty and the Nest idle; the film
 closed left no miniplayer; a YouTube video then played on the phone with
 the cast button off.
+
+## The sideways title is as tall as its row (2026-12-14)
+
+Reported with a screenshot from the iPhone: in fullscreen turned sideways,
+the pane holding the title over its channel stood taller than the chevron
+and the button pill in the same row. Measured in a jvm render: 60dp
+against 48dp. Each line took the theme's 24sp line height whatever its
+font size. The household chose to keep the pane (YouTube draws the words
+bare over a darkened top band; this player darkens nothing) and keep the
+type: the lines now set 18 and 16sp, the pane is `CONTROL_HEIGHT` (48dp,
+shared with `ControlButton`), and a title with no channel sits in its
+middle. `PlayerTitleHeightTest` was red at 120 px against 96 px first.
+Seen equal on the Android emulator and the iPhone simulator.
+
+## A show's page slides (2026-12-14)
+
+Asked for: a show's page faded in and out, unlike every page pushed from
+a tab, and unlike the shelf's See-all grid it does have a back arrow. It
+is now pushed and popped. Search and the See-all grid keep their fade.
+The rule is one function, `fadesBetween`, red first with the old rule.
+
+## A press on the platform's glass is felt (2026-12-14)
+
+Reported from the iPhone: the player's menu answered with no haptic. On
+iOS 26 the controls over the picture and the rows of their menus are
+pressed by the platform, which calls the Kotlin action straight from
+`NativeGlassRegistry`; the tick lives in Compose's press modifiers, which
+those presses never reach. `GlassItem` now registers each press and each
+menu row behind a selection tick. Android presses the Compose content,
+which already ticks, so nothing is felt twice. Not felt on the simulator,
+which has no haptics; to be felt on the phone.
+
+## v0.3.8 (46), 2026-12-14
+
+Opening a film ends the phone's casts; the sideways title is as tall as
+its row; a show's page slides; the controls over the picture are felt on
+iOS. Released for the household to try.
