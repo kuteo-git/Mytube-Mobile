@@ -517,52 +517,7 @@ fun PlayerControls(
                         // `weight` on the text rather than on a Spacer, so a long
                         // title is truncated instead of pushing the cluster on the
                         // right off the edge of a landscape phone.
-                        GlassPane(
-                            id = "player-title",
-                            shape = GlassPaneShape.Capsule,
-                            modifier = Modifier.weight(1f).padding(horizontal = Space.sm),
-                        ) {
-                        Column(Modifier.padding(horizontal = Space.md, vertical = 6.dp)) {
-                            // Stacked on the channel below it, so the two
-                            // have to start at the same x. See
-                            // `NativeGlassItem.alignStart`: on iOS the pane is
-                            // drawn by SwiftUI inside the rectangle measured
-                            // here, and a line centred in its own surplus
-                            // drifts right by half of it — which is a different
-                            // amount for a title and for a channel name.
-                            GlassItem(
-                                id = "title",
-                                text = title,
-                                pointSize = 15.0,
-                                bold = true,
-                                alignStart = true,
-                            ) {
-                            Text(
-                                text = title,
-                                color = Color.White,
-                                fontSize = 15.sp,
-                                fontWeight = FontWeight.Medium,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                            }
-                            GlassItem(
-                                id = "title-channel",
-                                text = channel,
-                                pointSize = 13.0,
-                                opacity = 0.7,
-                                alignStart = true,
-                            ) {
-                            Text(
-                                text = channel,
-                                color = Color.White.copy(alpha = 0.7f),
-                                fontSize = 13.sp,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                            }
-                        }
-                        }
+                        PlayerTitle(title, channel, Modifier.weight(1f).padding(horizontal = Space.sm))
                     } else {
                         Spacer(Modifier.weight(1f))
                     }
@@ -1519,6 +1474,69 @@ private fun BadgeDot(modifier: Modifier) {
     )
 }
 
+/** How tall a player control is: its buttons, and the title's pane beside them. */
+internal val CONTROL_HEIGHT = 48.dp
+
+/**
+ * The video's title over its channel, in fullscreen turned sideways: a pane
+ * as tall as the buttons in its row. Each line is given its own height, or
+ * the theme's 24sp line stood the pane 60dp tall beside 48dp buttons.
+ */
+@Composable
+internal fun PlayerTitle(title: String, channel: String, modifier: Modifier = Modifier) {
+    GlassPane(
+        id = "player-title",
+        shape = GlassPaneShape.Capsule,
+        modifier = modifier.height(CONTROL_HEIGHT),
+    ) {
+        Column(
+            Modifier.fillMaxHeight().padding(horizontal = Space.md),
+            verticalArrangement = Arrangement.Center,
+        ) {
+            // Stacked on the channel below it, so the two have to start at
+            // the same x. See `NativeGlassItem.alignStart`: on iOS the pane
+            // is drawn by SwiftUI inside the rectangle measured here, and a
+            // line centred in its own surplus drifts right by half of it,
+            // which is a different amount for a title and for a channel name.
+            GlassItem(
+                id = "title",
+                text = title,
+                pointSize = 15.0,
+                bold = true,
+                alignStart = true,
+            ) {
+                Text(
+                    text = title,
+                    color = Color.White,
+                    fontSize = 15.sp,
+                    lineHeight = 18.sp,
+                    fontWeight = FontWeight.Medium,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            if (channel.isNotEmpty()) {
+                GlassItem(
+                    id = "title-channel",
+                    text = channel,
+                    pointSize = 13.0,
+                    opacity = 0.7,
+                    alignStart = true,
+                ) {
+                    Text(
+                        text = channel,
+                        color = Color.White.copy(alpha = 0.7f),
+                        fontSize = 13.sp,
+                        lineHeight = 16.sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
+        }
+    }
+}
+
 @Composable
 internal fun ControlButton(
     icon: ImageVector,
@@ -1539,7 +1557,7 @@ internal fun ControlButton(
 ) {
     Box(
         modifier
-            .size(width = width, height = 48.dp)
+            .size(width = width, height = CONTROL_HEIGHT)
             .clip(CircleShape)
             .pressable(onClick = onClick),
         contentAlignment = Alignment.Center,
