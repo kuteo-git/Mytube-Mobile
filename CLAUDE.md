@@ -327,9 +327,10 @@ continue-watching rail on the phone's Home (the TV keeps its own catch-up shelf)
 `HomeScreen` serves both a pager page and a standalone page (News, Live):
 `onBack`/`title` switch it to the page chrome, the same duality `PlaylistsScreen`
 uses. **Search fades in and out** (`transitionSpec` special-cases `Route.Search`)
-where every other route slides; so do a show's page (`Route.Film`), a
-film's watch page and a shelf's See-all grid (`Route.FilmShelf`, no back
-arrow: its filter box's X is the way out). Search answers with the
+where every other route slides; so do a film's watch page and a shelf's
+See-all grid (`Route.FilmShelf`, no back arrow: its filter box's X is the
+way out), never a show's page (`Route.Film`), pushed and popped like any
+page (`fadesBetween`). Search answers with the
 library's movies and shows in sideways rows above "From YouTube", and is
 the one search, the Films tab's too. **No video row has a menu button**: a
 held row opens its menu (Save to playlist, Not interested; a film's Mark
@@ -461,7 +462,7 @@ press bloom is not clipped). They read source at run time, so `jvmTest` declares
   `isFilmId`, `markedWatched`, `shownSeason`, `filmQueue`, `readsOwnVietnamese`,
   `playableQuality`, `filmOpening`, `posterPress`, `inPageLanguage`,
   `filmMenu`, `FilmMatches.of`, `playerAudio`, `metaLine`, `phoneTabs`,
-  `plexStatusLine`, `equalizerHeadroomDb`, `tvPosterPress`, `hasChannelPage`.
+  `plexStatusLine`, `equalizerHeadroomDb`, `tvPosterPress`, `hasChannelPage`, `CONTROL_HEIGHT`, `fadesBetween`.
 - **Regression tests go red on the reported symptom first.** Test bodies for wire
   mapping are copied from the running gateway, not invented.
 - **A `jvm` target exists only to run tests.** It does not contradict "no desktop".

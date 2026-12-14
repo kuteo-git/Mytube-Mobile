@@ -360,6 +360,16 @@ private const val ROUTE_MILLIS = 260
  * it is where the app starts before there is a library, not somewhere you step
  * into from one.
  */
+/**
+ * Whether moving between two pages cross-fades rather than slides. Search
+ * fades: it is a mode flipped into from the bar, not a page pushed onto a
+ * stack, and a push/pop read as travel it is not. A shelf's See-all grid
+ * fades with it, closed by its filter box's X rather than a back arrow. A
+ * show's page is pushed and popped like any page ("sửa lại là push pop").
+ */
+internal fun fadesBetween(from: Route, to: Route): Boolean =
+    listOf(from, to).any { it is Route.Search || it is Route.FilmShelf }
+
 private fun depth(route: Route): Int = when (route) {
     // Ground, with Home: it is where a television's evening starts, and Home
     // arriving from it should slide in as a step forward, not back.
@@ -1534,16 +1544,7 @@ fun App(
                         .focusProperties { onEnter = { if (tvPlayerUp) cancelFocusChange() } }
                         .focusGroup(),
                     transitionSpec = {
-                        // Search is a fade, not a slide: it is a mode you flip
-                        // into from the bar rather than a page pushed onto a
-                        // stack, and a push/pop read as travel it is not. Asked
-                        // for. Both directions cross-fade over ROUTE_MILLIS.
-                        // A show's page and a shelf's grid fade too, as a
-                        // film's watch page does.
-                        if (targetState is Route.Search || initialState is Route.Search ||
-                            targetState is Route.Film || initialState is Route.Film ||
-                            targetState is Route.FilmShelf || initialState is Route.FilmShelf
-                        ) {
+                        if (fadesBetween(initialState, targetState)) {
                             fadeIn(tween(ROUTE_MILLIS)) togetherWith fadeOut(tween(ROUTE_MILLIS))
                         } else {
                             // From what was done, not from the pages: back between
