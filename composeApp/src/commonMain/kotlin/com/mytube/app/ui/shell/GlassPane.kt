@@ -221,16 +221,21 @@ fun GlassItem(
         return
     }
 
+    // The platform presses these, never `content`, so the tick that `content`'s
+    // press modifier gives on Android is given here: on iOS 26 every control
+    // over the picture and every row of its menus pressed in silence.
+    val tick = rememberSelectionTick()
+
     // Each row presses an id of its own, in the same registry as the item.
     val rows = menu.mapIndexed { i, action ->
         val rowId = "$id/menu/$i"
-        NativeGlassRegistry.presses[rowId] = action.onClick
+        NativeGlassRegistry.presses[rowId] = { tick(); action.onClick() }
         NativeGlassMenuRow(id = rowId, label = action.label, checked = action.checked)
     }
 
     // Re-registered on every recomposition, because the lambda is usually a new
     // object each time and the stale one closes over stale state.
-    if (onPress != null) NativeGlassRegistry.presses[id] = onPress
+    if (onPress != null) NativeGlassRegistry.presses[id] = { tick(); onPress() }
     if (onMenuClosed != null) NativeGlassRegistry.presses["$id/menu/closed"] = onMenuClosed
 
     val density = LocalDensity.current.density
