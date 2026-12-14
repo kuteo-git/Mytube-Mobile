@@ -334,6 +334,8 @@ interface Strings {
     val plexSubtitle: String
     val plexAddressLabel: String
     val plexTokenLabel: String
+    /** Which address goes in, under its field: the gateway's view of Plex, not the phone's. */
+    val plexAddressHint: String
     /** The token field's placeholder once one is saved; the token itself never comes back. */
     val plexTokenSaved: String
     /** Where to find a Plex token, under its field. */
@@ -673,6 +675,7 @@ object EnglishStrings : Strings {
     override val plexSubtitle = "The household's films come from Plex. Films appears on the tab bar once Plex answers."
     override val plexAddressLabel = "Plex address"
     override val plexTokenLabel = "Plex token"
+    override val plexAddressHint = "The address the Mytube server reaches Plex at, port 32400. Plex on the same Mac as the server: http://127.0.0.1:32400. On another machine: that machine's address on the house network."
     override val plexTokenSaved = "•••• saved"
     override val plexTokenHint = "In Plex Web, open a film's ⋯ → Get Info → View XML: the token is the end of the address, after X-Plex-Token="
     override val plexConnected = "Connected"
@@ -978,6 +981,7 @@ object VietnameseStrings : Strings {
     override val plexSubtitle = "Phim của cả nhà lấy từ Plex. Tab Phim hiện ra khi Plex trả lời."
     override val plexAddressLabel = "Địa chỉ Plex"
     override val plexTokenLabel = "Token Plex"
+    override val plexAddressHint = "Địa chỉ mà máy chủ Mytube gọi tới Plex, cổng 32400. Plex chạy cùng máy Mac với máy chủ: http://127.0.0.1:32400. Plex ở máy khác: địa chỉ của máy đó trong mạng nhà."
     override val plexTokenSaved = "•••• đã lưu"
     override val plexTokenHint = "Trong Plex Web, mở ⋯ của một phim → Get Info → View XML: token nằm cuối địa chỉ, sau X-Plex-Token="
     override val plexConnected = "Đã kết nối"

@@ -97,6 +97,8 @@ fun PlexContent(
                         placeholder = "http://192.168.1.10:32400",
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
                     )
+                    Spacer(Modifier.height(8.dp))
+                    Text(strings.plexAddressHint, color = Tokens.text2, fontSize = 12.sp, lineHeight = 16.sp)
 
                     Spacer(Modifier.height(Space.md))
                     Text(strings.plexTokenLabel, color = Tokens.text2, fontSize = 13.sp)
