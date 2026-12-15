@@ -107,6 +107,17 @@ class VoiceSheetTypingTest {
         assertTrue(fieldFocused(), "one press left the field without focus: the keyboard needs a second press")
     }
 
+    /**
+     * Scrolls the list the way the list scrolls itself, not by a finger: a
+     * finger's scroll clears focus on its every move, which would hide a field
+     * taking focus again behind the next one.
+     */
+    private fun Sheet.scrollListTo(index: Int) {
+        val list = nodes().first { it.config.getOrNull(SemanticsActions.ScrollToIndex) != null }
+        list.config[SemanticsActions.ScrollToIndex].action?.invoke(index)
+        frames(10)
+    }
+
     /** The field with the keyboard up, however many presses it took. */
     private fun Sheet.typing() {
         pressOther()
@@ -133,5 +144,38 @@ class VoiceSheetTypingTest {
         frames(10)
         assertEquals(listOf("Lê Yến"), chosen)
         assertFalse(fieldFocused(), "Done on a typed name kept the keyboard up")
+    }
+
+    /**
+     * The field asks for focus once, for the press on Other…. Scrolled out of
+     * the list and back it is composed again, and asking then brought the
+     * keyboard back up under a finger that was scrolling it away.
+     */
+    @Test
+    fun theFieldScrolledAwayAndBackDoesNotBringTheKeyboardBack() = sheet {
+        typing()
+        field()!!.config[SemanticsActions.OnImeAction].action?.invoke()
+        frames(10)
+        assertFalse(fieldFocused(), "precondition: Done put the keyboard away")
+        scrollListTo(0)
+        assertTrue(field() == null, "precondition: the field scrolled out of the list")
+        scrollListTo(voices.voices.size)
+        assertTrue(field() != null, "precondition: the field is back in the list")
+        frames(10)
+        assertFalse(fieldFocused(), "the field took focus again when it came back into the list")
+    }
+
+    /** A scroll puts the keyboard away; it must not take the half-typed name with it. */
+    @Test
+    fun aNameHalfTypedSurvivesTheFieldScrollingAway() = sheet {
+        typing()
+        field()!!.config[SemanticsActions.SetText].action?.invoke(androidx.compose.ui.text.AnnotatedString("Lê"))
+        frames(5)
+        // By a finger, which takes focus away: a focused row is kept composed.
+        repeat(4) { drag(Offset(195f, 400f), 300f) }
+        assertTrue(field() == null, "precondition: the field scrolled out of the list")
+        scrollListTo(voices.voices.size)
+        val text = field()!!.config.getOrNull(SemanticsProperties.EditableText)?.text
+        assertEquals("Lê", text, "the name typed was lost when the field scrolled away")
     }
 }

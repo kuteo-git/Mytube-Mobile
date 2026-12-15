@@ -13,6 +13,7 @@ import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
@@ -30,6 +31,10 @@ import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -166,6 +171,10 @@ fun BoxScope.GlassSheet(
     // the player is the one place this app ever *is* landscape.
     val navigationInset =
         WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+    val keyboardInset = WindowInsets.ime
+    val homeInset = WindowInsets.navigationBars
+    val statusInset = WindowInsets.statusBars
+    val density = LocalDensity.current
     // The root's own size: `LocalWindowInfo` lagged a rotation on the phone
     // (see `GlassMenu`).
     BoxWithConstraints(Modifier.matchParentSize()) {
@@ -173,6 +182,19 @@ fun BoxScope.GlassSheet(
     val fraction =
         if (container.width > container.height) LANDSCAPE_FRACTION else maxHeightFraction
     val maxHeight = with(LocalDensity.current) { (container.height * fraction).toDp() }
+    val margin = with(density) { SHEET_MARGIN.roundToPx() }
+    val lift = {
+        keyboardLift(
+            keyboard = keyboardInset.getBottom(density),
+            homeIndicator = homeInset.getBottom(density),
+            statusBar = statusInset.getTop(density),
+            container = container.height,
+            sheetHeight = sheetHeight.roundToInt(),
+            margin = margin,
+        )
+    }
+    // Only what changes the content is composed: the lift itself is placement.
+    val covered by remember(container.height) { derivedStateOf { lift().covered } }
 
     // Reset each time it opens. The `Animatable` lives in the caller's
     // composition, so a sheet dragged shut and reopened would otherwise come
@@ -232,7 +254,11 @@ fun BoxScope.GlassSheet(
                 .widthIn(max = MAX_WIDTH)
                 .heightIn(max = maxHeight)
                 .align(Alignment.BottomCenter)
-                .offset { IntOffset(0, offset.value.roundToInt()) }
+                // Over the keyboard, its height kept: an offset rather than
+                // padding, which would squeeze what it holds. Read here, in
+                // placement, so the keyboard's travel moves the sheet without
+                // composing it again. See [keyboardLift].
+                .offset { IntOffset(0, offset.value.roundToInt() - lift().lift) }
                 .onSizeChanged { sheetHeight = it.height.toFloat() }
                 .clip(GlassRadius.sheet),
         ) {
@@ -308,7 +334,9 @@ fun BoxScope.GlassSheet(
                         // would put its last row under the strip a swipe uses.
                         .padding(bottom = navigationInset),
                 ) {
-                    content()
+                    CompositionLocalProvider(
+                        LocalKeyboardCover provides with(density) { covered.toDp() },
+                    ) { content() }
                 }
             }
         }
@@ -366,3 +394,36 @@ private const val LANDSCAPE_FRACTION = 0.8f
  * against the platform's own.
  */
 private val SHEET_MARGIN = 10.dp
+
+/**
+ * How far up a sheet goes for the keyboard, and how much of its foot the
+ * keyboard still covers, in pixels.
+ *
+ * Over the keyboard whole, less the home indicator, whose room under the
+ * keyboard the sheet already keeps; but its top stops a margin under the
+ * status bar. A sheet too tall for both keeps its height and leaves its foot
+ * under the keyboard: a list in it makes room for that much, so its last row
+ * can still be brought above the keyboard ([LocalKeyboardCover]). Raised
+ * whole on an iPhone 16e, the voice sheet's title sat under the clock.
+ */
+fun keyboardLift(
+    keyboard: Int,
+    homeIndicator: Int,
+    statusBar: Int,
+    container: Int,
+    sheetHeight: Int,
+    margin: Int,
+): KeyboardLift {
+    val wanted = (keyboard - homeIndicator).coerceAtLeast(0)
+    val room = (container - margin - sheetHeight - statusBar - margin).coerceAtLeast(0)
+    val lift = minOf(wanted, room)
+    return KeyboardLift(lift = lift, covered = wanted - lift)
+}
+
+data class KeyboardLift(val lift: Int, val covered: Int)
+
+/**
+ * How much of the sheet the content is drawn in is under the keyboard: zero
+ * unless the sheet is too tall to rise over it whole. See [keyboardLift].
+ */
+val LocalKeyboardCover = compositionLocalOf { 0.dp }
