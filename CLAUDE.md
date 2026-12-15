@@ -267,6 +267,18 @@ DELETE /api/videos/{id}/narration            cancel (204 whether or not running)
   (`GET /api/videos/{id}/spoken-language`), asked once the video plays and only
   with the switch on; not known is narrated. Pressing the switch narrates any
   video and writes the preference; a press while the answer is on its way wins.
+- **Each device reads in its own TTS voice** (`PreferencesRepository.ttsVoice`,
+  empty for the household's default, which no client edits). Settings →
+  Vietnamese voice → Voice opens `VoiceSheet`: the gateway's list
+  (`GET /api/tts/voices`, `voiceRows`), a ▶ beside each voice on the phone,
+  a sample played where focus rests half a second on the TV, OK or a tap
+  choosing it with the sheet left open; a voice the service no longer lists
+  is shown as such, and a service with no list leaves a typed name. A sample
+  pauses the video only once its sound has arrived, and the video stays
+  paused. Every voice is its own pass on the gateway (`voice=` on every
+  narration call); a change mid-video stops the old pass and starts the new
+  one from the playhead (`WatchViewModel.chooseTtsVoice`). A cast reads in
+  the casting phone's voice and follows its changes (`CastStore.ttsVoiceChanged`).
 - **This is what makes background playback possible.** A manifest plus a few
   audio files is just playing music; a thousand TTS requests from a locked phone
   is something the OS kills.
@@ -462,7 +474,8 @@ press bloom is not clipped). They read source at run time, so `jvmTest` declares
   `isFilmId`, `markedWatched`, `shownSeason`, `filmQueue`, `readsOwnVietnamese`,
   `playableQuality`, `filmOpening`, `posterPress`, `inPageLanguage`,
   `filmMenu`, `FilmMatches.of`, `playerAudio`, `metaLine`, `phoneTabs`,
-  `plexStatusLine`, `equalizerHeadroomDb`, `tvPosterPress`, `hasChannelPage`, `CONTROL_HEIGHT`, `fadesBetween`.
+  `plexStatusLine`, `equalizerHeadroomDb`, `tvPosterPress`, `hasChannelPage`, `CONTROL_HEIGHT`, `fadesBetween`,
+  `voiceRows`.
 - **Regression tests go red on the reported symptom first.** Test bodies for wire
   mapping are copied from the running gateway, not invented.
 - **A `jvm` target exists only to run tests.** It does not contradict "no desktop".
@@ -551,6 +564,12 @@ Everything on the external volume; `source env.sh` before working.
   plays at once (`tvPosterPress`); a film wears no channel button
   (`hasChannelPage`). Not on the web yet.
 
+- **Each device chooses its narration voice from a list, with a sample**
+  (server feat/voice-per-device, not yet released): the phone's sheet with
+  ▶ (installed on the household's iPhone 16e, not yet heard there), the TV's
+  focus-to-sample (measured on the Android TV emulator: nothing plays while
+  focus moves, the app's MediaPlayer starts once it rests; installed on the
+  Chromecast), the web's popover, the speaker in the caster's voice.
 - **Runs on Android (emulator and phone) and iOS (iPhone 16e simulator and the
   household's iPhone, release build via AltStore).** 765 tests, seven guards.
 - **Runs on the household's Chromecast with Google TV** (release build over

@@ -228,7 +228,7 @@ class CastStore(
         _state.update { it.copy(pickerOpen = false) }
         scope.launch {
             val position = positionSeconds.roundToInt().coerceAtLeast(0)
-            when (val answer = repository.start(device.id, videoIds, position, narrationWanted())) {
+            when (val answer = repository.start(device.id, videoIds, position, narrationWanted(), preferences.ttsVoice())) {
                 is CastAnswer.Done -> {
                     var session = answer.value
                     if (narrateFirst) {
@@ -261,7 +261,7 @@ class CastStore(
         scope.launch {
             val ids = if (videoIds.size > 1) videoIds else videoIds + followers(picked)
             // A new session, narrated as the phone's switch says.
-            when (val answer = repository.start(playing.device.id, ids.distinct(), 0, narrationWanted())) {
+            when (val answer = repository.start(playing.device.id, ids.distinct(), 0, narrationWanted(), preferences.ttsVoice())) {
                 is CastAnswer.Done -> {
                     _state.update {
                         it.copy(remote = CastRemote.Showing(answer.value), running = listOf(answer.value), pending = "")
@@ -349,6 +349,13 @@ class CastStore(
     }
 
     private suspend fun narrationWanted(): Boolean = preferences.narration()
+
+    /**
+     * The phone's TTS voice changed: this phone's cast reads in it too, from
+     * where the song is once the new voice is ready. The preference itself is
+     * written by whoever chose it.
+     */
+    fun ttsVoiceChanged(voice: String) = command { repository.ttsVoice(it, voice) }
 
     /** A song dragged by its handle from [from] to [to]. */
     fun move(from: Int, to: Int) = edit { it.moved(from, to) }

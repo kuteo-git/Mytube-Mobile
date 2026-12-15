@@ -61,8 +61,10 @@ private class FakeCast : CastRepository {
         videoIds: List<String>,
         startPositionSeconds: Int,
         narration: Boolean,
+        ttsVoice: String,
     ): CastAnswer<CastSession> {
-        sent += "start $deviceId $videoIds $startPositionSeconds" + if (narration) " narrated" else ""
+        sent += "start $deviceId $videoIds $startPositionSeconds" + (if (narration) " narrated" else "") +
+            if (ttsVoice.isNotEmpty()) " in $ttsVoice" else ""
         return CastAnswer.Done(session(CastState.Loading))
     }
     private fun cmd(name: String): CastAnswer<CastSession> {
@@ -80,6 +82,7 @@ private class FakeCast : CastRepository {
     override suspend fun volume(id: String, percent: Int) = cmd("volume $percent")
     override suspend fun jump(id: String, index: Int) = cmd("jump $index")
     override suspend fun narration(id: String, on: Boolean) = cmd("narration $on")
+    override suspend fun ttsVoice(id: String, voice: String) = cmd("voice $voice")
     override suspend fun replaceQueue(id: String, version: Int, videoIds: List<String>, currentIndex: Int): CastAnswer<CastSession> {
         sent += "queue $version $videoIds $currentIndex"
         return queueAnswer
@@ -92,8 +95,9 @@ private class FakeCast : CastRepository {
 }
 
 /** The phone's narration preference; the rest answers as a fresh install. */
-class Prefs(var narration: Boolean = false) : PreferencesRepository by InstantPreferences {
+open class Prefs(var narration: Boolean = false, var ttsVoice: String = "") : PreferencesRepository by InstantPreferences {
     override suspend fun narration() = narration
+    override suspend fun ttsVoice() = ttsVoice
     override suspend fun setNarration(on: Boolean) {
         narration = on
     }
@@ -191,6 +195,37 @@ class CastStoreTest {
         store(fake, prefs = Prefs(narration = true)).start(r1, listOf("a", "b"), 12.0, narrateFirst = false)
         runCurrent()
         assertEquals("start r1-living [a, b] 12 narrated", fake.sent.single())
+    }
+
+    @Test
+    fun theSpeakerReadsInThePhonesVoice() = runTest {
+        val fake = FakeCast()
+        store(fake, prefs = Prefs(narration = true, ttsVoice = "Mai Anh")).start(r1, listOf("a"), 12.0, narrateFirst = false)
+        runCurrent()
+        assertEquals("start r1-living [a] 12 narrated in Mai Anh", fake.sent.single())
+    }
+
+    @Test
+    fun aVoiceChosenWhileCastingGoesToThisPhonesSpeaker() = runTest {
+        val fake = FakeCast()
+        fake.running = listOf(session())
+        val store = store(fake)
+        store.setForeground(true)
+        runCurrent()
+        store.ttsVoiceChanged("Ngọc Linh")
+        runCurrent()
+        assertTrue("voice Ngọc Linh" in fake.sent, fake.sent.toString())
+    }
+
+    @Test
+    fun aVoiceChosenWithNothingCastSendsNothing() = runTest {
+        val fake = FakeCast()
+        val store = store(fake)
+        store.setForeground(true)
+        runCurrent()
+        store.ttsVoiceChanged("Ngọc Linh")
+        runCurrent()
+        assertTrue(fake.sent.isEmpty(), fake.sent.toString())
     }
 
     /**

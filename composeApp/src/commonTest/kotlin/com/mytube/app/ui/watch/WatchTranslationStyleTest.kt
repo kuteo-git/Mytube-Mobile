@@ -166,9 +166,9 @@ class WatchTranslationStyleTest {
         var failing = false
         private var recorded = TranslationStyle.Draft
 
-        override suspend fun start(videoId: String, fromSeconds: Double) {}
+        override suspend fun start(videoId: String, fromSeconds: Double, ttsVoice: String) {}
 
-        override suspend fun startIn(videoId: String, fromSeconds: Double, style: TranslationStyle) {
+        override suspend fun startIn(videoId: String, fromSeconds: Double, style: TranslationStyle, ttsVoice: String) {
             if (holdStarts) CompletableDeferred<Unit>().await()
             started += style
             recorded = style
@@ -185,9 +185,9 @@ class WatchTranslationStyleTest {
             return answers.getOrPut(videoId) { CompletableDeferred() }.await()
         }
 
-        override suspend fun stop(videoId: String) {}
+        override suspend fun stop(videoId: String, ttsVoice: String) {}
 
-        override suspend fun state(videoId: String) =
+        override suspend fun state(videoId: String, ttsVoice: String) =
             Narration(NarrationStatus.Done, done = 0, total = 0, clips = emptyList())
     }
 

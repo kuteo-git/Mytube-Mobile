@@ -8,18 +8,11 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.ImeAction
 import org.jetbrains.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -28,34 +21,24 @@ import com.mytube.app.ui.i18n.LocalStrings
 import com.mytube.app.ui.i18n.VietnameseStrings
 import com.mytube.app.ui.shell.DetailScaffold
 import com.mytube.app.ui.shell.GlassSlider
-import com.mytube.app.ui.shell.GlassTextField
 import com.mytube.app.ui.theme.MytubeTheme
 import com.mytube.app.ui.theme.Tokens
 import kotlin.math.roundToInt
 
 /**
- * How the Vietnamese voice sounds, on a screen of its own.
- *
- * It used to be three rows in the middle of Settings, between a shelf and a list
- * of languages. Two sliders and a text field are not a row in a menu — they are
- * a subject — and putting them inline made the settings page a page of controls
- * rather than a list of answers.
- *
- * **The two levels belong to this device; the voice belongs to the household.**
- * The levels are how loud the reader is *here*, and they are stored here. The
- * voice lives on the server that synthesises the speech, so changing it changes
- * the television too and stops every clip already made from being reused. That
- * is why the screen says so under the field rather than presenting all three as
- * one group.
+ * How the Vietnamese voice sounds on this device: its two levels, and which
+ * voice reads. All three are this device's; the voice is chosen from a sheet
+ * drawn by the app's root, outside every recording.
  */
 @Composable
 fun VoiceScreen(
     voiceLevel: Float,
     duckLevel: Float,
+    /** This device's TTS voice, or empty for the household's default. */
     voice: String,
     onVoiceLevel: (Float) -> Unit,
     onDuckLevel: (Float) -> Unit,
-    onVoice: (String) -> Unit,
+    onOpenVoices: () -> Unit,
     onBack: () -> Unit,
 ) {
     val strings = LocalStrings.current
@@ -66,29 +49,13 @@ fun VoiceScreen(
 
         Spacer(Modifier.height(Space.lg))
 
-        // Keyed on what the server said, so a voice that arrives after this
-        // screen is drawn replaces an untouched field rather than being ignored.
-        var typed by remember(voice) { mutableStateOf(voice) }
-
-        Column(Modifier.fillMaxWidth().padding(horizontal = Space.lg)) {
-            Text(strings.voiceName, color = Tokens.text2, fontSize = 13.sp)
-            Spacer(Modifier.height(Space.xs))
-            GlassTextField(
-                value = typed,
-                onValueChange = { typed = it },
-                placeholder = strings.voiceNameHint,
-                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
-                // Leaving the field is finishing with it, the same as pressing
-                // Done. Without this a voice typed and then left behind by a tap
-                // elsewhere is typed and lost, which reads as the setting
-                // refusing to save.
-                modifier = Modifier.onFocusChanged {
-                    if (!it.isFocused && typed.trim() != voice) onVoice(typed.trim())
-                },
-            )
-            Spacer(Modifier.height(Space.xs))
-            Text(strings.voiceNameHint, color = Tokens.text2, fontSize = 12.sp)
-        }
+        SettingRow(strings.voiceName, voice.ifEmpty { strings.householdVoice("") }, onOpenVoices)
+        Text(
+            strings.deviceVoiceHint,
+            color = Tokens.text2,
+            fontSize = 12.sp,
+            modifier = Modifier.padding(horizontal = Space.lg),
+        )
     }
 }
 
@@ -129,7 +96,7 @@ private fun VoicePreview() {
             voice = "alloy",
             onVoiceLevel = {},
             onDuckLevel = {},
-            onVoice = {},
+            onOpenVoices = {},
             onBack = {},
         )
     }
@@ -149,7 +116,7 @@ private fun VoiceVietnamesePreview() {
                 voice = "",
                 onVoiceLevel = {},
                 onDuckLevel = {},
-                onVoice = {},
+                onOpenVoices = {},
                 onBack = {},
             )
         }

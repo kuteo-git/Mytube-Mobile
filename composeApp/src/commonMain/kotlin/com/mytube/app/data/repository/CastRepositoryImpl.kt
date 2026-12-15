@@ -34,13 +34,19 @@ class CastRepositoryImpl(
     override suspend fun session(id: String): CastAnswer<CastSession> =
         session { gateway.castSession(server.baseUrl(), server.profileId(), id) }
 
-    override suspend fun start(deviceId: String, videoIds: List<String>, startPositionSeconds: Int, narration: Boolean) =
+    override suspend fun start(
+        deviceId: String,
+        videoIds: List<String>,
+        startPositionSeconds: Int,
+        narration: Boolean,
+        ttsVoice: String,
+    ) =
         session {
             gateway.startCast(
                 server.baseUrl(), server.profileId(),
                 StartCastBody(
                     deviceId, videoIds.map(::CastIdBody), startIndex = 0, startPositionSeconds.coerceAtLeast(0),
-                    narration = narration,
+                    narration = narration, voice = ttsVoice,
                 ),
             )
         }
@@ -55,6 +61,7 @@ class CastRepositoryImpl(
         command(id, "volume", CastCommandBody(percent = percent.coerceIn(0, 100)))
     override suspend fun jump(id: String, index: Int) = command(id, "jump", CastCommandBody(index = index))
     override suspend fun narration(id: String, on: Boolean) = command(id, "narration", CastCommandBody(on = on))
+    override suspend fun ttsVoice(id: String, voice: String) = command(id, "voice", CastCommandBody(voice = voice))
 
     override suspend fun replaceQueue(id: String, version: Int, videoIds: List<String>, currentIndex: Int) =
         session(conflict = CastRefusal.StaleQueue) {

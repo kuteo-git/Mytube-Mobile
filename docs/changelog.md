@@ -8675,3 +8675,41 @@ which has no haptics; to be felt on the phone.
 Opening a film ends the phone's casts; the sideways title is as tall as
 its row; a show's page slides; the controls over the picture are felt on
 iOS. Released for the household to try.
+
+## Each device chooses its narration voice from a list, with a sample (2026-12-15)
+
+Asked for by the household: "phần voice này sửa lại bấm vào thì show danh
+sách giọng, có nút play thử kế bên", on the app, the web and the TV. The
+voice was a typed field on the phone and the web, and the server's own
+setting was what every device without one read in.
+
+- **Per device, the household default untouched.** An empty preference is
+  the gateway's default (tts-config, "Đức Trí"); nothing in the app or the
+  web edits it. The web's hard-coded "Ngọc Linh" default went, and so did
+  its Save writing the browser's voice over the household's.
+- **The list is the speech service's**, through the gateway
+  (`GET /api/tts/voices` from VieNeu's `GET /voice`, 26 voices). A service
+  without a list answers `[]` and the sheet shows a typed field; the list
+  ends with "Other…" for a name it lacks. A chosen voice no longer listed
+  keeps its row, marked, so the tick has somewhere to sit (`voiceRows`, the
+  web's the same order).
+- **The sample is one fixed sentence, made once per voice**, every voice
+  made ahead in the background the first time the list is asked for:
+  1.5 s cold for Mai Anh, then from disk. Fetched as bytes, so the row shows
+  a spinner while it comes and the video is paused only once there is
+  something to hear (`beforeSound`).
+- **Every voice is its own pass** (`passKey{video, voice}` on the gateway):
+  two devices on one video in two voices do not stop each other's. The
+  watch screen captures the voice of the pass it started (`passVoice`), so a
+  change stops that pass by name and starts the new voice from the playhead;
+  `WatchTtsVoiceTest` went red with the restart removed.
+- **On the TV a sample plays where focus rests**, 500 ms after the last
+  move, and OK chooses. Measured on the Android TV emulator: two Downs
+  250 ms apart started nothing; 1.5 s later the app's MediaPlayer was
+  `started` in `dumpsys audio`. Nothing plays as the sheet opens.
+- **A cast reads in the casting phone's voice** and follows its changes.
+  The cast service keeps `voice` and `loaded_voice` on the session; a song
+  narrated in the old voice plays on until the new one's sound is ready,
+  then reloads from where it is (cast `voice_test.go`, red with the
+  voice comparison removed).
+

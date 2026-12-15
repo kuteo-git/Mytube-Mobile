@@ -44,6 +44,10 @@ class PreferencesRepositoryImpl(
     override suspend fun setVoiceLevel(level: Float) =
         settings.set(SettingsKeys.VOICE_LEVEL, level.toString())
 
+    override suspend fun ttsVoice(): String = settings.get(SettingsKeys.TTS_VOICE).orEmpty()
+
+    override suspend fun setTtsVoice(voice: String) = settings.set(SettingsKeys.TTS_VOICE, voice.trim())
+
     override suspend fun duckLevel(): Float =
         level(SettingsKeys.DUCK_LEVEL, DEFAULT_DUCK_LEVEL)
 

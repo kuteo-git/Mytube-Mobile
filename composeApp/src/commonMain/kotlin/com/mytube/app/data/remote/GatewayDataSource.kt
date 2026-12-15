@@ -8,6 +8,7 @@ import com.mytube.app.data.remote.dto.PlexErrorDto
 import com.mytube.app.data.remote.dto.PlexStatusDto
 import com.mytube.app.data.remote.dto.FilmShelfDto
 import com.mytube.app.data.remote.dto.VideoTranslationDto
+import com.mytube.app.data.remote.dto.VoiceListDto
 import com.mytube.app.data.remote.dto.wireName
 import com.mytube.app.domain.model.ChartKind
 import com.mytube.app.domain.model.ChartRegion
@@ -36,7 +37,6 @@ import com.mytube.app.data.remote.dto.SpokenLanguageDto
 import com.mytube.app.data.remote.dto.StoryboardDto
 import com.mytube.app.data.remote.dto.StreamDto
 import com.mytube.app.data.remote.dto.TopicsDto
-import com.mytube.app.data.remote.dto.TtsConfigDto
 import com.mytube.app.data.remote.dto.VideoDto
 import io.ktor.client.HttpClient
 import io.ktor.client.plugins.timeout
@@ -371,34 +371,16 @@ class GatewayDataSource(private val client: HttpClient) {
         client.delete("${baseUrl.trimEnd('/')}/api/films/plex") { identify(userId) }.orThrow()
     }
 
-    /**
-     * The voice the speech service is asked for.
-     *
-     * Server-wide rather than per device, and that is a real consequence worth
-     * knowing: changing it here changes it for the television too, and every
-     * clip already synthesised was made with the old one. The server keys its
-     * cache on the voice, so nothing is *misread* — the old clips simply stop
-     * being reused, and the next video pays for its speech again.
-     */
-    suspend fun ttsConfig(baseUrl: String, userId: String): TtsConfigDto =
-        client.get("${baseUrl.trimEnd('/')}/api/settings/tts") {
+    suspend fun voices(baseUrl: String, userId: String): VoiceListDto =
+        client.get("${baseUrl.trimEnd('/')}/api/tts/voices") {
             identify(userId)
         }.orThrow().body()
 
-    /**
-     * Change the voice, and nothing else.
-     *
-     * The endpoint merges a submission over what is stored and reads an empty
-     * field as "keep what you have" — which is exactly what is wanted here, and
-     * why sending only the voice cannot wipe the API key this app never sees.
-     */
-    suspend fun setTtsVoice(baseUrl: String, userId: String, voice: String) {
-        client.post("${baseUrl.trimEnd('/')}/api/settings/tts") {
+    suspend fun voiceSample(baseUrl: String, userId: String, voice: String): ByteArray =
+        client.get("${baseUrl.trimEnd('/')}/api/tts/voices/sample") {
             identify(userId)
-            contentType(ContentType.Application.Json)
-            setBody(TtsConfigDto(voice = voice))
-        }.orThrow()
-    }
+            parameter("voice", voice)
+        }.orThrow().body()
 
     /**
      * Ask the server to translate and speak this video.
@@ -414,8 +396,10 @@ class GatewayDataSource(private val client: HttpClient) {
         fromSeconds: Double,
         /** The voice to read it in from now on; empty keeps the video's own. */
         style: String,
+        ttsVoice: String,
     ) {
         client.post("${baseUrl.trimEnd('/')}/api/videos/$videoId/narration") {
+            ttsVoice(ttsVoice)
             identify(userId)
             // Whole seconds, as `wholeSeconds` does for progress: a position is
             // a place in a video and the server rounds to a cue anyway, so
@@ -432,15 +416,17 @@ class GatewayDataSource(private val client: HttpClient) {
         }.orThrow().body()
 
     /** Cancel a running pass. Answers 204 whether or not one was running. */
-    suspend fun stopNarration(baseUrl: String, userId: String, videoId: String) {
+    suspend fun stopNarration(baseUrl: String, userId: String, videoId: String, ttsVoice: String) {
         client.delete("${baseUrl.trimEnd('/')}/api/videos/$videoId/narration") {
             identify(userId)
+            ttsVoice(ttsVoice)
         }.orThrow()
     }
 
-    suspend fun narration(baseUrl: String, userId: String, videoId: String): NarrationDto =
+    suspend fun narration(baseUrl: String, userId: String, videoId: String, ttsVoice: String): NarrationDto =
         client.get("${baseUrl.trimEnd('/')}/api/videos/$videoId/narration") {
             identify(userId)
+            ttsVoice(ttsVoice)
         }.orThrow().body()
 
     /**
@@ -746,6 +732,11 @@ class GatewayDataSource(private val client: HttpClient) {
         // header would be a claim to be nobody.
         if (userId.isNotBlank()) header("X-User-Id", userId)
     }
+
+    // Omitted for the household's default, which the gateway resolves itself.
+    private fun io.ktor.client.request.HttpRequestBuilder.ttsVoice(voice: String) {
+        if (voice.isNotBlank()) parameter("voice", voice)
+    }
 }
 
 /**
@@ -821,6 +812,7 @@ data class StartCastBody(
     @kotlinx.serialization.SerialName("start_index") val startIndex: Int,
     @kotlinx.serialization.SerialName("start_position_s") val startPositionSeconds: Int,
     val narration: Boolean,
+    val voice: String,
 )
 
 /** One body for every command that takes one; the gateway reads the field it needs. */
@@ -830,6 +822,7 @@ data class CastCommandBody(
     val percent: Int? = null,
     val index: Int? = null,
     val on: Boolean? = null,
+    val voice: String? = null,
 )
 
 @kotlinx.serialization.Serializable

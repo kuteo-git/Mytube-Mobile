@@ -459,6 +459,12 @@ class WatchViewModel(
      */
     private var passAskedFor = ""
 
+    /** The TTS voice this device reads in; empty is the household's default. */
+    private var ttsVoice = ""
+
+    /** The TTS voice of the pass [passAskedFor] names, which a stop must name too. */
+    private var passVoice = ""
+
     /** The one question about this video's translation voice in flight. */
     private var translationLoad: Job? = null
 
@@ -672,8 +678,23 @@ class WatchViewModel(
         val current = _state.value as? WatchState.Playing ?: return
         if (!current.narrating) return
         viewModelScope.launch {
-            runCatching { narration.start(current.video.id, seconds) }
+            runCatching { narration.start(current.video.id, seconds, passVoice) }
         }
+    }
+
+    /**
+     * This device now reads in [voice]. A pass running in the old one is
+     * stopped and the video is read again in the new one from where it is,
+     * the way choosing a translation style does.
+     */
+    fun chooseTtsVoice(voice: String) {
+        if (voice == ttsVoice) return
+        ttsVoice = voice
+        val current = _state.value as? WatchState.Playing ?: return
+        if (!current.narrating || passAskedFor != current.video.id) return
+        val old = passVoice
+        viewModelScope.launch(NonCancellable) { runCatching { narration.stop(current.video.id, old) } }
+        startNarration(current.playback.positionSeconds, PassVoice.Videos)
     }
 
     /**
@@ -1078,6 +1099,8 @@ class WatchViewModel(
         }
 
         narrationPoll?.cancel()
+        val voiceOfPass = ttsVoice
+        passVoice = voiceOfPass
         narrationPoll = viewModelScope.launch {
             // From where the playhead is (`from`), not from zero. A pass takes
             // minutes, and somebody who turns narration on twenty minutes into
@@ -1090,8 +1113,8 @@ class WatchViewModel(
             // still on.
             val ask: suspend () -> Unit =
                 when (asked) {
-                    is PassVoice.Chosen -> ({ narration.startIn(current.video.id, from, asked.style) })
-                    PassVoice.Videos -> ({ narration.start(current.video.id, from) })
+                    is PassVoice.Chosen -> ({ narration.startIn(current.video.id, from, asked.style, voiceOfPass) })
+                    PassVoice.Videos -> ({ narration.start(current.video.id, from, voiceOfPass) })
                 }
             while (runCatching { ask() }.isFailure) {
                 delay(NARRATION_POLL_MILLIS)
@@ -1103,7 +1126,7 @@ class WatchViewModel(
             var hasTrack = false
             var linesRead = -1
             while (true) {
-                val state = runCatching { narration.state(current.video.id) }.getOrNull()
+                val state = runCatching { narration.state(current.video.id, voiceOfPass) }.getOrNull()
                 if (state?.status == NarrationStatus.Idle) {
                     // The gateway holds no pass for this video: it restarted
                     // and forgot it, or a close elsewhere cancelled it. Its
@@ -1111,7 +1134,7 @@ class WatchViewModel(
                     // video, so the lines already here stay and the pass is
                     // asked for again from where the video is now.
                     val at = (_state.value as? WatchState.Playing)?.playback?.positionSeconds ?: from
-                    runCatching { narration.start(current.video.id, at) }
+                    runCatching { narration.start(current.video.id, at, voiceOfPass) }
                 } else if (state != null) {
                     _state.update { now ->
                         if (now is WatchState.Playing) now.copy(narration = state) else now
@@ -1251,8 +1274,9 @@ class WatchViewModel(
         if (passAskedFor != current.video.id) return
         narrationPoll?.cancel()
         narrationPoll = null
+        val voice = passVoice
         viewModelScope.launch(NonCancellable) {
-            runCatching { narration.stop(current.video.id) }
+            runCatching { narration.stop(current.video.id, voice) }
         }
     }
 
@@ -1552,6 +1576,7 @@ class WatchViewModel(
                         // single line exists. The player holds them until a
                         // narrator is built, which is why this can run here
                         // rather than being deferred to the first clip.
+                        ttsVoice = preferences.ttsVoice()
                         val voiceLevel = preferences.voiceLevel()
                         val duckLevel = preferences.duckLevel()
                         player.setNarrationLevels(voiceLevel, duckLevel)

@@ -1,5 +1,6 @@
 package com.mytube.app
 
+import androidx.compose.ui.uikit.OnFocusBehavior
 import androidx.compose.ui.window.ComposeUIViewController
 import com.mytube.app.data.local.IosSettingsDataSource
 import com.mytube.app.player.VlcVideoPlayerFactory
@@ -29,7 +30,11 @@ fun MainViewController(nativeGlass: Boolean, vlcEngines: VlcEngineFactory): UIVi
     // The container is built once, on first use; the first view controller
     // decides what it is built with, and there is only ever one.
     vlc = vlcEngines
-    return ComposeUIViewController {
+    // The keyboard is answered in layout, by `imePadding` where a field can
+    // sit under it, as on Android (`adjustNothing`). The default pans the whole
+    // window until the focused field's edge clears the keyboard, which left the
+    // voice sheet's field touching it and the padding below it unused.
+    return ComposeUIViewController(configure = { onFocusBehavior = OnFocusBehavior.DoNothing }) {
         App(container, nativeGlass = nativeGlass, television = false)
     }
 }

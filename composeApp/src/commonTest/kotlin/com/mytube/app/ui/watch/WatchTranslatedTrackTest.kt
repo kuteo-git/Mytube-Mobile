@@ -129,11 +129,11 @@ class WatchTranslatedTrackTest {
     private class FirstLinesThenDone : NarrationRepository {
         private var polls = 0
         var spoke = false
-        override suspend fun start(videoId: String, fromSeconds: Double) {}
-        override suspend fun startIn(videoId: String, fromSeconds: Double, style: TranslationStyle) {}
+        override suspend fun start(videoId: String, fromSeconds: Double, ttsVoice: String) {}
+        override suspend fun startIn(videoId: String, fromSeconds: Double, style: TranslationStyle, ttsVoice: String) {}
         override suspend fun translation(videoId: String) = DraftOnly
-        override suspend fun stop(videoId: String) {}
-        override suspend fun state(videoId: String): Narration {
+        override suspend fun stop(videoId: String, ttsVoice: String) {}
+        override suspend fun state(videoId: String, ttsVoice: String): Narration {
             polls++
             spoke = true
             val clip = NarrationClip(1.0, 2.0, "/media/$videoId/narration-tts/a.mp3", "Xin chào.")
@@ -149,11 +149,11 @@ class WatchTranslatedTrackTest {
         private val batches = listOf("Xin chào.", "Hôm nay trời đẹp.", "Tạm biệt.")
         var polls = 0
         fun written() = batches.take(polls.coerceAtMost(batches.size))
-        override suspend fun start(videoId: String, fromSeconds: Double) {}
-        override suspend fun startIn(videoId: String, fromSeconds: Double, style: TranslationStyle) {}
+        override suspend fun start(videoId: String, fromSeconds: Double, ttsVoice: String) {}
+        override suspend fun startIn(videoId: String, fromSeconds: Double, style: TranslationStyle, ttsVoice: String) {}
         override suspend fun translation(videoId: String) = DraftOnly
-        override suspend fun stop(videoId: String) {}
-        override suspend fun state(videoId: String): Narration {
+        override suspend fun stop(videoId: String, ttsVoice: String) {}
+        override suspend fun state(videoId: String, ttsVoice: String): Narration {
             polls++
             val clips = written().mapIndexed { i, line ->
                 NarrationClip(i * 20.0, i * 20.0 + 2.0, "/media/$videoId/narration-tts/$i.mp3", line)
