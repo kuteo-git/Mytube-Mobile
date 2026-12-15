@@ -334,6 +334,12 @@ private data class WatchSession(
      */
     val autoPlay: Boolean = true,
     /**
+     * Opening the miniplayer starts the sound: only the video put back at
+     * launch, and only until it has first been opened or played. Paused and
+     * collapsed after that, it opens paused, like any other.
+     */
+    val resumesWhenOpened: Boolean = false,
+    /**
      * The ordered list this video was opened from, or empty.
      *
      * Carried through the whole run of videos rather than looked up again:
@@ -1037,7 +1043,7 @@ fun App(
                 val last = container.preferencesRepository.lastVideoId()
                 // Not over a speaker's song, if one was found first.
                 if (last.isNotEmpty() && watching == null) {
-                    watching = WatchSession(last, minimised = true, autoPlay = false)
+                    watching = WatchSession(last, minimised = true, autoPlay = false, resumesWhenOpened = true)
                 }
             }
             // Written whenever what is open changes, and cleared when the
@@ -2368,8 +2374,18 @@ fun App(
                             channel = playing?.video?.channel?.name.orEmpty(),
                             progress = playing?.playback?.progress ?: 0f,
                             isPlaying = playing?.playback?.isPlaying == true,
-                            onExpand = { watching = session.copy(minimised = false) },
-                            onPlayPause = watch::playPause,
+                            onExpand = {
+                                if (session.resumesWhenOpened) watch.play()
+                                watching = session.copy(minimised = false, resumesWhenOpened = false)
+                            },
+                            onPlayPause = {
+                                watch.playPause()
+                                if (session.resumesWhenOpened) watching = session.copy(resumesWhenOpened = false)
+                            },
+                            mediaBaseUrl = baseUrl,
+                            thumbnailPath = playing?.video?.thumbnailPath.orEmpty(),
+                            hasPicture = playing?.hasPicture == true,
+                            loading = playing?.playback?.isBuffering == true,
                             // Nothing while the tab bar is under it; the full
                             // navigation inset once that bar has gone, so the
                             // glass still reaches the bottom of the screen.
