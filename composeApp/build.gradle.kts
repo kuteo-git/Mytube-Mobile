@@ -157,8 +157,8 @@ android {
         //
         // `versionCode` is the release count and has to rise for Android to
         // accept an install; `versionName` is the tag without its `v`.
-        versionCode = 46
-        versionName = "0.3.8"
+        versionCode = 47
+        versionName = "0.3.9"
         // libVLC's native libraries for the two ABIs anything here runs on:
         // the Chromecast is 32-bit ARM, the phones and the Apple-silicon
         // emulator 64-bit. x86 would add 90 MB for no device in the house.

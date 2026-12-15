@@ -8713,3 +8713,28 @@ setting was what every device without one read in.
   then reloads from where it is (cast `voice_test.go`, red with the
   voice comparison removed).
 
+## The voice sheet's field and the keyboard (2026-12-15)
+
+Reported from the iPhone with two screenshots: Other… took two presses
+before the keyboard came; Done on the keyboard did not put it away; the
+field sat on the keyboard's edge. Four causes. The field asked for no
+focus when it appeared. A custom `onDone` replaced the platform's own
+dismissal: Done now chooses a typed name, chooses nothing when empty, and
+always clears focus. Nothing listened to a finger on the list: a
+nested-scroll connection clears focus on user-input scroll only, so the
+list bringing the field into view does not. And iOS's default
+`OnFocusBehavior` panned the whole window until the field touched the
+keyboard, so the controller now leaves the keyboard to layout, as Android's
+`adjustNothing` does; the sheet pads by the keyboard less the home
+indicator, and the list gives up the keyboard's height. On the iPhone 16e
+simulator the field sits 39pt above the keyboard and the playlist name
+alert still centres above it. `VoiceSheetTypingTest` was red on the first
+two first; a scroll test has no seam on the jvm, where a touch press
+clears focus by itself.
+
+## v0.3.9 (47), 2026-12-15
+
+Each device chooses its narration voice from a list, with a sample, on
+the phone, the TV and the speakers (server v0.1.28); the typed voice's
+field opens with one press and its keyboard goes away. Released for the
+household to try.

@@ -538,7 +538,7 @@ Everything on the external volume; `source env.sh` before working.
   tap, not by remembered coordinates.
 - **When Data2 is not mounted, this project cannot be built.**
 
-## 10. Status (v0.3.8, 2026-12-14)
+## 10. Status (v0.3.9, 2026-12-15)
 
 - **Films** (v0.3.0, server v0.1.22; second round v0.3.1, server v0.1.23):
   the household's Plex as a tab on the phone. Three shelves (Continue
@@ -565,13 +565,13 @@ Everything on the external volume; `source env.sh` before working.
   (`hasChannelPage`). Not on the web yet.
 
 - **Each device chooses its narration voice from a list, with a sample**
-  (server feat/voice-per-device, not yet released): the phone's sheet with
+  (v0.3.9, server v0.1.28): the phone's sheet with
   ▶ (installed on the household's iPhone 16e, not yet heard there), the TV's
   focus-to-sample (measured on the Android TV emulator: nothing plays while
   focus moves, the app's MediaPlayer starts once it rests; installed on the
   Chromecast), the web's popover, the speaker in the caster's voice.
 - **Runs on Android (emulator and phone) and iOS (iPhone 16e simulator and the
-  household's iPhone, release build via AltStore).** 765 tests, seven guards.
+  household's iPhone, release build via AltStore).** 780 tests, seven guards.
 - **Runs on the household's Chromecast with Google TV** (release build over
   `adb`): rail, shelves, the full-screen player with D-pad seeking, search with
   an on-screen keyboard and voice, the profile question. Released in v0.1.12;
@@ -857,7 +857,9 @@ the measurement. Search `docs/changelog.md` for it before arguing with the rule.
   host already holds open (the player's 16:9 slot).
 - **Keyboard**: manifest `adjustNothing` + `imePadding()` on API 30+;
   `SOFT_INPUT_ADJUST_RESIZE` below 30 (no IME inset there). Pad the *centring
-  box*, not the pane. Forms scroll with `heightIn(min = maxHeight)`.
+  box*, not the pane. Forms scroll with `heightIn(min = maxHeight)`. On iOS
+  the window does not pan either (`OnFocusBehavior.DoNothing`): the inset is
+  the only answer there too. [The voice sheet's field and the keyboard]
 - **A text field focuses at 0** — use `TextFieldValue` and put the caret at the
   end of a prefilled value; a fix in a component only covers its callers.
 - **Platform-drawn text is narrower than Compose's measurement** — stacked lines
