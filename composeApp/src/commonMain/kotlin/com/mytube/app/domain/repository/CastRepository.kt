@@ -21,6 +21,7 @@ interface CastRepository {
         videoIds: List<String>,
         startPositionSeconds: Int,
         narration: Boolean,
+        ttsVoice: String,
     ): CastAnswer<CastSession>
     suspend fun pause(id: String): CastAnswer<CastSession>
     suspend fun resume(id: String): CastAnswer<CastSession>
@@ -30,6 +31,8 @@ interface CastRepository {
     suspend fun volume(id: String, percent: Int): CastAnswer<CastSession>
     suspend fun jump(id: String, index: Int): CastAnswer<CastSession>
     suspend fun narration(id: String, on: Boolean): CastAnswer<CastSession>
+    /** The voice the speaker reads in; empty is the household's default. */
+    suspend fun ttsVoice(id: String, voice: String): CastAnswer<CastSession>
     suspend fun replaceQueue(id: String, version: Int, videoIds: List<String>, currentIndex: Int): CastAnswer<CastSession>
     suspend fun handoff(id: String): CastAnswer<CastHandback>
 }

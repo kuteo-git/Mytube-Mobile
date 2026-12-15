@@ -2675,6 +2675,7 @@ fun App(
                         picker.choose(chosen)
                         voice = chosen.trim()
                         voiceToWatch(chosen.trim())
+                        cast.ttsVoiceChanged(chosen.trim())
                     },
                     onToggleSample = { sampled -> picker.toggleSample(sampled, beforeSound = pauseWatch) },
                     onPlaySample = { sampled -> picker.playSample(sampled, beforeSound = pauseWatch) },

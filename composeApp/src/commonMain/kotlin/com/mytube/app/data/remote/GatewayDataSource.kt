@@ -812,6 +812,7 @@ data class StartCastBody(
     @kotlinx.serialization.SerialName("start_index") val startIndex: Int,
     @kotlinx.serialization.SerialName("start_position_s") val startPositionSeconds: Int,
     val narration: Boolean,
+    val voice: String,
 )
 
 /** One body for every command that takes one; the gateway reads the field it needs. */
@@ -821,6 +822,7 @@ data class CastCommandBody(
     val percent: Int? = null,
     val index: Int? = null,
     val on: Boolean? = null,
+    val voice: String? = null,
 )
 
 @kotlinx.serialization.Serializable
