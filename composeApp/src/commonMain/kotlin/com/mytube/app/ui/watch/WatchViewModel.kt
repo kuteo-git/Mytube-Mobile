@@ -151,6 +151,8 @@ sealed interface WatchState {
     data class Playing(
         val video: Video,
         val playback: PlaybackState,
+        /** See [hasPicture]: false until this video's first frame. */
+        val hasPicture: Boolean = false,
         /**
          * What to play next.
          *
@@ -516,8 +518,9 @@ class WatchViewModel(
             // buffering report arrives with nowhere to go.
             player.state.collect { playback ->
                 _state.update { current ->
-                    if (current is WatchState.Playing) current.copy(playback = playback)
-                    else current
+                    if (current is WatchState.Playing) {
+                        current.copy(playback = playback, hasPicture = hasPicture(current.hasPicture, playback))
+                    } else current
                 }
                 reportIfDue(playback)
                 advanceIfFinished(playback)
@@ -598,6 +601,15 @@ class WatchViewModel(
     fun playPause() {
         val playing = (_state.value as? WatchState.Playing)?.playback?.isPlaying ?: return
         if (playing) player.pause() else player.play()
+    }
+
+    /**
+     * Play, now or as soon as the video is loaded: the miniplayer put back at
+     * launch is opened while its load may still be on its way.
+     */
+    fun play() {
+        autoPlay = true
+        if (_state.value is WatchState.Playing && !playsElsewhere) player.play()
     }
 
     /**

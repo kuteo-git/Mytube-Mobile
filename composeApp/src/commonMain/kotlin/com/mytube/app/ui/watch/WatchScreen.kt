@@ -679,6 +679,13 @@ fun WatchContent(
                                 }
                             },
                         )
+                        PictureCover(
+                            mediaBaseUrl = mediaBaseUrl,
+                            thumbnailPath = state.video.thumbnailPath,
+                            shown = !state.hasPicture,
+                            scale = ContentScale.Fit,
+                            modifier = Modifier.fillMaxSize(),
+                        )
                     }
 
                     // Everything drawn *on* the picture goes as soon as the drag

@@ -11,16 +11,12 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.lazy.LazyColumn
+import com.mytube.app.ui.shell.LocalKeyboardCover
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.KeyboardActions
-import androidx.compose.foundation.layout.navigationBars
-import androidx.compose.foundation.layout.exclude
-import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.layout.ime
-import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
@@ -46,6 +42,7 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -89,6 +86,14 @@ fun BoxScope.VoiceSheet(
     val strings = LocalStrings.current
     val television = LocalTelevision.current
     var typing by remember(visible) { mutableStateOf(false) }
+    // Spent by the field once it has asked for focus: scrolled out of the
+    // list and back it is composed again, and must not ask again.
+    var focusField by remember(visible) { mutableStateOf(false) }
+    // Above the list, like the flag: a lazy row's own state is gone once it
+    // scrolls away, and the name half typed with it. The caret with it, or
+    // the field came back with the caret before the first letter.
+    var typed by remember(visible) { mutableStateOf(TextFieldValue("")) }
+    var fieldFocused by remember(visible) { mutableStateOf(false) }
     val focusManager = LocalFocusManager.current
     // A finger scrolling the list puts the keyboard away. Only a finger: the
     // list scrolling itself to bring the field into view must not.
@@ -119,16 +124,7 @@ fun BoxScope.VoiceSheet(
         onDismiss = onDismiss,
         maxHeightFraction = SHEET_FRACTION,
     ) {
-        // Above the keyboard, not under it: the sheet's own floor moves up with
-        // it rather than the platform panning the page to the field's edge.
-        // The home indicator under the keyboard is the sheet's own padding
-        // already, so it is not counted twice.
-        Column(
-            Modifier
-                .fillMaxWidth()
-                .windowInsetsPadding(WindowInsets.ime.exclude(WindowInsets.navigationBars))
-                .padding(start = Space.lg, end = Space.lg, bottom = Space.lg),
-        ) {
+        Column(Modifier.fillMaxWidth().padding(horizontal = Space.lg)) {
             Text(
                 strings.voiceName,
                 color = Tokens.text,
@@ -145,17 +141,21 @@ fun BoxScope.VoiceSheet(
             if (state.sampleFailed) {
                 Text(strings.sampleFailed, color = Tokens.text2, fontSize = 13.sp, modifier = Modifier.padding(bottom = Space.sm))
             }
-            // The list gives the keyboard its height and keeps the field, its
-            // last row, in sight. Given by hand: the sheet scrolls what it
-            // holds, so nothing above measures this list short.
+            // The sheet's floor is padding inside the list, so a row cut by its
+            // edge runs down to the home indicator's room, not to a strip above
+            // it. With the keyboard over the sheet's foot it is that much more,
+            // and the field, the last row, is kept at the end above it — only
+            // while it has focus: a finger scrolling has taken that away.
             val list = rememberLazyListState()
-            val density = LocalDensity.current
-            val keyboard = WindowInsets.ime.getBottom(density)
-            val listMax = (LIST_MAX_HEIGHT - with(density) { keyboard.toDp() }).coerceAtLeast(LIST_MIN_HEIGHT)
-            LaunchedEffect(keyboard, typing) {
-                if (typing && keyboard > 0) list.animateScrollToItem(state.rows.size)
+            val covered = LocalKeyboardCover.current
+            LaunchedEffect(covered, fieldFocused) {
+                if (fieldFocused && covered > 0.dp) list.scrollToItem(state.rows.size)
             }
-            LazyColumn(Modifier.heightIn(max = listMax).nestedScroll(dropsKeyboardOnDrag), state = list) {
+            LazyColumn(
+                Modifier.heightIn(max = LIST_MAX_HEIGHT).nestedScroll(dropsKeyboardOnDrag),
+                state = list,
+                contentPadding = PaddingValues(bottom = Space.lg + covered),
+            ) {
                 items(state.rows, key = { "voice:" + it.voice }) { row ->
                     VoiceRowView(
                         label = rowLabel(row, state.catalogue, strings),
@@ -177,7 +177,14 @@ fun BoxScope.VoiceSheet(
                     if (typing || !state.catalogue.isListed) {
                         // Focused when "Other…" was pressed for it, so one press
                         // is the keyboard; not when it is all a service offers.
-                        TypedVoice(focusOnEntry = typing, onDone = { typed -> if (typed.isNotBlank()) onChoose(typed) })
+                        TypedVoice(
+                            typed = typed,
+                            onType = { typed = it },
+                            asksFocus = focusField,
+                            onFocusAsked = { focusField = false },
+                            onFocus = { fieldFocused = it },
+                            onDone = { typed -> if (typed.isNotBlank()) onChoose(typed) },
+                        )
                     } else {
                         VoiceRowView(
                             label = strings.otherVoice,
@@ -185,7 +192,10 @@ fun BoxScope.VoiceSheet(
                             chosen = false,
                             sample = VoiceSample.Silent,
                             showsSampleButton = false,
-                            onChoose = { typing = true },
+                            onChoose = {
+                                typing = true
+                                focusField = true
+                            },
                             onToggleSample = {},
                         )
                     }
@@ -256,35 +266,46 @@ private fun SampleButton(sample: VoiceSample, tint: Color, strings: Strings, onT
 }
 
 @Composable
-private fun TypedVoice(focusOnEntry: Boolean, onDone: (String) -> Unit) {
+private fun TypedVoice(
+    typed: TextFieldValue,
+    onType: (TextFieldValue) -> Unit,
+    asksFocus: Boolean,
+    onFocusAsked: () -> Unit,
+    onFocus: (Boolean) -> Unit,
+    onDone: (String) -> Unit,
+) {
     val strings = LocalStrings.current
     val focusManager = LocalFocusManager.current
     val focus = remember { FocusRequester() }
-    var typed by remember { mutableStateOf("") }
-    if (focusOnEntry) LaunchedEffect(Unit) { focus.requestFocus() }
+    if (asksFocus) {
+        LaunchedEffect(Unit) {
+            focus.requestFocus()
+            onFocusAsked()
+        }
+    }
     GlassTextField(
         value = typed,
-        onValueChange = { typed = it },
+        onValueChange = onType,
         placeholder = strings.voiceNameHint,
         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
         // Done always puts the keyboard away; an empty field chooses nothing.
         // A handler of our own replaces the platform's, which hid it.
         keyboardActions = KeyboardActions(onDone = {
-            onDone(typed.trim())
+            onDone(typed.text.trim())
             focusManager.clearFocus()
         }),
         focusRequester = focus,
-        modifier = Modifier.fillMaxWidth().padding(top = Space.xs, bottom = Space.md),
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = Space.xs)
+            .onFocusChanged { onFocus(it.hasFocus) },
     )
 }
 
 private val ROW_HEIGHT = 52.dp
 
-/** The list scrolls past this; the sheet holds a title above it. */
-private val LIST_MAX_HEIGHT = 440.dp
-
-/** Two rows, with the keyboard up. */
-private val LIST_MIN_HEIGHT = ROW_HEIGHT * 2 + Space.xs * 4
+/** The list scrolls past this, its floor included; the sheet holds a title above it. */
+private val LIST_MAX_HEIGHT = 456.dp
 
 private const val SHEET_FRACTION = 0.7f
 

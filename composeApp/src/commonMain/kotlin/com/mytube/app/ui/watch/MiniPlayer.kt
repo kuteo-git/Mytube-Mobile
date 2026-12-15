@@ -27,6 +27,7 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -181,6 +182,11 @@ fun MiniPlayer(
      * minutes in.
      */
     showSurface: Boolean,
+    /** The video's thumbnail, shown in the window until its first frame. */
+    mediaBaseUrl: String,
+    thumbnailPath: String,
+    hasPicture: Boolean,
+    loading: Boolean,
     modifier: Modifier = Modifier,
 ) {
     MiniBar(
@@ -192,6 +198,14 @@ fun MiniPlayer(
                     fill = { 1f },
                 )
             }
+            PictureCover(
+                mediaBaseUrl = mediaBaseUrl,
+                thumbnailPath = thumbnailPath,
+                shown = !hasPicture,
+                scale = ContentScale.Crop,
+                modifier = Modifier.fillMaxWidth().fillMaxHeight(),
+            )
+            if (loading) LoadingRim(Modifier.fillMaxWidth().fillMaxHeight())
         },
         title = title,
         channel = channel,

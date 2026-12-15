@@ -8738,3 +8738,50 @@ Each device chooses its narration voice from a list, with a sample, on
 the phone, the TV and the speakers (server v0.1.28); the typed voice's
 field opens with one press and its keyboard goes away. Released for the
 household to try.
+
+## The voice sheet kept its height (2026-12-15)
+
+Reported from the iPhone with a recording, against v0.3.9: the sheet shrank
+to two rows with the keyboard up, the keyboard went down and up again under
+a scrolling finger, and a strip of empty room sat under the last row. The
+sheet now keeps its height and rises over the keyboard, an offset read in
+placement, stopping a margin under the status bar (`keyboardLift`, chosen by
+the household over letting its top pass under the clock); what the keyboard
+still covers of a tall sheet is padding at the foot of the list, and the
+focused field is kept at its end above the keyboard. The bounce had two
+causes: the field asked for focus every time it was composed, and a lazy
+row is composed again each time it scrolls back, while the list scrolled
+itself back to the field on every keyboard change. Focus is now asked once
+per press on Other…, and the list follows the keyboard only while the field
+has focus. A name half typed was lost with the row; it is hoisted, as a
+`TextFieldValue` so the caret comes back where it was. The strip was the
+column's 16dp floor over the home indicator's room; it is padding inside the
+list now. `VoiceSheetTypingTest`'s refocus and lost-name cases were red on
+v0.3.9's sheet first. Measured on the iPhone 16e simulator: the sheet's top
+at 57pt, the field 31pt above the keyboard; on both the simulator and the
+Android emulator a finger's scroll hides the keyboard for good.
+
+## The miniplayer put back at launch was black (2026-12-15)
+
+Reported from the iPhone with a recording: after the app was killed and
+started again, the video put back as the miniplayer was a black circle, and
+black again opened. It is restored loaded and not played, and neither VLC
+draws a frame before it plays; nor does it open the stream, so nothing is
+fetched at launch. The video's thumbnail now covers the window, in the bar
+and opened, until the first frame (`hasPicture`: playing and not buffering,
+which on iOS is VLC's clock having moved), and fades in 150ms; while it
+loads, the bar's round window has a thin arc turning round its edge rather
+than a spinner over the picture (the household's choice over a 0.95 alpha,
+which on iOS would not have shown anything under VLC's view). Opening that
+bar resumes the video, once: played or opened, it is an ordinary paused
+video after (`WatchSession.resumesWhenOpened`). Measured on the iPhone 16e
+simulator and the Android emulator: the thumbnail in the bar at launch;
+opened, the thumbnail and "Loading video" for about four seconds, then the
+picture; ▶ in the bar shows the arc, then the picture; paused and opened, it
+stays paused (two captures three seconds apart identical).
+
+## v0.3.10 (48), 2026-12-15
+
+The voice sheet keeps its height over the keyboard, which no longer bounces;
+the video put back at launch shows its thumbnail rather than black, and
+opening it resumes it.
