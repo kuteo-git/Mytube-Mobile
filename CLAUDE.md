@@ -475,7 +475,7 @@ press bloom is not clipped). They read source at run time, so `jvmTest` declares
   `playableQuality`, `filmOpening`, `posterPress`, `inPageLanguage`,
   `filmMenu`, `FilmMatches.of`, `playerAudio`, `metaLine`, `phoneTabs`,
   `plexStatusLine`, `equalizerHeadroomDb`, `tvPosterPress`, `hasChannelPage`, `CONTROL_HEIGHT`, `fadesBetween`,
-  `voiceRows`, `keyboardLift`.
+  `voiceRows`, `keyboardLift`, `hasPicture`.
 - **Regression tests go red on the reported symptom first.** Test bodies for wire
   mapping are copied from the running gateway, not invented.
 - **A `jvm` target exists only to run tests.** It does not contradict "no desktop".
@@ -538,7 +538,7 @@ Everything on the external volume; `source env.sh` before working.
   tap, not by remembered coordinates.
 - **When Data2 is not mounted, this project cannot be built.**
 
-## 10. Status (v0.3.9, 2026-12-15)
+## 10. Status (v0.3.10, 2026-12-15)
 
 - **Films** (v0.3.0, server v0.1.22; second round v0.3.1, server v0.1.23):
   the household's Plex as a tab on the phone. Three shelves (Continue
@@ -571,7 +571,7 @@ Everything on the external volume; `source env.sh` before working.
   focus moves, the app's MediaPlayer starts once it rests; installed on the
   Chromecast), the web's popover, the speaker in the caster's voice.
 - **Runs on Android (emulator and phone) and iOS (iPhone 16e simulator and the
-  household's iPhone, release build via AltStore).** 780 tests, seven guards.
+  household's iPhone, release build via AltStore).** 789 tests, seven guards.
 - **Runs on the household's Chromecast with Google TV** (release build over
   `adb`): rail, shelves, the full-screen player with D-pad seeking, search with
   an on-screen keyboard and voice, the profile question. Released in v0.1.12;
@@ -859,7 +859,12 @@ the measurement. Search `docs/changelog.md` for it before arguing with the rule.
   `SOFT_INPUT_ADJUST_RESIZE` below 30 (no IME inset there). Pad the *centring
   box*, not the pane. Forms scroll with `heightIn(min = maxHeight)`. On iOS
   the window does not pan either (`OnFocusBehavior.DoNothing`): the inset is
-  the only answer there too. [The voice sheet's field and the keyboard]
+  the only answer there too. A sheet keeps its height and rises over the
+  keyboard (`keyboardLift`), stopping under the status bar; what is still
+  covered is padding at the foot of its list. A field asks for focus once
+  per press, never on being composed: a lazy row is composed again each time
+  it scrolls back. [The voice sheet's field and the keyboard; The voice sheet
+  kept its height]
 - **A text field focuses at 0** — use `TextFieldValue` and put the caret at the
   end of a prefilled value; a fix in a component only covers its callers.
 - **Platform-drawn text is narrower than Compose's measurement** — stacked lines
@@ -873,6 +878,10 @@ the measurement. Search `docs/changelog.md` for it before arguing with the rule.
 - **A conversion is opened in its own one track** (`playerAudio`), never by
   the track's place in the file: VLC asked for place 1 of a one-track
   stream plays silence. [Films, the third round]
+- **A VLC that has never played draws nothing**: the video put back as the
+  miniplayer at launch is loaded, not played, so its thumbnail covers the
+  window until the first frame (`hasPicture`); opening that bar resumes it,
+  once. [The miniplayer put back at launch was black]
 - **A paused VLC draws nothing when its picture comes back**: the track
   turned on again at return is followed by a seek to where it is.
   [Films, the third round]
