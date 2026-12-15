@@ -106,9 +106,7 @@ class ServerSetupViewModelTest {
         override suspend fun setProfileId(id: String) = Unit
         override suspend fun reachable(url: String): Boolean = reachable
 
-        // The speech voice lives on the server, not on this screen. A fake that
-        // answers nothing is the honest stand-in: the setup form never reads it.
-        override suspend fun ttsVoice(): String = ""
-        override suspend fun setTtsVoice(voice: String) = Unit
+        override suspend fun voices() = com.mytube.app.domain.model.VoiceCatalogue.Unknown
+        override suspend fun voiceSample(voice: String) = ByteArray(0)
     }
 }

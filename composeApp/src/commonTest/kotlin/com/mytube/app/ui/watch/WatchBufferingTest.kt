@@ -161,6 +161,8 @@ class WatchBufferingTest {
         override suspend fun setSubtitleLanguage(language: String) {}
         override suspend fun voiceLevel(): Float { delay(10); return 1f }
         override suspend fun setVoiceLevel(level: Float) {}
+        override suspend fun ttsVoice() = ""
+        override suspend fun setTtsVoice(voice: String) {}
         override suspend fun duckLevel(): Float { delay(10); return 0.2f }
         override suspend fun setDuckLevel(level: Float) {}
         override suspend fun lastVideoId() = ""

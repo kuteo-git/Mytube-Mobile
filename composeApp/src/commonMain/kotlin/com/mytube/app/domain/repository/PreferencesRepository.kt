@@ -68,6 +68,15 @@ interface PreferencesRepository {
 
     suspend fun setVoiceLevel(level: Float)
 
+    /**
+     * The TTS voice this device's narration is read in, or empty for the
+     * household's default. Per device: two people in one house may disagree
+     * about a voice.
+     */
+    suspend fun ttsVoice(): String
+
+    suspend fun setTtsVoice(voice: String)
+
     /** What the video drops to while a line is being read. */
     suspend fun duckLevel(): Float
 

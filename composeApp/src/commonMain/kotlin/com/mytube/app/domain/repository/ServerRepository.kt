@@ -1,5 +1,7 @@
 package com.mytube.app.domain.repository
 
+import com.mytube.app.domain.model.VoiceCatalogue
+
 /**
  * Where the library is, and who is asking.
  *
@@ -75,21 +77,13 @@ interface ServerRepository {
     suspend fun reachable(url: String): Boolean
 
     /**
-     * The voice the household's speech service is asked for, or empty.
-     *
-     * On this port rather than `PreferencesRepository` because it is not a fact
-     * about *this device*: it lives on the server and every screen in the house
-     * hears the change. That difference is the whole reason those two ports are
-     * separate, and putting it in the wrong one would make the name of one of
-     * them false.
-     *
-     * Empty when the server cannot be reached, like [profiles]: the field then
-     * shows nothing rather than an error, and a voice nobody typed is exactly
-     * what "no answer" means.
+     * The TTS voices this device may choose from, and the household's default.
+     * [VoiceCatalogue.Unknown] when the server cannot be reached.
      */
-    suspend fun ttsVoice(): String
+    suspend fun voices(): VoiceCatalogue
 
-    suspend fun setTtsVoice(voice: String)
+    /** One voice saying the sample sentence, as a wav. Throws when it cannot be had. */
+    suspend fun voiceSample(voice: String): ByteArray
 }
 
 /**

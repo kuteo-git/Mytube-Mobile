@@ -98,7 +98,7 @@ fun SettingsScreen(
     /** Whether blur, glass and the reflection are drawn, and whether this device can. */
     effects: Effects,
     onEffectsChange: (Boolean) -> Unit,
-    /** The household's speech voice, or empty when the server did not answer. */
+    /** This device's TTS voice, or empty for the household's default. */
     voice: String = "",
     /** Who this device is watching as, or empty before the server has answered. */
     profileName: String = "",
@@ -202,10 +202,8 @@ fun SettingsScreen(
             item(key = "voice") {
                 SettingRow(
                     label = strings.narration,
-                    // The voice's own name, or what to do about not having one.
-                    // The row states the answer; the screen behind it holds the
-                    // three controls that set it.
-                    value = voice.ifEmpty { strings.voiceNameHint },
+                    // This device's voice; empty reads in the household's default.
+                    value = voice.ifEmpty { strings.householdVoice("") },
                     onClick = onOpenVoice,
                 )
             }
@@ -272,7 +270,7 @@ fun SettingsScreen(
 }
 
 @Composable
-private fun SettingRow(label: String, value: String, onClick: () -> Unit) {
+internal fun SettingRow(label: String, value: String, onClick: () -> Unit) {
     SettingRow(label, value, onClick, enabled = true) {
         Icon(
             imageVector = ChevronRightIcon,

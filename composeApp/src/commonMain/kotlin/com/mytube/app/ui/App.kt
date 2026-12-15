@@ -167,6 +167,9 @@ import com.mytube.app.ui.shell.effectsOf
 import com.mytube.app.ui.shell.effectsSupported
 import com.mytube.app.ui.shell.on
 import com.mytube.app.ui.settings.VoiceScreen
+import com.mytube.app.ui.settings.VoiceSheet
+import com.mytube.app.ui.settings.VoicePickerViewModel
+import com.mytube.app.ui.settings.rememberClipPlayer
 import com.mytube.app.ui.settings.AudioScreen
 import com.mytube.app.ui.settings.audioSummary
 import com.mytube.app.ui.shell.AppShell
@@ -535,6 +538,11 @@ fun App(
             // mid-slide. `visible` is what the sheet animates on; this is what
             // it draws.
             var sheetOpen by remember { mutableStateOf(false) }
+            // The voice picker: a new one each time it opens, so it reads the
+            // list and this device's choice afresh, kept while it slides shut.
+            var voicePickerSession by remember { mutableStateOf(0) }
+            var voicePickerOpen by remember { mutableStateOf(false) }
+            val clipPlayer = rememberClipPlayer()
             // Who wants to hear what the sheet applied, if anybody does.
             //
             // Only the watch screen does: its Save pill is lit from
@@ -783,6 +791,10 @@ fun App(
             // rather than in the handler because the ViewModel is built further
             // down and this has to reach it: see `stopWatch`, set where it is.
             var stopWatch: () -> Unit by remember { mutableStateOf({}) }
+            // The voice picker's two reaches into the playing video, set the
+            // same way: a sample pauses it, and a chosen voice reads it again.
+            var pauseWatch: () -> Unit by remember { mutableStateOf({}) }
+            var voiceToWatch: (String) -> Unit by remember { mutableStateOf({}) }
             // The household's speakers. The store outlives every screen — a
             // speaker plays on whatever page is open — and stops asking while
             // the app is in the background. The two acts below reach the watch
@@ -996,8 +1008,8 @@ fun App(
             // watch screen is where it takes effect — two tabs apart, so the
             // value has to live above both of them.
             //
-            // The two levels are this device's; the voice is the household's and
-            // lives on the server.
+            // All three are this device's. The voice is its TTS voice, empty
+            // for the household's default.
             var voiceLevel by remember { mutableStateOf(DEFAULT_VOICE_LEVEL) }
             var duckLevel by remember { mutableStateOf(DEFAULT_DUCK_LEVEL) }
             var voice by remember { mutableStateOf("") }
@@ -1042,7 +1054,7 @@ fun App(
                 voiceLevel = container.preferencesRepository.voiceLevel()
                 duckLevel = container.preferencesRepository.duckLevel()
                 audioEffects = container.preferencesRepository.audioEffects()
-                if (baseUrl.isNotBlank()) voice = container.serverRepository.ttsVoice()
+                voice = container.preferencesRepository.ttsVoice()
             }
             // The household, and who this device is. Read once the address is
             // known; an empty list is the honest answer for a server that is not
@@ -1673,11 +1685,9 @@ fun App(
                             duckLevel = level
                             scope.launch { container.preferencesRepository.setDuckLevel(level) }
                         },
-                        onVoice = { name ->
-                            voice = name
-                            scope.launch {
-                                runCatching { container.serverRepository.setTtsVoice(name) }
-                            }
+                        onOpenVoices = {
+                            voicePickerSession++
+                            voicePickerOpen = true
                         },
                         onBack = { goBack() },
                     )
@@ -2139,6 +2149,14 @@ fun App(
                 // Set as state in composition, so the handler always stops the
                 // ViewModel that is actually playing.
                 stopWatch = { watch.stop() }
+                pauseWatch = { watch.pause() }
+                voiceToWatch = { chosen -> watch.chooseTtsVoice(chosen) }
+                DisposableEffect(watch) {
+                    onDispose {
+                        pauseWatch = {}
+                        voiceToWatch = {}
+                    }
+                }
                 // Casting is the phone's: the television is the screen the
                 // household watches on, not a remote for a speaker.
                 if (!television) {
@@ -2642,6 +2660,30 @@ fun App(
                 onDismiss = playlists::stopEditing,
                 onConfirm = playlists::delete,
             )
+
+            if (voicePickerSession > 0) {
+                val picker = remember(voicePickerSession) {
+                    VoicePickerViewModel(container.serverRepository, container.preferencesRepository, clipPlayer)
+                }
+                DisposableEffect(picker) { onDispose { picker.stopSample() } }
+                val pickerState by picker.state.collectAsStateWithLifecycle()
+                VoiceSheet(
+                    state = pickerState,
+                    visible = voicePickerOpen,
+                    backdrop = backdrop,
+                    onChoose = { chosen ->
+                        picker.choose(chosen)
+                        voice = chosen.trim()
+                        voiceToWatch(chosen.trim())
+                    },
+                    onToggleSample = { sampled -> picker.toggleSample(sampled, beforeSound = pauseWatch) },
+                    onPlaySample = { sampled -> picker.playSample(sampled, beforeSound = pauseWatch) },
+                    onDismiss = {
+                        picker.stopSample()
+                        voicePickerOpen = false
+                    },
+                )
+            }
 
             val savingFor = savingTarget
             if (savingFor != null) {

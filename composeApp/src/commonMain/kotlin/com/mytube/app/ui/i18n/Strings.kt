@@ -153,6 +153,14 @@ interface Strings {
     val videoLevelWhileSpeaking: String
     val voiceName: String
     val voiceNameHint: String
+    /** The household's default voice as a choice; [name] empty when unknown. */
+    fun householdVoice(name: String): String
+    val deviceVoiceHint: String
+    val otherVoice: String
+    val voiceNotListed: String
+    val playSample: String
+    val stopSample: String
+    val sampleFailed: String
     val play: String
     val pause: String
     val back: String
@@ -552,6 +560,13 @@ object EnglishStrings : Strings {
     override val videoLevelWhileSpeaking = "Video volume while speaking"
     override val voiceName = "Voice"
     override val voiceNameHint = "The name your speech service uses"
+    override fun householdVoice(name: String) = if (name.isEmpty()) "Default" else "Default ($name)"
+    override val deviceVoiceHint = "This device's voice. Until one is chosen, it reads in the server's default."
+    override val otherVoice = "Other…"
+    override val voiceNotListed = "Not in the list"
+    override val playSample = "Play sample"
+    override val stopSample = "Stop sample"
+    override val sampleFailed = "Could not play the sample"
     override val play = "Play"
     override val pause = "Pause"
     override val back = "Back"
@@ -862,6 +877,13 @@ object VietnameseStrings : Strings {
     override val videoLevelWhileSpeaking = "Âm lượng video khi đang đọc"
     override val voiceName = "Giọng đọc"
     override val voiceNameHint = "Tên giọng mà dịch vụ đọc của bạn dùng"
+    override fun householdVoice(name: String) = if (name.isEmpty()) "Mặc định" else "Mặc định ($name)"
+    override val deviceVoiceHint = "Giọng của máy này. Chưa chọn thì đọc bằng giọng mặc định của server."
+    override val otherVoice = "Khác…"
+    override val voiceNotListed = "Không có trong danh sách"
+    override val playSample = "Nghe thử"
+    override val stopSample = "Dừng nghe thử"
+    override val sampleFailed = "Không phát thử được"
     override val play = "Phát"
     override val pause = "Tạm dừng"
     override val back = "Quay lại"

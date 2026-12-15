@@ -142,7 +142,7 @@ private val SpeakerIcon: ImageVector by lazy {
     }
 }
 
-private val StopIcon: ImageVector by lazy {
+internal val StopIcon: ImageVector by lazy {
     filled("Stop") { moveTo(6f, 6f); lineTo(18f, 6f); lineTo(18f, 18f); lineTo(6f, 18f); close() }
 }
 

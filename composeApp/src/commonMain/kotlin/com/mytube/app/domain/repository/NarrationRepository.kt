@@ -11,6 +11,10 @@ import com.mytube.app.domain.model.VideoTranslation
  * questions about the catalogue; this one drives a job — it starts work, and it
  * is polled while the work runs. Two different kinds of thing, and a screen that
  * needs only the first should not be handed the second.
+ *
+ * Every pass is read in one TTS voice, `ttsVoice`: this device's, or empty for
+ * the household's default. Two voices of one video are two passes, so a stop
+ * or a poll names the voice of the pass it means.
  */
 interface NarrationRepository {
 
@@ -27,7 +31,7 @@ interface NarrationRepository {
      * asked for the beginning, and that is exactly the fault this replaces —
      * the same reason `startAtBeginning` lost its own default.
      */
-    suspend fun start(videoId: String, fromSeconds: Double)
+    suspend fun start(videoId: String, fromSeconds: Double, ttsVoice: String)
 
     /**
      * Read this video in [style] from now on, for everyone who opens it, and
@@ -38,7 +42,7 @@ interface NarrationRepository {
      * wrong stays wrong. A voice chosen before is read back, and one left half
      * done carries on, the draft under whatever it lacks.
      */
-    suspend fun startIn(videoId: String, fromSeconds: Double, style: TranslationStyle)
+    suspend fun startIn(videoId: String, fromSeconds: Double, style: TranslationStyle, ttsVoice: String)
 
     /** The style this video is read in, and how far each style has got. */
     suspend fun translation(videoId: String): VideoTranslation
@@ -57,7 +61,7 @@ interface NarrationRepository {
      * is the one act that means "I am done with this video", and it is the same
      * line the player already draws between `stop` and `release`.
      */
-    suspend fun stop(videoId: String)
+    suspend fun stop(videoId: String, ttsVoice: String)
 
-    suspend fun state(videoId: String): Narration
+    suspend fun state(videoId: String, ttsVoice: String): Narration
 }

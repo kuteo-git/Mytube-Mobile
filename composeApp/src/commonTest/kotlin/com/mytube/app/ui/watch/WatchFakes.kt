@@ -55,11 +55,11 @@ internal val DraftOnly = VideoTranslation(
 
 /** No narration pass, running or finished. */
 internal object IdleNarration : NarrationRepository {
-    override suspend fun start(videoId: String, fromSeconds: Double) {}
-    override suspend fun startIn(videoId: String, fromSeconds: Double, style: TranslationStyle) {}
+    override suspend fun start(videoId: String, fromSeconds: Double, ttsVoice: String) {}
+    override suspend fun startIn(videoId: String, fromSeconds: Double, style: TranslationStyle, ttsVoice: String) {}
     override suspend fun translation(videoId: String) = DraftOnly
-    override suspend fun stop(videoId: String) {}
-    override suspend fun state(videoId: String) =
+    override suspend fun stop(videoId: String, ttsVoice: String) {}
+    override suspend fun state(videoId: String, ttsVoice: String) =
         Narration(NarrationStatus.Idle, done = 0, total = 0, clips = emptyList())
 }
 
@@ -73,6 +73,8 @@ internal object InstantPreferences : PreferencesRepository {
     override suspend fun setSubtitleLanguage(language: String) {}
     override suspend fun voiceLevel() = 1f
     override suspend fun setVoiceLevel(level: Float) {}
+    override suspend fun ttsVoice() = ""
+    override suspend fun setTtsVoice(voice: String) {}
     override suspend fun duckLevel() = 0.2f
     override suspend fun setDuckLevel(level: Float) {}
     override suspend fun lastVideoId() = ""
@@ -122,16 +124,23 @@ internal class RecordedPasses : NarrationRepository {
     val started = mutableListOf<String>()
     val from = mutableListOf<Double>()
     val restyled = mutableListOf<Pair<String, TranslationStyle>>()
-    override suspend fun start(videoId: String, fromSeconds: Double) {
+    /** The TTS voice of every start, in order. */
+    val voices = mutableListOf<String>()
+    /** Every stop, as the video and the TTS voice of the pass it names. */
+    val stopped = mutableListOf<Pair<String, String>>()
+    override suspend fun start(videoId: String, fromSeconds: Double, ttsVoice: String) {
         started += videoId
         from += fromSeconds
+        voices += ttsVoice
     }
-    override suspend fun startIn(videoId: String, fromSeconds: Double, style: TranslationStyle) {
+    override suspend fun startIn(videoId: String, fromSeconds: Double, style: TranslationStyle, ttsVoice: String) {
         restyled += videoId to style
     }
     override suspend fun translation(videoId: String) = DraftOnly
-    override suspend fun stop(videoId: String) {}
-    override suspend fun state(videoId: String) =
+    override suspend fun stop(videoId: String, ttsVoice: String) {
+        stopped += videoId to ttsVoice
+    }
+    override suspend fun state(videoId: String, ttsVoice: String) =
         Narration(NarrationStatus.Done, done = 0, total = 0, clips = emptyList())
 }
 

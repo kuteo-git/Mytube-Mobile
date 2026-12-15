@@ -92,7 +92,7 @@ private class FakeCast : CastRepository {
 }
 
 /** The phone's narration preference; the rest answers as a fresh install. */
-class Prefs(var narration: Boolean = false) : PreferencesRepository by InstantPreferences {
+open class Prefs(var narration: Boolean = false) : PreferencesRepository by InstantPreferences {
     override suspend fun narration() = narration
     override suspend fun setNarration(on: Boolean) {
         narration = on

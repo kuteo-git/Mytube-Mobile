@@ -55,21 +55,21 @@ class NarrationRepositoryImpl(
     private val server: ServerRepository,
 ) : NarrationRepository {
 
-    override suspend fun start(videoId: String, fromSeconds: Double) =
-        gateway.startNarration(server.requireBaseUrl(), server.profileId(), videoId, fromSeconds, style = "")
+    override suspend fun start(videoId: String, fromSeconds: Double, ttsVoice: String) =
+        gateway.startNarration(server.requireBaseUrl(), server.profileId(), videoId, fromSeconds, style = "", ttsVoice)
 
-    override suspend fun startIn(videoId: String, fromSeconds: Double, style: TranslationStyle) =
-        gateway.startNarration(server.requireBaseUrl(), server.profileId(), videoId, fromSeconds, style = style.wire)
+    override suspend fun startIn(videoId: String, fromSeconds: Double, style: TranslationStyle, ttsVoice: String) =
+        gateway.startNarration(server.requireBaseUrl(), server.profileId(), videoId, fromSeconds, style = style.wire, ttsVoice)
 
     override suspend fun translation(videoId: String): VideoTranslation =
         gateway.translation(server.requireBaseUrl(), server.profileId(), videoId).toDomain()
 
-    override suspend fun stop(videoId: String) =
-        gateway.stopNarration(server.requireBaseUrl(), server.profileId(), videoId)
+    override suspend fun stop(videoId: String, ttsVoice: String) =
+        gateway.stopNarration(server.requireBaseUrl(), server.profileId(), videoId, ttsVoice)
 
-    override suspend fun state(videoId: String): Narration {
+    override suspend fun state(videoId: String, ttsVoice: String): Narration {
         val base = server.requireBaseUrl()
-        return gateway.narration(base, server.profileId(), videoId).toDomain(base)
+        return gateway.narration(base, server.profileId(), videoId, ttsVoice).toDomain(base)
     }
 }
 

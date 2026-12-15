@@ -668,19 +668,19 @@ class WatchQueueTest {
         /** What the gateway says of the video's voices. */
         var translation = DraftOnly
         private var polls = 0
-        override suspend fun start(videoId: String, fromSeconds: Double) {
+        override suspend fun start(videoId: String, fromSeconds: Double, ttsVoice: String) {
             if (failedStarts > 0) {
                 failedStarts--
                 error("connection refused")
             }
             started += fromSeconds
         }
-        override suspend fun startIn(videoId: String, fromSeconds: Double, style: TranslationStyle) {
+        override suspend fun startIn(videoId: String, fromSeconds: Double, style: TranslationStyle, ttsVoice: String) {
             restyled += style
         }
         override suspend fun translation(videoId: String) = translation
-        override suspend fun stop(videoId: String) {}
-        override suspend fun state(videoId: String) = answers[minOf(polls++, answers.lastIndex)]
+        override suspend fun stop(videoId: String, ttsVoice: String) {}
+        override suspend fun state(videoId: String, ttsVoice: String) = answers[minOf(polls++, answers.lastIndex)]
     }
 
     private fun clip(text: String) =
@@ -694,13 +694,13 @@ class WatchQueueTest {
 
     private class NarratedOnly(private val videoId: String) : NarrationRepository {
         val stopped = mutableListOf<String>()
-        override suspend fun start(videoId: String, fromSeconds: Double) {}
-        override suspend fun startIn(videoId: String, fromSeconds: Double, style: TranslationStyle) {}
+        override suspend fun start(videoId: String, fromSeconds: Double, ttsVoice: String) {}
+        override suspend fun startIn(videoId: String, fromSeconds: Double, style: TranslationStyle, ttsVoice: String) {}
         override suspend fun translation(videoId: String) = DraftOnly
-        override suspend fun stop(videoId: String) {
+        override suspend fun stop(videoId: String, ttsVoice: String) {
             stopped += videoId
         }
-        override suspend fun state(videoId: String) = Narration(
+        override suspend fun state(videoId: String, ttsVoice: String) = Narration(
             NarrationStatus.Done,
             done = 1,
             total = 1,

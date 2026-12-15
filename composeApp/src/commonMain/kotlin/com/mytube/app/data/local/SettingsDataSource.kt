@@ -40,6 +40,7 @@ object SettingsKeys {
     const val SUBTITLE_LANGUAGE = "player.subtitleLanguage"
     const val VOICE_LEVEL = "player.voiceLevel"
     const val DUCK_LEVEL = "player.duckLevel"
+    const val TTS_VOICE = "player.ttsVoice"
     const val LAST_VIDEO = "player.lastVideoId"
     const val EFFECTS = "display.effects"
     const val CHART_REGION = "charts.region"
