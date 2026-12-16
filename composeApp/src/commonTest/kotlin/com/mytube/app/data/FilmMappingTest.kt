@@ -46,6 +46,25 @@ class FilmMappingTest {
         assertEquals(7555, movie.durationSeconds)
     }
 
+    /** Copied from the running gateway (v0.1.35), /api/films/shelf?key=section-2, 2026-12-16. */
+    @Test
+    fun aCardCarriesItsGenresForALibrarysRows() {
+        val shelves = json.decodeFromString<FilmHomeDto>(
+            """
+            {"shelves":[{"key":"section-2","kind":"shows","title":"Chương trình TV","total":2,"items":[
+             {"id":"plex-1030","kind":"show","title":"Đại Chiến Người Khổng Lồ","year":2013,
+              "posterPath":"plex-1030/poster.jpg","progress":0,"addedAt":"2026-06-21T15:22:20Z",
+              "thumbnailPath":"","durationSeconds":0,"genres":["Phim Hành Động","Phim Phiêu Lưu"],
+              "seasonCount":1,"episodeCount":24,"unwatchedCount":24,"showId":"","season":0,"episode":0,"episodeTitle":""},
+             {"id":"plex-923","kind":"movie","title":"Mật Danh: Kế Toán 2","genres":null}]}]}
+            """,
+        ).toDomain()
+
+        val (show, movie) = shelves.single().cards
+        assertEquals(listOf("Phim Hành Động", "Phim Phiêu Lưu"), assertIs<FilmCard.Show>(show).genres)
+        assertEquals(emptyList(), assertIs<FilmCard.Movie>(movie).genres)
+    }
+
     @Test
     fun aMoviesPageReadsItsScoresTracksAndPlace() {
         val detail = json.decodeFromString<FilmDetailDto>(

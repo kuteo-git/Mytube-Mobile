@@ -82,6 +82,7 @@ import com.mytube.app.ui.films.FilmDetailScreen
 import com.mytube.app.ui.films.FilmDetailViewModel
 import com.mytube.app.ui.films.FilmShelfScreen
 import com.mytube.app.ui.films.FilmShelfViewModel
+import com.mytube.app.ui.films.ShelfPart
 import com.mytube.app.ui.films.FilmsScreen
 import com.mytube.app.ui.films.FilmsViewModel
 import com.mytube.app.ui.films.posterPress
@@ -283,7 +284,8 @@ internal sealed interface Route {
     data object Live : Route
     /** YouTube's music charts, reached from the More page (a chip page). */
     data object Chart : Route
-    data class FilmShelf(val key: String) : Route
+    /** A shelf's grid; a library's is a row per genre, a genre of it [ShelfPart.OfGenre]. */
+    data class FilmShelf(val key: String, val part: ShelfPart) : Route
     /** The household's playlists and Saved, a row in Settings. */
     data object Playlists : Route
     data class Film(val id: String) : Route
@@ -1301,7 +1303,7 @@ fun App(
                             onOpenSettings = { navigate(Route.Setup) },
                             onPlay = { id, queue -> openVideo(id, queue) },
                             onOpenShow = { navigate(Route.Film(it)) },
-                            onOpenShelf = { navigate(Route.FilmShelf(it.key)) },
+                            onOpenShelf = { navigate(Route.FilmShelf(it.key, ShelfPart.Whole)) },
                         )
                     }
                     val settingsTab: @Composable () -> Unit = {
@@ -1840,14 +1842,16 @@ fun App(
                 )
 
                 is Route.FilmShelf -> FilmShelfScreen(
-                    viewModel = viewModel(key = "film-shelf-${current.key}-$baseUrl-$profileId-${chosen.code}") {
-                        FilmShelfViewModel(container.filmRepository, current.key)
+                    viewModel = viewModel(key = "film-shelf-${current.key}-${current.part}-$baseUrl-$profileId-${chosen.code}") {
+                        FilmShelfViewModel(container.filmRepository, current.key, current.part)
                     }.also { shelf -> LaunchedEffect(filmEdit.count) { if (filmEdit.count > 0) shelf.reread() } },
+                    part = current.part,
                     mediaBaseUrl = baseUrl,
                     onBack = { goBack() },
                     onOpenSettings = { navigate(Route.Setup) },
                     onPlay = { id, queue -> openVideo(id, queue) },
                     onOpenShow = { navigate(Route.Film(it)) },
+                    onOpenGenre = { navigate(Route.FilmShelf(current.key, ShelfPart.OfGenre(it))) },
                 )
 
                 is Route.Film -> {

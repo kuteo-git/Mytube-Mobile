@@ -475,7 +475,7 @@ press bloom is not clipped). They read source at run time, so `jvmTest` declares
   `playableQuality`, `filmOpening`, `posterPress`, `inPageLanguage`,
   `filmMenu`, `FilmMatches.of`, `playerAudio`, `metaLine`, `phoneTabs`,
   `plexStatusLine`, `equalizerHeadroomDb`, `tvPosterPress`, `hasChannelPage`, `CONTROL_HEIGHT`, `fadesBetween`,
-  `voiceRows`, `keyboardLift`, `hasPicture`.
+  `voiceRows`, `keyboardLift`, `hasPicture`, `genreRows`, `showsGenreRows`.
 - **Regression tests go red on the reported symptom first.** Test bodies for wire
   mapping are copied from the running gateway, not invented.
 - **A `jvm` target exists only to run tests.** It does not contradict "no desktop".
@@ -562,7 +562,12 @@ Everything on the external volume; `source env.sh` before working.
   panel. A movie's and a show's page laid out for a remote
   (`TvFilmPageScreen`): OK on a movie or a show opens it, Continue watching
   plays at once (`tvPosterPress`); a film wears no channel button
-  (`hasChannelPage`). Not on the web yet.
+  (`hasChannelPage`). On the web since server v0.1.32.
+  A library's page (Movies, TV shows) is a row per genre, the biggest
+  first, a film in each of its genres (`genreRows`, the web's rows); a
+  genre's title opens its grid (`Route.FilmShelf(key, ShelfPart.OfGenre)`),
+  and typing in the field turns the page into the matches' grid. Genres are
+  the gateway's on every card (server v0.1.35).
 
 - **Each device chooses its narration voice from a list, with a sample**
   (v0.3.9, server v0.1.28): the phone's sheet with

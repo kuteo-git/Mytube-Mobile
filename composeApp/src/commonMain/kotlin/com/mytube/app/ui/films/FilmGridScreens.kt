@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyGridScope
@@ -24,6 +25,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.mytube.app.domain.model.FilmCard
+import com.mytube.app.domain.model.FilmGenre
+import com.mytube.app.domain.model.genreRows
 import com.mytube.app.domain.model.FilmShelf
 import com.mytube.app.domain.model.FilmShelfKind
 import com.mytube.app.ui.home.Size
@@ -110,24 +113,44 @@ private fun GridPage(
     }
 }
 
-/** A whole shelf, opened from its title on the tab, searched from its bottom. */
+/**
+ * A whole shelf, opened from its title on the tab, searched from its bottom. A
+ * library (Movies, TV shows) is a row per genre until something is typed; a
+ * genre's title opens that genre's grid, the same page narrowed to it.
+ */
 @Composable
 fun FilmShelfScreen(
     viewModel: FilmShelfViewModel,
+    part: ShelfPart,
     mediaBaseUrl: String,
     onBack: () -> Unit,
     onOpenSettings: () -> Unit,
     onPlay: (String, List<QueueItem>) -> Unit,
     onOpenShow: (String) -> Unit,
+    onOpenGenre: (FilmGenre) -> Unit,
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val query by viewModel.query.collectAsStateWithLifecycle()
-    FilmShelfContent(state, query, mediaBaseUrl, onBack, onOpenSettings, viewModel::retry, viewModel::type, onPlay, onOpenShow)
+    FilmShelfContent(
+        state, part, query, mediaBaseUrl, onBack, onOpenSettings, viewModel::retry, viewModel::type, onPlay, onOpenShow, onOpenGenre,
+    )
 }
+
+/** A genre's title: Plex's word, or the app's for the films without one. */
+internal fun genreTitle(genre: FilmGenre, strings: Strings): String = when (genre) {
+    is FilmGenre.Named -> genre.name
+    FilmGenre.Untagged -> strings.filmsOtherGenre
+}
+
+/** Whether a shelf page shows its library as a row per genre rather than one grid. */
+internal fun showsGenreRows(shelf: FilmShelf, part: ShelfPart, query: String): Boolean =
+    part == ShelfPart.Whole && query.isBlank() && shelf.cards.isNotEmpty() &&
+        (shelf.kind == FilmShelfKind.Movies || shelf.kind == FilmShelfKind.Shows)
 
 @Composable
 fun FilmShelfContent(
     state: FilmsState<FilmShelf>,
+    part: ShelfPart,
     query: String,
     mediaBaseUrl: String,
     onBack: () -> Unit,
@@ -136,6 +159,7 @@ fun FilmShelfContent(
     onType: (String) -> Unit,
     onPlay: (String, List<QueueItem>) -> Unit,
     onOpenShow: (String) -> Unit,
+    onOpenGenre: (FilmGenre) -> Unit,
 ) {
     val strings = LocalStrings.current
     val ready = state as? FilmsState.Ready
@@ -153,6 +177,33 @@ fun FilmShelfContent(
             skeleton = { ShelvesSkeleton() },
         ) {
             val shelf = ready?.content
+            val title = when (part) {
+                ShelfPart.Whole -> shelf?.let { shelfTitle(it.kind, strings) }.orEmpty()
+                is ShelfPart.OfGenre -> genreTitle(part.genre, strings)
+            }
+            if (shelf != null && showsGenreRows(shelf, part, query)) {
+                val padding = gridPadding()
+                LazyColumn(
+                    modifier = Modifier.fillMaxSize(),
+                    contentPadding = PaddingValues(top = padding.calculateTopPadding(), bottom = padding.calculateBottomPadding()),
+                ) {
+                    item(key = "title") { ScreenTitle(title) }
+                    genreRows(shelf.cards).forEach { row ->
+                        item(key = "genre-${genreTitle(row.genre, strings)}-${row.genre is FilmGenre.Untagged}") {
+                            ShelfRow(
+                                title = genreTitle(row.genre, strings),
+                                cards = row.cards,
+                                mediaBaseUrl = mediaBaseUrl,
+                                strings = strings,
+                                onPlay = onPlay,
+                                onOpenShow = onOpenShow,
+                                onOpen = { onOpenGenre(row.genre) },
+                            )
+                        }
+                    }
+                }
+                return@TabScaffold
+            }
             LazyVerticalGrid(
                 columns = PosterGrid,
                 modifier = Modifier.fillMaxSize(),
@@ -161,7 +212,7 @@ fun FilmShelfContent(
                 verticalArrangement = Arrangement.spacedBy(Space.lg),
             ) {
                 item(key = "title", span = { GridItemSpan(maxLineSpan) }) {
-                    ScreenTitle(shelf?.let { shelfTitle(it.kind, strings) }.orEmpty(), Modifier.offset(x = -Space.lg))
+                    ScreenTitle(title, Modifier.offset(x = -Space.lg))
                 }
                 when {
                     state is FilmsState.NoLibrary -> item(key = "none", span = { GridItemSpan(maxLineSpan) }) {
@@ -180,34 +231,41 @@ private val sampleShelf = FilmShelf(
     key = "section-1",
     kind = FilmShelfKind.Movies,
     cards = listOf(
-        FilmCard.Movie("plex-923", "Mật Danh: Kế Toán 2", 2025, "", 0f, "", 7900),
-        FilmCard.Movie("plex-863", "Hail Mary", 2026, "", 0.3f, "", 9382),
-        FilmCard.Movie("plex-901", "Bí Kíp Luyện Rồng", 2025, "", 0f, "", 7500),
-        FilmCard.Movie("plex-868", "13 Giờ: Lính Ngầm Benghazi", 2016, "", 0f, "", 8400),
+        FilmCard.Movie("plex-923", "Mật Danh: Kế Toán 2", 2025, "", 0f, "", 7900, listOf("Phim Hành Động", "Phim Gây Cấn")),
+        FilmCard.Movie("plex-863", "Hail Mary", 2026, "", 0.3f, "", 9382, listOf("Phim Khoa Học Viễn Tưởng")),
+        FilmCard.Movie("plex-901", "Bí Kíp Luyện Rồng", 2025, "", 0f, "", 7500, listOf("Phim Gia Đình", "Phim Hành Động")),
+        FilmCard.Movie("plex-868", "13 Giờ: Lính Ngầm Benghazi", 2016, "", 0f, "", 8400, listOf("Phim Hành Động", "Phim Chiến Tranh")),
     ),
     total = 4,
 )
 
 @Preview
 @Composable
+private fun FilmGenrePreview() = MytubeTheme {
+    val genre = ShelfPart.OfGenre(FilmGenre.Named("Phim Hành Động"))
+    FilmShelfContent(FilmsState.Ready(sampleShelf), genre, "", "", {}, {}, {}, {}, { _, _ -> }, {}, {})
+}
+
+@Preview
+@Composable
 private fun FilmShelfPreview() = MytubeTheme {
-    FilmShelfContent(FilmsState.Ready(sampleShelf), "", "", {}, {}, {}, {}, { _, _ -> }, {})
+    FilmShelfContent(FilmsState.Ready(sampleShelf), ShelfPart.Whole, "", "", {}, {}, {}, {}, { _, _ -> }, {}, {})
 }
 
 @Preview
 @Composable
 private fun FilmShelfSearchedPreview() = MytubeTheme {
-    FilmShelfContent(FilmsState.Ready(sampleShelf.copy(cards = sampleShelf.cards.take(1))), "ke toan", "", {}, {}, {}, {}, { _, _ -> }, {})
+    FilmShelfContent(FilmsState.Ready(sampleShelf.copy(cards = sampleShelf.cards.take(1))), ShelfPart.Whole, "ke toan", "", {}, {}, {}, {}, { _, _ -> }, {}, {})
 }
 
 @Preview
 @Composable
 private fun FilmShelfLoadingPreview() = MytubeTheme {
-    FilmShelfContent(FilmsState.Loading, "", "", {}, {}, {}, {}, { _, _ -> }, {})
+    FilmShelfContent(FilmsState.Loading, ShelfPart.Whole, "", "", {}, {}, {}, {}, { _, _ -> }, {}, {})
 }
 
 @Preview
 @Composable
 private fun FilmShelfFailedPreview() = MytubeTheme {
-    FilmShelfContent(FilmsState.Failed("gateway answered 502"), "", "", {}, {}, {}, {}, { _, _ -> }, {})
+    FilmShelfContent(FilmsState.Failed("gateway answered 502"), ShelfPart.Whole, "", "", {}, {}, {}, {}, { _, _ -> }, {}, {})
 }

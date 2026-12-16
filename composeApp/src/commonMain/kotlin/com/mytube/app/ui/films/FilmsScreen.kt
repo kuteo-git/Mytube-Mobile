@@ -166,16 +166,36 @@ private fun Shelf(
     onOpenShow: (String) -> Unit,
     onOpenShelf: () -> Unit,
 ) {
-    val title = shelfTitle(shelf.kind, strings)
-    Spacer(Modifier.height(Space.md))
     // The whole title opens the shelf's page, where it is also searched: a
     // library's always, Continue watching only when there is more of it.
-    val opens = opensItsPage(shelf)
+    ShelfRow(
+        title = shelfTitle(shelf.kind, strings),
+        cards = shelf.cards,
+        mediaBaseUrl = mediaBaseUrl,
+        strings = strings,
+        onPlay = onPlay,
+        onOpenShow = onOpenShow,
+        onOpen = if (opensItsPage(shelf)) onOpenShelf else null,
+    )
+}
+
+/** A titled row of posters; a title with [onOpen] opens the whole of it. */
+@Composable
+internal fun ShelfRow(
+    title: String,
+    cards: List<FilmCard>,
+    mediaBaseUrl: String,
+    strings: Strings,
+    onPlay: (String, List<QueueItem>) -> Unit,
+    onOpenShow: (String) -> Unit,
+    onOpen: (() -> Unit)?,
+) {
+    Spacer(Modifier.height(Space.md))
     val header = Modifier
         .padding(horizontal = Space.lg)
         .height(40.dp)
     Row(
-        if (opens) header.pressable(onClick = onOpenShelf) else header,
+        if (onOpen != null) header.pressable(onClick = onOpen) else header,
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
@@ -188,7 +208,7 @@ private fun Shelf(
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f, fill = false),
         )
-        if (opens) {
+        if (onOpen != null) {
             Icon(
                 imageVector = ShelfChevron,
                 contentDescription = strings.filmsSeeAll,
@@ -201,13 +221,13 @@ private fun Shelf(
         contentPadding = PaddingValues(horizontal = Space.lg, vertical = PRESS_INSET),
         horizontalArrangement = Arrangement.spacedBy(Space.md),
     ) {
-        items(shelf.cards, key = { it.id }) { card ->
+        items(cards, key = { it.id }) { card ->
             PosterCard(
                 card = card,
                 mediaBaseUrl = mediaBaseUrl,
                 strings = strings,
                 onClick = {
-                    when (val press = posterPress(card, shelf.cards)) {
+                    when (val press = posterPress(card, cards)) {
                         is PosterPress.Play -> onPlay(press.id, press.queue)
                         is PosterPress.OpenPage -> onOpenShow(press.id)
                     }

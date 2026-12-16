@@ -23,6 +23,8 @@ sealed interface FilmCard {
         /** Its row's wide picture and length, for queueing it as a video. */
         val thumbnailPath: String,
         val durationSeconds: Int,
+        /** Plex's, in the library's language: what a library's page groups it by. */
+        val genres: List<String> = emptyList(),
     ) : FilmCard
 
     data class Show(
@@ -33,6 +35,7 @@ sealed interface FilmCard {
         val seasonCount: Int,
         val episodeCount: Int,
         val unwatchedCount: Int,
+        val genres: List<String> = emptyList(),
     ) : FilmCard
 
     /** The episode a show continues with. Its poster is the show's. */

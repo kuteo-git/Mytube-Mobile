@@ -6,6 +6,7 @@ import com.mytube.app.domain.model.FilmPageKind
 import com.mytube.app.domain.model.FilmEpisode
 import com.mytube.app.domain.model.FilmPlay
 import com.mytube.app.domain.model.FilmSeason
+import com.mytube.app.domain.model.FilmGenre
 import com.mytube.app.domain.model.FilmShelf
 import com.mytube.app.domain.model.FilmShelfKind
 import com.mytube.app.domain.model.FilmTracks
@@ -18,6 +19,7 @@ import com.mytube.app.ui.films.FilmAsk
 import com.mytube.app.ui.films.FilmDetailViewModel
 import com.mytube.app.ui.films.FilmEditsViewModel
 import com.mytube.app.ui.films.FilmShelfViewModel
+import com.mytube.app.ui.films.ShelfPart
 import com.mytube.app.ui.films.FilmsState
 import com.mytube.app.ui.films.FilmsViewModel
 import com.mytube.app.ui.films.PosterPress
@@ -121,7 +123,7 @@ class FilmsViewModelTest {
     @Test
     fun aShelfSearchedKeepsOnlyItsMatchesAndClearingShowsItWhole() = runTest(dispatcher) {
         val films = FakeFilms()
-        val model = FilmShelfViewModel(films, "continue")
+        val model = FilmShelfViewModel(films, "continue", ShelfPart.Whole)
         advanceUntilIdle()
 
         model.type("ke toan")
@@ -136,8 +138,19 @@ class FilmsViewModelTest {
     }
 
     @Test
+    fun aGenreOfALibraryHoldsOnlyThatGenre() = runTest(dispatcher) {
+        val model = FilmShelfViewModel(FakeFilms(), "section-1", ShelfPart.OfGenre(FilmGenre.Named("Phim Gia Đình")))
+        advanceUntilIdle()
+        assertEquals(emptyList(), assertIs<FilmsState.Ready<FilmShelf>>(model.state.value).content.cards)
+
+        val action = FilmShelfViewModel(FakeFilms(), "section-1", ShelfPart.OfGenre(FilmGenre.Named("Phim Hành Động")))
+        advanceUntilIdle()
+        assertEquals(listOf(movieCard.id), assertIs<FilmsState.Ready<FilmShelf>>(action.state.value).content.cards.map { it.id })
+    }
+
+    @Test
     fun aShelfSearchedForWhatItHoldsKeepsIt() = runTest(dispatcher) {
-        val model = FilmShelfViewModel(FakeFilms(), "section-1")
+        val model = FilmShelfViewModel(FakeFilms(), "section-1", ShelfPart.Whole)
         advanceUntilIdle()
         model.type("ke toan")
         advanceUntilIdle()
@@ -252,7 +265,7 @@ class FilmsViewModelTest {
     private fun kotlinx.coroutines.test.TestScope.runCurrent() = testScheduler.runCurrent()
 }
 
-private val movieCard = FilmCard.Movie("plex-923", "Mật Danh: Kế Toán 2", 2025, "plex-923/poster.jpg", 0f, "plex-923/backdrop.jpg", 7900)
+private val movieCard = FilmCard.Movie("plex-923", "Mật Danh: Kế Toán 2", 2025, "plex-923/poster.jpg", 0f, "plex-923/backdrop.jpg", 7900, listOf("Phim Hành Động", "Phim Gây Cấn"))
 private val showCard = FilmCard.Show("plex-284", "Trò Chơi Vương Quyền", 2011, "", 7, 63, 61)
 private val episodeCard = FilmCard.Episode(
     "plex-295", "Trò Chơi Vương Quyền", 2011, "", 0.4f, "plex-284", 2, 3, "Miền Đất Bóng Đêm", "plex-295/still.jpg", 3200,

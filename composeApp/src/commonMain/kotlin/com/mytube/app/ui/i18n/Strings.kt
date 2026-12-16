@@ -438,6 +438,8 @@ interface Strings {
     val filmsShows: String
     val filmsSearchHint: String
     val filmsNoMatch: String
+    /** A library's row of the films Plex gives no genre. */
+    val filmsOtherGenre: String
     val filmsNoLibrary: String
     val filmsNoLibraryDetail: String
     val filmsEmpty: String
@@ -766,6 +768,7 @@ object EnglishStrings : Strings {
     override val filmsMovies = "Movies"
     override val filmsShows = "TV shows"
     override val filmsNoMatch = "No film matches"
+    override val filmsOtherGenre = "Other"
     override val filmsNoLibrary = "No film library"
     override val filmsNoLibraryDetail = "The server has no Plex to read films from."
     override val filmsEmpty = "The library is empty"
@@ -1086,6 +1089,7 @@ object VietnameseStrings : Strings {
     override val filmsMovies = "Phim ảnh"
     override val filmsShows = "Chương trình TV"
     override val filmsNoMatch = "Không có phim nào khớp"
+    override val filmsOtherGenre = "Khác"
     override val filmsNoLibrary = "Chưa có thư viện phim"
     override val filmsNoLibraryDetail = "Máy chủ chưa kết nối Plex để lấy phim."
     override val filmsEmpty = "Thư viện trống"
