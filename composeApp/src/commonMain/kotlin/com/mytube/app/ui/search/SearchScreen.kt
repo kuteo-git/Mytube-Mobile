@@ -544,13 +544,12 @@ private val SEARCH_FIELD_HEIGHT = Size.topBar
  * having slipped, where the same control inset from all four sides reads as
  * floating like the app's other panes.
  *
- * [GLASS_MARGIN] rather than a number of its own, because it *is* the same
- * margin — this row already keeps it at the sides, and the whole point is that
- * the fourth edge stops being the exception. `Space.md` was tried first and
- * measured 12dp against the sides' 16, which is the kind of four-unit
- * difference nobody can name and everybody can see.
+ * The tab bar's own [Size.miniGap], because the field takes the bar's place:
+ * it was [GLASS_MARGIN], and the field and its close circle stood 12dp above
+ * where the bar and its search circle had been ("vị trí của search + chiều cao
+ * phải bằng với bottom bar").
  */
-private val SEARCH_FIELD_GAP = GLASS_MARGIN
+private val SEARCH_FIELD_GAP = Size.miniGap
 
 /**
  * What the rest of the screen reserves at the bottom for the field.
