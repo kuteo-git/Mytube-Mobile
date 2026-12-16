@@ -8785,3 +8785,36 @@ stays paused (two captures three seconds apart identical).
 The voice sheet keeps its height over the keyboard, which no longer bounces;
 the video put back at launch shows its thumbnail rather than black, and
 opening it resumes it.
+
+## A library is a row per genre (2026-12-16)
+
+Asked for as the web has it: Movies and TV shows open as a row per genre
+(Action, Drama, …), the genre with most films first, a film in every one of
+its genres in the library's order (`genreRows`, the same rows as the web's
+`browse.ts`); a genre's title opens its grid, the same shelf page narrowed
+(`Route.FilmShelf(key, ShelfPart.OfGenre)`), so its fade, the field's row
+and the miniplayer's resting place needed no new branch. Typing in the
+field turns the library into the matches' grid, the field keeping focus.
+Genres come on the gateway's cards since server v0.1.35, read in the
+mapper; a film with none is in a last row, Other / Khác. The mapping test's
+body was copied from the running gateway. Measured on the Android emulator
+against the live gateway: Action holds 6 of the 10 movies, as the gateway
+says; back from a genre returns to the library; a show opened from a genre
+row opens its page.
+
+## The search field stands where the tab bar does (2026-12-16)
+
+Reported from the iPhone with screenshots: on Search and a film shelf the
+field sat higher than the tab bar it replaces. Same height (`Size.topBar`);
+the field kept `GLASS_MARGIN` (16dp) under itself where the bar keeps
+`Size.miniGap` (4dp), 12dp higher (29px in the iPhone's screenshots, 31px
+on the emulator). The field's gap is the bar's now, and the miniplayer
+resting on the field follows (`SEARCH_FIELD_ROW`, `SearchRowTest` red at
+68dp against 56dp first). Measured on the Android emulator: the close
+circle on Search and on a shelf at the tab bar's search circle exactly
+([901,2189][1038,2326]); with the keyboard up the field is 4dp above it.
+
+## v0.3.11 (49), 2026-12-16
+
+A library opens as a row per genre, a genre its grid; the search field
+stands where the tab bar does.
