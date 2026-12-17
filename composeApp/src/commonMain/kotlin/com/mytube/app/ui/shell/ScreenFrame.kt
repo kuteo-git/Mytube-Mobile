@@ -30,6 +30,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.grid.LazyGridState
+import androidx.compose.foundation.gestures.ScrollableState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -925,17 +927,15 @@ fun ChipRowSkeleton(modifier: Modifier = Modifier) {
  * drift never adds up to a flip and a decisive flick always does.
  */
 @Composable
-fun rememberBarsVisible(listState: LazyListState): BarsVisibility {
+fun rememberBarsVisible(listState: ScrollableState): BarsVisibility {
     val bars = remember(listState) { BarsVisibility(listState) }
     val threshold = with(LocalDensity.current) { DIRECTION_THRESHOLD.toPx() }
 
     LaunchedEffect(listState, threshold) {
-        var previous = listState.firstVisibleItemIndex to listState.firstVisibleItemScrollOffset
+        var previous = firstVisible(listState)
         bars.travelled = 0f
 
-        snapshotFlow {
-            listState.firstVisibleItemIndex to listState.firstVisibleItemScrollOffset
-        }.collect { position ->
+        snapshotFlow { firstVisible(listState) }.collect { position ->
             val (index, offset) = position
             val (wasIndex, wasOffset) = previous
             previous = position
@@ -968,6 +968,16 @@ fun rememberBarsVisible(listState: LazyListState): BarsVisibility {
 }
 
 /**
+ * The first item on screen and how far it has scrolled: a list's, or the
+ * Films tab's genre grid's. Anything else never moves the bars.
+ */
+private fun firstVisible(state: ScrollableState): Pair<Int, Int> = when (state) {
+    is LazyListState -> state.firstVisibleItemIndex to state.firstVisibleItemScrollOffset
+    is LazyGridState -> state.firstVisibleItemIndex to state.firstVisibleItemScrollOffset
+    else -> 0 to 0
+}
+
+/**
  * Whether the bars are up, and the one way to put them up without scrolling.
  *
  * # It used to be a `Boolean`, and that is what made a tab press ambiguous
@@ -983,7 +993,7 @@ fun rememberBarsVisible(listState: LazyListState): BarsVisibility {
  * says what it means.
  */
 @Stable
-class BarsVisibility internal constructor(listState: LazyListState) {
+class BarsVisibility internal constructor(listState: ScrollableState) {
     // Kept as `derivedStateOf` for the reason it always was: this is read on
     // every frame of every fling, and without it the whole shell recomposes at
     // 60fps to answer a boolean that changes twice a minute.

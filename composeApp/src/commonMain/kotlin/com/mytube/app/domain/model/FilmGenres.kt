@@ -38,3 +38,20 @@ fun genreRows(cards: List<FilmCard>): List<GenreRow> {
 /** One genre's row whole: what a genre's title opens. */
 fun withGenre(cards: List<FilmCard>, genre: FilmGenre): List<FilmCard> =
     genreRows(cards).firstOrNull { it.genre == genre }?.cards.orEmpty()
+
+private val FilmCard.addedAt: String
+    get() = when (this) {
+        is FilmCard.Movie -> addedAt
+        is FilmCard.Show -> addedAt
+        is FilmCard.Episode -> ""
+    }
+
+/**
+ * The Films tab's genre pages, one per chip after All: the household's movies
+ * and shows together, the genre with most films first, each page's films the
+ * most recently added first. A film Plex gives no genre is on All only.
+ */
+fun genrePages(cards: List<FilmCard>): List<GenreRow> =
+    genreRows(cards)
+        .filter { it.genre is FilmGenre.Named }
+        .map { row -> row.copy(cards = row.cards.sortedByDescending { it.addedAt }) }

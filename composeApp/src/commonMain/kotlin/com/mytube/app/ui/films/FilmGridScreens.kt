@@ -47,7 +47,7 @@ import com.mytube.app.ui.watch.QueueItem
 import org.jetbrains.compose.ui.tooling.preview.Preview
 
 /** Posters across a phone, at the width a shelf's are. */
-private val PosterGrid = GridCells.Adaptive(minSize = 104.dp)
+internal val PosterGrid = GridCells.Adaptive(minSize = 104.dp)
 
 /** Clear of the search field at the bottom, and of the miniplayer resting on it. */
 @Composable
@@ -59,12 +59,13 @@ private fun gridPadding() = PaddingValues(
         (if (LocalMiniPlayerShowing.current) Size.miniPlayer else 0.dp) + Space.md,
 )
 
-private fun LazyGridScope.posters(
+internal fun LazyGridScope.posters(
     cards: List<FilmCard>,
     mediaBaseUrl: String,
     strings: Strings,
     onPlay: (String, List<QueueItem>) -> Unit,
-    onOpenShow: (String) -> Unit,
+    onOpenPage: (String) -> Unit,
+    continuing: Boolean,
 ) {
     items(cards, key = { it.id }) { card ->
         PosterCard(
@@ -72,9 +73,9 @@ private fun LazyGridScope.posters(
             mediaBaseUrl = mediaBaseUrl,
             strings = strings,
             onClick = {
-                when (val press = posterPress(card, cards)) {
+                when (val press = posterPress(card, cards, continuing)) {
                     is PosterPress.Play -> onPlay(press.id, press.queue)
-                    is PosterPress.OpenPage -> onOpenShow(press.id)
+                    is PosterPress.OpenPage -> onOpenPage(press.id)
                 }
             },
             modifier = Modifier.fillMaxWidth(),
@@ -126,13 +127,13 @@ fun FilmShelfScreen(
     onBack: () -> Unit,
     onOpenSettings: () -> Unit,
     onPlay: (String, List<QueueItem>) -> Unit,
-    onOpenShow: (String) -> Unit,
+    onOpenPage: (String) -> Unit,
     onOpenGenre: (FilmGenre) -> Unit,
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val query by viewModel.query.collectAsStateWithLifecycle()
     FilmShelfContent(
-        state, part, query, mediaBaseUrl, onBack, onOpenSettings, viewModel::retry, viewModel::type, onPlay, onOpenShow, onOpenGenre,
+        state, part, query, mediaBaseUrl, onBack, onOpenSettings, viewModel::retry, viewModel::type, onPlay, onOpenPage, onOpenGenre,
     )
 }
 
@@ -158,7 +159,7 @@ fun FilmShelfContent(
     onRetry: () -> Unit,
     onType: (String) -> Unit,
     onPlay: (String, List<QueueItem>) -> Unit,
-    onOpenShow: (String) -> Unit,
+    onOpenPage: (String) -> Unit,
     onOpenGenre: (FilmGenre) -> Unit,
 ) {
     val strings = LocalStrings.current
@@ -196,7 +197,8 @@ fun FilmShelfContent(
                                 mediaBaseUrl = mediaBaseUrl,
                                 strings = strings,
                                 onPlay = onPlay,
-                                onOpenShow = onOpenShow,
+                                onOpenPage = onOpenPage,
+                                continuing = false,
                                 onOpen = { onOpenGenre(row.genre) },
                             )
                         }
@@ -220,7 +222,7 @@ fun FilmShelfContent(
                     }
                     shelf != null && shelf.cards.isEmpty() && query.isNotBlank() && !ready.refreshing ->
                         item(key = "nomatch", span = { GridItemSpan(maxLineSpan) }) { EmptyState(strings.filmsNoMatch, "") }
-                    shelf != null -> posters(shelf.cards, mediaBaseUrl, strings, onPlay, onOpenShow)
+                    shelf != null -> posters(shelf.cards, mediaBaseUrl, strings, onPlay, onOpenPage, continuing = shelf.kind == FilmShelfKind.ContinueWatching)
                 }
             }
         }

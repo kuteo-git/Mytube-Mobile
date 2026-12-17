@@ -37,6 +37,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -450,6 +451,7 @@ private fun Person(person: FilmPerson) {
             color = Tokens.text,
             fontSize = 12.sp,
             lineHeight = 16.sp,
+            textAlign = TextAlign.Center,
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,
         )
@@ -459,6 +461,7 @@ private fun Person(person: FilmPerson) {
                 color = Tokens.text2,
                 fontSize = 11.sp,
                 lineHeight = 14.sp,
+                textAlign = TextAlign.Center,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )

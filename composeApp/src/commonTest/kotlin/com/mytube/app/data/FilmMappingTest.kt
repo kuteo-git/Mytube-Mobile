@@ -63,6 +63,9 @@ class FilmMappingTest {
         val (show, movie) = shelves.single().cards
         assertEquals(listOf("Phim Hành Động", "Phim Phiêu Lưu"), assertIs<FilmCard.Show>(show).genres)
         assertEquals(emptyList(), assertIs<FilmCard.Movie>(movie).genres)
+        // When it was added orders a genre's page, newest first; unsaid is empty.
+        assertEquals("2026-06-21T15:22:20Z", show.addedAt)
+        assertEquals("", movie.addedAt)
     }
 
     @Test

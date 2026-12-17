@@ -24,9 +24,10 @@ import com.mytube.app.ui.films.FilmsState
 import com.mytube.app.ui.films.FilmsViewModel
 import com.mytube.app.ui.films.PosterPress
 import com.mytube.app.ui.films.posterPress
-import com.mytube.app.ui.films.tvPosterPress
 import com.mytube.app.ui.films.filmQueue
 import com.mytube.app.ui.films.markedWatched
+import com.mytube.app.ui.films.genreChipLabel
+import com.mytube.app.ui.films.pageKept
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -60,6 +61,35 @@ class FilmsViewModelTest {
         assertIs<FilmsState.Loading>(model.state.value)
         advanceUntilIdle()
         assertEquals(listOf("continue", "section-1"), assertIs<FilmsState.Ready<List<FilmShelf>>>(model.state.value).content.map { it.key })
+    }
+
+    /** The genre chips are read from the whole libraries, not the tab's first twenty of each. */
+    @Test
+    fun theGenresComeFromTheWholeLibraries() = runTest(dispatcher) {
+        val action = FilmCard.Movie("plex-1", "Kẻ Hủy Diệt", 1984, "", 0f, "", 6400, listOf("Phim Hành Động"), addedAt = "2026-12-01T00:00:00Z")
+        val model = FilmsViewModel(FakeFilms(wholeMovies = listOf(movieCard, action)))
+        advanceUntilIdle()
+        assertEquals(
+            listOf("Phim Hành Động" to listOf("plex-1", "plex-923"), "Phim Gây Cấn" to listOf("plex-923")),
+            model.genres.value.map { (it.genre as FilmGenre.Named).name to it.cards.map { c -> c.id } },
+        )
+    }
+
+    /** A chip says the genre, not "Phim" in front of every one; Plex's untranslated tags stay. */
+    @Test
+    fun aChipDropsTheWordFilm() {
+        assertEquals("Hành Động", genreChipLabel("Phim Hành Động"))
+        assertEquals("Short", genreChipLabel("Short"))
+        assertEquals("Phim", genreChipLabel("Phim"))
+        assertEquals("Action", genreChipLabel("Action"))
+    }
+
+    /** A refresh keeps the genre being read, wherever its chip has moved; gone, the tab is back on All. */
+    @Test
+    fun aRefreshKeepsTheGenreOrGoesBackToAll() {
+        assertEquals(2, pageKept(listOf("", "Drama", "Action"), "Action"))
+        assertEquals(0, pageKept(listOf("", "Drama"), "Action"))
+        assertEquals(0, pageKept(listOf(""), ""))
     }
 
     /** A server with no Plex is not a failure to retry: it is a fact to say. */
@@ -227,26 +257,19 @@ class FilmsViewModelTest {
         assertFalse(markedWatched(allButOne, "plex-21", false).watched)
     }
 
+    /**
+     * A movie opens its page like a show, on the phone as on a television; only
+     * what is being continued plays at once, and an episode found alone.
+     */
     @Test
-    fun aMovieOrAnEpisodePlaysAtOnceAndOnlyAShowOpensAPage() {
+    fun aMovieOpensItsPageAndContinueWatchingPlays() {
         val beside = listOf(episodeCard, movieCard)
-        val movie = assertIs<PosterPress.Play>(posterPress(movieCard, beside))
-        assertEquals("plex-923", movie.id)
-        assertEquals(listOf(episodeCard.id, movieCard.id), movie.queue.map { it.video.id })
-        assertEquals("plex-295", assertIs<PosterPress.Play>(posterPress(episodeCard, beside)).id)
-        assertEquals(PosterPress.OpenPage("plex-284"), posterPress(showCard, beside))
-    }
-
-    /** On a television a movie opens its page like a show; only what is being continued plays at once. */
-    @Test
-    fun onATelevisionAMovieOpensItsPageAndContinueWatchingPlays() {
-        val beside = listOf(episodeCard, movieCard)
-        assertEquals(PosterPress.OpenPage("plex-923"), tvPosterPress(movieCard, beside, continuing = false))
-        assertEquals(PosterPress.OpenPage("plex-284"), tvPosterPress(showCard, beside, continuing = false))
-        assertEquals(PosterPress.OpenPage("plex-284"), tvPosterPress(showCard, beside, continuing = true))
-        val resumed = assertIs<PosterPress.Play>(tvPosterPress(movieCard, beside, continuing = true))
+        assertEquals(PosterPress.OpenPage("plex-923"), posterPress(movieCard, beside, continuing = false))
+        assertEquals(PosterPress.OpenPage("plex-284"), posterPress(showCard, beside, continuing = false))
+        assertEquals(PosterPress.OpenPage("plex-284"), posterPress(showCard, beside, continuing = true))
+        val resumed = assertIs<PosterPress.Play>(posterPress(movieCard, beside, continuing = true))
         assertEquals(listOf(episodeCard.id, movieCard.id), resumed.queue.map { it.video.id })
-        assertEquals("plex-295", assertIs<PosterPress.Play>(tvPosterPress(episodeCard, beside, continuing = true)).id)
+        assertEquals("plex-295", assertIs<PosterPress.Play>(posterPress(episodeCard, beside, continuing = false)).id)
     }
 
     /** Shows are not videos: a shelf's queue is its movies and episodes, in order. */
@@ -303,6 +326,8 @@ private class FakeFilms(
     private val missing: Boolean = false,
     private val failure: Throwable? = null,
     private val watchFails: Boolean = false,
+    /** What the movies shelf holds whole, when more than the tab's first. */
+    private val wholeMovies: List<FilmCard>? = null,
 ) : FilmRepository {
     var refreshGate: CompletableDeferred<Unit>? = null
     var watchGate: CompletableDeferred<Unit>? = null
@@ -348,7 +373,8 @@ private class FakeFilms(
 
     override suspend fun shelf(key: String): FilmShelf {
         check()
-        return shelvesNow().first { it.key == key }
+        val shelf = shelvesNow().first { it.key == key }
+        return if (key == "section-1" && wholeMovies != null) shelf.copy(cards = wholeMovies, total = wholeMovies.size) else shelf
     }
 
     override suspend fun search(query: String): List<FilmCard> {

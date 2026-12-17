@@ -52,7 +52,7 @@ import com.mytube.app.ui.films.FilmsState
 import com.mytube.app.ui.films.FilmsViewModel
 import com.mytube.app.ui.films.LocalFilmMenus
 import com.mytube.app.ui.films.PosterPress
-import com.mytube.app.ui.films.tvPosterPress
+import com.mytube.app.ui.films.posterPress
 import com.mytube.app.ui.films.posterProgress
 import com.mytube.app.ui.films.posterSubtitle
 import com.mytube.app.ui.home.Radius
@@ -229,7 +229,7 @@ private fun PosterRow(
                     strings = strings,
                     onClick = {
                         val continuing = shelf.kind == FilmShelfKind.ContinueWatching
-                        onPress(tvPosterPress(card, shelf.cards.drop(index + 1), continuing))
+                        onPress(posterPress(card, shelf.cards.drop(index + 1), continuing))
                     },
                     width = posterWidth,
                     modifier = Modifier

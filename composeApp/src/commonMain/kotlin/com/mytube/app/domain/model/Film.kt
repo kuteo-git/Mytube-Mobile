@@ -25,6 +25,8 @@ sealed interface FilmCard {
         val durationSeconds: Int,
         /** Plex's, in the library's language: what a library's page groups it by. */
         val genres: List<String> = emptyList(),
+        /** When Plex took it in, ISO-8601 in UTC, so it sorts as text; empty if not said. */
+        val addedAt: String = "",
     ) : FilmCard
 
     data class Show(
@@ -36,6 +38,8 @@ sealed interface FilmCard {
         val episodeCount: Int,
         val unwatchedCount: Int,
         val genres: List<String> = emptyList(),
+        /** As a movie's. */
+        val addedAt: String = "",
     ) : FilmCard
 
     /** The episode a show continues with. Its poster is the show's. */

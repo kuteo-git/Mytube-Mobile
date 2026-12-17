@@ -486,6 +486,7 @@ private fun Person(person: FilmPerson) {
                 color = Tokens.text2,
                 fontSize = 12.sp,
                 lineHeight = 16.sp,
+                textAlign = TextAlign.Center,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )

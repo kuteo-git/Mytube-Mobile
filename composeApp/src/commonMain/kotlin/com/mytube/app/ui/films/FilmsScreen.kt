@@ -61,7 +61,7 @@ fun FilmsScreen(
     listState: LazyListState,
     onOpenSettings: () -> Unit,
     onPlay: (String, List<QueueItem>) -> Unit,
-    onOpenShow: (String) -> Unit,
+    onOpenPage: (String) -> Unit,
     onOpenShelf: (FilmShelf) -> Unit,
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -73,7 +73,7 @@ fun FilmsScreen(
         onRefresh = viewModel::refresh,
         onRetry = viewModel::retry,
         onPlay = onPlay,
-        onOpenShow = onOpenShow,
+        onOpenPage = onOpenPage,
         onOpenShelf = onOpenShelf,
     )
 }
@@ -87,7 +87,7 @@ fun FilmsContent(
     onRefresh: () -> Unit,
     onRetry: () -> Unit,
     onPlay: (String, List<QueueItem>) -> Unit,
-    onOpenShow: (String) -> Unit,
+    onOpenPage: (String) -> Unit,
     onOpenShelf: (FilmShelf) -> Unit,
     listState: LazyListState = rememberLazyListState(),
 ) {
@@ -134,7 +134,7 @@ fun FilmsContent(
                                     mediaBaseUrl = mediaBaseUrl,
                                     strings = strings,
                                     onPlay = onPlay,
-                                    onOpenShow = onOpenShow,
+                                    onOpenPage = onOpenPage,
                                     onOpenShelf = { onOpenShelf(shelf) },
                                 )
                             }
@@ -163,7 +163,7 @@ private fun Shelf(
     mediaBaseUrl: String,
     strings: Strings,
     onPlay: (String, List<QueueItem>) -> Unit,
-    onOpenShow: (String) -> Unit,
+    onOpenPage: (String) -> Unit,
     onOpenShelf: () -> Unit,
 ) {
     // The whole title opens the shelf's page, where it is also searched: a
@@ -174,7 +174,8 @@ private fun Shelf(
         mediaBaseUrl = mediaBaseUrl,
         strings = strings,
         onPlay = onPlay,
-        onOpenShow = onOpenShow,
+        onOpenPage = onOpenPage,
+        continuing = shelf.kind == FilmShelfKind.ContinueWatching,
         onOpen = if (opensItsPage(shelf)) onOpenShelf else null,
     )
 }
@@ -187,7 +188,9 @@ internal fun ShelfRow(
     mediaBaseUrl: String,
     strings: Strings,
     onPlay: (String, List<QueueItem>) -> Unit,
-    onOpenShow: (String) -> Unit,
+    onOpenPage: (String) -> Unit,
+    /** Continue watching: its posters play at once. See [posterPress]. */
+    continuing: Boolean,
     onOpen: (() -> Unit)?,
 ) {
     Spacer(Modifier.height(Space.md))
@@ -227,9 +230,9 @@ internal fun ShelfRow(
                 mediaBaseUrl = mediaBaseUrl,
                 strings = strings,
                 onClick = {
-                    when (val press = posterPress(card, cards)) {
+                    when (val press = posterPress(card, cards, continuing)) {
                         is PosterPress.Play -> onPlay(press.id, press.queue)
-                        is PosterPress.OpenPage -> onOpenShow(press.id)
+                        is PosterPress.OpenPage -> onOpenPage(press.id)
                     }
                 },
             )
@@ -267,7 +270,7 @@ private val sampleShelves = listOf(
 
 @Composable
 private fun preview(state: FilmsState<List<FilmShelf>>) = MytubeTheme {
-    FilmsContent(state, "", onOpenSettings = {}, onRefresh = {}, onRetry = {}, onPlay = { _, _ -> }, onOpenShow = {}, onOpenShelf = {})
+    FilmsContent(state, "", onOpenSettings = {}, onRefresh = {}, onRetry = {}, onPlay = { _, _ -> }, onOpenPage = {}, onOpenShelf = {})
 }
 
 @Preview
