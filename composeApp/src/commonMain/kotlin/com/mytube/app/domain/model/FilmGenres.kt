@@ -35,10 +35,6 @@ fun genreRows(cards: List<FilmCard>): List<GenreRow> {
     )
 }
 
-/** One genre's row whole: what a genre's title opens. */
-fun withGenre(cards: List<FilmCard>, genre: FilmGenre): List<FilmCard> =
-    genreRows(cards).firstOrNull { it.genre == genre }?.cards.orEmpty()
-
 private val FilmCard.addedAt: String
     get() = when (this) {
         is FilmCard.Movie -> addedAt

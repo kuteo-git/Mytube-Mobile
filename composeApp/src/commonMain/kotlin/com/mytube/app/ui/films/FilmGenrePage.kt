@@ -60,11 +60,12 @@ fun FilmGenrePage(
                 contentPadding = PaddingValues(
                     start = Space.lg,
                     end = Space.lg,
-                    top = padding.calculateTopPadding() + Space.md,
+                    // Under the chips as Home's feed is, and All's first heading.
+                    top = padding.calculateTopPadding(),
                     bottom = padding.calculateBottomPadding(),
                 ),
                 horizontalArrangement = Arrangement.spacedBy(Space.md),
-                verticalArrangement = Arrangement.spacedBy(Space.lg),
+                verticalArrangement = Arrangement.spacedBy(Space.md),
             ) {
                 posters(row.cards, mediaBaseUrl, strings, onPlay, onOpenPage, continuing = false)
             }

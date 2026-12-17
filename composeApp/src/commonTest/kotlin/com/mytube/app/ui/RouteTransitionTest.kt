@@ -1,7 +1,5 @@
 package com.mytube.app.ui
 
-import com.mytube.app.domain.model.FilmGenre
-import com.mytube.app.ui.films.ShelfPart
 import kotlin.test.Test
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
@@ -22,10 +20,8 @@ class RouteTransitionTest {
     /** "nó khác với khi bấm vào chỗ section có [>]": the See-all grid keeps its fade. */
     @Test
     fun aShelfsGridAndSearchStillFade() {
-        assertTrue(fadesBetween(Route.Home, Route.FilmShelf("movies", ShelfPart.Whole)))
-        assertTrue(fadesBetween(Route.FilmShelf("movies", ShelfPart.Whole), Route.Home))
-        // A genre's grid is the same kind of page, its field's X the way out.
-        assertTrue(fadesBetween(Route.FilmShelf("movies", ShelfPart.Whole), Route.FilmShelf("movies", ShelfPart.OfGenre(FilmGenre.Named("Action")))))
+        assertTrue(fadesBetween(Route.Home, Route.FilmShelf("movies")))
+        assertTrue(fadesBetween(Route.FilmShelf("movies"), Route.Home))
         assertTrue(fadesBetween(Route.Home, Route.Search))
         assertTrue(fadesBetween(Route.Search, Route.Home))
     }

@@ -4,7 +4,6 @@ import com.mytube.app.domain.model.FilmCard
 import com.mytube.app.domain.model.FilmGenre
 import com.mytube.app.domain.model.genrePages
 import com.mytube.app.domain.model.genreRows
-import com.mytube.app.domain.model.withGenre
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
@@ -35,12 +34,6 @@ class FilmGenresTest {
     @Test
     fun noUntaggedRowWhenEveryFilmHasAGenre() {
         assertEquals(listOf(FilmGenre.Named("Action")), genreRows(listOf(b)).map { it.genre })
-    }
-
-    @Test
-    fun aGenreIsItsRowWhole() {
-        assertEquals(listOf("A", "B"), withGenre(listOf(a, b, c, d), FilmGenre.Named("Action")).map { it.id })
-        assertEquals(listOf("D"), withGenre(listOf(a, b, c, d), FilmGenre.Untagged).map { it.id })
     }
 
     /**

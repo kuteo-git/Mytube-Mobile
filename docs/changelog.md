@@ -8916,3 +8916,25 @@ under the left once scrolled.
 A movie opens its page before it plays; the phone's Films tab has genre
 chips like Home; what scrolls in a sheet reaches the glass's edge; the cast
 row is centred; a video that has ended no longer says it is loading.
+
+## Sections of posters, a heading pinned under the bar (2026-12-17)
+
+Asked for from the iPhone, with a recording of iOS's Contacts: a shelf on
+the Films tab is a grid three across, two down; a shelf with more than six
+shows five and a See all tile in the sixth place, which opens its page
+(`shelfPreview`; a library of more than the gateway's twenty is judged by
+its total), and a heading opens nothing. A library's page is a section per
+genre with every film in it, so the genre's own grid
+(`Route.FilmShelf(key, ShelfPart.OfGenre)`, `withGenre`) had no way in
+left and is gone. The heading of the section being read stays pinned
+under the top bar, following it as it slides away, and the next heading
+pushes it off (`pinnedHeading`). Compose 1.11's `LazyGridScope.stickyHeader`
+was read first: its offset is `max(-beforeContentPadding, …)`, the grid's
+edge, under the chips. So the pin is drawn over the grid from `layoutInfo`,
+on a ground from the top of the screen to its foot; the ground is
+`scrollable` on the grid's state, so a drag there scrolls and a tap opens
+no poster hidden under it. A render of the tab at five scroll positions
+(jvm `ImageComposeScene`) found the pin and its ground gone for the 12dp
+between a section's last row and the next heading; red in
+`theLineBetweenASectionAndTheNextHeadingKeepsThePushedPin` first. Not run
+on the simulator: a cast was playing on the kitchen speaker.
