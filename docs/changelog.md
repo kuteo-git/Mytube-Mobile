@@ -8938,3 +8938,9 @@ no poster hidden under it. A render of the tab at five scroll positions
 between a section's last row and the next heading; red in
 `theLineBetweenASectionAndTheNextHeadingKeepsThePushedPin` first. Not run
 on the simulator: a cast was playing on the kitchen speaker.
+
+## v0.3.13 (51), 2026-12-17
+
+The Films tab's shelves are sections of a grid, six posters and See all;
+a library's page a section per genre; the heading being read pinned under
+the bar and pushed off by the next; the gaps under the chips are Home's.
