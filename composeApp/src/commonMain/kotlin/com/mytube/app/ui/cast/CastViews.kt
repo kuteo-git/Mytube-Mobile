@@ -91,6 +91,7 @@ import com.mytube.app.ui.i18n.VietnameseStrings
 import com.mytube.app.ui.shell.GlassButton
 import com.mytube.app.ui.shell.GlassRadius
 import com.mytube.app.ui.shell.GlassSheet
+import com.mytube.app.ui.shell.SheetFoot
 import com.mytube.app.ui.shell.GlassSlider
 import com.mytube.app.ui.shell.pressable
 import com.mytube.app.ui.shell.pressableGlassControl
@@ -207,7 +208,7 @@ fun BoxScope.CastPickerSheet(
     onDismiss: () -> Unit,
 ) {
     val strings = LocalStrings.current
-    GlassSheet(visible = visible, backdrop = backdrop, scrim = Color.Transparent, onDismiss = onDismiss) {
+    GlassSheet(visible = visible, backdrop = backdrop, scrim = Color.Transparent, onDismiss = onDismiss, foot = SheetFoot.Padded) {
         Column(Modifier.fillMaxWidth().padding(start = Space.lg, end = Space.lg, bottom = Space.lg)) {
             Text(
                 strings.castPickerTitle, color = Tokens.text, fontSize = 18.sp, fontWeight = FontWeight.SemiBold,

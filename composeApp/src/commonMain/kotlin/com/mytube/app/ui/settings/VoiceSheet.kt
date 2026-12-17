@@ -58,6 +58,8 @@ import com.mytube.app.ui.theme.MytubeTheme
 import org.jetbrains.compose.ui.tooling.preview.Preview
 import com.mytube.app.ui.shell.GlassRadius
 import com.mytube.app.ui.shell.GlassSheet
+import com.mytube.app.ui.shell.LocalSheetFoot
+import com.mytube.app.ui.shell.SheetFoot
 import com.mytube.app.ui.shell.GlassTextField
 import com.mytube.app.ui.shell.LocalTelevision
 import com.mytube.app.ui.shell.pressableGlassControl
@@ -123,6 +125,7 @@ fun BoxScope.VoiceSheet(
         scrim = Color.Transparent,
         onDismiss = onDismiss,
         maxHeightFraction = SHEET_FRACTION,
+        foot = SheetFoot.InList,
     ) {
         Column(Modifier.fillMaxWidth().padding(horizontal = Space.lg)) {
             Text(
@@ -142,19 +145,21 @@ fun BoxScope.VoiceSheet(
                 Text(strings.sampleFailed, color = Tokens.text2, fontSize = 13.sp, modifier = Modifier.padding(bottom = Space.sm))
             }
             // The sheet's floor is padding inside the list, so a row cut by its
-            // edge runs down to the home indicator's room, not to a strip above
-            // it. With the keyboard over the sheet's foot it is that much more,
+            // edge runs down to the glass's edge, under the home indicator,
+            // not to a strip above it ([SheetFoot.InList]). With the keyboard
+            // over the sheet's foot it is that much more,
             // and the field, the last row, is kept at the end above it — only
             // while it has focus: a finger scrolling has taken that away.
             val list = rememberLazyListState()
             val covered = LocalKeyboardCover.current
+            val foot = LocalSheetFoot.current
             LaunchedEffect(covered, fieldFocused) {
                 if (fieldFocused && covered > 0.dp) list.scrollToItem(state.rows.size)
             }
             LazyColumn(
                 Modifier.heightIn(max = LIST_MAX_HEIGHT).nestedScroll(dropsKeyboardOnDrag),
                 state = list,
-                contentPadding = PaddingValues(bottom = Space.lg + covered),
+                contentPadding = PaddingValues(bottom = Space.lg + foot + covered),
             ) {
                 items(state.rows, key = { "voice:" + it.voice }) { row ->
                     VoiceRowView(

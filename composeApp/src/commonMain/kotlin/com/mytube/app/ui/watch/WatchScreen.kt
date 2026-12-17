@@ -1106,9 +1106,6 @@ fun WatchContent(
         PlayerSettingsPanel(
                 visible = settingsOpen,
                 backdrop = sheetBackdrop,
-                bottomInset = WindowInsets.navigationBars
-                    .asPaddingValues()
-                    .calculateBottomPadding(),
                 subtitles = state.video.subtitles,
                 subtitleLanguage = state.subtitleLanguage,
                 onSelectSubtitles = onSelectSubtitles,

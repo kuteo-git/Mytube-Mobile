@@ -42,6 +42,7 @@ import com.mytube.app.ui.settings.TickIcon
 import com.mytube.app.ui.shell.GlassButton
 import com.mytube.app.ui.shell.GlassRadius
 import com.mytube.app.ui.shell.GlassSheet
+import com.mytube.app.ui.shell.SheetFoot
 import com.mytube.app.ui.shell.GlassTextField
 import com.mytube.app.ui.shell.glassControl
 import com.mytube.app.ui.theme.Tokens
@@ -138,6 +139,7 @@ fun BoxScope.SavePlaylistSheetContent(
         // other beats the finer distinction between what each is about.
         scrim = Color.Transparent,
         onDismiss = onDismiss,
+        foot = SheetFoot.Padded,
         maxHeightFraction = SHEET_FRACTION,
     ) {
         Column(
