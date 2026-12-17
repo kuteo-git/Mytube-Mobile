@@ -539,7 +539,7 @@ Everything on the external volume; `source env.sh` before working.
   tap, not by remembered coordinates.
 - **When Data2 is not mounted, this project cannot be built.**
 
-## 10. Status (v0.3.11, 2026-12-16)
+## 10. Status (v0.3.12, 2026-12-17)
 
 - **Films** (v0.3.0, server v0.1.22; second round v0.3.1, server v0.1.23):
   the household's Plex as a tab on the phone. Three shelves (Continue
@@ -586,7 +586,7 @@ Everything on the external volume; `source env.sh` before working.
   focus moves, the app's MediaPlayer starts once it rests; installed on the
   Chromecast), the web's popover, the speaker in the caster's voice.
 - **Runs on Android (emulator and phone) and iOS (iPhone 16e simulator and the
-  household's iPhone, release build via AltStore).** 795 tests, seven guards.
+  household's iPhone, release build via AltStore).** 799 tests, seven guards.
 - **Runs on the household's Chromecast with Google TV** (release build over
   `adb`): rail, shelves, the full-screen player with D-pad seeking, search with
   an on-screen keyboard and voice, the profile question. Released in v0.1.12;

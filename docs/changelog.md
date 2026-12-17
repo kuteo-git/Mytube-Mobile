@@ -8910,3 +8910,9 @@ sheet's width (`bleed`) and pads the margin inside its scroll, so it rests
 where it did and scrolls to the glass's edge. Seen on the simulator with
 Hoppers: "Thuyết minh (TTS)" runs under the right edge at rest, "English"
 under the left once scrolled.
+
+## v0.3.12 (50), 2026-12-17
+
+A movie opens its page before it plays; the phone's Films tab has genre
+chips like Home; what scrolls in a sheet reaches the glass's edge; the cast
+row is centred; a video that has ended no longer says it is loading.
