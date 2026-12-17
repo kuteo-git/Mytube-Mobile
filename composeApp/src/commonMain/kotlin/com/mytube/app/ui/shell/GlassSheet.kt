@@ -125,6 +125,8 @@ fun BoxScope.GlassSheet(
      * showed three rows of a dozen.
      */
     maxHeightFraction: Float = MAX_HEIGHT_FRACTION,
+    /** Who clears the home indicator under the content. See [SheetFoot]. */
+    foot: SheetFoot,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     // Driven by a transition state rather than by `visible` directly, so both
@@ -332,10 +334,13 @@ fun BoxScope.GlassSheet(
                         // sheet: it is a property of the phone, not of what a
                         // sheet happens to hold, and a caller that forgot it
                         // would put its last row under the strip a swipe uses.
-                        .padding(bottom = navigationInset),
+                        // A list that ends the sheet clears it itself, inside
+                        // its own scroll ([SheetFoot.InList]).
+                        .padding(bottom = if (foot == SheetFoot.Padded) navigationInset else 0.dp),
                 ) {
                     CompositionLocalProvider(
                         LocalKeyboardCover provides with(density) { covered.toDp() },
+                        LocalSheetFoot provides if (foot == SheetFoot.InList) navigationInset else 0.dp,
                     ) { content() }
                 }
             }
@@ -421,6 +426,20 @@ fun keyboardLift(
 }
 
 data class KeyboardLift(val lift: Int, val covered: Int)
+
+/**
+ * Who clears the home indicator under a sheet's content.
+ *
+ * [Padded]: the sheet, under everything it holds. [InList]: the content's
+ * last child is a list with its own scroll, which adds [LocalSheetFoot] to
+ * its bottom content padding, so its rows scroll down to the glass's edge
+ * and its last row still stops above the indicator. Padded under such a
+ * list, the rows were cut 34pt above the edge on an iPhone.
+ */
+enum class SheetFoot { Padded, InList }
+
+/** The home indicator's room an [SheetFoot.InList] list pads at its end; zero otherwise. */
+val LocalSheetFoot = compositionLocalOf { 0.dp }
 
 /**
  * How much of the sheet the content is drawn in is under the keyboard: zero

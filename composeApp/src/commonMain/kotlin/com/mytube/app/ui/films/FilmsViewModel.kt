@@ -17,6 +17,9 @@ import com.mytube.app.ui.watch.QueueItem
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import com.mytube.app.domain.model.GenreRow
+import com.mytube.app.domain.model.genrePages
+import com.mytube.app.domain.model.FilmShelfKind
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -46,6 +49,14 @@ class FilmsViewModel(private val films: FilmRepository) : ViewModel() {
 
     private val _state = MutableStateFlow<FilmsState<List<FilmShelf>>>(FilmsState.Loading)
     val state: StateFlow<FilmsState<List<FilmShelf>>> = _state.asStateFlow()
+
+    /**
+     * The phone's genre chips and their pages ([genrePages]), from the movies
+     * and shows libraries whole: the tab's shelves hold only the first of each.
+     * Empty until the shelves have arrived, and kept through a failed read.
+     */
+    private val _genres = MutableStateFlow<List<GenreRow>>(emptyList())
+    val genres: StateFlow<List<GenreRow>> = _genres.asStateFlow()
 
     private var job: Job? = null
 
@@ -77,16 +88,52 @@ class FilmsViewModel(private val films: FilmRepository) : ViewModel() {
         // The last question wins: a pull while the first read is out replaces it.
         job?.cancel()
         job = viewModelScope.launch {
-            _state.value = try {
-                FilmsState.Ready(ask())
+            val shelves = try {
+                ask()
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Throwable) {
-                e.toFilmsState()
+                _state.value = e.toFilmsState()
+                return@launch
             }
+            _state.value = FilmsState.Ready(shelves)
+            _genres.value = genrePages(wholeLibraries(shelves))
         }
     }
+
+    /** Every movie and show, each library read whole when the tab holds only its first. */
+    private suspend fun wholeLibraries(shelves: List<FilmShelf>): List<FilmCard> = shelves
+        .filter { it.kind == FilmShelfKind.Movies || it.kind == FilmShelfKind.Shows }
+        .flatMap { shelf ->
+            if (!shelf.hasMore) return@flatMap shelf.cards
+            try {
+                films.shelf(shelf.key).cards
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Throwable) {
+                // The first of it, rather than no genres: a chip short of a
+                // film beats a tab without chips over one failed read.
+                shelf.cards
+            }
+        }
 }
+
+/**
+ * A genre's chip: Plex's Vietnamese genres all begin "Phim" ("Phim Hành
+ * Động"), which on a row of chips is one word said a dozen times. Anything
+ * else is Plex's word as it is.
+ */
+fun genreChipLabel(genre: String): String =
+    genre.removePrefix(FILM_WORD).takeIf { genre.startsWith(FILM_WORD) && it.isNotBlank() } ?: genre
+
+private const val FILM_WORD = "Phim "
+
+/**
+ * The page a refreshed pager rests on: the genre it was on, wherever its chip
+ * now is, or All (the first) when that genre has gone. [keys] are the pages'
+ * keys in order, All's empty.
+ */
+fun pageKept(keys: List<String>, shown: String): Int = keys.indexOf(shown).coerceAtLeast(0)
 
 /** One shelf whole, for its own page. */
 /** What a grid page shows of a shelf: all of it, or one genre of a library. */
@@ -270,26 +317,17 @@ fun markedWatched(detail: FilmDetail, target: String, watched: Boolean): FilmDet
 }
 
 /**
- * What pressing a poster does. A movie or an episode plays at once, followed
- * by the posters beside it: its page is the watch page. A show is not a
- * video, so it opens its page of seasons.
+ * What pressing a poster does, on the phone and the television alike. A movie
+ * or a show opens its page, where Play or Resume starts it; what [continuing]
+ * (Continue watching) holds plays at once, followed by the posters [beside]
+ * it, and so does an episode, whose page is its show's.
  */
 sealed interface PosterPress {
     data class Play(val id: String, val queue: List<QueueItem>) : PosterPress
     data class OpenPage(val id: String) : PosterPress
 }
 
-fun posterPress(card: FilmCard, beside: List<FilmCard>): PosterPress = when (card) {
-    is FilmCard.Show -> PosterPress.OpenPage(card.id)
-    else -> PosterPress.Play(card.id, filmQueue(beside))
-}
-
-/**
- * The television's: a movie opens its page too, since its player is the whole
- * screen and has no page under it; what [continuing] (Continue watching) holds
- * plays at once, as the phone's does.
- */
-fun tvPosterPress(card: FilmCard, beside: List<FilmCard>, continuing: Boolean): PosterPress = when {
+fun posterPress(card: FilmCard, beside: List<FilmCard>, continuing: Boolean): PosterPress = when {
     card is FilmCard.Show -> PosterPress.OpenPage(card.id)
     continuing || card is FilmCard.Episode -> PosterPress.Play(card.id, filmQueue(beside))
     else -> PosterPress.OpenPage(card.id)
@@ -338,3 +376,6 @@ private fun filmVideo(
     thumbnailPath = thumbnailPath,
     kind = kind,
 )
+
+/** A genre page's key, its chip's and its scroll's: Plex's name for the genre. */
+fun filmPageKey(row: GenreRow): String = (row.genre as? FilmGenre.Named)?.name.orEmpty()

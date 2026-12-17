@@ -474,8 +474,9 @@ press bloom is not clipped). They read source at run time, so `jvmTest` declares
   `isFilmId`, `markedWatched`, `shownSeason`, `filmQueue`, `readsOwnVietnamese`,
   `playableQuality`, `filmOpening`, `posterPress`, `inPageLanguage`,
   `filmMenu`, `FilmMatches.of`, `playerAudio`, `metaLine`, `phoneTabs`,
-  `plexStatusLine`, `equalizerHeadroomDb`, `tvPosterPress`, `hasChannelPage`, `CONTROL_HEIGHT`, `fadesBetween`,
-  `voiceRows`, `keyboardLift`, `hasPicture`, `genreRows`, `showsGenreRows`, `SEARCH_FIELD_ROW`.
+  `plexStatusLine`, `equalizerHeadroomDb`, `posterPress`, `hasChannelPage`, `CONTROL_HEIGHT`, `fadesBetween`,
+  `voiceRows`, `keyboardLift`, `hasPicture`, `genreRows`, `showsGenreRows`, `SEARCH_FIELD_ROW`,
+  `genrePages`, `genreChipLabel`, `pageKept`.
 - **Regression tests go red on the reported symptom first.** Test bodies for wire
   mapping are copied from the running gateway, not invented.
 - **A `jvm` target exists only to run tests.** It does not contradict "no desktop".
@@ -543,8 +544,11 @@ Everything on the external volume; `source env.sh` before working.
 - **Films** (v0.3.0, server v0.1.22; second round v0.3.1, server v0.1.23):
   the household's Plex as a tab on the phone. Three shelves (Continue
   watching, Movies, TV shows), each a grid searched from the bottom; a
-  movie's poster plays at once and the watch page is its page (Save and Mark
-  watched, scores, summary, cast, tracks); a show's page has its seasons.
+  movie's poster opens its page, as a show's does (Play or Resume, scores,
+  summary, cast), only Continue watching playing at once (`posterPress`,
+  one rule for the phone and the TV since 2026-12-17); the watch page
+  keeps Save and Mark watched, scores, summary, cast, tracks; a show's
+  page has its seasons.
   Quality, audio, subtitles and narration are remembered per film on the
   device; a TrueHD track plays through Plex's transcoder; an English app
   reads the library in English. Playlists live in Settings, under Profile.
@@ -561,13 +565,19 @@ Everything on the external volume; `source env.sh` before working.
   (never deletes), films in search, quality and audio in the player's
   panel. A movie's and a show's page laid out for a remote
   (`TvFilmPageScreen`): OK on a movie or a show opens it, Continue watching
-  plays at once (`tvPosterPress`); a film wears no channel button
+  plays at once (`posterPress`); a film wears no channel button
   (`hasChannelPage`). On the web since server v0.1.32.
   A library's page (Movies, TV shows) is a row per genre, the biggest
   first, a film in each of its genres (`genreRows`, the web's rows); a
   genre's title opens its grid (`Route.FilmShelf(key, ShelfPart.OfGenre)`),
   and typing in the field turns the page into the matches' grid. Genres are
   the gateway's on every card (server v0.1.35).
+  The phone's Films tab is a chip pager like Home (2026-12-17): All (the
+  shelves), then a chip per genre of the movies and shows read whole, the
+  biggest first, in the app's language without Plex's leading "Phim "
+  (`genreChipLabel`); each a grid of movies and shows together, newest
+  first (`genrePages`); a refresh keeps the genre being read or returns
+  to All (`pageKept`). Phone only; the TV and the web are unchanged.
 
 - **Each device chooses its narration voice from a list, with a sample**
   (v0.3.9, server v0.1.28): the phone's sheet with
@@ -852,7 +862,21 @@ the measurement. Search `docs/changelog.md` for it before arguing with the rule.
   (`miniPlayerBottomInset`, `seekLineFromBottom`, `tabContentPadding`). A comment
   saying they must agree was never enough.
 - **A number already applied somewhere is the easiest to double-count** — check
-  the inset/gap is not inside the component already.
+  the inset/gap is not inside the component already. `GlassSheet` clears the
+  home indicator for every sheet; a sheet whose last child is a list says
+  `SheetFoot.InList` and pads `LocalSheetFoot` inside the list, so its rows
+  run to the glass's edge. [The settings sheet stood on the home indicator
+  twice; Sheets, the cast row, a movie's page and genre chips]
+- **Anything that scrolls reaches the edge of what holds it; only its
+  content is inset.** A list in a sheet runs to the glass's edge
+  (`SheetFoot.InList`); a sideways row runs to the pane's sides, its margin
+  padding *inside* the scroll (`bleed` + `padding` in `ChipSection`). A
+  scroll inside a padded column is cut short by the padding on both sides,
+  and it was reported three times in one day (the voice sheet, the audio
+  chips, the genre chips' rows). **Checklist for every new screen or
+  sheet:** scroll each list and row to both ends on the simulator and look
+  at its edges before calling it done. [Sheets, the cast row, a movie's
+  page and genre chips]
 - **Clear what is drawn, not the touch target.**
 - **Text in a fixed-height row sets `lineHeight`**, or the font's leading pushes
   the row taller / the ink off-centre.

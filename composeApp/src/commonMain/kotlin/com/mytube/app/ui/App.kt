@@ -43,6 +43,15 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.lazy.LazyListState
+import com.mytube.app.ui.films.filmPageKey
+import com.mytube.app.ui.films.pageKept
+import com.mytube.app.ui.films.genreChipLabel
+import com.mytube.app.ui.films.FilmsState
+import com.mytube.app.ui.films.FilmGenrePage
+import com.mytube.app.ui.home.ChipStrip
+import com.mytube.app.domain.model.GenreRow
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
@@ -86,7 +95,6 @@ import com.mytube.app.ui.films.ShelfPart
 import com.mytube.app.ui.films.FilmsScreen
 import com.mytube.app.ui.films.FilmsViewModel
 import com.mytube.app.ui.films.posterPress
-import com.mytube.app.ui.films.tvPosterPress
 import com.mytube.app.ui.films.PosterPress
 import com.mytube.app.ui.films.FilmAsk
 import com.mytube.app.ui.films.filmMenu
@@ -591,6 +599,34 @@ fun App(
                 HomeChips.row.size
             }
             val homeFeedScroll = remember { HomeChips.row.associate { it.key to LazyListState() } }
+            // The Films tab is a pager on the phone too: All (the shelves), then
+            // a page per genre of the library ([genrePages]). The genres arrive
+            // with the films' ViewModel, made further down, and are copied here
+            // so the bars and the tab press can reach the page on screen; each
+            // genre's grid keeps its scroll here for Home's reason.
+            var filmGenres by remember { mutableStateOf(emptyList<GenreRow>()) }
+            val filmPageKeys = remember(filmGenres) { listOf("") + filmGenres.map { filmPageKey(it) } }
+            val filmsPager = rememberPagerState { filmPageKeys.size }
+            val filmGenreScroll = remember { mutableMapOf<String, LazyGridState>() }
+            val filmGenreGrid = { key: String -> filmGenreScroll.getOrPut(key) { LazyGridState() } }
+            // To the top of the Films page on screen: a second press on its
+            // chip, or on the tab.
+            suspend fun filmsPageTop(page: Int, key: String) {
+                if (page == 0) tabScroll.getValue(Tab.Films).animateScrollToItem(0)
+                else filmGenreGrid(key).animateScrollToItem(0)
+            }
+            // The genre being read, by name: a refresh that moves its chip, or
+            // takes it away, puts the pager on it, or back on All.
+            var filmPageShown by remember { mutableStateOf("") }
+            LaunchedEffect(filmsPager) {
+                snapshotFlow { filmsPager.settledPage }.collect { page ->
+                    filmPageShown = filmPageKeys.getOrElse(page) { "" }
+                }
+            }
+            LaunchedEffect(filmPageKeys) {
+                val page = pageKept(filmPageKeys, filmPageShown)
+                if (page != filmsPager.currentPage) filmsPager.scrollToPage(page)
+            }
             // The subscriptions page's scroll, for the tabs' reason: it is a
             // route, so it is not composed while anything else is, and a state
             // remembered inside it would die there.
@@ -614,6 +650,8 @@ fun App(
             val bars = rememberBarsVisible(
                 if (route is Route.Home && tab == Tab.Home) {
                     homeFeedScroll.getValue(HomeChips.row[homePager.currentPage].key)
+                } else if (route is Route.Home && tab == Tab.Films && filmsPager.currentPage > 0) {
+                    filmGenreGrid(filmPageKeys.getOrElse(filmsPager.currentPage) { "" })
                 } else {
                     tabScroll.getValue(tab)
                 },
@@ -1076,6 +1114,8 @@ fun App(
             // on the page, opened nothing, and was gone only after a restart.
             // Reported exactly that way.
             val films = viewModel(key = "films-$baseUrl-$profileId-${chosen.code}") { FilmsViewModel(container.filmRepository) }
+            val genresNow by films.genres.collectAsStateWithLifecycle()
+            LaunchedEffect(genresNow) { filmGenres = genresNow }
             // A film held anywhere opens one menu, and a delete asks through
             // one alert at the root; every page showing films reads them
             // again when the count of edits moves.
@@ -1302,7 +1342,7 @@ fun App(
                             listState = tabScroll.getValue(Tab.Films),
                             onOpenSettings = { navigate(Route.Setup) },
                             onPlay = { id, queue -> openVideo(id, queue) },
-                            onOpenShow = { navigate(Route.Film(it)) },
+                            onOpenPage = { navigate(Route.Film(it)) },
                             onOpenShelf = { navigate(Route.FilmShelf(it.key, ShelfPart.Whole)) },
                         )
                     }
@@ -1420,6 +1460,28 @@ fun App(
                                     modifier = Modifier.padding(bottom = Space.md),
                                 )
                             }
+                            // Only with a genre to choose: a row of one chip
+                            // is a control with nothing to change.
+                            if (tab == Tab.Films && filmPageKeys.size > 1) {
+                                val strings = LocalStrings.current
+                                ChipStrip(
+                                    chips = filmPageKeys,
+                                    selected = filmPageKeys.getOrElse(filmsPager.currentPage) { "" },
+                                    onSelect = { key ->
+                                        val index = filmPageKeys.indexOf(key)
+                                        if (index >= 0) scope.launch {
+                                            if (index == filmsPager.currentPage) {
+                                                filmsPageTop(index, key)
+                                            } else {
+                                                filmsPager.animateScrollToPage(index)
+                                            }
+                                        }
+                                    },
+                                    key = { it },
+                                    label = { if (it.isEmpty()) strings.chipAll else genreChipLabel(it) },
+                                    modifier = Modifier.padding(bottom = Space.md),
+                                )
+                            }
                         },
                         onSelect = { picked ->
                             // What a press means depends on what the bar is
@@ -1445,6 +1507,11 @@ fun App(
                                     if (picked == Tab.Home) {
                                         homeFeedScroll.getValue(HomeChips.row[homePager.currentPage].key)
                                             .animateScrollToItem(0)
+                                    } else if (picked == Tab.Films) {
+                                        filmsPageTop(
+                                            filmsPager.currentPage,
+                                            filmPageKeys.getOrElse(filmsPager.currentPage) { "" },
+                                        )
                                     } else {
                                         tabScroll.getValue(picked).animateScrollToItem(0)
                                     }
@@ -1502,7 +1569,30 @@ fun App(
                                 // the household opens most after Home. No back
                                 // arrow: a tab is reached from nowhere.
                                 // The household's Plex, as shelves.
-                                Tab.Films -> filmsTab()
+                                // All, then a page per genre, swiped or
+                                // chosen from the chips above, as Home is.
+                                Tab.Films -> HorizontalPager(
+                                    state = filmsPager,
+                                    modifier = Modifier.fillMaxSize(),
+                                    beyondViewportPageCount = 0,
+                                    key = { filmPageKeys.getOrElse(it) { "" } },
+                                ) { page ->
+                                    val row = filmGenres.getOrNull(page - 1)
+                                    if (page == 0 || row == null) {
+                                        filmsTab()
+                                    } else {
+                                        val filmsNow by films.state.collectAsStateWithLifecycle()
+                                        FilmGenrePage(
+                                            row = row,
+                                            mediaBaseUrl = baseUrl,
+                                            gridState = filmGenreGrid(filmPageKey(row)),
+                                            refreshing = (filmsNow as? FilmsState.Ready)?.refreshing == true,
+                                            onRefresh = films::refresh,
+                                            onPlay = { id, queue -> openVideo(id, queue) },
+                                            onOpenPage = { navigate(Route.Film(it)) },
+                                        )
+                                    }
+                                }
 
                                 Tab.History -> historyTab()
 
@@ -1850,7 +1940,7 @@ fun App(
                     onBack = { goBack() },
                     onOpenSettings = { navigate(Route.Setup) },
                     onPlay = { id, queue -> openVideo(id, queue) },
-                    onOpenShow = { navigate(Route.Film(it)) },
+                    onOpenPage = { navigate(Route.Film(it)) },
                     onOpenGenre = { navigate(Route.FilmShelf(current.key, ShelfPart.OfGenre(it))) },
                 )
 
@@ -1910,7 +2000,7 @@ fun App(
                         onOpenChannel = openChannel,
                         onSaveToPlaylist = openSaveSheet,
                         onOpenFilm = { card, beside ->
-                            when (val press = tvPosterPress(card, beside, continuing = false)) {
+                            when (val press = posterPress(card, beside, continuing = false)) {
                                 is PosterPress.Play -> openVideo(press.id, press.queue)
                                 is PosterPress.OpenPage -> navigate(Route.Film(press.id))
                             }
@@ -1924,7 +2014,7 @@ fun App(
                         onOpenChannel = openChannel,
                         onSaveToPlaylist = openSaveSheet,
                         onOpenFilm = { card, beside ->
-                            when (val press = posterPress(card, beside)) {
+                            when (val press = posterPress(card, beside, continuing = false)) {
                                 is PosterPress.Play -> openVideo(press.id, press.queue)
                                 is PosterPress.OpenPage -> navigate(Route.Film(press.id))
                             }

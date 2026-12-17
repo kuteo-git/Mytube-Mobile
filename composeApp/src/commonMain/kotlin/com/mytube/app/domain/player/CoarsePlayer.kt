@@ -345,8 +345,9 @@ class CoarsePlayer(
         schedule()
     }
 
+    /** A video that has run out is still and still wanted, and it is not loading. */
     private fun buffering(): Boolean =
-        !engine.hasFailed && (clock.stalled(wantsToPlay) || (wantsToPlay && arrival != Arrival.There))
+        !engine.hasFailed && !engine.hasEnded && (clock.stalled(wantsToPlay) || (wantsToPlay && arrival != Arrival.There))
 
     override fun stop() {
         wantsToPlay = false

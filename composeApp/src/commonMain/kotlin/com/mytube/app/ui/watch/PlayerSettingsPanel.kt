@@ -25,6 +25,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -34,12 +36,12 @@ import com.mytube.app.domain.model.NarrationStatus
 import com.mytube.app.domain.model.SubtitleTrack
 import com.mytube.app.ui.home.Space
 import androidx.compose.foundation.layout.BoxScope
-import androidx.compose.ui.unit.Dp
 import com.mytube.app.ui.i18n.LocalStrings
 import com.mytube.app.ui.i18n.Strings
 import com.mytube.app.ui.shell.PRESS_INSET
 import com.mytube.app.ui.shell.rememberSelectionTick
 import com.mytube.app.ui.shell.GlassSheet
+import com.mytube.app.ui.shell.SheetFoot
 import com.kyant.backdrop.backdrops.LayerBackdrop
 import com.mytube.app.ui.shell.glassControl
 import com.mytube.app.ui.theme.Tokens
@@ -87,8 +89,6 @@ fun BoxScope.PlayerSettingsPanel(
      * behind the video instead of the page the settings belong to.
      */
     backdrop: LayerBackdrop?,
-    /** How far up the bottom of the screen the sheet must clear. */
-    bottomInset: Dp,
     subtitles: List<SubtitleTrack>,
     subtitleLanguage: String,
     /**
@@ -128,6 +128,7 @@ fun BoxScope.PlayerSettingsPanel(
         // these settings are about.
         scrim = Color.Transparent,
         onDismiss = onDismiss,
+        foot = SheetFoot.Padded,
     ) {
         Column(
             Modifier
@@ -139,11 +140,11 @@ fun BoxScope.PlayerSettingsPanel(
                     start = Space.lg,
                     end = Space.lg,
                     top = Space.md,
-                    // The navigation inset **plus** the usual gap. Material's
-                    // sheet added the inset itself; this one is an ordinary
-                    // child of the screen, so the home indicator is the
-                    // caller's to clear.
-                    bottom = Space.xl + bottomInset,
+                    // The same foot as every other sheet. The home indicator
+                    // is not cleared here: [GlassSheet] clears it for every
+                    // sheet, and adding it again here put 34pt of empty
+                    // glass under the last switch on an iPhone.
+                    bottom = Space.lg,
                 ),
         ) {
             // Only when the video has any. A "Subtitles: Off" row over a video
@@ -273,12 +274,29 @@ private fun ChipSection(title: String, chips: @Composable () -> Unit) {
         // back with a slice off its left end. Reported that way, and it is the
         // third row in this app to have it after `ChipRow` and the up-next
         // rail; `ScrollRoom` in the guard is what stops a fourth.
+        //
+        // The viewport is the sheet's whole width, the column's margin
+        // padding inside it: inside the margin, a long audio row was cut
+        // 16dp short of the glass on both sides as it scrolled.
         Modifier
+            .bleed(Space.lg)
             .horizontalScroll(rememberScrollState())
-            .padding(horizontal = PRESS_INSET),
+            .padding(horizontal = Space.lg + PRESS_INSET),
         horizontalArrangement = Arrangement.spacedBy(Space.sm),
     ) { chips() }
     Spacer(Modifier.height(Space.lg))
+}
+
+/**
+ * Wider than its column by [margin] on each side, so a row that scrolls
+ * sideways reaches the sheet's edges past the column's padding. It takes the
+ * column's width plus both margins, whatever it holds.
+ */
+private fun Modifier.bleed(margin: Dp) = layout { measurable, constraints ->
+    val side = margin.roundToPx()
+    val width = constraints.maxWidth + 2 * side
+    val placeable = measurable.measure(constraints.copy(minWidth = width, maxWidth = width))
+    layout(constraints.maxWidth, placeable.height) { placeable.place(-side, 0) }
 }
 
 /** Gốc for the file as it is; the transcoder's heights by their number. */
