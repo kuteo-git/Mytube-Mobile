@@ -8818,3 +8818,95 @@ circle on Search and on a shelf at the tab bar's search circle exactly
 
 A library opens as a row per genre, a genre its grid; the search field
 stands where the tab bar does.
+
+## A video that has ended is not loading (2026-12-16)
+
+Reported from the iPhone with autoplay off: a video played to its end
+showed "Loading video…" over its picture, and for good. `CoarsePlayer`
+called a still picture that is wanted to play buffering, and at the end
+the picture is still while nobody has paused: the stall watchdog already
+knew an ended video is not stalled (`shouldRecoverStall`), the badge did
+not. `buffering()` is false once the engine has ended, so the transport
+comes back too. `aVideoThatHasEndedIsNotLoading` red first. Measured on
+the iPhone 16e simulator through a proxy that served an 8 s test stream
+ending on a red frame and refused every write: before, the red frame with
+the badge over it; after, the red frame alone, three runs, and with
+autoplay on the next video opened. VLC already holds the last frame at
+the end on iOS (the same red frame before the fix): the black in the
+report is the teaser's own last frame (mean brightness 10/255). VLC's
+`:play-and-pause` was tried and taken out again, since it changes how
+the end is detected for no picture gained.
+
+## The settings sheet stood on the home indicator twice (2026-12-17)
+
+Reported from the iPhone with two screenshots: under the last switch of the
+player's settings sheet (Equalizer) sat a band of empty glass taller than a
+row, on a video and on a film alike.
+
+**Cause.** The home indicator was cleared twice. `GlassSheet` clears it inside
+every sheet (`padding(bottom = navigationInset)`, since 8272d48), and
+`PlayerSettingsPanel` still took a `bottomInset` from `WatchScreen`, the same
+`WindowInsets.navigationBars`, and padded `Space.xl + bottomInset` under its
+own content: written when the sheet was Material's, which no longer applied.
+The Save, Cast and Voice sheets pad only `Space.lg`.
+
+**Fix.** The panel's `bottomInset` parameter is gone, so it cannot clear the
+inset again, and its foot is `Space.lg` like every other sheet's.
+
+**Measured** on the iPhone 16e simulator, a loop that opens the sheet over a
+video and reads the last switch row's frame from the accessibility tree
+against the pane's edge (`844 − SHEET_MARGIN`): 95.3pt before, 53.3pt after,
+twice each. 34 of the 42 are the doubled indicator; 8 are `xl → lg`. What is
+left is the foot plus the indicator the pane clears inside, by design (see
+`SHEET_MARGIN`). No unit seam: insets are zero on the jvm, so a render test
+cannot see it; removing the parameter is the guard.
+
+## Sheets, the cast row, a movie's page and genre chips (2026-12-17)
+
+Four requests from the iPhone, settled through questions first.
+
+**The voice sheet's list stopped 34pt above the glass.** `GlassSheet` padded
+the home indicator under its content, and the voice sheet's `LazyColumn`
+has its own viewport, so the list ended there and a strip of empty glass
+sat under it. `GlassSheet` now takes a `foot: SheetFoot` with no default:
+`Padded` (cast, save, player settings: unchanged) or `InList` (voice), where
+the sheet pads nothing and the list adds `LocalSheetFoot` to its content
+padding. Measured on the iPhone 16e simulator: the row under the fold runs
+to the pane's edge, clipped by its corner; scrolled to the end, "Other…"
+stops above the indicator. The save sheet ends in its Save button, not its
+list, and the settings sheet already scrolled with its padding inside;
+neither needed it.
+
+**The cast row's names sat left on two lines.** The phone's `Person` had no
+`textAlign`; one line looked centred only because the text was narrower
+than its column. Centred on the phone, and the role on the TV too. The web
+was already `text-center`. Seen: "Mason / Thames" centred over "Hiccup".
+
+**A movie opens its page.** `posterPress` is now one rule for the phone and
+the television (the TV's `tvPosterPress`, renamed, the phone's deleted): a
+movie or a show opens its page, Continue watching and a lone episode play
+at once. From the page, Play opens the watch page with the server's up next,
+not the shelf's. Seen on the simulator: Movies → How to Train Your Dragon →
+its page → Play → the watch page.
+
+**Genre chips on the phone's Films tab.** A chip pager like Home's: All
+(the shelves as before) then a page per genre (`genrePages`), movies and
+shows together, newest first, from the libraries read whole (the tab's
+shelves hold twenty of each; `FilmsViewModel.genres`). Cards now carry
+`addedAt` (mapped and tested from the gateway's answer). A chip drops
+Plex's leading "Phim " (`genreChipLabel`), a refresh keeps the genre or
+returns to All (`pageKept`), and the bars follow the grid
+(`rememberBarsVisible` takes a `LazyGridState`). Seen: English "All ·
+Action · Drama · Adventure · Comedy", Vietnamese "Tất cả · Hành Động ·
+Chính Kịch · Gia Đình"; a swipe lights Drama. Phone only.
+
+799 tests, 0 failures; Android and iOS compile.
+
+**Then: the settings sheet's chip rows stopped 16dp short of the glass.**
+Reported from Hoppers, whose audio row scrolls: the column's `Space.lg`
+margin was the scroll's viewport too, so the chips were cut inside the
+pane on both sides. `ChipSection`'s row now bleeds past the margin to the
+sheet's width (`bleed`) and pads the margin inside its scroll, so it rests
+where it did and scrolls to the glass's edge. Seen on the simulator with
+Hoppers: "Thuyết minh (TTS)" runs under the right edge at rest, "English"
+under the left once scrolled.
