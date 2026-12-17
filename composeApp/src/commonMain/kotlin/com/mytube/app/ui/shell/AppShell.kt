@@ -183,7 +183,13 @@ fun AppShell(
     var topBarPx by remember { mutableStateOf(0f) }
     val topBarHeight = with(LocalDensity.current) { topBarPx.toDp() }
 
-    CompositionLocalProvider(LocalTopBarHeight provides topBarHeight) {
+    // Where the bar ends as it slides away, never above the status bar: what
+    // a pinned heading sits under (`FilmSectionGrid`).
+    val topBarBottom = maxOf(
+        topBarHeight * (1f - topHidden),
+        WindowInsets.statusBars.asPaddingValues().calculateTopPadding(),
+    )
+    CompositionLocalProvider(LocalTopBarHeight provides topBarHeight, LocalTopBarBottom provides topBarBottom) {
         Box(Modifier.fillMaxSize().background(Tokens.bg)) {
             // The recording, and the flag that stops a tab opening a second
             // one inside it — see [glassSource], which crashed here.

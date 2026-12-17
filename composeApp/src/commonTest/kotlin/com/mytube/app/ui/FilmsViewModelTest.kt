@@ -19,7 +19,6 @@ import com.mytube.app.ui.films.FilmAsk
 import com.mytube.app.ui.films.FilmDetailViewModel
 import com.mytube.app.ui.films.FilmEditsViewModel
 import com.mytube.app.ui.films.FilmShelfViewModel
-import com.mytube.app.ui.films.ShelfPart
 import com.mytube.app.ui.films.FilmsState
 import com.mytube.app.ui.films.FilmsViewModel
 import com.mytube.app.ui.films.PosterPress
@@ -153,7 +152,7 @@ class FilmsViewModelTest {
     @Test
     fun aShelfSearchedKeepsOnlyItsMatchesAndClearingShowsItWhole() = runTest(dispatcher) {
         val films = FakeFilms()
-        val model = FilmShelfViewModel(films, "continue", ShelfPart.Whole)
+        val model = FilmShelfViewModel(films, "continue")
         advanceUntilIdle()
 
         model.type("ke toan")
@@ -168,19 +167,8 @@ class FilmsViewModelTest {
     }
 
     @Test
-    fun aGenreOfALibraryHoldsOnlyThatGenre() = runTest(dispatcher) {
-        val model = FilmShelfViewModel(FakeFilms(), "section-1", ShelfPart.OfGenre(FilmGenre.Named("Phim Gia Đình")))
-        advanceUntilIdle()
-        assertEquals(emptyList(), assertIs<FilmsState.Ready<FilmShelf>>(model.state.value).content.cards)
-
-        val action = FilmShelfViewModel(FakeFilms(), "section-1", ShelfPart.OfGenre(FilmGenre.Named("Phim Hành Động")))
-        advanceUntilIdle()
-        assertEquals(listOf(movieCard.id), assertIs<FilmsState.Ready<FilmShelf>>(action.state.value).content.cards.map { it.id })
-    }
-
-    @Test
     fun aShelfSearchedForWhatItHoldsKeepsIt() = runTest(dispatcher) {
-        val model = FilmShelfViewModel(FakeFilms(), "section-1", ShelfPart.Whole)
+        val model = FilmShelfViewModel(FakeFilms(), "section-1")
         advanceUntilIdle()
         model.type("ke toan")
         advanceUntilIdle()

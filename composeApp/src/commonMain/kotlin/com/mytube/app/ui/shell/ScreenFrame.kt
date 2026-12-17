@@ -210,6 +210,9 @@ val LocalMiniPlayerShowing = staticCompositionLocalOf { false }
  */
 val LocalTopBarHeight = compositionLocalOf { 0.dp }
 
+/** Where the top bar ends now, [LocalTopBarHeight] less what has slid away; the status bar's foot at least. */
+val LocalTopBarBottom = compositionLocalOf { 0.dp }
+
 
 @Composable
 private fun tabContentPadding(miniPlayer: Boolean): PaddingValues = PaddingValues(

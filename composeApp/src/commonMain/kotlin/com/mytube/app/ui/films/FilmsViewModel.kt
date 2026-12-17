@@ -7,7 +7,6 @@ import com.mytube.app.domain.model.FilmCard
 import com.mytube.app.domain.model.FilmDetail
 import com.mytube.app.domain.model.FilmGenre
 import com.mytube.app.domain.model.FilmShelf
-import com.mytube.app.domain.model.withGenre
 import com.mytube.app.domain.model.Video
 import com.mytube.app.domain.model.VideoKind
 import com.mytube.app.domain.repository.FilmLibraryMissing
@@ -136,16 +135,9 @@ private const val FILM_WORD = "Phim "
 fun pageKept(keys: List<String>, shown: String): Int = keys.indexOf(shown).coerceAtLeast(0)
 
 /** One shelf whole, for its own page. */
-/** What a grid page shows of a shelf: all of it, or one genre of a library. */
-sealed interface ShelfPart {
-    data object Whole : ShelfPart
-    data class OfGenre(val genre: FilmGenre) : ShelfPart
-}
-
 class FilmShelfViewModel(
     private val films: FilmRepository,
     private val key: String,
-    private val part: ShelfPart,
 ) : ViewModel() {
 
     private val _state = MutableStateFlow<FilmsState<FilmShelf>>(FilmsState.Loading)
@@ -178,12 +170,7 @@ class FilmShelfViewModel(
         job?.cancel()
         job = viewModelScope.launch {
             try {
-                whole = films.shelf(key).let { shelf ->
-                    when (part) {
-                        ShelfPart.Whole -> shelf
-                        is ShelfPart.OfGenre -> withGenre(shelf.cards, part.genre).let { shelf.copy(cards = it, total = it.size) }
-                    }
-                }
+                whole = films.shelf(key)
                 showMatches(_query.value)
             } catch (e: CancellationException) {
                 throw e

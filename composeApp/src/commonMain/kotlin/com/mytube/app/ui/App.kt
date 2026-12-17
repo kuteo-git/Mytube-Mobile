@@ -91,7 +91,6 @@ import com.mytube.app.ui.films.FilmDetailScreen
 import com.mytube.app.ui.films.FilmDetailViewModel
 import com.mytube.app.ui.films.FilmShelfScreen
 import com.mytube.app.ui.films.FilmShelfViewModel
-import com.mytube.app.ui.films.ShelfPart
 import com.mytube.app.ui.films.FilmsScreen
 import com.mytube.app.ui.films.FilmsViewModel
 import com.mytube.app.ui.films.posterPress
@@ -292,8 +291,8 @@ internal sealed interface Route {
     data object Live : Route
     /** YouTube's music charts, reached from the More page (a chip page). */
     data object Chart : Route
-    /** A shelf's grid; a library's is a row per genre, a genre of it [ShelfPart.OfGenre]. */
-    data class FilmShelf(val key: String, val part: ShelfPart) : Route
+    /** A shelf's grid; a library's is a section per genre. */
+    data class FilmShelf(val key: String) : Route
     /** The household's playlists and Saved, a row in Settings. */
     data object Playlists : Route
     data class Film(val id: String) : Route
@@ -611,9 +610,8 @@ fun App(
             val filmGenreGrid = { key: String -> filmGenreScroll.getOrPut(key) { LazyGridState() } }
             // To the top of the Films page on screen: a second press on its
             // chip, or on the tab.
-            suspend fun filmsPageTop(page: Int, key: String) {
-                if (page == 0) tabScroll.getValue(Tab.Films).animateScrollToItem(0)
-                else filmGenreGrid(key).animateScrollToItem(0)
+            suspend fun filmsPageTop(key: String) {
+                filmGenreGrid(key).animateScrollToItem(0)
             }
             // The genre being read, by name: a refresh that moves its chip, or
             // takes it away, puts the pager on it, or back on All.
@@ -650,7 +648,7 @@ fun App(
             val bars = rememberBarsVisible(
                 if (route is Route.Home && tab == Tab.Home) {
                     homeFeedScroll.getValue(HomeChips.row[homePager.currentPage].key)
-                } else if (route is Route.Home && tab == Tab.Films && filmsPager.currentPage > 0) {
+                } else if (route is Route.Home && tab == Tab.Films) {
                     filmGenreGrid(filmPageKeys.getOrElse(filmsPager.currentPage) { "" })
                 } else {
                     tabScroll.getValue(tab)
@@ -1339,11 +1337,11 @@ fun App(
                         FilmsScreen(
                             viewModel = films,
                             mediaBaseUrl = baseUrl,
-                            listState = tabScroll.getValue(Tab.Films),
+                            gridState = filmGenreGrid(""),
                             onOpenSettings = { navigate(Route.Setup) },
                             onPlay = { id, queue -> openVideo(id, queue) },
                             onOpenPage = { navigate(Route.Film(it)) },
-                            onOpenShelf = { navigate(Route.FilmShelf(it.key, ShelfPart.Whole)) },
+                            onOpenShelf = { navigate(Route.FilmShelf(it.key)) },
                         )
                     }
                     val settingsTab: @Composable () -> Unit = {
@@ -1471,7 +1469,7 @@ fun App(
                                         val index = filmPageKeys.indexOf(key)
                                         if (index >= 0) scope.launch {
                                             if (index == filmsPager.currentPage) {
-                                                filmsPageTop(index, key)
+                                                filmsPageTop(key)
                                             } else {
                                                 filmsPager.animateScrollToPage(index)
                                             }
@@ -1508,10 +1506,7 @@ fun App(
                                         homeFeedScroll.getValue(HomeChips.row[homePager.currentPage].key)
                                             .animateScrollToItem(0)
                                     } else if (picked == Tab.Films) {
-                                        filmsPageTop(
-                                            filmsPager.currentPage,
-                                            filmPageKeys.getOrElse(filmsPager.currentPage) { "" },
-                                        )
+                                        filmsPageTop(filmPageKeys.getOrElse(filmsPager.currentPage) { "" })
                                     } else {
                                         tabScroll.getValue(picked).animateScrollToItem(0)
                                     }
@@ -1932,16 +1927,14 @@ fun App(
                 )
 
                 is Route.FilmShelf -> FilmShelfScreen(
-                    viewModel = viewModel(key = "film-shelf-${current.key}-${current.part}-$baseUrl-$profileId-${chosen.code}") {
-                        FilmShelfViewModel(container.filmRepository, current.key, current.part)
+                    viewModel = viewModel(key = "film-shelf-${current.key}-$baseUrl-$profileId-${chosen.code}") {
+                        FilmShelfViewModel(container.filmRepository, current.key)
                     }.also { shelf -> LaunchedEffect(filmEdit.count) { if (filmEdit.count > 0) shelf.reread() } },
-                    part = current.part,
                     mediaBaseUrl = baseUrl,
                     onBack = { goBack() },
                     onOpenSettings = { navigate(Route.Setup) },
                     onPlay = { id, queue -> openVideo(id, queue) },
                     onOpenPage = { navigate(Route.Film(it)) },
-                    onOpenGenre = { navigate(Route.FilmShelf(current.key, ShelfPart.OfGenre(it))) },
                 )
 
                 is Route.Film -> {

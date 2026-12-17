@@ -476,7 +476,8 @@ press bloom is not clipped). They read source at run time, so `jvmTest` declares
   `filmMenu`, `FilmMatches.of`, `playerAudio`, `metaLine`, `phoneTabs`,
   `plexStatusLine`, `equalizerHeadroomDb`, `posterPress`, `hasChannelPage`, `CONTROL_HEIGHT`, `fadesBetween`,
   `voiceRows`, `keyboardLift`, `hasPicture`, `genreRows`, `showsGenreRows`, `SEARCH_FIELD_ROW`,
-  `genrePages`, `genreChipLabel`, `pageKept`.
+  `genrePages`, `genreChipLabel`, `pageKept`, `shelfPreview`, `headingIndices`,
+  `pinnedHeading`.
 - **Regression tests go red on the reported symptom first.** Test bodies for wire
   mapping are copied from the running gateway, not invented.
 - **A `jvm` target exists only to run tests.** It does not contradict "no desktop".
@@ -567,11 +568,15 @@ Everything on the external volume; `source env.sh` before working.
   (`TvFilmPageScreen`): OK on a movie or a show opens it, Continue watching
   plays at once (`posterPress`); a film wears no channel button
   (`hasChannelPage`). On the web since server v0.1.32.
-  A library's page (Movies, TV shows) is a row per genre, the biggest
-  first, a film in each of its genres (`genreRows`, the web's rows); a
-  genre's title opens its grid (`Route.FilmShelf(key, ShelfPart.OfGenre)`),
-  and typing in the field turns the page into the matches' grid. Genres are
-  the gateway's on every card (server v0.1.35).
+  A library's page (Movies, TV shows) is a section per genre, the biggest
+  first, a film in each of its genres, every film shown (`genreRows`, the
+  web's rows), and typing in the field turns the page into the matches'
+  grid. Genres are the gateway's on every card (server v0.1.35).
+  On the phone a shelf is a section of a three-across grid (2026-12-17):
+  on All six posters at most, the sixth place a See all tile when there
+  are more (`shelfPreview`), which opens the shelf's page; a heading opens
+  nothing. The heading of the section being read is pinned under the top
+  bar and pushed off by the next, as iOS lists do (`pinnedHeading`).
   The phone's Films tab is a chip pager like Home (2026-12-17): All (the
   shelves), then a chip per genre of the movies and shows read whole, the
   biggest first, in the app's language without Plex's leading "Phim "
@@ -586,7 +591,7 @@ Everything on the external volume; `source env.sh` before working.
   focus moves, the app's MediaPlayer starts once it rests; installed on the
   Chromecast), the web's popover, the speaker in the caster's voice.
 - **Runs on Android (emulator and phone) and iOS (iPhone 16e simulator and the
-  household's iPhone, release build via AltStore).** 799 tests, seven guards.
+  household's iPhone, release build via AltStore).** 806 tests, seven guards.
 - **Runs on the household's Chromecast with Google TV** (release build over
   `adb`): rail, shelves, the full-screen player with D-pad seeking, search with
   an on-screen keyboard and voice, the profile question. Released in v0.1.12;
@@ -877,6 +882,12 @@ the measurement. Search `docs/changelog.md` for it before arguing with the rule.
   sheet:** scroll each list and row to both ends on the simulator and look
   at its edges before calling it done. [Sheets, the cast row, a movie's
   page and genre chips]
+- **A lazy `stickyHeader` sticks at the list's edge, not after its
+  `contentPadding`**: under a bar that floats over the list it hides under
+  the bar. A heading pinned under the bar is drawn over the grid from
+  `layoutInfo` (`pinnedHeading`, `FilmSectionGrid`), its ground scrolling
+  the grid so a tap on it opens no poster hidden under it. [Sections of
+  posters, a heading pinned under the bar]
 - **Clear what is drawn, not the touch target.**
 - **Text in a fixed-height row sets `lineHeight`**, or the font's leading pushes
   the row taller / the ink off-centre.
