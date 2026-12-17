@@ -159,6 +159,29 @@ class CoarsePlayerTest {
     }
 
     @Test
+    fun aVideoThatHasEndedIsNotLoading() {
+        val engine = FakeEngine()
+        val host = FakeHost()
+        val player = CoarsePlayer(engine, host)
+        player.load(media, 0.0)
+        player.play()
+        host.clock += 1.0
+        engine.reportedSeconds = 1.0
+        host.tick!!()
+        assertFalse(player.state.value.isBuffering, "playing")
+
+        // VLC at the end: ended, and no longer playing.
+        host.clock += 1.0
+        engine.reportedSeconds = 600.0
+        engine.isPlaying = false
+        engine.hasEnded = true
+        host.tick!!()
+
+        assertTrue(player.state.value.hasEnded)
+        assertFalse(player.state.value.isBuffering, "an ended video says it has ended, not that it loads")
+    }
+
+    @Test
     fun theTickStopsWhenPausedAndRunsWhenPlaying() {
         val host = FakeHost()
         val player = CoarsePlayer(FakeEngine(), host)
