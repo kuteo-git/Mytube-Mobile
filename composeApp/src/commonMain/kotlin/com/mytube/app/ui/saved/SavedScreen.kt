@@ -37,14 +37,12 @@ import com.mytube.app.ui.shell.glassSource
 import com.mytube.app.ui.shell.EmptyState
 import com.mytube.app.ui.shell.ScreenTitle
 import com.mytube.app.ui.shell.TabScaffold
-import com.mytube.app.ui.shell.DetailBack
 import com.mytube.app.ui.shell.detailContentPadding
 
 @Composable
 fun SavedScreen(
     viewModel: SavedViewModel,
     mediaBaseUrl: String,
-    onBack: () -> Unit,
     onOpenSettings: () -> Unit,
     onOpenVideo: (String) -> Unit,
     onOpenChannel: (String) -> Unit,
@@ -54,7 +52,6 @@ fun SavedScreen(
     SavedContent(
         state = state,
         mediaBaseUrl = mediaBaseUrl,
-        onBack = onBack,
         onOpenSettings = onOpenSettings,
         onOpenVideo = onOpenVideo,
         onOpenChannel = onOpenChannel,
@@ -67,7 +64,6 @@ fun SavedScreen(
 fun SavedContent(
     state: SavedState,
     mediaBaseUrl: String,
-    onBack: () -> Unit,
     onOpenSettings: () -> Unit,
     onOpenVideo: (String) -> Unit,
     onOpenChannel: (String) -> Unit,
@@ -146,6 +142,5 @@ fun SavedContent(
         }
     }
 
-    DetailBack(onBack, strings.back)
     }
 }

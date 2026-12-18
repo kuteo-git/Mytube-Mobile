@@ -41,7 +41,6 @@ import com.mytube.app.ui.home.formatCount
 import com.mytube.app.ui.i18n.LocalStrings
 import com.mytube.app.ui.i18n.VietnameseStrings
 import com.mytube.app.ui.shell.ChannelListSkeleton
-import com.mytube.app.ui.shell.DetailBack
 import com.mytube.app.ui.shell.EmptyState
 import com.mytube.app.ui.shell.ScreenTitle
 import com.mytube.app.ui.shell.TabRefreshIndicator
@@ -67,7 +66,6 @@ fun SubscriptionsScreen(
     listState: LazyListState,
     viewModel: SubscriptionsViewModel,
     mediaBaseUrl: String,
-    onBack: () -> Unit,
     onOpenSettings: () -> Unit,
     onOpenChannel: (String) -> Unit,
 ) {
@@ -80,7 +78,6 @@ fun SubscriptionsScreen(
         query = query,
         onQueryChange = viewModel::search,
         mediaBaseUrl = mediaBaseUrl,
-        onBack = onBack,
         onOpenSettings = onOpenSettings,
         onOpenChannel = onOpenChannel,
         onRefresh = viewModel::refresh,
@@ -95,7 +92,6 @@ fun SubscriptionsContent(
     query: String,
     onQueryChange: (String) -> Unit,
     mediaBaseUrl: String,
-    onBack: () -> Unit,
     onOpenSettings: () -> Unit,
     onOpenChannel: (String) -> Unit,
     onRefresh: () -> Unit,
@@ -168,7 +164,6 @@ fun SubscriptionsContent(
             }
         }
     }
-    DetailBack(onBack, strings.back)
     }
 }
 
@@ -246,7 +241,6 @@ private fun SubscriptionsPreview() {
             query = "",
             onQueryChange = {},
             mediaBaseUrl = "",
-            onBack = {},
             onOpenSettings = {},
             onOpenChannel = {},
             onRefresh = {},
@@ -265,7 +259,6 @@ private fun SubscriptionsSearchingPreview() {
             query = "truc",
             onQueryChange = {},
             mediaBaseUrl = "",
-            onBack = {},
             onOpenSettings = {},
             onOpenChannel = {},
             onRefresh = {},
@@ -282,7 +275,6 @@ private fun SubscriptionsNoMatchPreview() {
             query = "zzz",
             onQueryChange = {},
             mediaBaseUrl = "",
-            onBack = {},
             onOpenSettings = {},
             onOpenChannel = {},
             onRefresh = {},
@@ -299,7 +291,6 @@ private fun SubscriptionsEmptyPreview() {
             query = "",
             onQueryChange = {},
             mediaBaseUrl = "",
-            onBack = {},
             onOpenSettings = {},
             onOpenChannel = {},
             onRefresh = {},
@@ -317,7 +308,6 @@ private fun SubscriptionsVietnamesePreview() {
                 query = "",
                 onQueryChange = {},
                 mediaBaseUrl = "",
-                onBack = {},
                 onOpenSettings = {},
                 onOpenChannel = {},
                 onRefresh = {},

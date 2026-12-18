@@ -72,6 +72,11 @@ The same APK, on Android TV and Google TV, laid out for a remote.
 - **Watch**, with the player YouTube's own app suggests: transport controls on
   glass over the picture, a seek bar along the bottom edge, comments read-only,
   and an up-next rail that doubles as the queue.
+- **No back button on the phone.** A swipe right from anywhere on a page goes
+  back, as in Telegram, and Android's own back still works. A short swipe let
+  go puts the page back where it was. The tabs page the same way as their
+  chips: a swipe past Home's last chip goes on to Films and then to History,
+  and each tab stays on the chip it was left on.
 - **Playlists**, made and edited here. The saved shelf is the first row of the
   same dialog the bookmark opens.
 - **Subtitles**, side-loaded from the files beside the video.

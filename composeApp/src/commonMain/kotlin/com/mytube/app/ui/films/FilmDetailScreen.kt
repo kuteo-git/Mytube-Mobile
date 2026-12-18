@@ -58,7 +58,6 @@ import com.mytube.app.ui.i18n.LocalStrings
 import com.mytube.app.ui.i18n.Strings
 import com.mytube.app.ui.i18n.VietnameseStrings
 import com.mytube.app.ui.settings.TickIcon
-import com.mytube.app.ui.shell.DetailBack
 import com.mytube.app.ui.shell.EmptyState
 import com.mytube.app.ui.shell.GlassButton
 import com.mytube.app.ui.shell.LocalMiniPlayerShowing
@@ -78,19 +77,17 @@ import org.jetbrains.compose.ui.tooling.preview.Preview
 fun FilmDetailScreen(
     viewModel: FilmDetailViewModel,
     mediaBaseUrl: String,
-    onBack: () -> Unit,
     onOpenSettings: () -> Unit,
     onPlay: (String) -> Unit,
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
-    FilmDetailContent(state, mediaBaseUrl, onBack, onOpenSettings, viewModel::retry, onPlay, viewModel::setWatched)
+    FilmDetailContent(state, mediaBaseUrl, onOpenSettings, viewModel::retry, onPlay, viewModel::setWatched)
 }
 
 @Composable
 fun FilmDetailContent(
     state: FilmsState<FilmDetail>,
     mediaBaseUrl: String,
-    onBack: () -> Unit,
     onOpenSettings: () -> Unit,
     onRetry: () -> Unit,
     onPlay: (String) -> Unit,
@@ -118,7 +115,6 @@ fun FilmDetailContent(
             val detail = (state as? FilmsState.Ready)?.content ?: return@TabScaffold
             Detail(detail, mediaBaseUrl, strings, onPlay, onSetWatched)
         }
-        DetailBack(onBack, strings.back)
     }
 }
 
@@ -566,31 +562,31 @@ private val sampleShow = sampleMovie.copy(
 @Preview
 @Composable
 private fun FilmDetailMoviePreview() = MytubeTheme {
-    FilmDetailContent(FilmsState.Ready(sampleMovie), "", {}, {}, {}, {}, { _, _ -> })
+    FilmDetailContent(FilmsState.Ready(sampleMovie), "", {}, {}, {}, { _, _ -> })
 }
 
 @Preview
 @Composable
 private fun FilmDetailShowPreview() = MytubeTheme {
-    FilmDetailContent(FilmsState.Ready(sampleShow), "", {}, {}, {}, {}, { _, _ -> })
+    FilmDetailContent(FilmsState.Ready(sampleShow), "", {}, {}, {}, { _, _ -> })
 }
 
 @Preview
 @Composable
 private fun FilmDetailLoadingPreview() = MytubeTheme {
-    FilmDetailContent(FilmsState.Loading, "", {}, {}, {}, {}, { _, _ -> })
+    FilmDetailContent(FilmsState.Loading, "", {}, {}, {}, { _, _ -> })
 }
 
 @Preview
 @Composable
 private fun FilmDetailFailedPreview() = MytubeTheme {
-    FilmDetailContent(FilmsState.Failed("gateway answered 502"), "", {}, {}, {}, {}, { _, _ -> })
+    FilmDetailContent(FilmsState.Failed("gateway answered 502"), "", {}, {}, {}, { _, _ -> })
 }
 
 @Preview
 @Composable
 private fun FilmDetailVietnamesePreview() {
     CompositionLocalProvider(LocalStrings provides VietnameseStrings) {
-        MytubeTheme { FilmDetailContent(FilmsState.Ready(sampleShow), "", {}, {}, {}, {}, { _, _ -> }) }
+        MytubeTheme { FilmDetailContent(FilmsState.Ready(sampleShow), "", {}, {}, {}, { _, _ -> }) }
     }
 }

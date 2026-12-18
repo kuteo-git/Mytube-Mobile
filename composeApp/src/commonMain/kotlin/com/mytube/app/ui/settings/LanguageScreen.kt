@@ -33,11 +33,10 @@ import org.jetbrains.compose.ui.tooling.preview.Preview
 fun LanguageScreen(
     language: Language,
     onPick: (Language) -> Unit,
-    onBack: () -> Unit,
 ) {
     val strings = LocalStrings.current
 
-    DetailScaffold(strings.settingsLanguage, onBack, strings.back) {
+    DetailScaffold(strings.settingsLanguage) {
         Language.entries.forEach { option ->
             LanguageRow(
                 // Named in its own words, always. Somebody who pressed the wrong
@@ -97,6 +96,6 @@ internal val TickIcon: ImageVector by lazy {
 @Composable
 private fun LanguagePreview() {
     MytubeTheme {
-        LanguageScreen(language = Language.Vietnamese, onPick = {}, onBack = {})
+        LanguageScreen(language = Language.Vietnamese, onPick = {})
     }
 }

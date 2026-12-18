@@ -52,4 +52,26 @@ class FilmGenresTest {
             genrePages(listOf(old, new, none, show)).map { it.genre to it.cards.joinToString(" ") { c -> c.id } },
         )
     }
+
+    /**
+     * Only the four biggest genres get a chip; a tie for a place goes to the
+     * genre whose newest film was added last, never to the alphabet.
+     */
+    @Test
+    fun fourChipsAtMostATieGoesToTheGenreAddedToLast() {
+        fun film(id: String, addedAt: String, vararg genres: String) =
+            FilmCard.Movie(id, id, 2025, "", 0f, "", 6000, genres.toList(), addedAt = addedAt)
+        val cards = listOf(
+            film("a", "2026-01-01T00:00:00Z", "Action", "Drama", "Adventure"),
+            film("b", "2026-01-02T00:00:00Z", "Action", "Drama"),
+            film("c", "2026-01-03T00:00:00Z", "Action"),
+            film("d", "2026-03-01T00:00:00Z", "War"),
+            film("e", "2026-05-01T00:00:00Z", "Romance"),
+            film("f", "2026-04-01T00:00:00Z", "Comedy"),
+        )
+        assertEquals(
+            listOf("Action", "Drama", "Romance", "Comedy"),
+            genrePages(cards).map { (it.genre as FilmGenre.Named).name },
+        )
+    }
 }

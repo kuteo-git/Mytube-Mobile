@@ -1,6 +1,5 @@
 package com.mytube.app.ui.settings
 
-import com.mytube.app.ui.shell.DetailBackIcon
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -68,13 +67,11 @@ fun ServerSetupScreen(
      * changing the address has to be possible. A back arrow drawn in the first
      * case would be a button that does nothing.
      */
-    onBack: (() -> Unit)? = null,
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
 
     ServerSetupContent(
         state = state,
-        onBack = onBack,
         onAddressChanged = viewModel::onAddressChanged,
         onCheck = viewModel::check,
         onSave = {
@@ -96,7 +93,6 @@ fun ServerSetupContent(
     onAddressChanged: (String) -> Unit,
     onCheck: () -> Unit,
     onSave: () -> Unit,
-    onBack: (() -> Unit)? = null,
 ) {
     val strings = LocalStrings.current
 
@@ -209,33 +205,6 @@ fun ServerSetupContent(
                 modifier = Modifier.fillMaxWidth(),
             )
         }
-        }
-
-        // Drawn over the form, the same as the saved shelf's and the channel
-        // page's. This screen has no tab bar, Android's system back leaves the
-        // app and iOS has no system back at all — so the way out has to be on
-        // the screen, and only where there is one.
-        if (onBack != null) {
-            Box(
-                Modifier
-                    .align(Alignment.TopStart)
-                    .padding(
-                        top = WindowInsets.statusBars.asPaddingValues()
-                            .calculateTopPadding(),
-                    )
-                    .padding(start = Space.xs)
-                    .size(48.dp)
-                    .clip(CircleShape)
-                    .pressable(onClick = onBack),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(
-                    imageVector = DetailBackIcon,
-                    contentDescription = strings.back,
-                    tint = Tokens.text,
-                    modifier = Modifier.size(24.dp),
-                )
-            }
         }
         }
     }

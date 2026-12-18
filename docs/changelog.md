@@ -8944,3 +8944,188 @@ on the simulator: a cast was playing on the kitchen speaker.
 The Films tab's shelves are sections of a grid, six posters and See all;
 a library's page a section per genre; the heading being read pinned under
 the bar and pushed off by the next; the gaps under the chips are Home's.
+
+## Back is a swipe from anywhere (2026-12-18)
+
+Asked for with a recording of Telegram on iOS: "telegram ko phải vuốt mép mà
+vuốt từ đâu cũng đc nếu nó có thể back đc". The page followed the finger
+only from a 20dp strip at the left edge (`edgeBack`).
+
+- **`swipeBack` claims any rightward drag on a page that nothing under the
+  finger took**: past the touch slop, more across than down
+  (`backSwipeStart`). A leftward drag and a list's scroll are left alone.
+- **A sideways row or a pager keeps its drag while it can move**, and hands
+  the rest to back when it was at its start as the touch began: the page's
+  `NestedScrollConnection` takes what the row could not scroll, as a pager in
+  a pager does. A row scrolled back to its start mid-drag stops there.
+- **It goes back past a quarter of the width, or on a flick** (400dp/s)
+  whatever the distance; a flick left stays (`backSwipeCommits`).
+- Measured in a jvm scene with touch events (`SwipeBackGestureTest`, eight
+  cases: plain strip, short drag, leftward, list, row at its start, row
+  scrolled, pager on its first page, pager past it). Without the nested
+  connection the row case went red. On the iPhone 16e simulator with
+  `idb ui swipe`: a movie's page dragged from mid-screen showed Films
+  beneath and went back; a short drag stayed; the cast row at its start
+  went back; the cast row scrolled along scrolled back and stayed.
+- `tools/sim-touch.swift` reached nothing this time (no vertical scroll
+  either); `idb ui swipe` did.
+- **A short swipe let go showed a black strip at the left edge** while the
+  page came back (a recording from the iPhone, Settings → Vietnamese voice).
+  The release sprang the page back with `routes.animateTo(route)`, which
+  makes the page already showing the target at once: the page under left
+  the composition while the page on top was still on its way. In a jvm
+  render (`SwipeBackCancelRenderTest`) that was four frames with neither
+  page, then a strip from 88px down to 3px. `seekBack` seeks the
+  transition down to 0 over the rest of the width's time, both pages in it
+  the whole way, then snaps; the render then held the page under on every
+  frame, and so did the simulator, frame by frame at 30fps.
+
+Then, asked in the same sitting: "support swipe khi ở màn tabbar luôn, ví
+dụ ở home, swipe qua phải cho đến khi reach more, swipe cái nữa thì nó sẽ
+swipe qua movie". Decided with the household: the pages slide under the
+finger, a tab arrives at the edge of its chips facing the one left (Home
+from Films at More), History and Settings swipe as pages, no wrap at either
+end (a tab keeping its chip), the pill on the bar follows, iOS and the Android phone alike, the TV
+unchanged; Search and a See-all grid slide under a back swipe (still fading
+on a button).
+
+- **The tabs are one `HorizontalPager` around Home's and Films' chip
+  pagers.** A chip pager with no page left in the drag's direction hands it
+  to the tabs: Compose nests pagers so (`TabSwipeGestureTest`: More swiped
+  goes to the next tab, a middle chip pages the chips, Missed swiped right
+  stays). The tab is the page it settles on; a tab press moves the pager
+  with `requestScrollToPage`, no slide, as before.
+- ~~A tab swiped into sight shows its facing edge~~ (`tabEntered`), taken
+  out the same evening: Films left on All, History pressed, then swiped
+  back showed War (a recording from the iPhone, "thay vì giữ nguyên trạng
+  thái"). A tab keeps the chip it was left on, however it is reached.
+- **Every tab's chip row is composed and measured, and placed only while
+  its page is on screen**, offset with it; each page reads its own top bar
+  height (`TabTopBar`, `TopBarHeights`), or History would have started
+  under Home's chips mid-swipe.
+- **The lit pill's springs aim at the pages' position**, a fraction while
+  a finger is across, so it stretches across with the swipe.
+- On the iPhone 16e simulator with `idb ui swipe`: Home at More dragged
+  halfway showed More and Films' All side by side with both chip rows, the
+  pill between Home and Films, and let go on Films' All; Films' All swiped
+  right came back to More; Films' last genre (War) swiped left reached
+  History, its list under the status bar; History to Settings; Settings
+  swiped left and Missed swiped right stayed; Search dragged halfway slid
+  off over Home.
+- **A drag nearly half way across sprang back to its tab** (a recording
+  from the iPhone, Films to Home: let go at 48% it stayed, at 67% it went).
+  Compose's pager settles on the next page only past half. The tabs and
+  Home's and Films' chips now take a quarter (`swipeFling`, the back
+  swipe's `COMMIT_FRACTION`); a flick still decides on its own. Red first in
+  `TabSwipeGestureTest`: a slow third of the width stayed on its tab and on
+  its chip; a sixth still stays. On the simulator a slow 35% went from
+  Films to Home and from Missed to All, and 15% stayed.
+- **Then: "vuốt giữa các chips khó hơn vuốt single page"**, the back swipe
+  being the single page. Measured first, in a jvm scene, the least drag
+  that went on for each at six speeds: identical (7% in 64ms, 15% in 150ms,
+  about 25% slow), nested or not; on the simulator Home's chips were no
+  harder than History. No cause found the household's phone could show and
+  these could not. Asked, the household chose chips and tabs easier than a
+  back swipe: `swipeFling` is now our own `TargetedFlingBehavior`, landing
+  where `pageAfterSwipe` says (a sixth of the width, or a 250dp/s flick; a
+  flick back against a long drag returns), from the page the pager last
+  rested on, since a drag handed on from a chip pager moves the tabs with
+  no scroll of their own. A flick past a chip pager's last page returns its
+  velocity, so the tabs take it. Red first: a fifth slowly and a 300dp/s
+  flick of a tenth stayed; a tenth slowly still stays. On the simulator a
+  slow 80pt went from All to Gaming and 30pt stayed; `idb ui swipe`'s
+  flicks went or stayed alike for chips and the back swipe, so speed is
+  judged by the jvm scene.
+
+## No back arrow on a page (2026-12-18)
+
+"giờ xoá toàn bộ top navigation (có < button) và chỉnh padding nhá, tao muốn
+tắt hết", against a screenshot of the server address page. With a swipe right
+from anywhere going back, the arrow was a second way to do one thing, and it
+cost every page a 52dp band under the status bar. `DetailBack` and its
+chevron are gone, from the twelve pages that drew it, `DetailScaffold`'s
+three and the server address form; `detailTopChrome` is now
+`arrowlessTopPadding` on the phone (the TV keeps its band, where the arrow
+was never drawn). The pages' `onBack` parameters that only fed the arrow went
+with it, so no callback is wired with nothing drawn; Home, History and
+Playlists keep theirs, which still say whether they are a page or a tab.
+Kept: the player's arrow over a video that will not play (the watch layer is
+not swiped back), Search's and a See-all grid's X, and the two forms (server
+address, Plex) centred as they were, a look given deliberately for a fresh
+install. On the simulator: Profile, Playlists, Language, Subscriptions, News
+and Charts have their title under the status bar, the channel's header and a
+film's backdrop start at the top.
+
+## No overscroll on iOS (2026-12-18)
+
+"tắt dùm tao toàn bộ overscroll của app trên ios", with three recordings: the
+Home feed and the watch page stretched and sprang back when pulled past their
+top. Compose's iOS overscroll is that rubber band on every scrollable, list,
+row and pager. `MainViewController` provides `LocalOverscrollFactory` as null
+around `App`, so no scrollable in the app has one; iOS only, Android keeps its
+stretch, as asked. Pull to refresh is a nested scroll and is untouched. On the
+simulator, recorded: a pull down at the top of Home's All leaves the first
+card where it was, and the refresh spinner still comes.
+
+## The hidden page under upright fullscreen took the touches (2026-12-18)
+
+Reported with a recording: pulled into upright fullscreen, a drag up on the
+black did not bring the page back, a stray tap did something "from below",
+and the time readout and seek bar would not drag. Already in v0.3.13: the
+main build on the simulator did the same.
+
+Two faults. The page under the picture is kept composed in upright
+fullscreen so the drag back has nothing to build, at alpha 0, with
+`requiredHeight` of its old height in a column with no room left, so it was
+centred over the bottom of the screen. Alpha 0 is still hit-tested: its
+lists took the drag up before `fullscreenDrag` on the screen's root, its
+buttons took taps, and it lay over the seek bar. It is now placed a screen's
+height down (`offset`), where no finger reaches. And `fullscreenDrag` read
+the direction from the slop's overshoot, which can be exactly 0, and then a
+drag up was taken for one down and did nothing; seen in the simulator's log
+(`first=0.0`). The direction is now where the finger is against where it
+came down. `FullscreenDragGestureTest`: a drag up meeting the slop exactly
+went red on the old code. On the simulator: a drag up from the black and one
+from the time readout bring the page back, the seek bar dragged 26:41 to
+1:43:25.
+
+## The tabs stood between Home and Films (2026-12-19)
+
+Reported with a recording: swiping between Home (on More) and Films (on All)
+now and then left the tabs standing a third of the way across. Reproduced on
+the simulator (Home's More, a swipe to Films, another back 0.25 s later) and
+read in a log of every fling: the first fling was still settling on Films
+when the finger came down again; the tabs took the touch at once, as a pager
+that is moving does, gave it up to Films' chip pager and flung at velocity 0
+toward Films while the chip pager's drag carried them toward Home; that fling
+ran its 62 px and ended at 0.38; and when the finger lifted, the chip
+pager's leftover went unasked, since Compose skips a post-fling for a pager
+it thinks is flinging. The log showed a second fault under it: a chip pager
+consumes its fling's leftover, so the tabs were always told 0, however hard
+the flick that reached them.
+
+`swipeFling` became `SwipePaging`: a `fingers` modifier on the pager watches
+the finger in the Initial pass and consumes nothing; a fling asked for while
+it is down holds still, and one after it uses the velocity the finger lifted
+with when the drag moved this pager from where it rested (a chip pager that
+paged its own chips leaves the tabs alone). `TabSettleGestureTest`: a swipe
+back at six moments of the settle lands on Home and at rest (the old fling
+stopped at 0.3846 from the eighth frame on), and a short fast flick handed
+on by a chip pager carries the tabs.
+
+## Four genre chips on Films (2026-12-19)
+
+The phone's Films tab had a chip for every genre the library holds: fourteen
+for eleven films, most of them a page of one. By the household's word it now
+has All and the four biggest genres (`genrePages`, `GENRE_CHIPS`), movies and
+shows counted together. A tie for a place goes to the genre whose newest film
+was added last, not to the alphabet: on the household's library the fourth
+chip is Thriller (Gây Cấn), from the film added last of the eleven genres with
+one film each, where the alphabet would have picked War. The other genres keep
+their sections on the library's page and their films stay on All and in
+Search; a refresh that drops the genre being read returns to All (`pageKept`).
+The gateway's own `topGenres` (four, at least three films each, for the TV and
+the web) is unchanged. Measured: `FilmGenresTest` red first (six chips in
+alphabetical ties), then green; 844 tests, 0 failures; the iPhone 16e
+simulator shows All, Action, Drama, Adventure, Thriller, the row scrolled to
+its end.

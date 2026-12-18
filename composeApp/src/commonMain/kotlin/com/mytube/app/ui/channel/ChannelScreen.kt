@@ -71,7 +71,6 @@ import com.mytube.app.ui.shell.rememberTabPagerState
 import com.mytube.app.ui.shell.EmptyState
 import com.mytube.app.ui.shell.FeedSkeleton
 import com.mytube.app.ui.shell.TabScaffold
-import com.mytube.app.ui.shell.DetailBack
 import com.mytube.app.ui.shell.collapsingListPadding
 import com.mytube.app.ui.shell.detailTopChrome
 import com.mytube.app.ui.theme.MytubeTheme
@@ -85,7 +84,6 @@ import org.jetbrains.compose.ui.tooling.preview.Preview
 fun ChannelScreen(
     viewModel: ChannelViewModel,
     mediaBaseUrl: String,
-    onBack: () -> Unit,
     onOpenSettings: () -> Unit,
     /**
      * Open a video, and hand over the list it came from.
@@ -112,7 +110,6 @@ fun ChannelScreen(
     ChannelContent(
         state = state,
         mediaBaseUrl = mediaBaseUrl,
-        onBack = onBack,
         onOpenSettings = onOpenSettings,
         opening = opening,
         openFailed = openFailed,
@@ -137,7 +134,6 @@ fun ChannelScreen(
 fun ChannelContent(
     state: ChannelState,
     mediaBaseUrl: String,
-    onBack: () -> Unit,
     onOpenSettings: () -> Unit,
     /** The id of the row being written, so its card can say so and refuse a second tap. */
     opening: String = "",
@@ -297,7 +293,6 @@ fun ChannelContent(
     // bar and no tab bar, so without it a channel that would not load is a dead
     // end — and Android's system back leaves the app entirely, while iOS has no
     // system back at all. The way out has to be on the screen.
-    DetailBack(onBack, strings.back)
     }
 }
 
@@ -675,7 +670,6 @@ private fun preview(
         ChannelContent(
             state = state,
             mediaBaseUrl = "",
-            onBack = {},
             onOpenSettings = {},
             tab = tab,
             playlistsState = playlistsState,

@@ -33,6 +33,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -42,6 +44,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.lerp as lerpColor
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
@@ -62,6 +65,7 @@ import com.mytube.app.ui.shell.rememberSelectionTick
 import com.mytube.app.ui.theme.Tokens
 import kotlin.math.max
 import kotlin.math.min
+import kotlin.math.abs
 import kotlin.math.roundToInt
 
 /**
@@ -156,7 +160,13 @@ fun AppShell(
      * `LocalTopBarHeight` reports that, so its list starts at the top of the
      * page rather than 56dp down it.
      */
-    underTopBar: @Composable () -> Unit = {},
+    underTopBar: @Composable (Tab) -> Unit = {},
+    /**
+     * Where the tab pages stand, as a tab index with the fraction a swipe has
+     * carried them: 1.4 is four tenths of the way from the second tab to the
+     * third. Each tab's row under the bar and the lit pill follow it.
+     */
+    position: () -> Float = { tabs.indexOf(current).toFloat() },
     content: @Composable () -> Unit,
 ) {
     val strings = LocalStrings.current
@@ -177,19 +187,23 @@ fun AppShell(
         Modifier
     }
 
-    // Measured by the bar and read by every list under it. It is no longer a
-    // constant: the bar is the status inset plus a slot, and on a tab that fills
-    // the slot with nothing there is no 56dp row left to reserve for.
-    var topBarPx by remember { mutableStateOf(0f) }
-    val topBarHeight = with(LocalDensity.current) { topBarPx.toDp() }
-
-    // Where the bar ends as it slides away, never above the status bar: what
-    // a pinned heading sits under (`FilmSectionGrid`).
-    val topBarBottom = maxOf(
-        topBarHeight * (1f - topHidden),
-        WindowInsets.statusBars.asPaddingValues().calculateTopPadding(),
+    // Each tab's row under the bar, measured whether or not it is showing, and
+    // read by every list under it: the bar is the status inset plus that row,
+    // and on a tab with no row there is no 56dp to reserve for. Per tab, since
+    // a swipe shows two tabs at once and each list starts under its own row.
+    val density = LocalDensity.current
+    val rowPx = remember { mutableStateMapOf<Tab, Int>() }
+    val heights = TopBarHeights(
+        status = WindowInsets.statusBars.asPaddingValues().calculateTopPadding(),
+        hidden = topHidden,
+        row = { tab -> with(density) { (rowPx[tab] ?: 0).toDp() } },
     )
-    CompositionLocalProvider(LocalTopBarHeight provides topBarHeight, LocalTopBarBottom provides topBarBottom) {
+    val topBarHeight = heights.height(current)
+    CompositionLocalProvider(
+        LocalTopBarHeight provides topBarHeight,
+        LocalTopBarBottom provides heights.bottom(current),
+        LocalTopBarHeights provides heights,
+    ) {
         Box(Modifier.fillMaxSize().background(Tokens.bg)) {
             // The recording, and the flag that stops a tab opening a second
             // one inside it — see [glassSource], which crashed here.
@@ -206,7 +220,9 @@ fun AppShell(
             // app a 44px gap under the search field on every screen.
             TopBar(
                 hidden = topHidden,
-                onHeight = { topBarPx = it },
+                tabs = tabs,
+                position = position,
+                onRowHeight = { tab, px -> rowPx[tab] = px },
                 underTopBar = underTopBar,
                 modifier = Modifier.align(Alignment.TopCenter),
             )
@@ -230,6 +246,7 @@ fun AppShell(
             BottomBar(
                 current = current,
                 tabs = tabs,
+                position = position,
                 onSelect = onSelect,
                 strings = { tab -> tabLabel(tab, strings) },
                 onSearch = onSearch,
@@ -269,8 +286,10 @@ private fun Modifier.consumeTaps(): Modifier = clickable(
 private fun TopBar(
     /** 0 when down, 1 when slid out of the way. */
     hidden: Float,
-    onHeight: (Float) -> Unit,
-    underTopBar: @Composable () -> Unit,
+    tabs: List<Tab>,
+    position: () -> Float,
+    onRowHeight: (Tab, Int) -> Unit,
+    underTopBar: @Composable (Tab) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     // Measured rather than computed, and now that is the only option: the bar is
@@ -283,10 +302,7 @@ private fun TopBar(
     Box(
         modifier
             .fillMaxWidth()
-            .onSizeChanged {
-                height = it.height.toFloat()
-                onHeight(height)
-            }
+            .onSizeChanged { height = it.height.toFloat() }
             // `offset`, not `graphicsLayer { translationY }`.
             //
             // The glass samples from the node's **layout** position and knows
@@ -322,7 +338,26 @@ private fun TopBar(
         // set of floating controls — which is what it is. The movement is still
         // shared with the bottom bar, because the offset is on the Box around
         // this.
-        underTopBar()
+        // Every tab's row, each standing over its own page: a swipe between
+        // two tabs carries both rows with the pages, and only the rows on
+        // screen are placed (and so drawn and touched). `offset`-like
+        // placement, not a translation, for the glass's reason above.
+        Box(Modifier.fillMaxWidth()) {
+            tabs.forEachIndexed { index, tab ->
+                Box(
+                    Modifier
+                        .fillMaxWidth()
+                        .onSizeChanged { onRowHeight(tab, it.height) }
+                        .layout { measurable, constraints ->
+                            val row = measurable.measure(constraints)
+                            layout(row.width, row.height) {
+                                val apart = index - position()
+                                if (abs(apart) < 1f) row.place((apart * row.width).roundToInt(), 0)
+                            }
+                        },
+                ) { underTopBar(tab) }
+            }
+        }
         }
     }
 }
@@ -331,6 +366,8 @@ private fun TopBar(
 private fun BottomBar(
     current: Tab,
     tabs: List<Tab>,
+    /** Where the tab pages stand; see [AppShell]. The pill follows it. */
+    position: () -> Float,
     onSelect: (Tab) -> Unit,
     strings: (Tab) -> String,
     onSearch: () -> Unit,
@@ -447,7 +484,9 @@ private fun BottomBar(
             var dragFrom by remember { mutableStateOf<Int?>(null) }
             var dragAt by remember { mutableStateOf(currentIndex) }
             var leftItsTab by remember { mutableStateOf(false) }
-            val shownIndex = if (dragFrom != null) dragAt else currentIndex
+            // Where the pages stand, so a swipe between tabs carries the pill
+            // with the finger; at rest it is the current tab.
+            val shownIndex = if (dragFrom != null) dragAt.toFloat() else position()
 
             Box(
                 Modifier
@@ -574,7 +613,7 @@ private fun BottomBar(
                 // and every `lit` derived from them come along for free — and
                 // that is what makes the glyph fill and the ink cross with the
                 // pill rather than waiting for the release.
-                val target = shownIndex.toFloat()
+                val target = shownIndex
                 val lead by animateFloatAsState(
                     targetValue = target,
                     animationSpec = spring(
@@ -829,3 +868,31 @@ private fun TabItem(
     }
 }
 
+/**
+ * How tall the top bar is over each tab's page: the status inset and that
+ * tab's own row under it. A swipe shows two tabs at once, so a page reads its
+ * own through [TabTopBar] rather than the current tab's.
+ */
+class TopBarHeights(private val status: Dp, private val hidden: Float, private val row: (Tab) -> Dp) {
+    fun height(tab: Tab): Dp = status + row(tab)
+
+    /** Where the bar ends as it slides away, never above the status bar: what a pinned heading sits under. */
+    fun bottom(tab: Tab): Dp = maxOf(height(tab) * (1f - hidden), status)
+}
+
+val LocalTopBarHeights = compositionLocalOf<TopBarHeights?> { null }
+
+/** A tab's page, its lists measuring from that tab's own top bar. */
+@Composable
+fun TabTopBar(tab: Tab, content: @Composable () -> Unit) {
+    val heights = LocalTopBarHeights.current
+    if (heights == null) {
+        content()
+        return
+    }
+    CompositionLocalProvider(
+        LocalTopBarHeight provides heights.height(tab),
+        LocalTopBarBottom provides heights.bottom(tab),
+        content = content,
+    )
+}

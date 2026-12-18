@@ -27,7 +27,6 @@ import com.mytube.app.ui.home.Space
 import com.mytube.app.ui.home.VideoCard
 import com.mytube.app.ui.i18n.LocalStrings
 import com.mytube.app.ui.i18n.VietnameseStrings
-import com.mytube.app.ui.shell.DetailBack
 import com.mytube.app.ui.shell.EmptyState
 import com.mytube.app.ui.shell.TabScaffold
 import com.mytube.app.ui.shell.detailContentPadding
@@ -50,7 +49,6 @@ import org.jetbrains.compose.ui.tooling.preview.Preview
 fun PlaylistVideosScreen(
     viewModel: PlaylistVideosViewModel,
     mediaBaseUrl: String,
-    onBack: () -> Unit,
     onOpenSettings: () -> Unit,
     onOpenVideo: (String, List<QueueItem>) -> Unit,
     onSaveToPlaylist: (Video) -> Unit,
@@ -62,7 +60,6 @@ fun PlaylistVideosScreen(
     PlaylistVideosContent(
         state = state,
         mediaBaseUrl = mediaBaseUrl,
-        onBack = onBack,
         onOpenSettings = onOpenSettings,
         opening = opening,
         openFailed = openFailed,
@@ -77,7 +74,6 @@ fun PlaylistVideosScreen(
 fun PlaylistVideosContent(
     state: PlaylistVideosState,
     mediaBaseUrl: String,
-    onBack: () -> Unit,
     onOpenSettings: () -> Unit,
     opening: String = "",
     openFailed: Boolean = false,
@@ -171,7 +167,6 @@ fun PlaylistVideosContent(
 
         // The only way out: this page has no top bar and no tab bar, the same as
         // the channel page it opened from.
-        DetailBack(onBack, strings.back)
     }
 }
 
@@ -201,7 +196,6 @@ private fun preview(state: PlaylistVideosState) {
         PlaylistVideosContent(
             state = state,
             mediaBaseUrl = "",
-            onBack = {},
             onOpenSettings = {},
             onOpenVideo = { _, _ -> },
             onRetry = {},

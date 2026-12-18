@@ -23,10 +23,10 @@ internal data class BackStack(val places: List<Place> = emptyList()) {
     fun pop(): Pair<Place, BackStack>? = places.lastOrNull()?.let { it to BackStack(places.dropLast(1)) }
 }
 
-/** What the edge swipe reports: how far across it is, and how it ended. */
-internal sealed interface EdgeSwipe {
-    data class Move(val fraction: Float) : EdgeSwipe
-    data class Release(val commit: Boolean) : EdgeSwipe
+/** What the back swipe reports: how far across it is, and how it ended. */
+internal sealed interface BackSwipe {
+    data class Move(val fraction: Float) : BackSwipe
+    data class Release(val commit: Boolean) : BackSwipe
 }
 
 /**

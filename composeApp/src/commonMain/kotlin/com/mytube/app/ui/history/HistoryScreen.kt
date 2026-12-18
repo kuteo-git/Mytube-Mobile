@@ -44,7 +44,6 @@ import com.mytube.app.ui.shell.EmptyState
 import com.mytube.app.ui.shell.ScreenTitle
 import com.mytube.app.ui.shell.TabRefreshIndicator
 import com.mytube.app.ui.shell.TabScaffold
-import com.mytube.app.ui.shell.DetailBack
 import com.mytube.app.ui.shell.detailContentPadding
 import com.mytube.app.ui.shell.tabContentPadding
 import com.mytube.app.ui.shell.glassSource
@@ -201,7 +200,6 @@ fun HistoryContent(
         }
     }
 
-    if (onBack != null) DetailBack(onBack, strings.back)
     }
 }
 

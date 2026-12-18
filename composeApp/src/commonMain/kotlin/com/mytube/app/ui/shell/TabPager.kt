@@ -98,9 +98,9 @@ val LocalCollapsingTopInset = compositionLocalOf { 0.dp }
  * @param pagerModifier for the pager alone, where a page records the backdrop:
  *   the header and strip are drawn over it and may sample it, so they must not
  *   be inside the recording.
- * @param topInset the fixed chrome above the header (the status inset and the row
- *   [DetailBack]'s arrow sits in); a solid band is drawn over it so the header
- *   vanishes behind it rather than over the status bar.
+ * @param topInset the fixed chrome above the header (the status inset and a
+ *   page's top margin); a solid band is drawn over it so the header vanishes
+ *   behind it rather than over the status bar.
  */
 @Composable
 fun CollapsingTabPager(
@@ -168,9 +168,8 @@ fun CollapsingTabPager(
 
         // The header and strip over the feed, sliding up by the collapse. The
         // strip carries the page's own colour so the feed passing under it is
-        // hidden; the band above does the same over the status and arrow row, so
-        // the header vanishes behind it rather than across the clock. The arrow
-        // ([DetailBack]) is drawn over all of this by the caller.
+        // hidden; the band above does the same over the status bar, so the
+        // header vanishes behind it rather than across the clock.
         Column(
             Modifier
                 .fillMaxWidth()

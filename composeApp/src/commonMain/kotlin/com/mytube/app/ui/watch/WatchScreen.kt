@@ -97,6 +97,8 @@ import com.mytube.app.ui.shell.on
 import com.mytube.app.ui.shell.pressable
 import com.mytube.app.ui.theme.MytubeTheme
 import com.mytube.app.ui.theme.Tokens
+import androidx.compose.foundation.layout.offset
+import androidx.compose.ui.unit.IntOffset
 import kotlin.math.roundToInt
 import kotlinx.coroutines.launch
 import androidx.compose.animation.core.Animatable
@@ -871,12 +873,18 @@ fun WatchContent(
         // screen and unseen: removed, it was composed again in the frame the
         // finger began carrying it back, 150 ms or more on the Android phone,
         // and the picture stood still and then leapt to the finger.
+        //
+        // Below the screen in its placement, not only in its alpha: a node at
+        // alpha 0 still takes touches, and left where it was the hidden page
+        // took the drag back up off the black, its buttons answered stray
+        // taps, and it lay over the seek bar (2026-12-18).
         val upright = fullscreen == Fullscreen.Portrait
         Box(
             Modifier
                 .then(
                     if (upright) {
                         Modifier
+                            .offset { IntOffset(0, screenHeight.roundToInt()) }
                             .requiredHeight(with(LocalDensity.current) { pageHeightPx.toDp() })
                             .clearAndSetSemantics {}
                     } else {

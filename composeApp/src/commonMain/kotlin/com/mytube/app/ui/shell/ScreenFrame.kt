@@ -96,12 +96,10 @@ fun tabContentPadding(): PaddingValues = tabContentPadding(LocalMiniPlayerShowin
 /**
  * The same, for a page opened from a menu rather than a tab.
  *
- * Saved, History and a channel have no tab bar and no chip row; what they have
- * at the top is [DetailBack]'s arrow, drawn over the content, and at the
- * bottom nothing but the miniplayer when there is one. They used to borrow
- * `tabContentPadding`, which was right about the top by coincidence — the arrow
- * row is exactly `Size.topBar` — and wrong about the bottom by a tab bar's
- * height.
+ * Saved, History and a channel have no tab bar and no chip row: at the top
+ * the status bar, at the bottom nothing but the miniplayer when there is one.
+ * They used to borrow `tabContentPadding`, which was wrong about the bottom by
+ * a tab bar's height.
  */
 @Composable
 fun detailContentPadding(): PaddingValues = PaddingValues(
@@ -111,52 +109,27 @@ fun detailContentPadding(): PaddingValues = PaddingValues(
 )
 
 /**
- * The way out of a page reached from a menu, drawn over whatever it shows.
- *
- * Every such page needs one and needs it over *every* state, or a page that will
- * not load is a dead end: Android's system back leaves the app, and iOS has no
- * system back at all. Five screens wrote this same 48dp box, and five copies of
- * a control are five controls that drift apart.
- */
-@Composable
-fun BoxScope.DetailBack(onBack: () -> Unit, label: String) {
-    // Not on a television, which has a Back key for this — and where the arrow
-    // was a trap rather than a spare. It floats over the page's list, and the
-    // list as a whole is not *below* it, so a remote that landed on the arrow
-    // had nowhere to go: down and right did nothing on every page reached from
-    // a menu. Drawing it unreachable would be the dead button the charter
-    // forbids, so it is not drawn.
-    if (LocalTelevision.current) return
-    Box(
-        Modifier
-            .align(Alignment.TopStart)
-            .padding(
-                top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding(),
-                start = Space.xs,
-            )
-            .size(48.dp)
-            .clip(CircleShape)
-            .pressable(onClick = onBack),
-        contentAlignment = Alignment.Center,
-    ) {
-        Icon(DetailBackIcon, label, tint = Tokens.text, modifier = Modifier.size(24.dp))
-    }
-}
-
-/**
- * The top of a page with no [DetailBack] arrow over it (search, a shelf's
- * See-all grid, whose way out is the search field's X): its first line sits
- * where a tab's headings do. Clearing the arrow's row there left a blank
- * band under the status bar.
+ * The top of a page opened over another: its first line sits where a tab's
+ * headings do, under the status bar. A page has no back arrow on the phone
+ * (2026-12-18): a swipe right anywhere on it goes back, and Android's own
+ * back does too.
  */
 @Composable
 fun arrowlessTopPadding(): Dp =
     WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + Space.sm
 
-/** The status inset plus the row [DetailBack]'s arrow sits in. */
+/**
+ * The top of a page opened from a menu: [arrowlessTopPadding] on the phone. A
+ * television keeps the band its pages were laid out with, where the arrow was
+ * never drawn either.
+ */
 @Composable
 fun detailTopChrome(): Dp =
-    WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + Size.topBar
+    if (LocalTelevision.current) {
+        WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + Size.topBar
+    } else {
+        arrowlessTopPadding()
+    }
 
 /**
  * The bottom half of [detailContentPadding], for a detail list whose top chrome
@@ -185,7 +158,7 @@ fun collapsingListPadding(): PaddingValues = PaddingValues(
 /**
  * Whatever chrome a screen has at the top, whichever kind of screen it is.
  *
- * Inside the shell that is the measured bar; outside it, the back arrow's row.
+ * Inside the shell that is the measured bar; outside it, a page's top.
  * The skeleton needs it and cannot know which of the two it is being drawn in —
  * `TabScaffold` is used by tabs and by the two pages opened from Settings alike.
  */
@@ -1034,7 +1007,7 @@ class BarsVisibility internal constructor(listState: ScrollableState) {
 private val DIRECTION_THRESHOLD = 48.dp
 
 /**
- * A screen opened *from* another one: a title, a way back, and content.
+ * A screen opened *from* another one: a title and content.
  *
  * # Why this exists
  *
@@ -1044,19 +1017,10 @@ private val DIRECTION_THRESHOLD = 48.dp
  * thing itself on its own screen. That is what the platform's own Settings does,
  * and it is what makes a row's value legible at a glance without reading the
  * control that sets it.
- *
- * # The back arrow is drawn over the content, and it has to be
- *
- * These screens have no tab bar. Android's system back leaves the app and iOS
- * has no system back at all, so a detail that would not load is otherwise a dead
- * end — the same argument the channel page and the saved shelf each record, and
- * the third time is when it becomes a function.
  */
 @Composable
 fun DetailScaffold(
     title: String,
-    onBack: () -> Unit,
-    backLabel: String,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     Surface(color = Tokens.bg, modifier = Modifier.fillMaxSize()) {
@@ -1068,34 +1032,12 @@ fun DetailScaffold(
                     .verticalScroll(rememberScrollState())
                     .padding(detailContentPadding()),
             ) {
-                // The heading is the first thing *in* the page, with the arrow
-                // floating over it — not a row sharing a line with the arrow,
-                // which is what this drew and what made two screens out of the
-                // five in this menu look like a different app.
-                //
-                // Every other page reached from a menu does it this way: Saved,
-                // History, a channel and the search results all put a
-                // [ScreenTitle] at the head of their list under a [DetailBack].
-                // The heading then scrolls away with what it heads, and the way
-                // out stays where a thumb left it.
+                // The heading is the first thing *in* the page, as on every
+                // page reached from a menu: it scrolls away with what it heads.
                 ScreenTitle(title)
                 content()
             }
-
-            DetailBack(onBack, backLabel)
         }
     }
 }
 
-/** The same chevron every screen opened from another one carries. */
-internal val DetailBackIcon: ImageVector by lazy {
-    filled("DetailBack") {
-        moveTo(15.5f, 4f)
-        lineTo(7.5f, 12f)
-        lineTo(15.5f, 20f)
-        lineTo(17f, 18.5f)
-        lineTo(10.5f, 12f)
-        lineTo(17f, 5.5f)
-        close()
-    }
-}
