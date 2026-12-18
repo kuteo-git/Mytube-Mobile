@@ -1,0 +1,183 @@
+package com.mytube.app.ui
+
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.PagerState
+import androidx.compose.ui.ExperimentalComposeUiApi
+import androidx.compose.ui.ImageComposeScene
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.input.pointer.PointerType
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.dp
+import com.mytube.app.ui.shell.swipeBack
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+
+/**
+ * A finger on a page: a plain strip, a sideways row, a list. Back is any
+ * rightward drag nothing under the finger takes, and the rest of a row's drag
+ * once the row is at its start.
+ */
+@OptIn(ExperimentalComposeUiApi::class)
+class SwipeBackGestureTest {
+    private val density = 3f
+    private val width = 390 * 3
+
+    private class Page {
+        val row = LazyListState()
+        val list = LazyListState()
+        val pager = PagerState { 3 }
+        val drags = mutableListOf<Float>()
+        var released: Boolean? = null
+    }
+
+    // Plain strip 0..100dp, the row 100..220dp, the list below.
+    private val plainY = 50 * density
+    private val rowY = 160 * density
+    private val pagerY = 320 * density
+    private val listY = 600 * density
+
+    private fun drive(page: Page, block: (ImageComposeScene, () -> Unit) -> Unit) {
+        val scene = ImageComposeScene(width = width, height = 800 * 3, density = Density(density)) {
+            Column(Modifier.fillMaxSize().swipeBack(onDrag = { page.drags += it }, onRelease = { page.released = it })) {
+                Box(Modifier.fillMaxWidth().height(100.dp))
+                LazyRow(Modifier.fillMaxWidth().height(120.dp), state = page.row) {
+                    items(30) { Box(Modifier.size(120.dp)) }
+                }
+                HorizontalPager(page.pager, Modifier.fillMaxWidth().height(200.dp)) { Box(Modifier.fillMaxSize()) }
+                LazyColumn(Modifier.fillMaxSize(), state = page.list) {
+                    items(60) { Box(Modifier.fillMaxWidth().height(80.dp)) }
+                }
+            }
+        }
+        var t = 0L
+        val frame = { scene.render(t); t += 16_000_000L }
+        try {
+            repeat(3) { frame() }
+            block(scene, frame)
+        } finally {
+            scene.close()
+        }
+    }
+
+    /** A slow drag from [from] by [by], 10px a frame. */
+    private fun ImageComposeScene.slowDrag(from: Offset, by: Offset, frame: () -> Unit, t0: Long = 0) {
+        var t = t0
+        sendPointerEvent(PointerEventType.Press, from, timeMillis = t, type = PointerType.Touch)
+        frame()
+        val steps = (maxOf(kotlin.math.abs(by.x), kotlin.math.abs(by.y)) / 10f).toInt()
+        var at = from
+        repeat(steps) {
+            at += by / steps.toFloat()
+            t += 16
+            sendPointerEvent(PointerEventType.Move, at, timeMillis = t, type = PointerType.Touch)
+            frame()
+        }
+        t += 16
+        sendPointerEvent(PointerEventType.Release, at, timeMillis = t, type = PointerType.Touch)
+        repeat(3) { frame() }
+    }
+
+    @Test
+    fun halfwayAcrossAPlainPartGoesBackWithThePageUnderTheFinger() {
+        val page = Page()
+        drive(page) { scene, frame ->
+            scene.slowDrag(Offset(300f, plainY), Offset(width / 2f, 0f), frame)
+        }
+        assertTrue(page.drags.last() in 0.45f..0.5f, "the page did not follow the finger: ${page.drags.lastOrNull()}")
+        assertEquals(true, page.released)
+    }
+
+    @Test
+    fun aShortSlowDragSpringsBack() {
+        val page = Page()
+        drive(page) { scene, frame ->
+            scene.slowDrag(Offset(300f, plainY), Offset(width * 0.12f, 0f), frame)
+        }
+        assertTrue(page.drags.isNotEmpty())
+        assertEquals(false, page.released)
+    }
+
+    @Test
+    fun aLeftwardDragIsNotBack() {
+        val page = Page()
+        drive(page) { scene, frame ->
+            scene.slowDrag(Offset(900f, plainY), Offset(-400f, 0f), frame)
+        }
+        assertTrue(page.drags.isEmpty())
+        assertNull(page.released)
+    }
+
+    @Test
+    fun aListScrolledDownIsNotBack() {
+        val page = Page()
+        drive(page) { scene, frame ->
+            scene.slowDrag(Offset(500f, listY), Offset(40f, -600f), frame)
+        }
+        assertTrue(page.drags.isEmpty(), "the list's scroll started a back swipe")
+        assertTrue(page.list.firstVisibleItemIndex > 0 || page.list.firstVisibleItemScrollOffset > 0)
+    }
+
+    @Test
+    fun aRowAtItsStartHandsARightwardDragToBack() {
+        val page = Page()
+        drive(page) { scene, frame ->
+            scene.slowDrag(Offset(300f, rowY), Offset(width / 2f, 0f), frame)
+        }
+        assertTrue(page.drags.isNotEmpty(), "the row kept a drag it could not scroll")
+        assertTrue(page.drags.last() > 0.4f, "the page did not follow: ${page.drags.last()}")
+        assertEquals(true, page.released)
+    }
+
+    @Test
+    fun aRowScrolledAlongScrollsBackAndIsNotBack() {
+        val page = Page()
+        drive(page) { scene, frame ->
+            scene.slowDrag(Offset(900f, rowY), Offset(-700f, 0f), frame)
+            val scrolled = page.row.firstVisibleItemIndex
+            assertTrue(scrolled > 0, "the row did not scroll left")
+            page.drags.clear()
+            scene.slowDrag(Offset(300f, rowY), Offset(300f, 0f), frame, t0 = 5_000)
+            assertTrue(page.row.firstVisibleItemIndex < scrolled || page.row.firstVisibleItemScrollOffset >= 0)
+        }
+        assertTrue(page.drags.isEmpty(), "a row with room to scroll gave its drag to back")
+        assertNull(page.released)
+    }
+
+    @Test
+    fun aPagerOnItsFirstPageHandsARightwardDragToBack() {
+        val page = Page()
+        drive(page) { scene, frame ->
+            scene.slowDrag(Offset(300f, pagerY), Offset(width / 2f, 0f), frame)
+        }
+        assertTrue(page.drags.isNotEmpty(), "the pager kept a drag it could not page")
+        assertEquals(true, page.released)
+    }
+
+    @Test
+    fun aPagerPastItsFirstPagePagesBack() {
+        val page = Page()
+        drive(page) { scene, frame ->
+            scene.slowDrag(Offset(900f, pagerY), Offset(-700f, 0f), frame)
+            repeat(40) { frame() }
+            assertEquals(1, page.pager.currentPage, "the pager did not page on")
+            scene.slowDrag(Offset(300f, pagerY), Offset(700f, 0f), frame, t0 = 5_000)
+            repeat(40) { frame() }
+            assertEquals(0, page.pager.currentPage, "the pager did not page back")
+        }
+        assertTrue(page.drags.isEmpty(), "a pager with a page behind gave its drag to back")
+        assertNull(page.released)
+    }
+}

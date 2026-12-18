@@ -53,7 +53,6 @@ import com.mytube.app.ui.tv.TvCard
 import com.mytube.app.ui.shell.LocalTelevision
 import com.mytube.app.ui.i18n.Strings
 import com.mytube.app.ui.shell.CollectionListSkeleton
-import com.mytube.app.ui.shell.DetailBack
 import com.mytube.app.ui.shell.EmptyState
 import com.mytube.app.ui.shell.GlassButton
 import com.mytube.app.ui.shell.GlassRadius
@@ -269,7 +268,6 @@ fun PlaylistsContent(
             }
         }
 
-        if (onBack != null) DetailBack(onBack, strings.back)
     }
 }
 

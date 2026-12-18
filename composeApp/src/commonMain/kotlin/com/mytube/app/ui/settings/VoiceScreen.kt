@@ -39,11 +39,10 @@ fun VoiceScreen(
     onVoiceLevel: (Float) -> Unit,
     onDuckLevel: (Float) -> Unit,
     onOpenVoices: () -> Unit,
-    onBack: () -> Unit,
 ) {
     val strings = LocalStrings.current
 
-    DetailScaffold(strings.narration, onBack, strings.back) {
+    DetailScaffold(strings.narration) {
         Level(strings.voiceLevel, voiceLevel, onVoiceLevel)
         Level(strings.videoLevelWhileSpeaking, duckLevel, onDuckLevel)
 
@@ -97,7 +96,6 @@ private fun VoicePreview() {
             onVoiceLevel = {},
             onDuckLevel = {},
             onOpenVoices = {},
-            onBack = {},
         )
     }
 }
@@ -117,7 +115,6 @@ private fun VoiceVietnamesePreview() {
                 onVoiceLevel = {},
                 onDuckLevel = {},
                 onOpenVoices = {},
-                onBack = {},
             )
         }
     }

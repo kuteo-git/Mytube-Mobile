@@ -55,13 +55,12 @@ import kotlin.math.roundToInt
 fun AudioScreen(
     effects: AudioEffects,
     onChange: (AudioEffects) -> Unit,
-    onBack: () -> Unit,
 ) {
     val strings = LocalStrings.current
     val eq = effects.equalizer
     val shade = if (eq.on) 1f else OFF_ALPHA
 
-    DetailScaffold(strings.settingsAudio, onBack, strings.back) {
+    DetailScaffold(strings.settingsAudio) {
         Column(Modifier.padding(horizontal = Space.lg, vertical = Space.md)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
@@ -230,7 +229,7 @@ internal fun dbLabel(db: Float): String {
 @Composable
 private fun AudioOffPreview() {
     MytubeTheme {
-        AudioScreen(effects = AudioEffects.Off, onChange = {}, onBack = {})
+        AudioScreen(effects = AudioEffects.Off, onChange = {})
     }
 }
 
@@ -243,7 +242,6 @@ private fun AudioShapedPreview() {
             effects = AudioEffects.Off.withBoost(5f).withBand(0, 13f).withBand(1, 5.5f)
                 .withBand(2, -3f).withBand(3, 1f).withBand(4, 12f),
             onChange = {},
-            onBack = {},
         )
     }
 }
@@ -257,7 +255,6 @@ private fun AudioVietnamesePreview() {
             AudioScreen(
                 effects = AudioEffects.Off.withBoost(5f).withBand(0, 6f),
                 onChange = {},
-                onBack = {},
             )
         }
     }

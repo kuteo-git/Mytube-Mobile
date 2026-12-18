@@ -37,7 +37,6 @@ import com.mytube.app.ui.home.Space
 import com.mytube.app.ui.i18n.LocalStrings
 import com.mytube.app.ui.i18n.Strings
 import com.mytube.app.ui.i18n.VietnameseStrings
-import com.mytube.app.ui.shell.DetailBack
 import com.mytube.app.ui.shell.GlassButton
 import com.mytube.app.ui.shell.GlassTextField
 import com.mytube.app.ui.theme.MytubeTheme
@@ -45,12 +44,11 @@ import com.mytube.app.ui.theme.Tokens
 import org.jetbrains.compose.ui.tooling.preview.Preview
 
 @Composable
-fun PlexScreen(viewModel: PlexViewModel, onBack: () -> Unit) {
+fun PlexScreen(viewModel: PlexViewModel) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     LaunchedEffect(viewModel) { viewModel.load() }
     PlexContent(
         state = state,
-        onBack = onBack,
         onUrlChanged = viewModel::urlChanged,
         onTokenChanged = viewModel::tokenChanged,
         onSave = viewModel::save,
@@ -61,7 +59,6 @@ fun PlexScreen(viewModel: PlexViewModel, onBack: () -> Unit) {
 @Composable
 fun PlexContent(
     state: PlexState,
-    onBack: () -> Unit,
     onUrlChanged: (TextFieldValue) -> Unit,
     onTokenChanged: (String) -> Unit,
     onSave: () -> Unit,
@@ -141,7 +138,6 @@ fun PlexContent(
                     }
                 }
             }
-            DetailBack(onBack, strings.back)
         }
     }
 }
@@ -172,25 +168,25 @@ private val connected = PlexState(
 @Preview
 @Composable
 private fun PlexNotSetPreview() = MytubeTheme {
-    PlexContent(PlexState.Initial.copy(status = PlexStatus.Answered), {}, {}, {}, {}, {})
+    PlexContent(PlexState.Initial.copy(status = PlexStatus.Answered), {}, {}, {}, {})
 }
 
 @Preview
 @Composable
 private fun PlexConnectedPreview() = MytubeTheme {
-    PlexContent(connected, {}, {}, {}, {}, {})
+    PlexContent(connected, {}, {}, {}, {})
 }
 
 @Preview
 @Composable
 private fun PlexRefusedPreview() = MytubeTheme {
-    PlexContent(connected.copy(token = "abc", status = PlexStatus.Refused(PlexRefusal.Token)), {}, {}, {}, {}, {})
+    PlexContent(connected.copy(token = "abc", status = PlexStatus.Refused(PlexRefusal.Token)), {}, {}, {}, {})
 }
 
 @Preview
 @Composable
 private fun PlexVietnamesePreview() = MytubeTheme {
     CompositionLocalProvider(LocalStrings provides VietnameseStrings) {
-        PlexContent(connected.copy(status = PlexStatus.Refused(PlexRefusal.Unreachable)), {}, {}, {}, {}, {})
+        PlexContent(connected.copy(status = PlexStatus.Refused(PlexRefusal.Unreachable)), {}, {}, {}, {})
     }
 }

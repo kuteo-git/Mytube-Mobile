@@ -285,7 +285,12 @@ DELETE /api/videos/{id}/narration            cancel (204 whether or not running)
 
 ## 6. Scope
 
-**Tabs**: Home · Films · History · Settings, with Search beside them —
+**Tabs**: Home · Films · History · Settings, with Search beside them, and
+on the phone one pager: a swipe past Home's last chip page goes on to
+Films, past Films' last genre to History, and back the same way, each tab
+on the chip it was left on; the chip rows ride with their pages and the lit pill follows the finger;
+no wrap at either end. A pushed page goes back on a swipe right from
+anywhere on it (`swipeBack`) —
 Facebook's bottom bar: **icon-only (no labels), 28dp glyphs, a compact
 `Size.topBar` of 52dp** that the search button's size reads too. The miniplayer
 is **85% of the bar at rest** (`Size.miniBar = topBar * 0.85`), a lighter capsule
@@ -299,9 +304,13 @@ dead capsule otherwise). A pull-to-refresh on a feed jumps it to the top when it
 finishes, instantly rather than animated — an animated scroll back past the new
 rows reads as the list lurching on its own.
 History is a tab (the shelf reached for most after Home) with no title on the
-phone, like Films — tab chrome, hoisted scroll, no back arrow — and keeps the
+phone, like Films — tab chrome, hoisted scroll — and keeps the
 page shape too (a non-null `onBack`) for any menu caller. Playlists is a page
-opened from Settings, under Profile, with a back arrow. **Routes**: Watch (a
+opened from Settings, under Profile. **No page draws a back arrow on the
+phone** (2026-12-18): a swipe right anywhere goes back, as does Android's
+own back; a page's title sits under the status bar (`detailTopChrome`). The
+TV keeps its band, and the player's failed state keeps its arrow (the watch
+layer is not swiped back). **Routes**: Watch (a
 layer, not a route), Search, Channel, ChannelPlaylist, More, Live, Chart,
 Playlists, Playlist, Saved, Subscriptions, Profile, Voice, Language, Setup,
 Plex, FilmShelf, Film — and, on a television
@@ -309,7 +318,7 @@ only, WhoIsWatching. The Channel page has a Videos/Playlists tab row on the phon
 (not the TV); ChannelPlaylist opens one of a channel's own YouTube playlists, its
 videos keeping each row's own uploader because a playlist mixes channels. The
 phone's channel header (avatar, name, subscribe) collapses as the list scrolls
-and the tab strip pins under the back-arrow row, the way YouTube's does
+and the tab strip pins under the status bar, the way YouTube's does
 (`CollapsingTabPager`, a `NestedScrollConnection`); the pager fills the screen so
 its lists always reach the bottom, and the collapsing top inset
 (`LocalCollapsingTopInset`) is what pulls the content up with the header. The tab
@@ -328,7 +337,7 @@ page, with one grey line under its label saying what is there. **Charts**
 `/api/charts`: top music videos, the day's and top songs as a chip pager like
 Home's (`ChipStrip`), Vietnam, Global or the United States from a pill's menu
 in the title row (remembered per device; the title and pill are a chip's size
-under the back arrow, like every page's, and fold away as the list scrolls,
+under the status bar, like every page's, and fold away as the list scrolls,
 the chips pinned, back at once on any pull down — `CollapsingTabPager`'s
 `quickReturn`), rows ranked with their movement (`RankMove`, decided in the
 mapper); a row plays with the rest of its chart as up next, and Play all
@@ -340,7 +349,7 @@ continue-watching rail on the phone's Home (the TV keeps its own catch-up shelf)
 `onBack`/`title` switch it to the page chrome, the same duality `PlaylistsScreen`
 uses. **Search fades in and out** (`transitionSpec` special-cases `Route.Search`)
 where every other route slides; so do a film's watch page and a shelf's
-See-all grid (`Route.FilmShelf`, no back arrow: its filter box's X is the
+See-all grid (`Route.FilmShelf`: its filter box's X is the
 way out), never a show's page (`Route.Film`), pushed and popped like any
 page (`fadesBetween`). Search answers with the
 library's movies and shows in sideways rows above "From YouTube", and is
@@ -477,7 +486,7 @@ press bloom is not clipped). They read source at run time, so `jvmTest` declares
   `plexStatusLine`, `equalizerHeadroomDb`, `posterPress`, `hasChannelPage`, `CONTROL_HEIGHT`, `fadesBetween`,
   `voiceRows`, `keyboardLift`, `hasPicture`, `genreRows`, `showsGenreRows`, `SEARCH_FIELD_ROW`,
   `genrePages`, `genreChipLabel`, `pageKept`, `shelfPreview`, `headingIndices`,
-  `pinnedHeading`.
+  `pinnedHeading`, `backSwipeStart`, `backSwipeCommits`, `pageAfterSwipe`.
 - **Regression tests go red on the reported symptom first.** Test bodies for wire
   mapping are copied from the running gateway, not invented.
 - **A `jvm` target exists only to run tests.** It does not contradict "no desktop".
@@ -578,8 +587,9 @@ Everything on the external volume; `source env.sh` before working.
   nothing. The heading of the section being read is pinned under the top
   bar and pushed off by the next, as iOS lists do (`pinnedHeading`).
   The phone's Films tab is a chip pager like Home (2026-12-17): All (the
-  shelves), then a chip per genre of the movies and shows read whole, the
-  biggest first, in the app's language without Plex's leading "Phim "
+  shelves), then a chip for each of the four biggest genres of the movies
+  and shows read whole (2026-12-19; a tie to the genre added to last, the
+  rest on the library's page only), in the app's language without Plex's leading "Phim "
   (`genreChipLabel`); each a grid of movies and shows together, newest
   first (`genrePages`); a refresh keeps the genre being read or returns
   to All (`pageKept`). Phone only; the TV and the web are unchanged.
@@ -591,7 +601,7 @@ Everything on the external volume; `source env.sh` before working.
   focus moves, the app's MediaPlayer starts once it rests; installed on the
   Chromecast), the web's popover, the speaker in the caster's voice.
 - **Runs on Android (emulator and phone) and iOS (iPhone 16e simulator and the
-  household's iPhone, release build via AltStore).** 806 tests, seven guards.
+  household's iPhone, release build via AltStore).** 844 tests, seven guards.
 - **Runs on the household's Chromecast with Google TV** (release build over
   `adb`): rail, shelves, the full-screen player with D-pad seeking, search with
   an on-screen keyboard and voice, the profile question. Released in v0.1.12;
@@ -732,7 +742,10 @@ the measurement. Search `docs/changelog.md` for it before arguing with the rule.
   disposes.
 - **What a gesture brings back is already composed**: upright fullscreen keeps
   the page under the picture composed, below the screen, unseen and without
-  semantics. Removed, it was composed in the first frame of the drag back.
+  semantics. Below the screen in its *placement* (`offset`): a node at alpha
+  0 still takes touches, and left in place the hidden page swallowed the drag
+  back, answered stray taps and lay over the seek bar. [The hidden page under
+  upright fullscreen took the touches] Removed, it was composed in the first frame of the drag back.
   [Leaving upright fullscreen stood still, then leapt]
 
 ### Glass and rendering
@@ -856,6 +869,34 @@ the measurement. Search `docs/changelog.md` for it before arguing with the rule.
   bar) may sit under an enabled back handler (`offersBack`). The simulator's
   touches never reach it; measure on the phone. [The seek bar takes a drag
   from the screen's left edge on iOS]
+- **Back is a swipe right from anywhere on a page**, as in Telegram, the
+  page under the finger (`swipeBack`): a rightward drag nothing under the
+  finger took, or the rest of a sideways row's or pager's drag when it was
+  at its start as the touch began. A row with room to scroll keeps its
+  drag; a quarter of the width or a flick goes back. [Back is a swipe from
+  anywhere]
+- **A seeked transition springs back by seeking to 0** (`seekBack`), never
+  `animateTo(currentState)`: that drops the page under at once, and a short
+  back swipe let go showed four blank frames, then a black strip at the edge
+  until the page was home. [Back is a swipe from anywhere]
+- **The tabs are a pager around the chip pagers**, and Compose hands a
+  chip pager's drag on to the tabs once it has no page left, so no tab
+  needs a gesture of its own. Each page reads its own top bar height
+  (`TabTopBar`): two tabs show at once mid-swipe, and History has no chip
+  row to start under. A sixth of the width or a 250dp/s flick carries a
+  tab or a chip on (`swipePaging`, `pageAfterSwipe`), easier than a back
+  swipe, by the household's word: Compose's half kept a tab under a drag
+  nearly half way. [Back is a swipe from anywhere]
+- **No overscroll on iOS**: `LocalOverscrollFactory` is null at the root
+  (`MainViewController`), so nothing stretches or springs back past its
+  end, by the household's word; pull to refresh is a nested scroll and
+  stays. Android keeps its stretch. [No overscroll on iOS]
+- **The tabs settle by the finger, not by their own fling**: a chip pager
+  keeps its fling's velocity to itself, and a touch on settling tabs makes
+  them fling at 0 under the finger, so `SwipePaging.fingers` watches the
+  finger (Initial pass, nothing consumed): a fling while it is down holds
+  still, and the velocity it lifted with carries a pager the drag moved.
+  [The tabs stood between Home and Films]
 - **Seek a transition from one queue**: the edge swipe's moves and release go
   through one channel, handled in order. [Pages slide over the video]
 - **`zIndex` orders siblings only**: put it on the node beside what it must
@@ -1030,7 +1071,7 @@ the measurement. Search `docs/changelog.md` for it before arguing with the rule.
   scrolls to fit them on every key. [Android TV, built for a remote…]
 - **A control floating over a list is a focus trap** — the list is not "below"
   it to the two-dimensional search. On a TV such a control is not drawn
-  (`DetailBack`).
+  (the back arrow was not, before the phone dropped it too).
 - **Back from the TV player is one handler**, asking the player's step first
   (`onBackStep`), never a second `BackHandler`.
 - **What is covered stays composed and is handed focus back** — the tabs under

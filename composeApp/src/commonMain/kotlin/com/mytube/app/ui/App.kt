@@ -195,7 +195,10 @@ import com.mytube.app.ui.shell.NativeGlassBridge
 import com.mytube.app.ui.shell.NativeGlassRegistry
 import com.mytube.app.ui.shell.Tab
 import com.mytube.app.ui.shell.dismissMenuOnOutsidePress
-import com.mytube.app.ui.shell.edgeBack
+import com.mytube.app.ui.shell.TabTopBar
+import com.mytube.app.ui.shell.seekBack
+import com.mytube.app.ui.shell.swipeBack
+import com.mytube.app.ui.shell.swipePaging
 import com.mytube.app.ui.shell.edgeSwipeIsBack
 import com.mytube.app.ui.shell.TabPress
 import com.mytube.app.ui.shell.barTravel
@@ -597,6 +600,7 @@ fun App(
             val homePager = rememberPagerState(initialPage = HomeChips.row.indexOf(Chip.Missed).coerceAtLeast(0)) {
                 HomeChips.row.size
             }
+            val homePaging = swipePaging(homePager)
             val homeFeedScroll = remember { HomeChips.row.associate { it.key to LazyListState() } }
             // The Films tab is a pager on the phone too: All (the shelves), then
             // a page per genre of the library ([genrePages]). The genres arrive
@@ -606,6 +610,7 @@ fun App(
             var filmGenres by remember { mutableStateOf(emptyList<GenreRow>()) }
             val filmPageKeys = remember(filmGenres) { listOf("") + filmGenres.map { filmPageKey(it) } }
             val filmsPager = rememberPagerState { filmPageKeys.size }
+            val filmsPaging = swipePaging(filmsPager)
             val filmGenreScroll = remember { mutableMapOf<String, LazyGridState>() }
             val filmGenreGrid = { key: String -> filmGenreScroll.getOrPut(key) { LazyGridState() } }
             // To the top of the Films page on screen: a second press on its
@@ -782,7 +787,7 @@ fun App(
             }
             val openChannel: (String) -> Unit = { navigate(Route.Channel(it)) }
 
-            // The pages' transition, seekable so the edge swipe can hold it
+            // The pages' transition, seekable so the back swipe can hold it
             // partway: the page under is composed and drawn arriving as the
             // finger moves, not only once back is decided.
             val routes = remember { SeekableTransitionState<Route>(Route.Deciding) }
@@ -792,21 +797,21 @@ fun App(
                 routes.animateTo(route)
                 settle()
             }
-            // The edge swipe's moves and its release, handled one at a time in
+            // The back swipe's moves and its release, handled one at a time in
             // the order they happened. Handled concurrently, a move that arrived
             // late seeked the transition after the release had started it back,
             // which stopped it there: the page held a few points off the edge
             // with the one under it showing, for good.
-            val swipes = remember { Channel<EdgeSwipe>(Channel.UNLIMITED) }
+            val swipes = remember { Channel<BackSwipe>(Channel.UNLIMITED) }
             LaunchedEffect(Unit) {
                 var target: Route = Route.Home
                 var toWatch = false
                 while (true) {
                     var event = swipes.receive()
                     // Only the latest of a run of moves matters.
-                    while (event is EdgeSwipe.Move) event = swipes.tryReceive().getOrNull() ?: break
+                    while (event is BackSwipe.Move) event = swipes.tryReceive().getOrNull() ?: break
                     when (event) {
-                        is EdgeSwipe.Move -> {
+                        is BackSwipe.Move -> {
                             if (!swipingBack) {
                                 swipingBack = true
                                 goingBack = true
@@ -816,12 +821,12 @@ fun App(
                             }
                             routes.seekTo(event.fraction, target)
                         }
-                        is EdgeSwipe.Release -> {
+                        is BackSwipe.Release -> {
                             if (!swipingBack) continue
                             if (event.commit) {
                                 goBack()
                             } else {
-                                routes.animateTo(route)
+                                routes.seekBack(target, ROUTE_MILLIS)
                                 if (toWatch) collapseWhenCovered = true
                                 settle()
                             }
@@ -1166,6 +1171,22 @@ fun App(
             val tabs = shellTabs(filmsShown = plexServer.connected)
             LaunchedEffect(tabs) { if (tab !in tabs) tab = Tab.Home }
 
+            // The tabs as one pager around the chip pagers: a chip pager that
+            // has run out of pages hands the swipe on to the next tab (Compose
+            // nests pagers so), and History and Settings swipe as pages of
+            // their own. The tab is the page it settles on; a tap moves the
+            // pager without a slide, as a tab press always did. A tab swiped
+            // back into sight is on the chip it was left on.
+            val tabsPager = rememberPagerState(initialPage = tabs.indexOf(tab).coerceAtLeast(0)) { tabs.size }
+            val tabsPaging = swipePaging(tabsPager)
+            LaunchedEffect(tabsPager, tabs) {
+                snapshotFlow { tabsPager.settledPage }.collect { page -> tabs.getOrNull(page)?.let { tab = it } }
+            }
+            LaunchedEffect(tab, tabs) {
+                val index = tabs.indexOf(tab)
+                if (index >= 0 && index != tabsPager.currentPage) tabsPager.requestScrollToPage(index)
+            }
+
             // Which screen opens is a question for the settings store, and that
             // cannot be answered during composition. Nothing is drawn until it is:
             // showing the setup form for one frame to somebody who configured this
@@ -1436,8 +1457,9 @@ fun App(
                         // and does not wait on the feed; the selected chip is
                         // whichever page the pager rests on, and tapping any chip
                         // — More included, it is the last page — scrolls to it.
-                        underTopBar = {
-                            if (tab == Tab.Home) {
+                        position = { tabsPager.currentPage + tabsPager.currentPageOffsetFraction },
+                        underTopBar = { rowTab ->
+                            if (rowTab == Tab.Home) {
                                 ChipRow(
                                     chips = HomeChips.row,
                                     selected = HomeChips.row[homePager.currentPage],
@@ -1460,7 +1482,7 @@ fun App(
                             }
                             // Only with a genre to choose: a row of one chip
                             // is a control with nothing to change.
-                            if (tab == Tab.Films && filmPageKeys.size > 1) {
+                            if (rowTab == Tab.Films && filmPageKeys.size > 1) {
                                 val strings = LocalStrings.current
                                 ChipStrip(
                                     chips = filmPageKeys,
@@ -1519,7 +1541,16 @@ fun App(
                         // One search on every tab: the library's films first, then YouTube.
                         onSearch = { navigate(Route.Search) },
                     ) {
-                            when (tab) {
+                            HorizontalPager(
+                                state = tabsPager,
+                                modifier = Modifier.fillMaxSize().then(tabsPaging.fingers),
+                                beyondViewportPageCount = 0,
+                                flingBehavior = tabsPaging.fling,
+                                key = { tabs.getOrElse(it) { Tab.Home } },
+                            ) { tabPage ->
+                            val pageTab = tabs.getOrElse(tabPage) { Tab.Home }
+                            TabTopBar(pageTab) {
+                            when (pageTab) {
                                 // A horizontal pager over the fixed chip feeds:
                                 // swipe between them, or tap a chip above. Each
                                 // page is one chip's feed, with its own ViewModel
@@ -1529,8 +1560,9 @@ fun App(
                                 // feed is not fetched until it is first reached.
                                 Tab.Home -> HorizontalPager(
                                     state = homePager,
-                                    modifier = Modifier.fillMaxSize(),
+                                    modifier = Modifier.fillMaxSize().then(homePaging.fingers),
                                     beyondViewportPageCount = 0,
+                                    flingBehavior = homePaging.fling,
                                 ) { page ->
                                     val chip = HomeChips.row[page]
                                     if (chip == Chip.More) {
@@ -1568,8 +1600,9 @@ fun App(
                                 // chosen from the chips above, as Home is.
                                 Tab.Films -> HorizontalPager(
                                     state = filmsPager,
-                                    modifier = Modifier.fillMaxSize(),
+                                    modifier = Modifier.fillMaxSize().then(filmsPaging.fingers),
                                     beyondViewportPageCount = 0,
+                                    flingBehavior = filmsPaging.fling,
                                     key = { filmPageKeys.getOrElse(it) { "" } },
                                 ) { page ->
                                     val row = filmGenres.getOrNull(page - 1)
@@ -1592,6 +1625,8 @@ fun App(
                                 Tab.History -> historyTab()
 
                                 Tab.Settings -> settingsTab()
+                            }
+                            }
                             }
                         }
                     }
@@ -1649,7 +1684,9 @@ fun App(
                         .focusProperties { onEnter = { if (tvPlayerUp) cancelFocusChange() } }
                         .focusGroup(),
                     transitionSpec = {
-                        if (fadesBetween(initialState, targetState)) {
+                        // Search and a See-all grid fade when opened and closed by
+                        // a button, and slide under a back swipe like any page.
+                        if (fadesBetween(initialState, targetState) && !swipingBack) {
                             fadeIn(tween(ROUTE_MILLIS)) togetherWith fadeOut(tween(ROUTE_MILLIS))
                         } else {
                             // From what was done, not from the pages: back between
@@ -1685,7 +1722,7 @@ fun App(
                     LocalGlassSourceActive provides (current == route),
                     LocalPageEntry provides (if (television && current == route) pageEntry else null),
                 ) {
-                // Only the screens that *have* a back. On Home the strip would
+                // Only the screens that *have* a back. On Home the swipe would
                 // be a gesture that does nothing, which is worse than none: a
                 // reader who finds it once expects it everywhere.
                 Box(
@@ -1713,9 +1750,9 @@ fun App(
                         }
                         // Its own ground: a swipe holds the page half off
                         // the one under it, which showed through.
-                        depth(current) > 0 -> Modifier.fillMaxSize().background(Tokens.bg).edgeBack(
-                            onDrag = { swipes.trySend(EdgeSwipe.Move(it)) },
-                            onRelease = { swipes.trySend(EdgeSwipe.Release(it)) },
+                        depth(current) > 0 -> Modifier.fillMaxSize().background(Tokens.bg).swipeBack(
+                            onDrag = { swipes.trySend(BackSwipe.Move(it)) },
+                            onRelease = { swipes.trySend(BackSwipe.Release(it)) },
                         )
                         else -> Modifier.fillMaxSize()
                     },
@@ -1743,7 +1780,6 @@ fun App(
                         viewModel = viewModel(key = "plex-$baseUrl") {
                             PlexViewModel(container.filmRepository) { plexServer = it }
                         },
-                        onBack = { goBack() },
                     )
 
                     is Route.Setup -> ServerSetupScreen(
@@ -1752,7 +1788,6 @@ fun App(
                         // A way out only once there is a library to go back to.
                         // On a fresh install this screen *is* the app, and an
                         // arrow there would lead nowhere.
-                        onBack = if (baseUrl.isEmpty()) null else ({ goBack() }),
                     )
 
                     // The four tabs and the watch screen are one branch. The
@@ -1782,13 +1817,11 @@ fun App(
                             voicePickerSession++
                             voicePickerOpen = true
                         },
-                        onBack = { goBack() },
                     )
 
                     is Route.Audio -> AudioScreen(
                         effects = audioEffects,
                         onChange = ::changeAudio,
-                        onBack = { goBack() },
                     )
 
                     is Route.Language -> LanguageScreen(
@@ -1797,7 +1830,6 @@ fun App(
                             language = picked
                             scope.launch { container.serverRepository.setLanguage(picked.code) }
                         },
-                        onBack = { goBack() },
                     )
 
                     is Route.Profile -> {
@@ -1838,7 +1870,6 @@ fun App(
                                     goBack()
                                 }
                             },
-                            onBack = { goBack() },
                         )
                     }
 
@@ -1848,7 +1879,6 @@ fun App(
                             SubscriptionsViewModel(container.videoRepository)
                         },
                         mediaBaseUrl = baseUrl,
-                        onBack = { goBack() },
                         onOpenSettings = { navigate(Route.Setup) },
                         onOpenChannel = openChannel,
                     )
@@ -1858,7 +1888,6 @@ fun App(
                             PlaylistViewModel(current.playlistId, container.videoRepository)
                         },
                         mediaBaseUrl = baseUrl,
-                        onBack = { goBack() },
                         onOpenSettings = { navigate(Route.Setup) },
                         // The whole page becomes the queue, so next and autoplay
                         // stay inside the playlist. `WatchSession.queue` already
@@ -1888,7 +1917,6 @@ fun App(
                     // The shelf is the first row on the playlists tab now, so
                     // that is where leaving it returns to — the rule every other
                     // page here follows: back goes to whatever listed you.
-                    onBack = { goBack() },
                     onOpenSettings = { navigate(Route.Setup) },
                     onOpenVideo = { openVideo(it) },
                     onOpenChannel = openChannel,
@@ -1957,7 +1985,6 @@ fun App(
                         FilmDetailScreen(
                             viewModel = film,
                             mediaBaseUrl = baseUrl,
-                            onBack = { goBack() },
                             onOpenSettings = { navigate(Route.Setup) },
                             onPlay = { openVideo(it) },
                         )
@@ -1973,7 +2000,6 @@ fun App(
                         )
                     },
                     mediaBaseUrl = baseUrl,
-                    onBack = { goBack() },
                     onOpenSettings = { navigate(Route.Setup) },
                     // The chart is the queue, so next is the next rank down.
                     onOpenVideo = { id, queue -> openVideo(id, queue) },
@@ -2020,7 +2046,6 @@ fun App(
                             ChannelViewModel(current.channelId, container.videoRepository)
                         },
                         mediaBaseUrl = baseUrl,
-                        onBack = { goBack() },
                         onOpenSettings = { navigate(Route.Setup) },
                         // The channel's own order comes with the video, so next
                         // stays inside the list that was being read.
@@ -2043,7 +2068,6 @@ fun App(
                             )
                         },
                         mediaBaseUrl = baseUrl,
-                        onBack = { goBack() },
                         onOpenSettings = { navigate(Route.Setup) },
                         onOpenVideo = { id, queue -> openVideo(id, queue) },
                         onSaveToPlaylist = {

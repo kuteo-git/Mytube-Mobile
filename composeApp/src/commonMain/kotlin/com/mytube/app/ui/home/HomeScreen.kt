@@ -14,7 +14,6 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.PaddingValues
-import com.mytube.app.ui.shell.DetailBack
 import com.mytube.app.ui.shell.FeedSkeleton
 import com.mytube.app.ui.shell.GlassButton
 import com.mytube.app.ui.shell.ScreenTitle
@@ -185,7 +184,6 @@ fun HomeContent(
             )
         }
     }
-        if (onBack != null) DetailBack(onBack, strings.back)
     }
 }
 

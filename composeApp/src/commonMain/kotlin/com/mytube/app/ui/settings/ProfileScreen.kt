@@ -30,7 +30,6 @@ import com.mytube.app.ui.home.Space
 import com.mytube.app.ui.home.avatarColourFor
 import com.mytube.app.ui.i18n.LocalStrings
 import com.mytube.app.ui.i18n.VietnameseStrings
-import com.mytube.app.ui.shell.DetailBack
 import com.mytube.app.ui.shell.ScreenTitle
 import com.mytube.app.ui.shell.detailContentPadding
 import com.mytube.app.ui.shell.glassSource
@@ -75,7 +74,6 @@ fun ProfileScreen(
     profiles: List<Profile>,
     currentId: String,
     onPick: (Profile) -> Unit,
-    onBack: () -> Unit,
 ) {
     val strings = LocalStrings.current
 
@@ -99,7 +97,6 @@ fun ProfileScreen(
                 }
             }
 
-            DetailBack(onBack, strings.back)
         }
     }
 }
@@ -158,7 +155,7 @@ private val household = listOf(
 @Composable
 private fun ProfilePreview() {
     MytubeTheme {
-        ProfileScreen(profiles = household, currentId = "2", onPick = {}, onBack = {})
+        ProfileScreen(profiles = household, currentId = "2", onPick = {})
     }
 }
 
@@ -171,7 +168,6 @@ private fun ProfileAlonePreview() {
             profiles = household.take(1),
             currentId = "1",
             onPick = {},
-            onBack = {},
         )
     }
 }
@@ -181,7 +177,7 @@ private fun ProfileAlonePreview() {
 private fun ProfileVietnamesePreview() {
     MytubeTheme {
         CompositionLocalProvider(LocalStrings provides VietnameseStrings) {
-            ProfileScreen(profiles = household, currentId = "1", onPick = {}, onBack = {})
+            ProfileScreen(profiles = household, currentId = "1", onPick = {})
         }
     }
 }

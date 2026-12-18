@@ -67,7 +67,6 @@ import com.mytube.app.ui.home.stroke
 import com.mytube.app.ui.i18n.LocalStrings
 import com.mytube.app.ui.i18n.Strings
 import com.mytube.app.ui.i18n.VietnameseStrings
-import com.mytube.app.ui.shell.DetailBack
 import com.mytube.app.ui.shell.GlassRadius
 import com.mytube.app.ui.shell.pressableLiquidGlass
 import com.mytube.app.ui.shell.detailTopChrome
@@ -94,7 +93,6 @@ import org.jetbrains.compose.ui.tooling.preview.Preview
 fun ChartScreen(
     viewModel: ChartsViewModel,
     mediaBaseUrl: String,
-    onBack: () -> Unit,
     onOpenSettings: () -> Unit,
     onOpenVideo: (String, List<QueueItem>) -> Unit,
 ) {
@@ -107,7 +105,6 @@ fun ChartScreen(
         mediaBaseUrl = mediaBaseUrl,
         opening = opening,
         openFailed = openFailed,
-        onBack = onBack,
         onOpenSettings = onOpenSettings,
         onSelectRegion = viewModel::selectRegion,
         onRetry = viewModel::retry,
@@ -121,7 +118,6 @@ fun ChartContent(
     mediaBaseUrl: String,
     opening: String,
     openFailed: Boolean,
-    onBack: () -> Unit,
     onOpenSettings: () -> Unit,
     onSelectRegion: (ChartRegion) -> Unit,
     onRetry: (ChartKind) -> Unit,
@@ -183,7 +179,6 @@ fun ChartContent(
                 onOpenRow = onOpenRow,
             )
         }
-        DetailBack(onBack, strings.back)
     }
 }
 
@@ -480,7 +475,6 @@ private fun preview(state: ChartsState) = MytubeTheme {
         mediaBaseUrl = "",
         opening = "",
         openFailed = false,
-        onBack = {},
         onOpenSettings = {},
         onSelectRegion = {},
         onRetry = {},

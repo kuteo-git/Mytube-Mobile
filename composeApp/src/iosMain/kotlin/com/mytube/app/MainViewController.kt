@@ -1,5 +1,7 @@
 package com.mytube.app
 
+import androidx.compose.foundation.LocalOverscrollFactory
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.uikit.OnFocusBehavior
 import androidx.compose.ui.window.ComposeUIViewController
 import com.mytube.app.data.local.IosSettingsDataSource
@@ -34,8 +36,14 @@ fun MainViewController(nativeGlass: Boolean, vlcEngines: VlcEngineFactory): UIVi
     // sit under it, as on Android (`adjustNothing`). The default pans the whole
     // window until the focused field's edge clears the keyboard, which left the
     // voice sheet's field touching it and the padding below it unused.
+    //
+    // No overscroll anywhere (2026-12-18, the household's word): a list, row
+    // or pager pulled past its end stays put rather than stretching and
+    // springing back. Pull to refresh is a nested scroll, not an overscroll.
     return ComposeUIViewController(configure = { onFocusBehavior = OnFocusBehavior.DoNothing }) {
-        App(container, nativeGlass = nativeGlass, television = false)
+        CompositionLocalProvider(LocalOverscrollFactory provides null) {
+            App(container, nativeGlass = nativeGlass, television = false)
+        }
     }
 }
 

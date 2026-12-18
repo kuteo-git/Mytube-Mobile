@@ -160,7 +160,10 @@ internal fun Modifier.fullscreenDrag(
             change.consume()
             first = over
         } ?: return@awaitEachGesture
-        if (first < 0f) {
+        // The way the finger went is where it is now against where it came
+        // down: the slop's overshoot can be exactly 0, and read as a direction
+        // a drag up was taken for one down (2026-12-18).
+        if (start.position.y < down.position.y) {
             val tracker = VelocityTracker()
             tracker.addPointerInputChange(start)
             onReturnStart()

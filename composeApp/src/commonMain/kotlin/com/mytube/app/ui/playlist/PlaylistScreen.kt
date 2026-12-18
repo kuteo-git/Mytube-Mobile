@@ -46,7 +46,6 @@ import com.mytube.app.ui.home.Size
 import com.mytube.app.ui.home.Space
 import com.mytube.app.ui.home.VideoCard
 import com.mytube.app.ui.i18n.LocalStrings
-import com.mytube.app.ui.shell.DetailBack
 import com.mytube.app.ui.shell.LocalBackdrop
 import com.mytube.app.ui.shell.EmptyState
 import com.mytube.app.ui.shell.GlassPill
@@ -71,7 +70,6 @@ import com.mytube.app.ui.theme.Tokens
 fun PlaylistScreen(
     viewModel: PlaylistViewModel,
     mediaBaseUrl: String,
-    onBack: () -> Unit,
     onOpenSettings: () -> Unit,
     onOpenVideo: (String, List<QueueItem>) -> Unit,
     onOpenChannel: (String) -> Unit,
@@ -95,7 +93,6 @@ fun PlaylistScreen(
     PlaylistContent(
         state = state,
         mediaBaseUrl = mediaBaseUrl,
-        onBack = onBack,
         onOpenSettings = onOpenSettings,
         onOpenVideo = onOpenVideo,
         onOpenChannel = onOpenChannel,
@@ -108,7 +105,6 @@ fun PlaylistScreen(
 fun PlaylistContent(
     state: PlaylistState,
     mediaBaseUrl: String,
-    onBack: () -> Unit,
     onOpenSettings: () -> Unit,
     onOpenVideo: (String, List<QueueItem>) -> Unit,
     onOpenChannel: (String) -> Unit,
@@ -216,7 +212,6 @@ fun PlaylistContent(
             }
         }
 
-        DetailBack(onBack, strings.back)
     }
 }
 
