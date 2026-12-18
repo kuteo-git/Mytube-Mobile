@@ -9129,3 +9129,10 @@ the web) is unchanged. Measured: `FilmGenresTest` red first (six chips in
 alphabetical ties), then green; 844 tests, 0 failures; the iPhone 16e
 simulator shows All, Action, Drama, Adventure, Thriller, the row scrolled to
 its end.
+
+## v0.3.14 (52), 2026-12-19
+
+Back is a swipe right from anywhere on a page, and no page draws a back
+arrow on the phone; the tabs page on from the chips and never stop between
+two; no overscroll on iOS; the page hidden under upright fullscreen no
+longer takes the touches; Films has four genre chips.
