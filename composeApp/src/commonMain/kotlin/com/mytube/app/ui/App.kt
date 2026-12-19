@@ -63,6 +63,9 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.saveable.SaveableStateHolder
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -197,7 +200,8 @@ import com.mytube.app.ui.shell.Tab
 import com.mytube.app.ui.shell.dismissMenuOnOutsidePress
 import com.mytube.app.ui.shell.TabTopBar
 import com.mytube.app.ui.shell.seekBack
-import com.mytube.app.ui.shell.swipeBack
+import com.mytube.app.ui.shell.swipePages
+import com.mytube.app.ui.shell.PageSide
 import com.mytube.app.ui.shell.swipePaging
 import com.mytube.app.ui.shell.edgeSwipeIsBack
 import com.mytube.app.ui.shell.TabPress
@@ -533,6 +537,15 @@ fun App(
             var route: Route by remember { mutableStateOf(Route.Deciding) }
             var history by remember { mutableStateOf(BackStack()) }
             var tab by remember { mutableStateOf(Tab.Home) }
+            // This time on the current page (`Place.visit`), counted up from
+            // [visits]; and the other page of the transition, whose state is
+            // kept under its own visit while it leaves or arrives.
+            var visits by remember { mutableLongStateOf(0L) }
+            var visit by remember { mutableLongStateOf(0L) }
+            var otherPage: Place? by remember { mutableStateOf(null) }
+            // Each visited page's saved state (its lists' scroll above all),
+            // so a page opens again by back or forward where it was read to.
+            val pageStates = rememberSaveableStateHolder()
             var baseUrl by remember { mutableStateOf("") }
             // The household's Plex as the server last said, asked when the
             // address is known and told again by the Plex page. Films is on
@@ -718,13 +731,28 @@ fun App(
             // with no rise from the bottom.
             var riseQuietly by remember { mutableStateOf(false) }
 
+            fun forgetPages(pages: List<Place>) = pages.forEach { pageStates.removeState(pageKey(it.route, it.visit)) }
+            // The visit a page of the transition is drawn as: the current one,
+            // the other one, or (a third, mid-way) the nearest kept.
+            fun visitOf(page: Route): Long = when {
+                page == route -> visit
+                otherPage?.route == page -> otherPage!!.visit
+                else -> (history.places + history.ahead).lastOrNull { it.route == page }?.visit ?: -1L
+            }
+
             // The one way to open a page: where it was opened from is kept, the
             // video expanded over it included.
             fun navigate(to: Route) {
                 val expanded = watching?.takeIf { !it.minimised }
                 if (to == route && expanded == null) return
                 goingBack = false
-                history = history.push(Place(route, tab, expanded?.videoId.orEmpty()))
+                val here = Place(route, tab, expanded?.videoId.orEmpty(), visit)
+                forgetPages(history.ahead)
+                history = history.push(here)
+                if (to != route) {
+                    otherPage = here
+                    visit = ++visits
+                }
                 when {
                     expanded == null -> Unit
                     // The page is already under the video: nothing to slide in.
@@ -764,11 +792,14 @@ fun App(
             // that video is still the one playing. One opened since is not brought
             // back up; back has already put it down once.
             fun goBack() {
-                val (place, rest) = history.pop() ?: run {
+                val here = Place(route, tab, "", visit)
+                val (place, rest) = history.pop(here) ?: run {
                     route = Route.Home
                     return
                 }
-                history = rest
+                // The video brought back up over this very page leaves no
+                // page to go forward to.
+                history = if (place.route == route) rest.copy(ahead = history.ahead) else rest
                 goingBack = true
                 if (place.route == route) {
                     // The video was opened over this very page: expand it.
@@ -776,14 +807,38 @@ fun App(
                 } else {
                     uncoverWatch(place)
                 }
+                if (place.route != route) otherPage = here
                 route = place.route
                 tab = place.tab
+                visit = place.visit
+            }
+            // A swipe left, as in Slack: the page just gone back from, opened
+            // again where it was read to, its video left down.
+            fun goForward() {
+                val here = Place(route, tab, "", visit)
+                val (place, rest) = history.forward(here) ?: return
+                history = rest
+                goingBack = false
+                otherPage = here
+                route = place.route
+                tab = place.tab
+                visit = place.visit
             }
             // A new start: the profile question answered, or another profile.
             fun startOver() {
+                forgetPages(history.ahead)
                 history = BackStack()
                 goingBack = false
+                visit = ++visits
                 route = Route.Home
+            }
+            // Another tab: the way forward from the last one is forgotten.
+            LaunchedEffect(tab) {
+                val left = history.leftFor(tab)
+                if (left != history) {
+                    forgetPages(history.ahead)
+                    history = left
+                }
             }
             val openChannel: (String) -> Unit = { navigate(Route.Channel(it)) }
 
@@ -792,45 +847,54 @@ fun App(
             // finger moves, not only once back is decided.
             val routes = remember { SeekableTransitionState<Route>(Route.Deciding) }
             val transition = rememberTransition(routes, label = "route")
-            var swipingBack by remember { mutableStateOf(false) }
+            var swiping by remember { mutableStateOf(false) }
             LaunchedEffect(route) {
                 routes.animateTo(route)
                 settle()
             }
-            // The back swipe's moves and its release, handled one at a time in
+            // A page swipe's moves and its release, handled one at a time in
             // the order they happened. Handled concurrently, a move that arrived
             // late seeked the transition after the release had started it back,
             // which stopped it there: the page held a few points off the edge
             // with the one under it showing, for good.
-            val swipes = remember { Channel<BackSwipe>(Channel.UNLIMITED) }
+            val swipes = remember { Channel<PageSwipe>(Channel.UNLIMITED) }
             LaunchedEffect(Unit) {
                 var target: Route = Route.Home
+                var side = PageSide.Back
                 var toWatch = false
                 while (true) {
                     var event = swipes.receive()
                     // Only the latest of a run of moves matters.
-                    while (event is BackSwipe.Move) event = swipes.tryReceive().getOrNull() ?: break
+                    while (event is PageSwipe.Move) event = swipes.tryReceive().getOrNull() ?: break
                     when (event) {
-                        is BackSwipe.Move -> {
-                            if (!swipingBack) {
-                                swipingBack = true
-                                goingBack = true
-                                val place = history.pop()?.first
-                                target = place?.route ?: Route.Home
-                                toWatch = place != null && place.route != route && uncoverWatch(place)
+                        is PageSwipe.Move -> {
+                            if (!swiping) {
+                                side = event.side
+                                if (side == PageSide.Back) {
+                                    val place = history.places.lastOrNull()
+                                    target = place?.route ?: Route.Home
+                                    otherPage = place
+                                    toWatch = place != null && place.route != route && uncoverWatch(place)
+                                } else {
+                                    val place = history.aheadOn(tab) ?: continue
+                                    target = place.route
+                                    otherPage = place
+                                }
+                                swiping = true
+                                goingBack = side == PageSide.Back
                             }
                             routes.seekTo(event.fraction, target)
                         }
-                        is BackSwipe.Release -> {
-                            if (!swipingBack) continue
+                        is PageSwipe.Release -> {
+                            if (!swiping) continue
                             if (event.commit) {
-                                goBack()
+                                if (side == PageSide.Back) goBack() else goForward()
                             } else {
                                 routes.seekBack(target, ROUTE_MILLIS)
                                 if (toWatch) collapseWhenCovered = true
                                 settle()
                             }
-                            swipingBack = false
+                            swiping = false
                             toWatch = false
                         }
                     }
@@ -1686,7 +1750,7 @@ fun App(
                     transitionSpec = {
                         // Search and a See-all grid fade when opened and closed by
                         // a button, and slide under a back swipe like any page.
-                        if (fadesBetween(initialState, targetState) && !swipingBack) {
+                        if (fadesBetween(initialState, targetState) && !swiping) {
                             fadeIn(tween(ROUTE_MILLIS)) togetherWith fadeOut(tween(ROUTE_MILLIS))
                         } else {
                             // From what was done, not from the pages: back between
@@ -1694,7 +1758,7 @@ fun App(
                             val forward = !goingBack
                             // Linear under a finger, so the page stays where the
                             // finger is rather than where an easing curve puts it.
-                            val easing = if (swipingBack) LinearEasing else FastOutSlowInEasing
+                            val easing = if (swiping) LinearEasing else FastOutSlowInEasing
                             val spec = tween<IntOffset>(ROUTE_MILLIS, easing = easing)
                             // Slides only, as on iOS: every page paints its own
                             // ground, and faded, two pages under a finger read as
@@ -1722,9 +1786,10 @@ fun App(
                     LocalGlassSourceActive provides (current == route),
                     LocalPageEntry provides (if (television && current == route) pageEntry else null),
                 ) {
-                // Only the screens that *have* a back. On Home the swipe would
-                // be a gesture that does nothing, which is worse than none: a
-                // reader who finds it once expects it everywhere.
+                // Back only on the screens that *have* a back. On Home the swipe
+                // would be a gesture that does nothing, which is worse than none:
+                // a reader who finds it once expects it everywhere. Forward only
+                // while there is a page gone back from on this tab.
                 Box(
                     // The arriving page is the one handed focus as it opens.
                     // The page under an expanded video is not drawn while pages
@@ -1749,15 +1814,24 @@ fun App(
                             Modifier.fillMaxSize()
                         }
                         // Its own ground: a swipe holds the page half off
-                        // the one under it, which showed through.
-                        depth(current) > 0 -> Modifier.fillMaxSize().background(Tokens.bg).swipeBack(
-                            onDrag = { swipes.trySend(BackSwipe.Move(it)) },
-                            onRelease = { swipes.trySend(BackSwipe.Release(it)) },
-                        )
+                        // the one under it, which showed through. Forward
+                        // only from the page on show, with no video over it.
                         else -> Modifier.fillMaxSize()
+                            .then(if (depth(current) > 0) Modifier.background(Tokens.bg) else Modifier)
+                            .swipePages(
+                                sides = buildSet {
+                                    if (depth(current) > 0) add(PageSide.Back)
+                                    if (current == route && watching?.minimised != false && history.aheadOn(tab) != null) add(PageSide.Forward)
+                                },
+                                onDrag = { side, fraction -> swipes.trySend(PageSwipe.Move(side, fraction)) },
+                                onRelease = { swipes.trySend(PageSwipe.Release(it)) },
+                            )
                     },
                         ),
                 ) {
+                // The page's state under this visit to it, on a phone: back
+                // and forward open it again where it was read to.
+                KeptPage(pageStates, key = if (television) null else pageKey(current, visitOf(current))) {
                 when (current) {
                     is Route.Deciding -> Unit
 
@@ -2074,6 +2148,7 @@ fun App(
                             openSaveSheet(saveTargetOf(it))
                         },
                     )
+                }
                 }
                 }
                                 }
@@ -2893,4 +2968,14 @@ fun App(
         }
     }
     }
+}
+
+/**
+ * A page drawn with its state kept under [key] in [holder], or as it is with
+ * no key: the television's pages are not kept (focus is handed back by
+ * `FocusMemory`, and a list put back under it was never measured there).
+ */
+@Composable
+private fun KeptPage(holder: SaveableStateHolder, key: String?, content: @Composable () -> Unit) {
+    if (key == null) content() else holder.SaveableStateProvider(key, content)
 }

@@ -24,6 +24,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.ui.Alignment
@@ -117,12 +118,15 @@ fun CollapsingTabPager(
     // The header's height (the collapse distance) and the strip's, both measured.
     var headerPx by remember { mutableIntStateOf(0) }
     var stripPx by remember { mutableIntStateOf(0) }
-    // How far the header is collapsed, 0 (open) to headerPx (gone).
-    var offset by remember { mutableFloatStateOf(0f) }
+    // How far the header is collapsed, 0 (open) to headerPx (gone). Kept
+    // with the page, so a page opened again by back or forward has its
+    // header as folded as its list is scrolled.
+    var offset by rememberSaveable { mutableFloatStateOf(0f) }
     // A header that shrank (a shorter name, say) must not leave the offset past
-    // its new end, or the strip would pin too high.
+    // its new end, or the strip would pin too high. Not before it is measured:
+    // a kept offset would be thrown away on the first frame.
     LaunchedEffect(headerPx) {
-        if (offset > headerPx) offset = headerPx.toFloat()
+        if (headerPx > 0 && offset > headerPx) offset = headerPx.toFloat()
     }
 
     val connection = remember(quickReturn) {
