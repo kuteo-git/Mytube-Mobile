@@ -34,3 +34,21 @@ enum class Fullscreen {
 
     val on: Boolean get() = this != Off
 }
+
+/**
+ * What the watch screen draws while the window turns: the layout of the way
+ * the window is, not of the way it was [asked] to be. The phone is upright
+ * everywhere but sideways fullscreen, so a [wide] window is one turning
+ * into it or out of it.
+ *
+ * Drawn the moment it was asked for, the sideways layout was laid out in an
+ * upright window for the frames before the turn, and on iOS that frame was
+ * what Compose crossfaded from through the turn: the picture squashed to a
+ * strip, then twice over, turning. A turn refused never makes the window
+ * wide, so once [waited] long enough the layout asked for is drawn anyway.
+ */
+internal fun turningLayout(asked: Fullscreen, wide: Boolean, waited: Boolean): Fullscreen = when {
+    asked == Fullscreen.Landscape -> if (wide || waited) Fullscreen.Landscape else Fullscreen.Off
+    wide -> Fullscreen.Landscape
+    else -> asked
+}

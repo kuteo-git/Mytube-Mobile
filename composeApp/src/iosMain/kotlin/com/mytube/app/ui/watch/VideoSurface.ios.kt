@@ -2,7 +2,11 @@ package com.mytube.app.ui.watch
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.interop.UIKitView
@@ -12,6 +16,8 @@ import com.mytube.app.player.VlcVideoPlayer
 import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.cinterop.readValue
 import kotlinx.cinterop.useContents
+import platform.CoreGraphics.CGPointMake
+import platform.CoreGraphics.CGRectMake
 import platform.CoreGraphics.CGRectZero
 import platform.QuartzCore.CATransaction
 import platform.UIKit.UIColor
@@ -36,24 +42,29 @@ import platform.UIKit.UIView
 private class VideoContainer(private val player: VlcVideoPlayer) : UIView(frame = CGRectZero.readValue()) {
 
     /**
-     * Whether this surface crops. A pinch changes it without changing the
-     * bounds, so a change asks for a layout of its own, or VLC would keep the
-     * crop it had.
+     * How far this surface crops, 0 to 1. A pinch changes it on every frame
+     * of its settling without changing the bounds, so it is applied at once.
      */
-    var fill = false
+    var fill = 0.0
         set(value) {
             if (field == value) return
             field = value
-            setNeedsLayout()
+            if (player.view.superview == this) bounds.useContents { player.fit(value, size.width, size.height) }
         }
 
     override fun layoutSubviews() {
         super.layoutSubviews()
         val view = player.view
         if (view.superview != this) return
-        // Bounds, not frame: a subview is placed in its parent's own
-        // coordinates, where the origin is always zero.
-        withoutImplicitAnimation { view.setFrame(bounds) }
+        // Bounds and centre, not frame: the engine scales the view to crop
+        // it, and a view's frame is undefined under a transform. The crop
+        // overflows the box, which clips it.
+        withoutImplicitAnimation {
+            bounds.useContents {
+                view.setBounds(CGRectMake(0.0, 0.0, size.width, size.height))
+                view.setCenter(CGPointMake(size.width / 2, size.height / 2))
+            }
+        }
         bounds.useContents { player.fit(fill, size.width, size.height) }
     }
 
@@ -76,13 +87,17 @@ private class VideoContainer(private val player: VlcVideoPlayer) : UIView(frame 
 actual fun VideoSurface(player: VideoPlayer, modifier: Modifier, fill: () -> Float) {
     val vlc = player as? VlcVideoPlayer ?: return
     val container = remember(vlc) {
-        VideoContainer(vlc).apply { backgroundColor = UIColor.blackColor }
+        VideoContainer(vlc).apply {
+            backgroundColor = UIColor.blackColor
+            clipsToBounds = true
+        }
     }
-    val filled = fill() >= 0.5f
-    SideEffect {
-        container.fill = filled
-        container.hold()
+    // Every frame of the pinch's settling, read outside composition.
+    val currentFill by rememberUpdatedState(fill)
+    LaunchedEffect(container) {
+        snapshotFlow { currentFill() }.collect { container.fill = it.toDouble() }
     }
+    SideEffect { container.hold() }
     DisposableEffect(container) {
         onDispose { container.letGo() }
     }

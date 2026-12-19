@@ -31,8 +31,11 @@ interface VlcEngine : CoarseEngine {
     /** What VLC draws into. The surface on screen holds it. */
     val view: UIView
 
-    /** Crop to fill a [width] × [height] box, or fit inside it. */
-    fun setFill(fill: Boolean, width: Double, height: Double)
+    /**
+     * Fit inside a [width] × [height] box (0), crop to fill it (1), or a
+     * [fill] fraction of the way between.
+     */
+    fun setFill(fill: Double, width: Double, height: Double)
 }
 
 /** Builds engines; one per player. */

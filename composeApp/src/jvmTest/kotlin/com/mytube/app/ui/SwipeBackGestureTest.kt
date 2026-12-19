@@ -19,7 +19,8 @@ import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.PointerType
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
-import com.mytube.app.ui.shell.swipeBack
+import com.mytube.app.ui.shell.PageSide
+import com.mytube.app.ui.shell.swipePages
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
@@ -35,10 +36,11 @@ class SwipeBackGestureTest {
     private val density = 3f
     private val width = 390 * 3
 
-    private class Page {
+    private class Page(val sides: Set<PageSide> = setOf(PageSide.Back), firstPage: Int = 0) {
         val row = LazyListState()
         val list = LazyListState()
-        val pager = PagerState { 3 }
+        val pager = PagerState(currentPage = firstPage) { 3 }
+        val drivenSides = mutableSetOf<PageSide>()
         val drags = mutableListOf<Float>()
         var released: Boolean? = null
     }
@@ -51,7 +53,16 @@ class SwipeBackGestureTest {
 
     private fun drive(page: Page, block: (ImageComposeScene, () -> Unit) -> Unit) {
         val scene = ImageComposeScene(width = width, height = 800 * 3, density = Density(density)) {
-            Column(Modifier.fillMaxSize().swipeBack(onDrag = { page.drags += it }, onRelease = { page.released = it })) {
+            Column(
+                Modifier.fillMaxSize().swipePages(
+                    sides = page.sides,
+                    onDrag = { side, fraction ->
+                        page.drivenSides += side
+                        page.drags += fraction
+                    },
+                    onRelease = { page.released = it },
+                ),
+            ) {
                 Box(Modifier.fillMaxWidth().height(100.dp))
                 LazyRow(Modifier.fillMaxWidth().height(120.dp), state = page.row) {
                     items(30) { Box(Modifier.size(120.dp)) }
@@ -178,6 +189,41 @@ class SwipeBackGestureTest {
             assertEquals(0, page.pager.currentPage, "the pager did not page back")
         }
         assertTrue(page.drags.isEmpty(), "a pager with a page behind gave its drag to back")
+        assertNull(page.released)
+    }
+
+    /** As Slack does: a page gone back from follows a leftward finger back on. */
+    @Test
+    fun halfwayLeftAcrossAPlainPartGoesForwardWhereOffered() {
+        val page = Page(sides = setOf(PageSide.Back, PageSide.Forward))
+        drive(page) { scene, frame ->
+            scene.slowDrag(Offset(width - 100f, plainY), Offset(-width / 2f, 0f), frame)
+        }
+        assertEquals(setOf(PageSide.Forward), page.drivenSides)
+        assertTrue(page.drags.last() in 0.45f..0.5f, "the page did not follow the finger: ${page.drags.lastOrNull()}")
+        assertEquals(true, page.released)
+    }
+
+    @Test
+    fun aPagerOnItsLastPageHandsALeftwardDragToForward() {
+        val page = Page(sides = setOf(PageSide.Back, PageSide.Forward), firstPage = 2)
+        drive(page) { scene, frame ->
+            scene.slowDrag(Offset(width - 100f, pagerY), Offset(-width / 2f, 0f), frame)
+        }
+        assertEquals(setOf(PageSide.Forward), page.drivenSides, "the pager kept a drag it could not page")
+        assertEquals(true, page.released)
+        assertEquals(2, page.pager.currentPage)
+    }
+
+    @Test
+    fun aPagerBeforeItsLastPagePagesOnAndIsNotForward() {
+        val page = Page(sides = setOf(PageSide.Back, PageSide.Forward))
+        drive(page) { scene, frame ->
+            scene.slowDrag(Offset(900f, pagerY), Offset(-700f, 0f), frame)
+            repeat(40) { frame() }
+        }
+        assertEquals(1, page.pager.currentPage, "the pager did not page on")
+        assertTrue(page.drags.isEmpty(), "a pager with a page ahead gave its drag to forward")
         assertNull(page.released)
     }
 }

@@ -72,7 +72,7 @@ class VlcVideoPlayer(engines: VlcEngineFactory) : VideoPlayer {
     val view: UIView get() = engine.view
 
     /** Crop VLC's picture to fill a [width] × [height] box, or fit inside it. */
-    fun fit(fill: Boolean, width: Double, height: Double) = engine.setFill(fill, width, height)
+    fun fit(fill: Double, width: Double, height: Double) = engine.setFill(fill, width, height)
 
     /**
      * The lock screen's entry. Built here rather than by the ViewModel: the

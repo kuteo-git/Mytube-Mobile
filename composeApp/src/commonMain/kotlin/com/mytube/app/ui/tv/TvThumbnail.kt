@@ -11,21 +11,32 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.painter.ColorPainter
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
+import coil3.compose.LocalPlatformContext
+import coil3.request.ImageRequest
+import coil3.size.Dimension
+import coil3.size.Size as CoilSize
 import com.mytube.app.ui.home.BadgeBackground
 import com.mytube.app.ui.home.OpeningOverlay
 import com.mytube.app.ui.home.Radius
 import com.mytube.app.ui.home.Space
 import com.mytube.app.ui.home.formatDuration
+import com.mytube.app.ui.shell.FOCUS_SCALE
 import com.mytube.app.ui.shell.MenuAction
 import com.mytube.app.ui.shell.pressable
 import com.mytube.app.ui.shell.rememberMenuAnchor
@@ -67,6 +78,16 @@ fun TvThumbnail(
     aspectRatio: Float = 16f / 9f,
 ) {
     val (anchor, show) = rememberMenuAnchor()
+    val decodeWidth = with(LocalDensity.current) { thumbnailDecodeWidth(aspectRatio).roundToPx() }
+    val context = LocalPlatformContext.current
+    // Dropped for the URL it came as when YouTube has no 1280x720 picture.
+    var sharper by remember(thumbnail) { mutableStateOf(sharperYouTubeThumbnail(thumbnail)) }
+    val request = remember(thumbnail, sharper, decodeWidth) {
+        ImageRequest.Builder(context)
+            .data(sharper ?: thumbnail)
+            .size(CoilSize(Dimension(decodeWidth), Dimension.Undefined))
+            .build()
+    }
     Box(
         modifier
             .aspectRatio(aspectRatio)
@@ -87,12 +108,13 @@ fun TvThumbnail(
     ) {
         if (thumbnail.isNotEmpty()) {
             AsyncImage(
-                model = thumbnail,
+                model = request,
                 contentDescription = title,
                 contentScale = ContentScale.Crop,
                 // The surface until the picture arrives, or if it never does.
                 placeholder = ColorPainter(Tokens.surface),
                 error = ColorPainter(Tokens.surface),
+                onError = { sharper = null },
                 modifier = Modifier.fillMaxSize(),
             )
         } else if (placeholder != null) {
@@ -141,6 +163,37 @@ fun TvThumbnail(
         if (opening) OpeningOverlay()
     }
 }
+
+/**
+ * How wide a television picture is decoded: the widest it is ever drawn, the
+ * focus bloom included, so it is decoded once.
+ *
+ * Not the size it is laid out at, which Coil reads from the first layout and
+ * keeps: a card first laid out on a shelf the remote was not on (264dp) kept
+ * that decode when its shelf became the large one and bloomed, its picture
+ * stretched half again, blurry on the Chromecast. Decoding again at each new
+ * size would decode a whole shelf on every move up or down.
+ */
+internal fun thumbnailDecodeWidth(aspectRatio: Float): Dp =
+    (if (aspectRatio < 1f) TV_POSTER_WIDTH_LARGE else TV_CARD_WIDTH_LARGE) * FOCUS_SCALE
+
+/**
+ * YouTube's 1280x720 picture for a video whose URL names a smaller one, or
+ * null to keep the URL as it is.
+ *
+ * Rows that come from YouTube rather than the library (a chart, search, a
+ * channel's page) carry `hqdefault`, a 480x270 picture in a 480x360 frame,
+ * stretched to about 780 pixels on a large shelf card. Not every video has
+ * `hq720`; the caller falls back to the URL it was given. A custom crop
+ * (`hq720_custom_N`) is served only with its signature, so it is left alone.
+ */
+internal fun sharperYouTubeThumbnail(url: String): String? {
+    val match = YOUTUBE_SMALL_THUMBNAIL.matchEntire(url) ?: return null
+    return "https://i.ytimg.com/vi/${match.groupValues[1]}/hq720.jpg"
+}
+
+private val YOUTUBE_SMALL_THUMBNAIL =
+    Regex("""https://i\.ytimg\.com/vi/([A-Za-z0-9_-]+)/(?:default|mqdefault|hqdefault|sddefault)\.jpg(?:\?.*)?""")
 
 /** A card with no place on a chart. */
 const val NO_RANK = 0

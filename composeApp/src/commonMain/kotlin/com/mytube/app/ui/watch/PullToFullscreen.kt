@@ -5,6 +5,7 @@ import androidx.compose.animation.core.spring
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -83,18 +84,98 @@ internal class FullscreenPull(
         }
     }
 
-    /** The picture in the middle with the page under it, where leaving [Fullscreen.Portrait] starts. */
+    /**
+     * How far below the middle a drag down from upright fullscreen has carried
+     * the picture, in px; 0 outside that drag.
+     */
+    var below by mutableFloatStateOf(0f)
+        private set
+
+    /**
+     * Whether the page stays in its place and shows through behind the
+     * picture, as under a drag down from upright fullscreen, rather than
+     * riding under the picture as it does through the pull.
+     */
+    var pageInPlace by mutableStateOf(false)
+        private set
+
+    private var shown by mutableFloatStateOf(0f)
+
+    /** How far below its place under the status bar the picture is drawn. */
+    val pictureY: Float get() = offset + below
+
+    /** How far below its place the page under the picture is drawn. */
+    val pageY: Float get() = if (pageInPlace) 0f else offset
+
+    /** How much of the page shows, 0 to 1. */
+    val pageShown: Float get() = if (pageInPlace) shown else 1f - progress
+
+    /** The picture in the middle with the page under it, where leaving [Fullscreen.Portrait] upward starts. */
     fun atCentre() {
         offset = distance
+        below = 0f
+        shown = 0f
+        pageInPlace = false
+    }
+
+    /**
+     * The picture in the middle over the page laid out in its place, unseen,
+     * where leaving [Fullscreen.Portrait] by a drag down starts, as iOS's own
+     * player does.
+     */
+    fun startLeaving() {
+        atCentre()
+        pageInPlace = true
     }
 
     fun reset() {
         offset = 0f
+        below = 0f
+        shown = 0f
+        pageInPlace = false
     }
 
-    /** Follows a finger dragging the page back up from the middle, within its travel. */
+    /**
+     * Follows a finger dragging from upright fullscreen: the page back up
+     * from the middle, within its travel, or the picture down past the
+     * middle with the page showing through.
+     */
     fun dragBy(dy: Float) {
-        offset = (offset + dy).coerceIn(0f, distance)
+        if (pageInPlace) {
+            below = (below + dy).coerceAtLeast(0f)
+            shown = leaveReveal(below, distance)
+        } else {
+            offset = (offset + dy).coerceIn(0f, distance)
+        }
+    }
+
+    /** Whether a drag from upright fullscreen let go at [velocity] ends on the page. */
+    fun returnsHome(velocity: Float, leaveThreshold: Float): Boolean =
+        if (pageInPlace) {
+            leaveCommits(below, velocity, leaveThreshold, flingVelocity)
+        } else {
+            returnCommits(progress, velocity, flingVelocity)
+        }
+
+    /**
+     * Carries a drag from upright fullscreen let go to the page ([home]) or
+     * back to the middle. Leaving downward, the picture flies from where the
+     * finger left it to its place on the page as the page comes in whole.
+     */
+    suspend fun letGo(home: Boolean) {
+        if (!pageInPlace) return settle(commit = !home)
+        val fromOffset = offset
+        val fromBelow = below
+        val fromShown = shown
+        animate(1f, 0f, animationSpec = spring(stiffness = PULL_STIFFNESS)) { left, _ ->
+            below = fromBelow * left
+            if (home) {
+                offset = fromOffset * left
+                shown = 1f - (1f - fromShown) * left
+            } else {
+                shown = fromShown * left
+            }
+        }
     }
 }
 
@@ -123,6 +204,25 @@ internal fun returnCommits(progress: Float, velocity: Float, flingVelocity: Floa
     pullCommits(1f - progress, -velocity, flingVelocity)
 
 /**
+ * Whether upright fullscreen dragged down and let go leaves for the page:
+ * [threshold] or more below the middle, or flung down faster than
+ * [flingVelocity] from any distance. A fling back up never does.
+ */
+internal fun leaveCommits(below: Float, velocity: Float, threshold: Float, flingVelocity: Float): Boolean = when {
+    below <= 0f -> false
+    velocity < -flingVelocity -> false
+    velocity > flingVelocity -> true
+    else -> below >= threshold
+}
+
+/**
+ * How much of the page shows behind a picture dragged [below] the middle:
+ * whole once it is as far below the middle as its place on the page is above.
+ */
+internal fun leaveReveal(below: Float, distance: Float): Float =
+    if (distance <= 0f) 1f else (below / distance).coerceIn(0f, 1f)
+
+/**
  * How far down the picture travels: from its place under the status bar to
  * the middle of the screen, which is where [Fullscreen.Portrait] draws it.
  */
@@ -132,26 +232,24 @@ internal fun pullDistance(screenHeight: Float, pictureHeight: Float, pictureTop:
 /**
  * A vertical drag in upright fullscreen, while [active] says it is one.
  *
- * Up is the pull played backwards and follows the finger: [onReturnStart] lays
- * the page out again with the picture in the middle, [onReturnDrag] moves it,
- * [onReturnEnd] is handed the release velocity. Down, [SWIPE_TO_LEAVE] or more,
- * is [onLeave]. Every vertical move is consumed, so the drag to the miniplayer
- * around the page never starts from fullscreen.
+ * Up is the pull played backwards, down is the picture carried off as iOS's
+ * own player does; both follow the finger. [onStart] is told which way it
+ * went and lays the page out again, [onDrag] moves it, [onEnd] is handed the
+ * release velocity. Every vertical move is consumed, so the drag to the
+ * miniplayer around the page never starts from fullscreen.
  *
- * On the screen's root rather than on the picture: the first move up replaces
+ * On the screen's root rather than on the picture: the first move replaces
  * the fullscreen layout, and a gesture read by a node of that layout would be
  * cancelled with it. Keyed on nothing for the same reason; the callbacks are
  * read through state by the caller.
  */
 internal fun Modifier.fullscreenDrag(
     active: () -> Boolean,
-    onLeave: () -> Unit,
-    onReturnStart: () -> Unit,
-    onReturnDrag: (Float) -> Unit,
-    onReturnEnd: (velocity: Float) -> Unit,
+    onStart: (up: Boolean) -> Unit,
+    onDrag: (Float) -> Unit,
+    onEnd: (velocity: Float) -> Unit,
 ): Modifier = pointerInput(Unit) {
     // focus-guard: upright fullscreen exists only on a phone; the remote leaves the TV's player with Back.
-    val threshold = SWIPE_TO_LEAVE.toPx()
     awaitEachGesture {
         val down = awaitFirstDown(requireUnconsumed = false)
         if (!active()) return@awaitEachGesture
@@ -160,32 +258,24 @@ internal fun Modifier.fullscreenDrag(
             change.consume()
             first = over
         } ?: return@awaitEachGesture
+        val tracker = VelocityTracker()
+        tracker.addPointerInputChange(start)
         // The way the finger went is where it is now against where it came
         // down: the slop's overshoot can be exactly 0, and read as a direction
         // a drag up was taken for one down (2026-12-18).
-        if (start.position.y < down.position.y) {
-            val tracker = VelocityTracker()
-            tracker.addPointerInputChange(start)
-            onReturnStart()
-            onReturnDrag(first)
-            val lifted = verticalDrag(start.id) { change ->
-                tracker.addPointerInputChange(change)
-                onReturnDrag(change.positionChange().y)
-                change.consume()
-            }
-            onReturnEnd(if (lifted) tracker.calculateVelocity().y else 0f)
-        } else {
-            var travelled = first
-            verticalDrag(start.id) { change ->
-                travelled += change.positionChange().y
-                change.consume()
-            }
-            if (travelled >= threshold) onLeave()
+        onStart(start.position.y < down.position.y)
+        onDrag(first)
+        val lifted = verticalDrag(start.id) { change ->
+            tracker.addPointerInputChange(change)
+            onDrag(change.positionChange().y)
+            change.consume()
         }
+        onEnd(if (lifted) tracker.calculateVelocity().y else 0f)
     }
 }
 
 internal const val PULL_COMMIT = 0.35f
 internal val PULL_FLING = 1000.dp
-private val SWIPE_TO_LEAVE = 64.dp
+/** How far below the middle a slow drag down from upright fullscreen must go to leave. */
+internal val LEAVE_DRAG = 64.dp
 private const val PULL_STIFFNESS = 500f

@@ -1,7 +1,31 @@
 #!/bin/sh
-# Install the signed release on a television and compile it ahead of time.
+# Install the signed release on the television and compile it ahead of time.
 #
-# usage: tools/tv-install.sh <adb serial>   e.g. 10.25.113.114:34583
+# usage: tools/tv-install.sh [apk]
+#   no apk: builds the release from the working tree first
+#   apk:    installs that file as it is, e.g. dist/v0.3.14/Mytube-0.3.14.apk
+#           (use this when the working tree holds unfinished work)
+#
+# # Checklist
+#
+# 1. On the TV: Settings → System → Developer options → Wireless debugging on.
+#    The Mac is already paired (the TV lists it as lucnguyen@mytube.local), so
+#    no pairing code is needed. Only a TV that has forgotten the Mac needs
+#    "Pair device with pairing code"; then run, while that dialog is still
+#    open:  adb -P 5038 pair <ip>:<pairing port> <code>
+# 2. Run this script. It finds the connect port itself: the port changes
+#    every time wireless debugging is turned on, and the TV announces it over
+#    mDNS (_adb-tls-connect._tcp). The TV is 10.25.113.114 (TV_HOST to
+#    override).
+# 3. It ends by printing the installed version and `status=speed`.
+#
+# # Why its own adb server
+#
+# The Mac's long-running adb server on 5037 (not started from here) answered
+# `adb connect` with "No route to host" while `nc` reached the same port
+# (2026-12-19), most likely macOS's Local Network privacy for that process.
+# A server of our own on 5038 connects; it is stopped at the end, and the
+# one on 5037 is left alone.
 #
 # # Why the compile
 #
@@ -16,27 +40,59 @@
 #
 # `speed` rather than `speed-profile`: the profile covers the libraries'
 # hot paths and none of this app's own code until it has been run, which is
-# the slowness being removed. Whether the nightly job later swaps `speed` for
-# `speed-profile` has not been checked; the last line prints the status, so
-# `dumpsys package dexopt` a day later answers it.
+# the slowness being removed.
 #
 # Installed over the existing app (`-r`), never uninstalled first: the
 # household's profile choice and settings live in its data.
 set -eu
 
-serial=${1:?usage: tools/tv-install.sh <adb serial>}
 here=$(cd "$(dirname "$0")/.." && pwd)
 . "$here/env.sh" >/dev/null 2>&1 || true
 
-apk=$here/composeApp/build/outputs/apk/release/composeApp-release.apk
-[ -f "$here/keystore.properties" ] || { echo "keystore.properties missing: the release would be unsigned" >&2; exit 1; }
+host=${TV_HOST:-10.25.113.114}
+export ANDROID_ADB_SERVER_PORT=5038
+adb=${ANDROID_HOME:-/Volumes/Data2/dev/android-sdk}/platform-tools/adb
 
-echo "==> building the release"
-(cd "$here" && ./gradlew :composeApp:assembleRelease -q)
+if [ $# -ge 1 ]; then
+    apk=$1
+    [ -f "$apk" ] || { echo "no such apk: $apk" >&2; exit 1; }
+else
+    apk=$here/composeApp/build/outputs/apk/release/composeApp-release.apk
+    [ -f "$here/keystore.properties" ] || { echo "keystore.properties missing: the release would be unsigned" >&2; exit 1; }
+    echo "==> building the release"
+    (cd "$here" && ./gradlew :composeApp:assembleRelease -q)
+fi
 
-echo "==> installing on $serial"
-adb -s "$serial" install -r "$apk"
+echo "==> finding the TV's adb port over mDNS"
+found=$(mktemp)
+dns-sd -B _adb-tls-connect._tcp local. >"$found" 2>&1 &
+browse=$!
+sleep 3
+kill "$browse" 2>/dev/null || true; wait "$browse" 2>/dev/null || true
+port=""
+for name in $(awk '/_adb-tls-connect/ && / Add / {print $NF}' "$found" | sort -u); do
+    dns-sd -L "$name" _adb-tls-connect._tcp local. >"$found" 2>&1 &
+    lookup=$!
+    sleep 2
+    kill "$lookup" 2>/dev/null || true; wait "$lookup" 2>/dev/null || true
+    reached=$(sed -n 's/.*can be reached at \(.*\):\([0-9]*\).*/\1 \2/p' "$found" | head -1)
+    [ -n "$reached" ] || continue
+    ip=$(dscacheutil -q host -a name "${reached% *}" | awk '/^ip_address/ {print $2; exit}')
+    if [ "$ip" = "$host" ]; then port=${reached#* }; break; fi
+done
+rm -f "$found"
+[ -n "$port" ] || { echo "the TV at $host announces no adb port: is wireless debugging on? (checklist step 1)" >&2; exit 1; }
+serial=$host:$port
+
+trap '"$adb" kill-server >/dev/null 2>&1 || true' EXIT
+echo "==> connecting to $serial (own adb server on 5038)"
+"$adb" connect "$serial"
+"$adb" -s "$serial" get-state >/dev/null
+
+echo "==> installing $(basename "$apk")"
+"$adb" -s "$serial" install -r "$apk"
 
 echo "==> compiling ahead of time (about a minute on a Chromecast)"
-adb -s "$serial" shell cmd package compile -m speed -f com.mytube.app
-adb -s "$serial" shell dumpsys package dexopt | grep -A2 '\[com.mytube.app\]' | tail -1
+"$adb" -s "$serial" shell cmd package compile -m speed -f com.mytube.app
+"$adb" -s "$serial" shell dumpsys package com.mytube.app | grep -m2 -E 'versionCode|versionName'
+"$adb" -s "$serial" shell dumpsys package dexopt | grep -A2 '\[com.mytube.app\]' | tail -1
