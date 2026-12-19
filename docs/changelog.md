@@ -9288,3 +9288,11 @@ Reported from the Chromecast. Measured on the Android TV emulator
   the chart shelf: the picture's lettering is readable where it was a smear.
 - The phone's cards are untouched; YouTube's rows there are `hqdefault` too.
 
+## v0.3.15 (53), 2026-12-19
+
+A swipe left opens again the page just gone back from, as in Slack;
+upright fullscreen is left by a drag down that follows the finger; the
+turn into sideways fullscreen and the fill are smooth on iOS; the
+television's thumbnails are sharp; the watch page shows a video's whole
+title. With server v0.1.38, the television plays videos not downloaded
+again.
