@@ -9327,3 +9327,9 @@ the finger has carried the picture from the middle, either way and back
 across it in one drag; the two modes meet at the middle with none of the
 page showing, so the switch shows nothing. `fullscreenDrag` no longer says
 which way it started.
+
+## v0.3.16 (54), 2026-12-19
+
+Upright fullscreen is left by a swipe up from anywhere on the picture,
+the pause disc included, on iOS 26; one drag from it may go down and then
+back up past the middle, and the page follows.
