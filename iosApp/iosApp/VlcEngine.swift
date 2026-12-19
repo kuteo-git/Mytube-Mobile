@@ -149,10 +149,26 @@ final class VlcKitEngine: NSObject, VlcEngine, VLCMediaPlayerDelegate {
     }
 
     /// Cropped to the box's shape, as `AVLayerVideoGravityResizeAspectFill`
-    /// does, or whole. Set only when the shape changes: the box is resized on
-    /// every frame of a drag.
-    func setFill(fill: Bool, width: Double, height: Double) {
-        let key = fill && width > 0 && height > 0 ? "\(Int((width / height * 100).rounded())):100" : ""
+    /// does, or whole, or any [fill] fraction between, so the pinch in
+    /// landscape settles into the crop as Android's does rather than jumping.
+    /// Once VLC knows the video's size this is a scale of the surface, which
+    /// the box clips: VLC is never asked to re-render, and the box is resized
+    /// on every frame of a drag. Before that, VLC's own crop, whole or not.
+    func setFill(fill: Double, width: Double, height: Double) {
+        let video = player.videoSize
+        guard video.width > 0, video.height > 0, width > 0, height > 0 else {
+            setScale(1)
+            setCrop(fill >= 0.5 && width > 0 && height > 0 ? "\(Int((width / height * 100).rounded())):100" : "")
+            return
+        }
+        setCrop("")
+        let aspect = Double(video.width / video.height)
+        let fitted = (width: min(width, height * aspect), height: min(height, width / aspect))
+        let covering = max(width / fitted.width, height / fitted.height)
+        setScale(1 + (covering - 1) * min(max(fill, 0), 1))
+    }
+
+    private func setCrop(_ key: String) {
         if key == cropKey { return }
         cropKey = key
         if key.isEmpty {
@@ -160,6 +176,15 @@ final class VlcKitEngine: NSObject, VlcEngine, VLCMediaPlayerDelegate {
         } else {
             key.withCString { player.videoCropGeometry = UnsafeMutablePointer(mutating: $0) }
         }
+    }
+
+    private func setScale(_ scale: Double) {
+        let transform = CGAffineTransform(scaleX: scale, y: scale)
+        if surface.transform == transform { return }
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        surface.transform = transform
+        CATransaction.commit()
     }
 
     /// Nobody sees the picture in the background, and decoding it was most of

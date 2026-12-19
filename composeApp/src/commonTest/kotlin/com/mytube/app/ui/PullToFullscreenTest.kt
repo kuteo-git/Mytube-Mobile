@@ -9,6 +9,7 @@ import com.mytube.app.ui.watch.ACTIONS_ROW_HEIGHT
 import com.mytube.app.ui.watch.FullscreenPull
 import com.mytube.app.ui.watch.PULL_COMMIT
 import com.mytube.app.ui.watch.controlRowBottom
+import com.mytube.app.ui.watch.leaveCommits
 import com.mytube.app.ui.watch.pullCommits
 import com.mytube.app.ui.watch.pullDistance
 import com.mytube.app.ui.watch.pullProgress
@@ -343,5 +344,86 @@ class FullscreenReturnTest {
     @Test
     fun `not moved at all stays in fullscreen`() {
         assertFalse(returnCommits(progress = 1f, velocity = -1500f, flingVelocity = 1000f))
+    }
+}
+
+class FullscreenLeaveTest {
+    private fun leaving(): FullscreenPull {
+        val p = FullscreenPull(enabled = { true }, flingVelocity = 1000f, onRelease = {})
+        p.distance = 400f
+        p.startLeaving()
+        return p
+    }
+
+    @Test
+    fun `a finger moving down from the middle carries the picture down with it and leaves the page in place`() {
+        val p = leaving()
+        p.dragBy(100f)
+        assertEquals(500f, p.pictureY)
+        assertEquals(0f, p.pageY)
+    }
+
+    @Test
+    fun `the picture never rises above the middle while leaving`() {
+        val p = leaving()
+        p.dragBy(60f)
+        p.dragBy(-200f)
+        assertEquals(400f, p.pictureY)
+    }
+
+    @Test
+    fun `the page shows through as the picture goes down, whole by the distance`() {
+        val p = leaving()
+        assertEquals(0f, p.pageShown)
+        p.dragBy(200f)
+        assertEquals(0.5f, p.pageShown)
+        p.dragBy(300f)
+        assertEquals(1f, p.pageShown)
+    }
+
+    @Test
+    fun `the page under a pull still moves and fades with the picture`() {
+        val p = FullscreenPull(enabled = { true }, flingVelocity = 1000f, onRelease = {})
+        p.distance = 400f
+        p.atCentre()
+        p.dragBy(-100f)
+        assertEquals(300f, p.pageY)
+        assertEquals(300f, p.pictureY)
+        assertEquals(0.25f, p.pageShown)
+    }
+
+    @Test
+    fun `atCentre after a drag down is the pull again`() {
+        val p = leaving()
+        p.dragBy(80f)
+        p.atCentre()
+        assertEquals(400f, p.pictureY)
+        assertEquals(400f, p.pageY)
+        assertEquals(0f, p.pageShown)
+    }
+
+    @Test
+    fun `a short slow drag down goes back to the middle`() {
+        assertFalse(leaveCommits(below = 63f, velocity = 0f, threshold = 64f, flingVelocity = 1000f))
+    }
+
+    @Test
+    fun `a drag down to the threshold leaves`() {
+        assertTrue(leaveCommits(below = 64f, velocity = 0f, threshold = 64f, flingVelocity = 1000f))
+    }
+
+    @Test
+    fun `a fast flick down leaves from a short drag`() {
+        assertTrue(leaveCommits(below = 10f, velocity = 1500f, threshold = 64f, flingVelocity = 1000f))
+    }
+
+    @Test
+    fun `a fast flick back up stays in fullscreen however far down it was`() {
+        assertFalse(leaveCommits(below = 300f, velocity = -1500f, threshold = 64f, flingVelocity = 1000f))
+    }
+
+    @Test
+    fun `not moved at all stays in fullscreen`() {
+        assertFalse(leaveCommits(below = 0f, velocity = 1500f, threshold = 64f, flingVelocity = 1000f))
     }
 }

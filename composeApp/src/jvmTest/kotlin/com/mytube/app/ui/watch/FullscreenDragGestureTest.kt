@@ -14,12 +14,13 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
-/** A finger on upright fullscreen: up brings the page back, down leaves. */
+/** A finger on upright fullscreen: up brings the page back, down carries the picture off; both follow it. */
 @OptIn(ExperimentalComposeUiApi::class)
 class FullscreenDragGestureTest {
     private class Seen {
-        var returned = false
-        var left = false
+        var up: Boolean? = null
+        var dragged = 0f
+        var velocity = 0f
         var slop = 0f
     }
 
@@ -30,10 +31,9 @@ class FullscreenDragGestureTest {
             Box(
                 Modifier.fillMaxSize().fullscreenDrag(
                     active = { true },
-                    onLeave = { seen.left = true },
-                    onReturnStart = { seen.returned = true },
-                    onReturnDrag = {},
-                    onReturnEnd = {},
+                    onStart = { seen.up = it },
+                    onDrag = { seen.dragged += it },
+                    onEnd = { seen.velocity = it },
                 ),
             )
         }
@@ -61,14 +61,15 @@ class FullscreenDragGestureTest {
     fun aDragUpThatMeetsTheSlopExactlyBringsThePageBack() {
         // The first move is exactly the slop, so the overshoot is 0.
         val seen = drag(listOf(SLOP, -60f, -60f))
-        assertTrue(seen.returned, "a drag up was read as one down")
+        assertEquals(true, seen.up, "a drag up was read as one down")
     }
 
     @Test
-    fun aDragDownLeaves() {
+    fun aDragDownCarriesThePictureWithTheFingerPastTheSlop() {
         val seen = drag(List(12) { 30f })
-        assertTrue(seen.left)
-        assertEquals(false, seen.returned)
+        assertEquals(false, seen.up)
+        assertEquals(12 * 30f - seen.slop, seen.dragged, 0.5f)
+        assertTrue(seen.velocity > 0f, "let go moving down, the velocity was ${seen.velocity}")
     }
 
     private companion object {

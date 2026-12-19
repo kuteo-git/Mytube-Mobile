@@ -47,6 +47,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.zIndex
 import androidx.compose.ui.backhandler.BackHandler
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
@@ -100,6 +101,7 @@ import com.mytube.app.ui.theme.Tokens
 import androidx.compose.foundation.layout.offset
 import androidx.compose.ui.unit.IntOffset
 import kotlin.math.roundToInt
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
@@ -116,6 +118,9 @@ private const val CONTENT_FADE_RATE = 2.2f
 
 /** How long a released pinch takes to carry the picture to fit or fill. */
 private const val FILL_SETTLE_MILLIS = 250
+
+/** How long a turn asked for may take before the sideways layout is drawn anyway. */
+private const val TURN_WAIT_MILLIS = 1000L
 
 /**
  * How much faster the controls over the picture fade than the finger moves.
@@ -287,7 +292,19 @@ fun WatchContent(
     // Today, so the rail's "New" badge can be decided without a clock inside a
     // pure function. Read once per composition rather than per row.
     val today = remember { todayISO() }
-    var fullscreen by remember { mutableStateOf(Fullscreen.Off) }
+    // What the window is asked for, and what the screen draws: they differ
+    // while the window turns. See `turningLayout`.
+    var asked by remember { mutableStateOf(Fullscreen.Off) }
+    var screenWide by remember { mutableStateOf(false) }
+    var turnWaited by remember { mutableStateOf(false) }
+    LaunchedEffect(asked) {
+        turnWaited = false
+        if (asked == Fullscreen.Landscape) {
+            delay(TURN_WAIT_MILLIS)
+            turnWaited = true
+        }
+    }
+    val fullscreen = turningLayout(asked, screenWide, turnWaited)
     // The page under the picture, as last laid out beside it: upright
     // fullscreen keeps it composed at this height.
     var pageHeightPx by remember { mutableIntStateOf(0) }
@@ -296,12 +313,13 @@ fun WatchContent(
     // picture to carry, and a page still loading has nothing to carry it to.
     val pullEnabled by rememberUpdatedState(state is WatchState.Playing && player != null && cast == null)
     val flingPx = with(LocalDensity.current) { PULL_FLING.toPx() }
+    val leavePx = with(LocalDensity.current) { LEAVE_DRAG.toPx() }
     val pull = remember(flingPx) {
         FullscreenPull(enabled = { pullEnabled }, flingVelocity = flingPx) { commit ->
             scope.launch {
                 settle(commit)
                 if (commit) {
-                    fullscreen = Fullscreen.Portrait
+                    asked = Fullscreen.Portrait
                     reset()
                 }
             }
@@ -317,7 +335,7 @@ fun WatchContent(
             pull.atCentre()
             scope.launch { pull.settle(commit = false) }
         }
-        fullscreen = Fullscreen.Off
+        asked = Fullscreen.Off
     }
     // Whether the picture has been pinched out to cover the whole screen.
     //
@@ -441,11 +459,10 @@ fun WatchContent(
 
     // Read by the root's drag, which outlives every recomposition of this screen.
     val fullscreenNow by rememberUpdatedState(fullscreen)
-    val leaveNow by rememberUpdatedState(leaveFullscreen)
 
     // Told the platform as state, not as an event: a screen disposed while
     // fullscreen must not leave the phone sideways with no system bars.
-    ApplyFullscreen(fullscreen)
+    ApplyFullscreen(asked)
     // Back leaves fullscreen before it leaves the video, as the chevron does.
     // Local, the way a sheet's is: fullscreen is a state of this screen, not a place.
     BackHandler(fullscreen.on && !edgeSwipeIsBack) { leaveFullscreen() }
@@ -479,25 +496,27 @@ fun WatchContent(
     Box(
         Modifier
             .fillMaxSize()
-            .onSizeChanged { screenHeight = it.height.toFloat() }
-            // Upright, a drag up brings the page back under the finger and a
-            // swipe down leaves, as on YouTube. See `fullscreenDrag`.
+            .onSizeChanged {
+                screenHeight = it.height.toFloat()
+                screenWide = it.width > it.height
+            }
+            // Upright, a drag up brings the page back under the finger, as on
+            // YouTube, and a drag down carries the picture off it with the
+            // page showing through, as iOS's own player does. See
+            // `fullscreenDrag`.
             .fullscreenDrag(
                 active = { fullscreenNow == Fullscreen.Portrait },
-                onLeave = { leaveNow() },
-                onReturnStart = {
-                    pull.atCentre()
-                    fullscreen = Fullscreen.Off
+                onStart = { up ->
+                    if (up) pull.atCentre() else pull.startLeaving()
+                    asked = Fullscreen.Off
                 },
-                onReturnDrag = { pull.dragBy(it) },
-                onReturnEnd = { velocity ->
-                    val home = returnCommits(pull.progress, velocity, flingPx)
+                onDrag = { pull.dragBy(it) },
+                onEnd = { velocity ->
+                    val home = pull.returnsHome(velocity, leavePx)
                     scope.launch {
-                        pull.settle(commit = !home)
-                        if (!home) {
-                            fullscreen = Fullscreen.Portrait
-                            pull.reset()
-                        }
+                        pull.letGo(home)
+                        if (!home) asked = Fullscreen.Portrait
+                        pull.reset()
                     }
                 },
             ),
@@ -542,7 +561,10 @@ fun WatchContent(
                     .fillMaxWidth()
                     .aspectRatio(16f / 9f)
                     .onSizeChanged { pictureBoxWidth = it.width.toFloat() }
-                    .graphicsLayer { translationY = pull.offset }
+                    .graphicsLayer { translationY = pull.pictureY }
+                    // Over the page that comes in behind it when upright
+                    // fullscreen is dragged down: the page is the later sibling.
+                    .zIndex(if (pull.pageInPlace) 1f else 0f)
             },
         ) {
         Box(
@@ -766,7 +788,7 @@ fun WatchContent(
                         // is the reading nobody intends.
                         onBack = { if (fullscreen.on) leaveFullscreen() else onBack() },
                         onToggleFullscreen = {
-                            if (fullscreen.on) leaveFullscreen() else fullscreen = Fullscreen.Landscape
+                            if (asked.on) leaveFullscreen() else asked = Fullscreen.Landscape
                         },
                         onOpenSettings = { settingsOpen = !settingsOpen },
                         settingsOpen = settingsOpen,
@@ -845,7 +867,11 @@ fun WatchContent(
                 storyboard = state.storyboard,
                 durationSeconds = state.playback.durationSeconds,
                 mediaBaseUrl = mediaBaseUrl,
-                modifier = Modifier.underCentredPicture(),
+                // Gone as the page comes in behind a picture dragged down,
+                // where it would shade the page rather than the black.
+                modifier = Modifier
+                    .graphicsLayer { alpha = if (pull.pageInPlace) 1f - pull.pageShown else 1f }
+                    .underCentredPicture(),
             )
         }
 
@@ -892,11 +918,11 @@ fun WatchContent(
                     },
                 )
                 .graphicsLayer {
-                    translationY = pull.offset
+                    translationY = pull.pageY
                     alpha = if (upright) {
                         0f
                     } else {
-                        (1f - drag * CONTENT_FADE_RATE).coerceAtLeast(0f) * (1f - pull.progress)
+                        (1f - drag * CONTENT_FADE_RATE).coerceAtLeast(0f) * pull.pageShown
                     }
                 }
                 .nestedScroll(pull.connection),
