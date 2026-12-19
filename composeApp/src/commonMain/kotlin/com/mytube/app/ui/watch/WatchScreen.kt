@@ -506,8 +506,8 @@ fun WatchContent(
             // `fullscreenDrag`.
             .fullscreenDrag(
                 active = { fullscreenNow == Fullscreen.Portrait },
-                onStart = { up ->
-                    if (up) pull.atCentre() else pull.startLeaving()
+                onStart = {
+                    pull.startDrag()
                     asked = Fullscreen.Off
                 },
                 onDrag = { pull.dragBy(it) },

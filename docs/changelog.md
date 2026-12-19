@@ -9296,3 +9296,34 @@ turn into sideways fullscreen and the fill are smooth on iOS; the
 television's thumbnails are sharp; the watch page shows a video's whole
 title. With server v0.1.38, the television plays videos not downloaded
 again.
+
+## A drag from a disc on iOS 26 (2026-12-19)
+
+Reported from the iPhone on v0.3.15: upright fullscreen could not be left
+by a swipe up. Measured on the simulator: a swipe from the picture beside
+the discs left it, one from the pause disc did nothing, and the same held
+for a swipe down. On iOS 26 the discs were SwiftUI `Button`s in
+`PlayerGlass`, above the whole Compose view, so a touch that began on one
+never reached Compose's drag; the middle of the picture, where a thumb
+goes, is the pause disc.
+
+The panes now take no touch (`allowsHitTesting(false)`). The Compose
+control laid out under each one, which Android presses, is pressed on iOS
+too, and its pane says so (`NativeGlassPane.pressed`, through
+`LocalPressHost`) for the platform's bloom. Only a control with a system
+menu keeps its clear UIKit button, which opens the menu. Measured on the
+simulator after: pause and play from the disc, the gear's sheet, and a
+swipe up or down from the pause disc in upright fullscreen.
+
+
+## One drag from upright fullscreen goes both ways (2026-12-19)
+
+Reported from the iPhone with a recording: dragged up, the picture stopped
+at the middle and the page never came. The finger had gone down first, and
+the drag's way was chosen by its first move: down carried the picture off
+with the page in place, and that mode held the picture at or below the
+middle for the rest of the drag. `FullscreenPull.dragBy` now reads where
+the finger has carried the picture from the middle, either way and back
+across it in one drag; the two modes meet at the middle with none of the
+page showing, so the switch shows nothing. `fullscreenDrag` no longer says
+which way it started.

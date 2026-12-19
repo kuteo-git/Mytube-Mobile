@@ -101,6 +101,12 @@ internal class FullscreenPull(
 
     private var shown by mutableFloatStateOf(0f)
 
+    /**
+     * Where a drag from upright fullscreen has carried the picture from the
+     * middle, in px: below it positive, above it negative.
+     */
+    private var carried = 0f
+
     /** How far below its place under the status bar the picture is drawn. */
     val pictureY: Float get() = offset + below
 
@@ -115,18 +121,12 @@ internal class FullscreenPull(
         offset = distance
         below = 0f
         shown = 0f
+        carried = 0f
         pageInPlace = false
     }
 
-    /**
-     * The picture in the middle over the page laid out in its place, unseen,
-     * where leaving [Fullscreen.Portrait] by a drag down starts, as iOS's own
-     * player does.
-     */
-    fun startLeaving() {
-        atCentre()
-        pageInPlace = true
-    }
+    /** Where a drag from [Fullscreen.Portrait] starts, whichever way it goes. */
+    fun startDrag() = atCentre()
 
     fun reset() {
         offset = 0f
@@ -136,16 +136,26 @@ internal class FullscreenPull(
     }
 
     /**
-     * Follows a finger dragging from upright fullscreen: the page back up
-     * from the middle, within its travel, or the picture down past the
-     * middle with the page showing through.
+     * Follows a finger dragging from upright fullscreen, either way and back
+     * across the middle in one drag: above it the page rides up under the
+     * picture, within its travel; below it the picture goes down with the
+     * page in its place showing through, as iOS's own player does. The two
+     * meet at the middle with nothing of the page showing, so crossing it
+     * changes nothing seen. Its way was once chosen by the first move: a
+     * finger that went down first stopped at the middle on its way up
+     * (2026-12-19).
      */
     fun dragBy(dy: Float) {
+        carried = (carried + dy).coerceAtLeast(-distance)
+        pageInPlace = carried > 0f
         if (pageInPlace) {
-            below = (below + dy).coerceAtLeast(0f)
-            shown = leaveReveal(below, distance)
+            offset = distance
+            below = carried
+            shown = leaveReveal(carried, distance)
         } else {
-            offset = (offset + dy).coerceIn(0f, distance)
+            offset = distance + carried
+            below = 0f
+            shown = 0f
         }
     }
 
@@ -233,9 +243,9 @@ internal fun pullDistance(screenHeight: Float, pictureHeight: Float, pictureTop:
  * A vertical drag in upright fullscreen, while [active] says it is one.
  *
  * Up is the pull played backwards, down is the picture carried off as iOS's
- * own player does; both follow the finger. [onStart] is told which way it
- * went and lays the page out again, [onDrag] moves it, [onEnd] is handed the
- * release velocity. Every vertical move is consumed, so the drag to the
+ * own player does; both follow the finger, and one drag may do both
+ * ([FullscreenPull.dragBy]). [onStart] lays the page out again, [onDrag]
+ * moves it, [onEnd] is handed the release velocity. Every vertical move is consumed, so the drag to the
  * miniplayer around the page never starts from fullscreen.
  *
  * On the screen's root rather than on the picture: the first move replaces
@@ -245,7 +255,7 @@ internal fun pullDistance(screenHeight: Float, pictureHeight: Float, pictureTop:
  */
 internal fun Modifier.fullscreenDrag(
     active: () -> Boolean,
-    onStart: (up: Boolean) -> Unit,
+    onStart: () -> Unit,
     onDrag: (Float) -> Unit,
     onEnd: (velocity: Float) -> Unit,
 ): Modifier = pointerInput(Unit) {
@@ -260,10 +270,7 @@ internal fun Modifier.fullscreenDrag(
         } ?: return@awaitEachGesture
         val tracker = VelocityTracker()
         tracker.addPointerInputChange(start)
-        // The way the finger went is where it is now against where it came
-        // down: the slop's overshoot can be exactly 0, and read as a direction
-        // a drag up was taken for one down (2026-12-18).
-        onStart(start.position.y < down.position.y)
+        onStart()
         onDrag(first)
         val lifted = verticalDrag(start.id) { change ->
             tracker.addPointerInputChange(change)

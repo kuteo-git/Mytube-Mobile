@@ -351,7 +351,7 @@ class FullscreenLeaveTest {
     private fun leaving(): FullscreenPull {
         val p = FullscreenPull(enabled = { true }, flingVelocity = 1000f, onRelease = {})
         p.distance = 400f
-        p.startLeaving()
+        p.startDrag()
         return p
     }
 
@@ -364,11 +364,28 @@ class FullscreenLeaveTest {
     }
 
     @Test
-    fun `the picture never rises above the middle while leaving`() {
+    fun `a drag that goes down and then back up past the middle carries the page up with it`() {
+        // Reported from the iPhone: a finger that went down first stopped
+        // the picture at the middle on the way up, and the page never came.
         val p = leaving()
         p.dragBy(60f)
-        p.dragBy(-200f)
-        assertEquals(400f, p.pictureY)
+        p.dragBy(-160f)
+        assertEquals(300f, p.pictureY)
+        assertEquals(300f, p.pageY)
+        assertEquals(0.25f, p.pageShown)
+        assertTrue(p.returnsHome(velocity = 0f, leaveThreshold = 64f).not())
+        p.dragBy(-100f)
+        assertTrue(p.returnsHome(velocity = 0f, leaveThreshold = 64f))
+    }
+
+    @Test
+    fun `a drag that goes up and then back down past the middle leaves the page in place`() {
+        val p = leaving()
+        p.dragBy(-100f)
+        p.dragBy(150f)
+        assertEquals(450f, p.pictureY)
+        assertEquals(0f, p.pageY)
+        assertEquals(50f / 400f, p.pageShown)
     }
 
     @Test

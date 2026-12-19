@@ -14,11 +14,11 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
-/** A finger on upright fullscreen: up brings the page back, down carries the picture off; both follow it. */
+/** A finger on upright fullscreen: every vertical move past the slop is handed on, whichever way. */
 @OptIn(ExperimentalComposeUiApi::class)
 class FullscreenDragGestureTest {
     private class Seen {
-        var up: Boolean? = null
+        var started = false
         var dragged = 0f
         var velocity = 0f
         var slop = 0f
@@ -31,7 +31,7 @@ class FullscreenDragGestureTest {
             Box(
                 Modifier.fillMaxSize().fullscreenDrag(
                     active = { true },
-                    onStart = { seen.up = it },
+                    onStart = { seen.started = true },
                     onDrag = { seen.dragged += it },
                     onEnd = { seen.velocity = it },
                 ),
@@ -45,7 +45,7 @@ class FullscreenDragGestureTest {
             scene.sendPointerEvent(PointerEventType.Press, Offset(x, y), timeMillis = t, type = PointerType.Touch)
             for (step in by) {
                 t += 16
-                y += if (step.isNaN()) -seen.slop else step
+                y += step
                 scene.sendPointerEvent(PointerEventType.Move, Offset(x, y), timeMillis = t, type = PointerType.Touch)
                 scene.render(t * 1_000_000L)
             }
@@ -58,21 +58,20 @@ class FullscreenDragGestureTest {
     }
 
     @Test
-    fun aDragUpThatMeetsTheSlopExactlyBringsThePageBack() {
-        // The first move is exactly the slop, so the overshoot is 0.
-        val seen = drag(listOf(SLOP, -60f, -60f))
-        assertEquals(true, seen.up, "a drag up was read as one down")
+    fun aDragDownThenBackUpHandsOnEveryMoveOfIt() {
+        // Down past the slop, then further up than it went: one drag, read
+        // both ways (FullscreenPull.dragBy decides what each way means).
+        val seen = drag(List(6) { 30f } + List(12) { -30f })
+        assertTrue(seen.started)
+        assertEquals(-180f - seen.slop, seen.dragged, 0.5f)
+        assertTrue(seen.velocity < 0f, "let go moving up, the velocity was ${seen.velocity}")
     }
 
     @Test
     fun aDragDownCarriesThePictureWithTheFingerPastTheSlop() {
         val seen = drag(List(12) { 30f })
-        assertEquals(false, seen.up)
+        assertTrue(seen.started)
         assertEquals(12 * 30f - seen.slop, seen.dragged, 0.5f)
         assertTrue(seen.velocity > 0f, "let go moving down, the velocity was ${seen.velocity}")
-    }
-
-    private companion object {
-        const val SLOP = Float.NaN
     }
 }
