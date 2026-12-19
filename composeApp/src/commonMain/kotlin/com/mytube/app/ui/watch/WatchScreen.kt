@@ -1009,8 +1009,8 @@ fun WatchContent(
                             fontSize = 20.sp,
                             lineHeight = 28.sp,
                             fontWeight = FontWeight.Bold,
-                            maxLines = 3,
-                            overflow = TextOverflow.Ellipsis,
+                            // The whole title, however long: the page scrolls,
+                            // and three lines cut a concert's name mid-word.
                             modifier = Modifier.padding(
                                 start = Space.lg,
                                 end = Space.lg,
