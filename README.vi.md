@@ -17,14 +17,16 @@ thoại đi quanh nhà — và, cùng một APK đó, xem trên TV bằng remote
 </p>
 
 <p align="center">
-  <img src="docs/screenshots/home.png" width="30%" alt="Trang chủ: hàng chip chủ đề ghim trên Xem tiếp, thanh tab nổi bên dưới" />
-  <img src="docs/screenshots/missed.png" width="30%" alt="Chip Bỏ lỡ: những gì các kênh đang theo dõi đã đăng trong một ngày qua mà chưa ai xem" />
-  <img src="docs/screenshots/watch.png" width="30%" alt="Màn hình xem: nút điều khiển trên kính đè lên hình, hàng kênh, và bình luận" />
+  <img src="docs/screenshots/home.png" width="30%" alt="Trang chủ ở chip All: Bỏ lỡ, All, Gaming, Music và More ở trên, miniplayer vẫn chạy trên thanh tab nổi" />
+  <img src="docs/screenshots/watch.png" width="30%" alt="Màn hình xem: nút điều khiển trên kính đè lên hình, tiêu đề đầy đủ, hàng kênh, mô tả và bình luận" />
+  <img src="docs/screenshots/player-settings.png" width="30%" alt="Bảng cài đặt của trình phát: phụ đề, giọng Việt, tự phát và bộ chỉnh âm" />
 </p>
 <p align="center">
-  <img src="docs/screenshots/player-settings.png" width="30%" alt="Bảng cài đặt của trình phát: phụ đề, giọng Việt kèm tiến độ, tự phát" />
-  <img src="docs/screenshots/miniplayer.png" width="30%" alt="Miniplayer vẫn chạy sau khi kéo màn hình xem xuống" />
-  <img src="docs/screenshots/settings.png" width="30%" alt="Cài đặt: địa chỉ máy chủ, hồ sơ, lịch sử, kênh đăng ký, giọng đọc, ngôn ngữ" />
+  <img src="docs/screenshots/missed.png" width="30%" alt="Chip Bỏ lỡ: những gì các kênh đang theo dõi đã đăng trong một ngày qua mà chưa ai xem" />
+  <img src="docs/screenshots/settings.png" width="30%" alt="Cài đặt: địa chỉ máy chủ, Plex, hồ sơ, playlist, kênh đăng ký, giọng đọc, âm thanh, ngôn ngữ, kính và mờ" />
+</p>
+<p align="center">
+  <em>Simulator iPhone 16e, bản v0.3.15 (ảnh Bỏ lỡ từ bản trước).</em>
 </p>
 
 ### Phim
@@ -32,12 +34,12 @@ thoại đi quanh nhà — và, cùng một APK đó, xem trên TV bằng remote
 Thư viện Plex của cả nhà, thành một tab cạnh Trang chủ.
 
 <p align="center">
-  <img src="docs/screenshots/films.png" width="30%" alt="Tab Phim: Xem tiếp, Phim lẻ và Phim bộ thành các hàng poster" />
-  <img src="docs/screenshots/film-movie.png" width="30%" alt="Một phim lẻ đang phát trên trang của nó: điểm, tóm tắt, đạo diễn, diễn viên, Lưu, Đánh dấu đã xem và Xoá" />
+  <img src="docs/screenshots/films.png" width="30%" alt="Tab Phim: All và bốn chip thể loại, Xem tiếp và Phim lẻ thành lưới poster ba cột" />
+  <img src="docs/screenshots/film-movie.png" width="30%" alt="Trang một phim lẻ: Xem tiếp, điểm, tóm tắt, đạo diễn và diễn viên" />
   <img src="docs/screenshots/film-show.png" width="30%" alt="Trang một phim bộ: Xem tiếp tập kế, điểm, tóm tắt, chip các phần trên danh sách tập" />
 </p>
 <p align="center">
-  <em>Simulator iPhone 16e, bản v0.3.7.</em>
+  <em>Simulator iPhone 16e, bản v0.3.15 (trang phim bộ bản v0.3.7).</em>
 </p>
 
 ### Trên TV
@@ -65,8 +67,13 @@ Cùng một APK, chạy trên Android TV và Google TV, bố cục cho remote.
 
 ## Nó làm được gì
 
-- **Trang chủ**, với hàng chip chủ đề của máy chủ, *Xem tiếp*, và **Bỏ lỡ**, tức
-  những gì các kênh bạn theo dõi đã đăng trong một ngày qua mà chưa ai xem.
+- **Trang chủ**, một hàng chip cố định, vuốt để chuyển: **Bỏ lỡ** (những gì
+  các kênh bạn theo dõi đã đăng trong một ngày qua mà chưa ai xem), All, Gaming,
+  Music, và More (Tin tức, Trực tiếp và bảng xếp hạng nhạc của YouTube).
+- **Không có nút Back trên điện thoại.** Vuốt sang phải ở bất kỳ đâu trên trang
+  để quay lại, như Telegram; vuốt sang trái để mở lại trang vừa rời, như Slack,
+  đúng chỗ đang đọc. Các tab cũng vuốt qua lại như chip: vuốt quá chip cuối của
+  Trang chủ là sang Phim, rồi Lịch sử.
 - **Màn hình xem**, đúng kiểu app YouTube: nút điều khiển trên nền kính đè lên
   hình, thanh tua chạy dọc mép dưới, bình luận chỉ đọc, và dải "tiếp theo" cũng
   chính là hàng chờ phát.

@@ -18,14 +18,16 @@ APK, on the television, with a remote.
 </p>
 
 <p align="center">
-  <img src="docs/screenshots/home.png" width="30%" alt="Home: the topic chips pinned above Continue watching, over the floating tab bar" />
-  <img src="docs/screenshots/missed.png" width="30%" alt="The Missed chip: what followed channels posted in the last day that nobody has watched" />
-  <img src="docs/screenshots/watch.png" width="30%" alt="The watch screen: transport controls on glass over the picture, the channel row, and comments" />
+  <img src="docs/screenshots/home.png" width="30%" alt="Home on the All chip: Missed, All, Gaming, Music and More along the top, the miniplayer still playing over the floating tab bar" />
+  <img src="docs/screenshots/watch.png" width="30%" alt="The watch screen: transport controls on glass over the picture, the whole title, the channel row, the description and comments" />
+  <img src="docs/screenshots/player-settings.png" width="30%" alt="The player's settings sheet: subtitles, Vietnamese voice, autoplay and the equaliser" />
 </p>
 <p align="center">
-  <img src="docs/screenshots/player-settings.png" width="30%" alt="The player's settings sheet: subtitles, Vietnamese voice with the pass's progress, autoplay" />
-  <img src="docs/screenshots/miniplayer.png" width="30%" alt="The miniplayer, still playing over the feed after the watch screen was dragged down" />
-  <img src="docs/screenshots/settings.png" width="30%" alt="Settings: server address, profile, history, subscriptions, voice, language" />
+  <img src="docs/screenshots/missed.png" width="30%" alt="The Missed chip: what followed channels posted in the last day that nobody has watched" />
+  <img src="docs/screenshots/settings.png" width="30%" alt="Settings: server address, Plex, profile, playlists, subscriptions, voice, sound, language, glass and blur" />
+</p>
+<p align="center">
+  <em>iPhone 16e simulator, v0.3.15 (Missed from an earlier version).</em>
 </p>
 
 ### Films
@@ -33,12 +35,12 @@ APK, on the television, with a remote.
 The household's Plex library, as a tab beside Home.
 
 <p align="center">
-  <img src="docs/screenshots/films.png" width="30%" alt="The Films tab: Continue watching, Movies and TV shows as rows of posters" />
-  <img src="docs/screenshots/film-movie.png" width="30%" alt="A movie playing on its own page: scores, summary, director, cast, Save, Mark as watched and Delete" />
+  <img src="docs/screenshots/films.png" width="30%" alt="The Films tab: All and four genre chips, Continue watching and Movies as grids of posters three across" />
+  <img src="docs/screenshots/film-movie.png" width="30%" alt="A movie's page: Resume, scores, summary, director and cast" />
   <img src="docs/screenshots/film-show.png" width="30%" alt="A show's page: Resume on the next episode, scores, summary, season chips over the season's episodes" />
 </p>
 <p align="center">
-  <em>iPhone 16e simulator, v0.3.7.</em>
+  <em>iPhone 16e simulator, v0.3.15 (the show's page v0.3.7).</em>
 </p>
 
 ### On the television
@@ -66,15 +68,16 @@ The same APK, on Android TV and Google TV, laid out for a remote.
 
 ## What it does
 
-- **Home**, with the server's topic chips, *Continue watching*, and **Missed**,
-  which is what the channels you follow posted in the last day that nobody has
-  watched.
+- **Home**, a fixed row of chips paged by a swipe: **Missed** (what the
+  channels you follow posted in the last day that nobody has watched), All,
+  Gaming, Music, and More (News, Live and YouTube's music charts).
 - **Watch**, with the player YouTube's own app suggests: transport controls on
   glass over the picture, a seek bar along the bottom edge, comments read-only,
   and an up-next rail that doubles as the queue.
 - **No back button on the phone.** A swipe right from anywhere on a page goes
   back, as in Telegram, and Android's own back still works. A short swipe let
-  go puts the page back where it was. The tabs page the same way as their
+  go puts the page back where it was. A swipe left opens again the page just
+  gone back from, as in Slack, scrolled to where it was left. The tabs page the same way as their
   chips: a swipe past Home's last chip goes on to Films and then to History,
   and each tab stays on the chip it was left on.
 - **Playlists**, made and edited here. The saved shelf is the first row of the

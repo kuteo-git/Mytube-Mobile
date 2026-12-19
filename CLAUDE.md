@@ -290,7 +290,8 @@ on the phone one pager: a swipe past Home's last chip page goes on to
 Films, past Films' last genre to History, and back the same way, each tab
 on the chip it was left on; the chip rows ride with their pages and the lit pill follows the finger;
 no wrap at either end. A pushed page goes back on a swipe right from
-anywhere on it (`swipeBack`) —
+anywhere on it, and a swipe left opens again the page just gone back
+from, as in Slack, where nothing else takes the drag (`swipePages`) —
 Facebook's bottom bar: **icon-only (no labels), 28dp glyphs, a compact
 `Size.topBar` of 52dp** that the search button's size reads too. The miniplayer
 is **85% of the bar at rest** (`Size.miniBar = topBar * 0.85`), a lighter capsule
@@ -486,7 +487,9 @@ press bloom is not clipped). They read source at run time, so `jvmTest` declares
   `plexStatusLine`, `equalizerHeadroomDb`, `posterPress`, `hasChannelPage`, `CONTROL_HEIGHT`, `fadesBetween`,
   `voiceRows`, `keyboardLift`, `hasPicture`, `genreRows`, `showsGenreRows`, `SEARCH_FIELD_ROW`,
   `genrePages`, `genreChipLabel`, `pageKept`, `shelfPreview`, `headingIndices`,
-  `pinnedHeading`, `backSwipeStart`, `backSwipeCommits`, `pageAfterSwipe`.
+  `pinnedHeading`, `pageSwipeStart`, `swipeCommits`, `pageAfterSwipe`, `pageKey`,
+  `leaveCommits`, `leaveReveal`, `turningLayout`, `thumbnailDecodeWidth`,
+  `sharperYouTubeThumbnail`.
 - **Regression tests go red on the reported symptom first.** Test bodies for wire
   mapping are copied from the running gateway, not invented.
 - **A `jvm` target exists only to run tests.** It does not contradict "no desktop".
@@ -522,9 +525,14 @@ Everything on the external volume; `source env.sh` before working.
 - **Android release**: signed when `keystore.properties` exists, unsigned
   otherwise (never the debug key); `isMinifyEnabled = false` on purpose — and
   an R8 build measured slower on the TV (p50 48ms vs 22ms, changelog 2026-10-25).
-- **The television is installed with `tools/tv-install.sh <serial>`**, which
+- **The television is installed with `tools/tv-install.sh [apk]`**, which
   compiles ahead of time: a sideloaded APK runs interpreted until the TV's
-  nightly maintenance, and that was half of its jank.
+  nightly maintenance, and that was half of its jank. Its header is the
+  checklist: wireless debugging on at the TV (10.25.113.114, the Mac already
+  paired); the connect port changes every time and is found over mDNS
+  (`_adb-tls-connect._tcp`); its own adb server on 5038, since the Mac's on
+  5037 answered "No route to host". With unfinished work in the tree, pass
+  the release's APK from `dist/` rather than building.
 - **iOS**: `iosApp/iosApp.xcodeproj` is hand-written; the framework is static.
   **MobileVLCKit** (every iOS video) is a dynamic xcframework, embedded, not in
   git: `tools/vlckit-fetch.sh` puts it in `iosApp/Vendor/` from
@@ -601,7 +609,7 @@ Everything on the external volume; `source env.sh` before working.
   focus moves, the app's MediaPlayer starts once it rests; installed on the
   Chromecast), the web's popover, the speaker in the caster's voice.
 - **Runs on Android (emulator and phone) and iOS (iPhone 16e simulator and the
-  household's iPhone, release build via AltStore).** 844 tests, seven guards.
+  household's iPhone, release build via AltStore).** 872 tests, seven guards.
 - **Runs on the household's Chromecast with Google TV** (release build over
   `adb`): rail, shelves, the full-screen player with D-pad seeking, search with
   an on-screen keyboard and voice, the profile question. Released in v0.1.12;
@@ -621,7 +629,8 @@ Everything on the external volume; `source env.sh` before working.
   videos, keeping each row's own uploader), Watch (layer with
   drag-to-miniplayer, controls, subtitles, narration,
   storyboard scrub preview, pinch-to-fill, double-tap seek, comments, up next,
-  a pull on the page into upright fullscreen,
+  a pull on the page into upright fullscreen, left by a drag down that
+  carries the picture home over the page fading in, as iOS's own player does,
   autoplay with a queue), Playlists (create/rename/delete, save sheet), Saved,
   History, Subscriptions, Profile, Settings (server, voice, language, and a switch for blur, glass and the
   reflection: on by default, unavailable and shown off on the TV and below
@@ -870,11 +879,18 @@ the measurement. Search `docs/changelog.md` for it before arguing with the rule.
   touches never reach it; measure on the phone. [The seek bar takes a drag
   from the screen's left edge on iOS]
 - **Back is a swipe right from anywhere on a page**, as in Telegram, the
-  page under the finger (`swipeBack`): a rightward drag nothing under the
+  page under the finger (`swipePages`): a rightward drag nothing under the
   finger took, or the rest of a sideways row's or pager's drag when it was
   at its start as the touch began. A row with room to scroll keeps its
   drag; a quarter of the width or a flick goes back. [Back is a swipe from
   anywhere]
+- **Forward is the same swipe leftward**, as in Slack: every back keeps the
+  page it left (`BackStack.ahead`, without its video), a swipe left opens
+  them again in turn, on the tab they were left on only, and opening a page
+  or taking another tab forgets them. Never over the expanded video. A page
+  is kept per visit (`Place.visit`, `pageKey`) in a `SaveableStateHolder`,
+  so back and forward open it where it was read to; a hoisted offset that
+  folds a header is `rememberSaveable` with it. [Forward is a swipe left]
 - **A seeked transition springs back by seeking to 0** (`seekBack`), never
   `animateTo(currentState)`: that drops the page under at once, and a short
   back swipe let go showed four blank frames, then a black strip at the edge
@@ -899,6 +915,11 @@ the measurement. Search `docs/changelog.md` for it before arguing with the rule.
   [The tabs stood between Home and Films]
 - **Seek a transition from one queue**: the edge swipe's moves and release go
   through one channel, handled in order. [Pages slide over the video]
+- **The screen draws the layout of the way the window is, not of the way
+  it was asked to be** (`turningLayout`): Compose crossfades a snapshot
+  through a rotation on iOS while a UIKit view is on screen, and a sideways
+  layout drawn in a window still upright was that snapshot. [The turn into
+  sideways fullscreen, and the fill settling, on iOS]
 - **`zIndex` orders siblings only**: put it on the node beside what it must
   cover, not on a Box that holds both. [Pages slide over the video]
 
@@ -1121,6 +1142,20 @@ the measurement. Search `docs/changelog.md` for it before arguing with the rule.
   two scrims were two thirds of its GPU time. Split CPU, GPU and buffer waits
   with `gfxinfo framestats` before guessing. [The player's scrims were most of
   its frame on the Chromecast]
+- **The Chromecast runs the 32-bit libVLC**, and it writes an
+  `EXT-X-BYTERANGE` segment's Range header with garbage in its upper 32
+  bits: every segment was refused 416 and every video not downloaded spun
+  for ever. The server names each range in the segment's URL (server
+  v0.1.38). The emulator and the phones are arm64 and never show it: a
+  fault on the TV is measured on the TV. [The television played no video
+  that was not downloaded]
+- **A TV picture is decoded at the widest it is ever drawn**
+  (`thumbnailDecodeWidth`: the large shelf card, bloomed), never at its
+  first layout: Coil keeps the first size, and a card laid out on a small
+  shelf was stretched half again when its shelf became the large one. A
+  YouTube row's `hqdefault` (480x360) is asked for as `hq720`, falling back
+  to the URL it came as (`sharperYouTubeThumbnail`). [Thumbnails on the
+  television were blurry]
 - **What a key press shows is composed before the press** — the player's
   controls stay composed, faded to alpha 0, semantics cleared, focus barred.
   Built on the press, it froze the picture for 218ms.

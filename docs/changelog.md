@@ -9136,3 +9136,155 @@ Back is a swipe right from anywhere on a page, and no page draws a back
 arrow on the phone; the tabs page on from the chips and never stop between
 two; no overscroll on iOS; the page hidden under upright fullscreen no
 longer takes the touches; Films has four genre chips.
+
+## Forward is a swipe left (2026-12-19)
+
+Asked with a recording: Settings, Subscriptions, a swipe back, and then
+Subscriptions had to be tapped again. Slack opens the page just gone back
+from on a swipe left. Now every back (the swipe, Android's back, the X of
+Search and of See all) keeps the page it left in `BackStack.ahead`, without
+the video it was opened over (forward never brings a video back up), and a
+leftward drag nothing else takes, or the rest of a pager's at its last page,
+opens them again in turn, the page following the finger with back's quarter
+and flick (`swipePages`, one modifier for both sides; `pageSwipeStart`,
+`swipeCommits`). The way forward belongs to the tab it was left on
+(`aheadOn`) and is forgotten by opening a page or taking another tab
+(`leftFor`), as a browser's is. So on Home, Films and History a leftward
+drag still pages the chips and tabs; on Settings and on every pushed page
+it is forward.
+
+A page is now kept per visit: `Place.visit` numbers each time on a page,
+and the page is drawn in a `SaveableStateHolder` under `pageKey`, so back
+and forward open it where it was read to (before this, back to a page under
+also opened it at its top). A key is dropped with the place it belonged to.
+`CollapsingTabPager`'s fold is `rememberSaveable`, and not clamped before
+its header is measured, or a kept fold was thrown away on the first frame.
+The television's pages are not kept (`KeptPage` with no key).
+
+Measured: `BackStackTest` (forward in turn, without the video, forgotten
+on a new page and on another tab), `SwipeBackTest` and
+`SwipeBackGestureTest` (a leftward drag on a plain part, a pager at its
+last page handing its drag on, a pager with a page ahead keeping it); 852
+tests, 0 failures. On the iPhone 16e simulator: Settings → Subscriptions,
+back, left: Subscriptions again; Settings → Playlists → Saved, back twice,
+left twice: Playlists then Saved, a third left nothing; back to Settings,
+right to History and left to Settings again: a further left stays on
+Settings. A channel's playlist scrolled to its fourth row, back to the
+channel (still on its Playlists tab) and left: the playlist at the same
+row, within 4 points.
+
+## Upright fullscreen is left by a drag down that follows the finger (2026-12-19)
+
+Asked for with a recording of Safari's own player: dragged down, the picture
+follows the finger, the controls go at once, the page fades in behind it, and
+let go the picture flies back into its place on the page. Ours left on a
+swipe of 64dp with nothing moving under the finger, then played the pull
+backwards.
+
+- **A drag down now carries the picture off** (`FullscreenPull.startLeaving`):
+  the page is laid out in its place, unseen, the picture over it (`zIndex`,
+  the page being the later sibling) at the middle plus the finger's travel
+  (`pictureY`), and the page shows through as it goes (`pageShown`, whole once
+  the picture is as far below the middle as its place is above it,
+  `leaveReveal`). The reflection fades out with it, where it would shade the
+  page.
+- **Let go** (`leaveCommits`): 64dp below the middle, or a downward flick over
+  1000dp/s, flies the picture home as the page comes in whole (`letGo`, one
+  spring over both); anything shorter, or a flick back up, returns it to the
+  middle and to fullscreen. The drag up is unchanged.
+- `fullscreenDrag` is one path now: `onStart(up)`, `onDrag`, `onEnd(velocity)`.
+- Tests: 10 in `FullscreenLeaveTest`, and the gesture test asserts the drag
+  down follows the finger past the slop with a downward velocity. 862 tests.
+- Measured on the iPhone 16e simulator from screen recordings: a 280pt drag
+  over 2 s shows the picture moving with the finger and the page fading in
+  over the frames, then the picture at its place within about 200 ms of
+  letting go; a 40pt drag returns to upright fullscreen. Not yet tried on a
+  phone.
+
+## The turn into sideways fullscreen, and the fill settling, on iOS (2026-12-19)
+
+Reported with a recording from the iPhone: the turn into landscape was not
+smooth, and in landscape the pinch to fill jumped where Android's settles.
+
+- **The turn.** Read frame by frame: the picture squashed to a strip, then
+  showed twice, stretched and turning. Compose Multiplatform 1.11 lays the
+  screen out again at each size through a rotation, unless a UIKit view is
+  on screen: then it crossfades a snapshot of the old screen into the new
+  one (`animateCrossFadeSizeTransition` against `animateSizeTransition`,
+  chosen by `hasInteropViews`, read from the klib), and VLC's view is always
+  there. What it snapshotted was our fault: the sideways layout was drawn the
+  moment the zoom button asked for it, in a window still upright, and that
+  frame was the old screen of the crossfade. Now the screen draws the layout
+  of the way the window is (`turningLayout`): the page until the window is
+  wide, the sideways player until it is upright again; a turn refused is
+  waited out for a second. Measured on the simulator from recordings at 20
+  fps: the page turns and fades into the sideways player in about 250 ms,
+  and back, with no squashed frame. The crossfade itself is Compose's and
+  stays.
+- **Tried and dropped:** taking VLC's view out of the window for the turn,
+  so Compose would lay out every size. Two frames for the view to leave,
+  then the turn: a black picture for about 600 ms, worse than the crossfade.
+- **The fill.** iOS cropped with VLC's `videoCropGeometry`, which is on or
+  off. The engine now scales its surface to cover the box, by the fraction
+  the pinch settles through (`setFill(fill: Double)`), the box clipping it,
+  as Android's `PictureFrame` does; VLC's crop stays only for before the
+  video's size is known. The surface is placed by bounds and centre, since a
+  frame is undefined under a transform, and the fraction reaches the surface
+  every frame outside composition. Checked on the simulator with the fill
+  forced on in a throwaway build: the picture covers the width, cut evenly
+  top and bottom; the miniplayer's round picture still covers its circle.
+  The pinch itself needs two fingers, so its settling has not been seen on
+  the simulator.
+- Tests: 4 in `TurningLayoutTest`. 866 tests. Android draws by the same
+  `turningLayout` and was not tried on a device.
+
+## The television played no video that was not downloaded (2026-12-19)
+
+Reported with a phone's film of the Chromecast: a new video opened to a
+spinner that never ended. The TV's log said `libvlc demux: Failed to create
+demuxer 0x0 Unknown` 641 times in a few minutes, and the gateway logged the
+stream asked for four times a second: the player's recovery reopening it.
+
+- The Android TV emulator played the same video. It is arm64; the
+  Chromecast's userspace is 32-bit only (`armeabi-v7a,armeabi`), so the APK
+  runs its armeabi-v7a libVLC there.
+- A diagnostic build with `-vv` on the TV showed the master and media
+  playlists fetched fine, then every segment asked with
+  `Range: bytes=16054549406979982034-16054549410717972432` for `0-722`:
+  the low 32 bits right, the high 32 bits garbage (a 64-bit format given
+  a 32-bit value). Ingest answered 416, and VLC found no stream.
+- The server's media playlists had been byte ranges of one URL since
+  August (`EXT-X-BYTERANGE`). The TV played through ExoPlayer until the
+  switch to VLC, which is when this began.
+- Proven before the server changed: a proxy on the Mac rewrote the
+  playlists to name each range in its URL and a diagnostic build sent HLS
+  through it; the TV played at 1080p, its position moving, no failure.
+- Fixed in the server (v0.1.38): `video-1080?bytes=2154-558339`, answered
+  200, whole; a Range header is still read. Measured after the restart on
+  the Chromecast with the released v0.3.14: a video from Missed plays, its
+  position 15 s, then 21 s, no demuxer failure. Desktop VLC plays the new
+  playlists too.
+
+## Thumbnails on the television were blurry (2026-12-19)
+
+Reported from the Chromecast. Measured on the Android TV emulator
+(1920x1080, density 320), the same crop of a card magnified:
+
+- The library's thumbnails are 1280x720, so the blur was the app's. A
+  throwaway build decoding at the original size was sharp where 0.3.14 was
+  soft, on the same card. Coil reads a picture's size from its first layout
+  and keeps it: a card first laid out on a shelf the remote was not on
+  (264dp, 528 px) kept that decode when its shelf became the large one
+  (360dp) and bloomed (x1.08), stretched to about 780 px.
+- Fixed by decoding every TV picture at the widest it is drawn
+  (`thumbnailDecodeWidth`, a poster at the large poster's), once, rather
+  than again at each size: a shelf would be decoded again on every move up
+  or down, on the Chromecast's CPU.
+- Rows from YouTube rather than the library (the charts, search, a
+  channel's page) carry `hqdefault`, 480x360 with a 480x270 picture inside:
+  blurry at any decode size. The TV asks for `hq720` (1280x720; present for
+  the three chart videos tried, a 404 for a 2005 video) and falls back to
+  the URL it came as on an error (`sharperYouTubeThumbnail`). Measured on
+  the chart shelf: the picture's lettering is readable where it was a smear.
+- The phone's cards are untouched; YouTube's rows there are `hqdefault` too.
+
