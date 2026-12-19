@@ -2,6 +2,7 @@ package com.mytube.app.ui.shell
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -96,6 +97,7 @@ fun GlassPane(
         return
     }
 
+    val pressed by pressSource.collectIsPressedAsState()
     val density = LocalDensity.current.density
     var pane by remember { mutableStateOf(EMPTY_RECT) }
     // One map per pane, filled by the [GlassItem]s composed inside it. A map
@@ -116,6 +118,7 @@ fun GlassPane(
                     cornerRadius = shape.radius,
                     visible = true,
                     items = emptyList(),
+                    pressed = false,
                 )
             }
             // Measured and placed, never painted. The children are still here —
@@ -123,7 +126,11 @@ fun GlassPane(
             // not reach the screen, because the platform draws them instead.
             .drawWithContent { },
     ) {
-        CompositionLocalProvider(LocalGlassItems provides items) { content() }
+        // The controls here take the touch and tell the pane they are
+        // pressed, as on Android; the platform only draws the bloom.
+        CompositionLocalProvider(LocalGlassItems provides items, LocalPressHost provides pressSource) {
+            content()
+        }
     }
 
     // Sorted by x so the platform receives them in reading order rather than in
@@ -140,9 +147,9 @@ fun GlassPane(
     // beside it had already gone. The flag is pushed at the *start* of the fade,
     // and both sides run the same duration.
     val visible = LocalGlassVisible.current
-    LaunchedEffect(pane, contents, visible) {
+    LaunchedEffect(pane, contents, visible, pressed) {
         if (pane.width > 0.0) {
-            NativeGlassRegistry.put(pane.copy(items = contents, visible = visible))
+            NativeGlassRegistry.put(pane.copy(items = contents, visible = visible, pressed = pressed))
         }
     }
 
@@ -221,9 +228,10 @@ fun GlassItem(
         return
     }
 
-    // The platform presses these, never `content`, so the tick that `content`'s
-    // press modifier gives on Android is given here: on iOS 26 every control
-    // over the picture and every row of its menus pressed in silence.
+    // A control with a menu is pressed by the platform, which opens the menu
+    // over it, so the tick `content`'s press modifier gives is given here: on
+    // iOS 26 those controls and every row of their menus pressed in silence.
+    // Every other control is pressed in Compose (see [NativeGlassPane.pressed]).
     val tick = rememberSelectionTick()
 
     // Each row presses an id of its own, in the same registry as the item.
@@ -235,7 +243,7 @@ fun GlassItem(
 
     // Re-registered on every recomposition, because the lambda is usually a new
     // object each time and the stale one closes over stale state.
-    if (onPress != null) NativeGlassRegistry.presses[id] = { tick(); onPress() }
+    if (onPress != null && menu.isNotEmpty()) NativeGlassRegistry.presses[id] = { tick(); onPress() }
     if (onMenuClosed != null) NativeGlassRegistry.presses["$id/menu/closed"] = onMenuClosed
 
     val density = LocalDensity.current.density
@@ -342,7 +350,7 @@ internal val LocalGlassItems =
     compositionLocalOf<SnapshotStateMap<String, NativeGlassItem>?> { null }
 
 private val EMPTY_RECT =
-    NativeGlassPane("", 0.0, 0.0, 0.0, 0.0, -1.0, true, emptyList())
+    NativeGlassPane("", 0.0, 0.0, 0.0, 0.0, -1.0, true, emptyList(), pressed = false)
 
 private val EMPTY_ITEM = NativeGlassItem(
     id = "",

@@ -27,15 +27,6 @@ import ComposeApp
 struct PlayerGlass: View {
     let panes: [NativeGlassPane]
 
-    /// Which pane currently has a finger on it.
-    ///
-    /// The bloom belongs to the pane, not to the item inside it. `GlassPressStyle`
-    /// used to scale `configuration.label`, which is the glyph — the `.glassEffect()`
-    /// is applied to the enclosing stack, so the glass itself never moved.
-    /// Reported from the phone: *"Same với mấy cái buttons trên Media player,
-    /// phải zoom button thay vì icon"*. The Compose side learned the same rule
-    /// on the same day; `LocalPressHost` in `GlassPress.kt` is its half.
-    @State private var pressedPane: String?
 
     var body: some View {
         // A GeometryReader rather than a ZStack: the rectangles are in the
@@ -74,26 +65,10 @@ struct PlayerGlass: View {
                     // it was deleted for taking.
                     Color.clear.allowsHitTesting(false)
                     ForEach(pane.items, id: \.id) { item in
-                        Group {
-                            if item.interactive && !item.menu.isEmpty {
-                                // Drawn here, opened from above: see `SystemMenu`.
-                                face(item)
-                            } else if item.interactive {
-                                Button {
-                                    NativeGlassBridge.shared.pressItem(id: item.id)
-                                } label: {
-                                    face(item)
-                                }
-                                .buttonStyle(PaneTouchStyle(paneId: pane.id, pressed: $pressedPane))
-                            } else {
-                                // The clock and the fullscreen title. A readout
-                                // in a Button would be a control that looks
-                                // pressable and does nothing, which is the one
-                                // thing §5 of the server charter forbids
-                                // outright.
-                                face(item)
-                            }
-                        }
+                        // A glyph only. The control under it is Compose's,
+                        // which takes the touch (see `pressed` below); one
+                        // with a menu is opened from above: see `SystemMenu`.
+                        face(item)
                         .foregroundStyle(tint(item))
                         // Relative to the pane, because that is what the ZStack
                         // is anchored to. Kotlin reports both in screen
@@ -110,14 +85,24 @@ struct PlayerGlass: View {
                 .frame(width: pane.width, height: pane.height)
                 .environment(\.colorScheme, .dark)
                 .glassEffect(.regular.tint(Self.tint), in: shape(pane))
-                // The pane blooms, because the pane is the button.
-                .scaleEffect(pressedPane == pane.id ? Self.bloom(pane) : 1)
-                .zIndex(pressedPane == pane.id ? 1 : 0)
+                // The pane blooms, because the pane is the button. Compose
+                // says when it is pressed: it takes every touch here, so a
+                // drag that starts on a disc is the picture's drag. A SwiftUI
+                // `Button` kept such a drag from Compose, and upright
+                // fullscreen could not be left by a swipe up from the pause
+                // disc (2026-12-19).
+                //
+                // The springs mirror Kotlin's: `StiffnessHigh` with
+                // `DampingRatioMediumBouncy` going down, `StiffnessMedium`
+                // with `DampingRatioLowBouncy` coming back, as responses
+                // (2π/√k): 0.06s and 0.16s. 6dp, as `pressSquish` grows.
+                .scaleEffect(pane.pressed ? Self.bloom(pane) : 1)
+                .zIndex(pane.pressed ? 1 : 0)
                 .animation(
-                    pressedPane == pane.id
+                    pane.pressed
                         ? .spring(response: 0.06, dampingFraction: 0.5)
                         : .spring(response: 0.16, dampingFraction: 0.35),
-                    value: pressedPane
+                    value: pane.pressed
                 )
                 .position(x: pane.x + pane.width / 2, y: pane.y + pane.height / 2)
                 // Kotlin says when to start fading, not when it has finished.
@@ -131,7 +116,7 @@ struct PlayerGlass: View {
                 // both say so.
                 .opacity(pane.visible ? 1 : 0)
                 .animation(.easeInOut(duration: 0.2), value: pane.visible)
-                .allowsHitTesting(pane.visible)
+                .allowsHitTesting(false)
                 .transition(.opacity)
             }
             // The menus, over the glyphs their panes draw. See `SystemMenu`.
@@ -320,43 +305,6 @@ final class PlayerGlassModel {
         NativeGlassBridge.shared.onPanes = { [weak self] panes in
             self?.panes = panes
         }
-    }
-}
-
-/// The press, in the one place iOS draws these controls itself.
-///
-/// Everything else in this app blooms under a finger — `GlassPress.kt` does it
-/// for every control Compose draws, on both platforms. These seven do not go
-/// through it: on iOS 26 they are drawn here, above the whole Compose scene, so
-/// a `graphicsLayer` on the Kotlin side reaches a glyph that is no longer being
-/// rendered. Without this they were the only dead controls left in the app, and
-/// the only ones dead on one platform and alive on the other.
-///
-/// # The numbers are the same numbers, and they are written twice
-///
-/// A distance rather than a ratio, for the reason `pressSquish` gives: 6dp is a
-/// fifth of a small disc and a fiftieth of a wide pill, so small controls feel
-/// springy and large ones barely move without anyone deciding that they should.
-/// The smaller of the two axis ratios wins so the scale stays uniform.
-///
-/// The springs mirror Kotlin's: `StiffnessHigh` with `DampingRatioMediumBouncy`
-/// going down, `StiffnessMedium` with `DampingRatioLowBouncy` coming back.
-/// SwiftUI takes a response where Compose takes a stiffness, and a response is
-/// 2π/√k — 0.06s and 0.16s. That is two copies of one decision, which is the
-/// cost of a control the other side cannot reach; both say so.
-@available(iOS 26.0, *)
-private struct PaneTouchStyle: ButtonStyle {
-    let paneId: String
-    @Binding var pressed: String?
-
-    func makeBody(configuration: Configuration) -> some View {
-        // Reports, and draws nothing of its own. Scaling the label here is what
-        // this used to do, and the label is the glyph — the glass is applied to
-        // the stack around it, so the pane never moved and only the mark grew.
-        configuration.label
-            .onChange(of: configuration.isPressed) { _, isPressed in
-                pressed = isPressed ? paneId : (pressed == paneId ? nil : pressed)
-            }
     }
 }
 

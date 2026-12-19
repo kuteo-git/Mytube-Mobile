@@ -822,6 +822,10 @@ the measurement. Search `docs/changelog.md` for it before arguing with the rule.
   cannot be closed: the menu goes with the controls, and the controls' timer
   waits while it is open (`hidesOnItsOwn`). [The menu goes when the page is
   pulled]
+- **A platform-drawn pane takes no touch**: the Compose control under it
+  does, and says when it is pressed (`NativeGlassPane.pressed`), so a drag
+  that starts on a disc is the picture's drag, as on Android. Only a menu's
+  clear button stays the system's. [A drag from a disc on iOS 26]
 - **A hand-added `CALayer` animates implicitly** — gesture-driven layers wrap
   frame changes in `withoutImplicitAnimation`. Symptom: the right value, late.
 - **Two `VideoSurface`s on one player steal it**; exactly one holds the surface.

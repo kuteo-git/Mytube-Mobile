@@ -79,6 +79,16 @@ data class NativeGlassPane(
      */
     val visible: Boolean,
     val items: List<NativeGlassItem>,
+    /**
+     * A finger is on a control inside it, so the platform blooms the pane.
+     *
+     * Compose takes the touch, not the platform: the pane draws and takes
+     * nothing, so a drag that starts on a disc is the picture's drag, as on
+     * Android. A platform button under the finger kept it from Compose, and
+     * upright fullscreen could not be left by a swipe up from the pause disc,
+     * measured on the iPhone (2026-12-19).
+     */
+    val pressed: Boolean,
 )
 
 /**
