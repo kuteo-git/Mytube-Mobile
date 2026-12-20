@@ -48,7 +48,7 @@ import com.mytube.app.ui.shell.pressableGlassControl
 import com.mytube.app.ui.theme.Tokens
 
 /**
- * Like · Dislike · Save, under the video.
+ * Ask · Like · Dislike · Share · Save, under the video.
  *
  * ## What is deliberately not here
  *
@@ -80,6 +80,10 @@ fun WatchActions(
             .padding(horizontal = Space.lg),
         horizontalArrangement = Arrangement.spacedBy(Space.sm),
     ) {
+        // Ask leads the row: it opens what this page is for while the agent
+        // is on, where Like is a press made once.
+        if (ask != null) AskPill(ask)
+
         // Like and dislike are **one pill with a divider**. Two separate pills
         // is what this was, and beside the web app it reads as two unrelated
         // opinions rather than one control with two directions — which is what
@@ -128,8 +132,6 @@ fun WatchActions(
             )
             }
         }
-
-        if (ask != null) AskPill(ask)
 
         ActionPill(
             icon = ShareIcon,
