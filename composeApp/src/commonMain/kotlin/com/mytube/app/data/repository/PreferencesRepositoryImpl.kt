@@ -64,6 +64,10 @@ class PreferencesRepositoryImpl(
 
     override suspend fun setEffects(on: Boolean) = write(SettingsKeys.EFFECTS, on)
 
+    override suspend fun agentSearch(): Boolean = settings.get(SettingsKeys.AGENT_SEARCH) != "false"
+
+    override suspend fun setAgentSearch(on: Boolean) = write(SettingsKeys.AGENT_SEARCH, on)
+
     override suspend fun audioEffects(): AudioEffects =
         decodeAudioEffects(settings.get(SettingsKeys.AUDIO_EFFECTS).orEmpty())
 

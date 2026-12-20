@@ -98,6 +98,9 @@ fun SettingsScreen(
     /** Whether blur, glass and the reflection are drawn, and whether this device can. */
     effects: Effects,
     onEffectsChange: (Boolean) -> Unit,
+    /** Whether search is the agent, on this device; null on a television, which has no agent yet: no row. */
+    agentSearch: Boolean?,
+    onAgentSearchChange: (Boolean) -> Unit,
     /** This device's TTS voice, or empty for the household's default. */
     voice: String = "",
     /** Who this device is watching as, or empty before the server has answered. */
@@ -235,11 +238,18 @@ fun SettingsScreen(
                 )
             }
 
+            if (agentSearch != null) item(key = "agent-search") {
+                SwitchRow(
+                    label = strings.settingsAgentSearch,
+                    value = strings.settingsAgentSearchDetail,
+                    checked = agentSearch,
+                    enabled = true,
+                    onToggle = { onAgentSearchChange(!agentSearch) },
+                )
+            }
+
             item(key = "effects") {
-                val tick = rememberSelectionTick()
-                // The row ticks for itself; the switch inside it does not.
-                val toggle = { onEffectsChange(!effects.on) }
-                SettingRow(
+                SwitchRow(
                     label = strings.settingsEffects,
                     // Why it cannot be pressed, where it cannot.
                     value = if (effects == Effects.Unavailable) {
@@ -247,25 +257,36 @@ fun SettingsScreen(
                     } else {
                         strings.settingsEffectsDetail
                     },
-                    onClick = toggle,
+                    // Unavailable shows off, not as stored.
+                    checked = effects.on,
                     enabled = effects != Effects.Unavailable,
-                ) {
-                    // UIKit's switch on iOS, Material's on Android, as on the
-                    // player's sheet. Unavailable shows off, not as stored.
-                    AdaptiveSwitch(
-                        checked = effects.on,
-                        onCheckedChange = { tick(); toggle() },
-                        enabled = effects != Effects.Unavailable,
-                        colors = SwitchDefaults.colors(
-                            checkedThumbColor = Color.White,
-                            checkedTrackColor = Tokens.brand,
-                            uncheckedThumbColor = Tokens.text2,
-                            uncheckedTrackColor = Tokens.surfaceHover,
-                        ),
-                    )
-                }
+                    onToggle = { onEffectsChange(!effects.on) },
+                )
             }
         }
+    }
+}
+
+/**
+ * A row whose value is a switch. The row ticks for itself; the switch inside
+ * it does not. UIKit's switch on iOS, Material's on Android, as on the
+ * player's sheet.
+ */
+@Composable
+private fun SwitchRow(label: String, value: String, checked: Boolean, enabled: Boolean, onToggle: () -> Unit) {
+    val tick = rememberSelectionTick()
+    SettingRow(label = label, value = value, onClick = onToggle, enabled = enabled) {
+        AdaptiveSwitch(
+            checked = checked,
+            onCheckedChange = { tick(); onToggle() },
+            enabled = enabled,
+            colors = SwitchDefaults.colors(
+                checkedThumbColor = Color.White,
+                checkedTrackColor = Tokens.brand,
+                uncheckedThumbColor = Tokens.text2,
+                uncheckedTrackColor = Tokens.surfaceHover,
+            ),
+        )
     }
 }
 
@@ -366,6 +387,8 @@ private fun SettingsPreview() {
             onOpenSubscriptions = {},
             effects = Effects.On,
             onEffectsChange = {},
+            agentSearch = true,
+            onAgentSearchChange = {},
         )
     }
 }
@@ -390,6 +413,8 @@ private fun SettingsUnconfiguredPreview() {
             onOpenSubscriptions = {},
             effects = Effects.On,
             onEffectsChange = {},
+            agentSearch = true,
+            onAgentSearchChange = {},
         )
     }
 }
@@ -414,6 +439,8 @@ private fun SettingsVietnamesePreview() {
                 onOpenSubscriptions = {},
                 effects = Effects.Off,
                 onEffectsChange = {},
+                agentSearch = true,
+                onAgentSearchChange = {},
             )
         }
     }
@@ -440,6 +467,8 @@ private fun SettingsEffectsUnavailablePreview() {
             onOpenSubscriptions = {},
             effects = Effects.Unavailable,
             onEffectsChange = {},
+            agentSearch = true,
+            onAgentSearchChange = {},
         )
     }
 }

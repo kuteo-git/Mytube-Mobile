@@ -3,8 +3,10 @@ package com.mytube.app
 import com.mytube.app.data.local.SettingsDataSource
 import com.mytube.app.ui.i18n.Language
 import com.mytube.app.ui.i18n.deviceLanguage
+import com.mytube.app.ui.tv.RemoteMicrophone
 import com.mytube.app.data.remote.GatewayDataSource
 import com.mytube.app.data.repository.CastRepositoryImpl
+import com.mytube.app.data.repository.AgentRepositoryImpl
 import com.mytube.app.data.repository.ChartRepositoryImpl
 import com.mytube.app.data.repository.FilmRepositoryImpl
 import com.mytube.app.data.repository.NarrationRepositoryImpl
@@ -13,6 +15,7 @@ import com.mytube.app.data.repository.ServerRepositoryImpl
 import com.mytube.app.data.repository.StoryboardRepositoryImpl
 import com.mytube.app.data.repository.StreamRepositoryImpl
 import com.mytube.app.data.repository.VideoRepositoryImpl
+import com.mytube.app.domain.repository.AgentRepository
 import com.mytube.app.domain.repository.ChartRepository
 import com.mytube.app.domain.repository.FilmRepository
 import com.mytube.app.domain.repository.CastRepository
@@ -96,6 +99,11 @@ class AppContainer(
 
     val serverRepository: ServerRepository = ServerRepositoryImpl(settings, gateway)
 
+    /** The app's language as the gateway is told it: the one chosen, else the device's. */
+    private val appLanguage: suspend () -> String = {
+        serverRepository.language().ifEmpty { deviceLanguage().code }.let { Language.forTag(it).code }
+    }
+
     val videoRepository: VideoRepository = VideoRepositoryImpl(gateway, serverRepository)
 
     val streamRepository: StreamRepository = StreamRepositoryImpl(gateway, serverRepository)
@@ -109,11 +117,15 @@ class AppContainer(
     val chartRepository: ChartRepository = ChartRepositoryImpl(gateway, serverRepository)
 
     /** The household's Plex, through the gateway's film routes. */
-    val filmRepository: FilmRepository = FilmRepositoryImpl(gateway, serverRepository) {
-        serverRepository.language().ifEmpty { deviceLanguage().code }.let { Language.forTag(it).code }
-    }
+    val filmRepository: FilmRepository = FilmRepositoryImpl(gateway, serverRepository, appLanguage)
 
     val preferencesRepository: PreferencesRepository = PreferencesRepositoryImpl(settings)
+
+    /** The television remote's microphone button, pressed (Mytube as its assistant). */
+    val remoteMicrophone = RemoteMicrophone()
+
+    /** The search agent, answering in the app's language. */
+    val agentRepository: AgentRepository = AgentRepositoryImpl(gateway, serverRepository, appLanguage)
 
     val narrationRepository: NarrationRepository =
         NarrationRepositoryImpl(gateway, serverRepository)

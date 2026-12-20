@@ -1,5 +1,6 @@
 package com.mytube.app.ui.watch
 
+import com.mytube.app.domain.model.StartAt
 import com.mytube.app.StubVideoRepository
 import com.mytube.app.domain.model.Channel
 import com.mytube.app.domain.model.Narration
@@ -51,7 +52,7 @@ class WatchTranslationStyleTest {
         advanceUntilIdle()
         assertTrue(server.asked.contains("first"), "the first video never asked for its voices")
 
-        model.advanceTo("second", fromTheStart = true)
+        model.advanceTo("second", start = StartAt.Beginning)
         advanceUntilIdle()
         assertEquals("second", playing(model).video.id)
         // The first video's answer, in the crude voice, only now.
@@ -133,7 +134,7 @@ class WatchTranslationStyleTest {
     private fun TestScope.open(server: SlowServer, narration: Boolean = true): WatchViewModel {
         val model = WatchViewModel(
             videoId = "first",
-            startAtBeginning = true,
+            start = StartAt.Beginning,
             autoPlay = false,
             onFinished = {},
             mediaBaseUrl = "http://mac:8180",

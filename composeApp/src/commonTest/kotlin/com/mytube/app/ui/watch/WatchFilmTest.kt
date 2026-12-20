@@ -1,5 +1,6 @@
 package com.mytube.app.ui.watch
 
+import com.mytube.app.domain.model.StartAt
 import com.mytube.app.StubVideoRepository
 import com.mytube.app.domain.model.AudioPick
 import com.mytube.app.domain.model.Channel
@@ -172,7 +173,7 @@ class WatchFilmTest {
         val model = open("plex-294", players, films = ShowFilms())
         model.pickFilmQuality(FilmQuality.P720)
 
-        model.advanceTo("plex-295", fromTheStart = true)
+        model.advanceTo("plex-295", start = StartAt.Beginning)
         advanceUntilIdle()
 
         assertTrue(players.player.loads.last().first.url.contains("height=720"), "the next episode went back to the original")
@@ -302,7 +303,7 @@ class WatchFilmTest {
     ): WatchViewModel {
         model = WatchViewModel(
             videoId = id,
-            startAtBeginning = true,
+            start = StartAt.Beginning,
             autoPlay = true,
             onFinished = {},
             mediaBaseUrl = "http://mac:8180",

@@ -1,5 +1,6 @@
 package com.mytube.app.ui.watch
 
+import com.mytube.app.domain.model.StartAt
 import com.mytube.app.domain.model.ChartRegion
 import com.mytube.app.StubVideoRepository
 import com.mytube.app.domain.model.Channel
@@ -55,7 +56,7 @@ class WatchBufferingTest {
     fun `a video still buffering when it opens shows that it is loading`() = runTest(dispatcher) {
         val viewModel = WatchViewModel(
             videoId = "abc",
-            startAtBeginning = true,
+            start = StartAt.Beginning,
             autoPlay = true,
             onFinished = {},
             mediaBaseUrl = "http://mac:8180",
@@ -171,6 +172,8 @@ class WatchBufferingTest {
         override suspend fun setEffects(on: Boolean) {}
         override suspend fun chartRegion() = ChartRegion.Vietnam
         override suspend fun setChartRegion(region: ChartRegion) {}
+        override suspend fun agentSearch() = true
+        override suspend fun setAgentSearch(on: Boolean) {}
         override suspend fun audioEffects() = com.mytube.app.domain.model.AudioEffects.Off
         override suspend fun setAudioEffects(effects: com.mytube.app.domain.model.AudioEffects) {}
         override suspend fun filmChoice(id: String): com.mytube.app.domain.model.FilmChoice =

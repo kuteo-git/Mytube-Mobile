@@ -144,6 +144,8 @@ class VoicePickerViewModelTest {
         val answer = CompletableDeferred<ByteArray>()
         val asked = mutableListOf<String>()
         override suspend fun voices() = VoiceCatalogue("Đức Trí", listOf("Mai Anh", "Đức Trí"))
+        override suspend fun speak(text: String, voice: String) = ByteArray(0)
+
         override suspend fun voiceSample(voice: String): ByteArray {
             asked += voice
             return answer.await()

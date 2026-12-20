@@ -1,5 +1,6 @@
 package com.mytube.app.ui.watch
 
+import com.mytube.app.domain.model.StartAt
 import com.mytube.app.domain.repository.FeedPage
 import com.mytube.app.StubVideoRepository
 import com.mytube.app.domain.model.StyleProgress
@@ -68,7 +69,7 @@ class WatchQueueTest {
         val videos = FakeVideos(catalogue = mutableSetOf("first"))
         val model = open(videos, queue = listOf(item("first", inLibrary = true), item("second")))
 
-        model.advanceTo("second", fromTheStart = true)
+        model.advanceTo("second", start = StartAt.Beginning)
         advanceUntilIdle()
 
         val state = model.state.value
@@ -152,7 +153,7 @@ class WatchQueueTest {
             queue = listOf(item("first", inLibrary = true), item("second", inLibrary = true)),
         )
 
-        model.advanceTo("second", fromTheStart = true)
+        model.advanceTo("second", start = StartAt.Beginning)
         advanceUntilIdle()
 
         assertEquals(emptyList(), videos.ensured)
@@ -183,7 +184,7 @@ class WatchQueueTest {
         val player = players.created.single()
         assertEquals(1, player.clips.size, "the first video's line should be playing")
 
-        model.advanceTo("second", fromTheStart = true)
+        model.advanceTo("second", start = StartAt.Beginning)
         advanceUntilIdle()
 
         assertEquals(emptyList(), player.clips)
@@ -370,7 +371,7 @@ class WatchQueueTest {
             streams = FailingStreams,
         )
 
-        model.advanceTo("second", fromTheStart = true)
+        model.advanceTo("second", start = StartAt.Beginning)
         advanceUntilIdle()
         assertTrue(model.state.value is WatchState.Failed, "expected the stream to fail")
         assertEquals(1, videos.ensured.size)
@@ -412,7 +413,7 @@ class WatchQueueTest {
             ),
         )
 
-        model.advanceTo("second", fromTheStart = true)
+        model.advanceTo("second", start = StartAt.Beginning)
         advanceUntilIdle()
 
         val state = model.state.value
@@ -434,7 +435,7 @@ class WatchQueueTest {
         val videos = FakeVideos(catalogue = mutableSetOf("first"), writesAs = { "" })
         val model = open(videos, queue = listOf(item("first", inLibrary = true), item("second")))
 
-        model.advanceTo("second", fromTheStart = true)
+        model.advanceTo("second", start = StartAt.Beginning)
         advanceUntilIdle()
 
         val state = model.state.value
@@ -464,7 +465,7 @@ class WatchQueueTest {
             streams = FailingStreams,
         )
 
-        model.advanceTo("second", fromTheStart = true)
+        model.advanceTo("second", start = StartAt.Beginning)
         // Half way through the write, which is where a thumb lands.
         testScheduler.advanceTimeBy(50)
         model.retry()
@@ -497,9 +498,9 @@ class WatchQueueTest {
             ),
         )
 
-        model.advanceTo("second", fromTheStart = true)
+        model.advanceTo("second", start = StartAt.Beginning)
         testScheduler.advanceTimeBy(50)
-        model.advanceTo("third", fromTheStart = true)
+        model.advanceTo("third", start = StartAt.Beginning)
         advanceUntilIdle()
 
         assertEquals("third", model.currentVideoId)
@@ -519,7 +520,7 @@ class WatchQueueTest {
         )
         val model = open(videos, queue = emptyList())
 
-        model.advanceTo("suggested", fromTheStart = true)
+        model.advanceTo("suggested", start = StartAt.Beginning)
         advanceUntilIdle()
 
         val state = model.state.value
@@ -564,7 +565,7 @@ class WatchQueueTest {
         )
         val model = WatchViewModel(
             videoId = "first",
-            startAtBeginning = true,
+            start = StartAt.Beginning,
             autoPlay = false,
             onFinished = {},
             mediaBaseUrl = "http://mac:8180",
@@ -579,7 +580,7 @@ class WatchQueueTest {
             playerFactory = FakePlayerFactory(),
         )
         advanceTimeBy(100)
-        model.advanceTo("second", fromTheStart = true)
+        model.advanceTo("second", start = StartAt.Beginning)
         advanceUntilIdle()
 
         val state = model.state.value as WatchState.Playing
@@ -610,7 +611,7 @@ class WatchQueueTest {
     ): WatchViewModel {
         val model = WatchViewModel(
             videoId = videoId,
-            startAtBeginning = true,
+            start = StartAt.Beginning,
             autoPlay = false,
             onFinished = {},
             mediaBaseUrl = "http://mac:8180",

@@ -1,5 +1,6 @@
 package com.mytube.app.ui.watch
 
+import com.mytube.app.domain.model.StartAt
 import com.mytube.app.domain.repository.FeedPage
 import com.mytube.app.StubVideoRepository
 import com.mytube.app.domain.model.Channel
@@ -67,7 +68,7 @@ class WatchCastTest {
         advanceUntilIdle()
 
         model.playsElsewhere = true
-        model.advanceTo("second", fromTheStart = false)
+        model.advanceTo("second", start = StartAt.Resume)
         advanceUntilIdle()
 
         assertEquals(emptyList(), videos.recorded)
@@ -81,7 +82,7 @@ class WatchCastTest {
         players.made.single().state.value = PlaybackState(positionSeconds = 30.0, durationSeconds = 100.0)
         advanceUntilIdle()
 
-        model.advanceTo("second", fromTheStart = false)
+        model.advanceTo("second", start = StartAt.Resume)
         advanceUntilIdle()
 
         assertEquals(listOf("first"), videos.recorded, "the other half: the guard is not simply 'never report'")
@@ -129,7 +130,7 @@ class WatchCastTest {
     ): WatchViewModel {
         val model = WatchViewModel(
             videoId = "first",
-            startAtBeginning = true,
+            start = StartAt.Beginning,
             autoPlay = false,
             onFinished = {},
             mediaBaseUrl = "http://mac:8180",

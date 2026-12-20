@@ -14,6 +14,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.SystemBarStyle
 import androidx.activity.enableEdgeToEdge
 import com.mytube.app.ui.App
+import com.mytube.app.voice.AssistantSession
 
 class MainActivity : ComponentActivity() {
 
@@ -95,6 +96,20 @@ class MainActivity : ComponentActivity() {
         // showed already holding frames back. The theme's colour still shows
         // as the app opens, before the first frame.
         if (television) window.setBackgroundDrawable(null)
+        heardTheMicrophone(intent)
         setContent { App(container, television = television) }
+    }
+
+    // singleTask: a press while the app is open arrives here.
+    override fun onNewIntent(intent: android.content.Intent) {
+        super.onNewIntent(intent)
+        heardTheMicrophone(intent)
+    }
+
+    /** The remote's microphone, sent here by [com.mytube.app.voice.AssistantSession]. */
+    private fun heardTheMicrophone(intent: android.content.Intent?) {
+        if (intent?.action == AssistantSession.ACTION_LISTEN) {
+            MytubeApp.container(applicationContext).remoteMicrophone.pressed()
+        }
     }
 }

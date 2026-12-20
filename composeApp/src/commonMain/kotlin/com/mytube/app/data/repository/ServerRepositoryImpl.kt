@@ -49,6 +49,9 @@ class ServerRepositoryImpl(
     override suspend fun voiceSample(voice: String): ByteArray =
         gateway.voiceSample(requireBaseUrl(), profileId(), voice)
 
+    override suspend fun speak(text: String, voice: String): ByteArray =
+        gateway.speak(requireBaseUrl(), profileId(), text, voice)
+
     private fun normalise(url: String) = normaliseBaseUrl(url)
 }
 
