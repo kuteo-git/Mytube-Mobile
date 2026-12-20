@@ -16,6 +16,7 @@ import androidx.compose.ui.input.pointer.PointerType
 import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.Density
 import com.mytube.app.domain.model.AgentCard
 import com.mytube.app.domain.model.AgentSource
@@ -62,7 +63,7 @@ class AgentConversationEndTest {
             "are pushed well below the middle of the screen ⟦1⟧ and ⟦2⟧ with some more words after them. " +
             "It goes on for a while longer, about the people in it and what they did next, ".repeat(20)
 
-    private class Scene(state: () -> AgentState, onDismiss: () -> Unit = {}) {
+    private class Scene(state: () -> AgentState, onDismiss: () -> Unit = {}, onInput: (TextFieldValue) -> Unit = {}) {
         val height = 844 * 3
         var t = 0L
         val scene = ImageComposeScene(width = 390 * 3, height = height, density = Density(3f)) {
@@ -70,7 +71,7 @@ class AgentConversationEndTest {
                 Box(Modifier.fillMaxSize()) {
                     AgentOverlay(
                         state(), visible = true, backdrop = null, mediaBaseUrl = "", focusRequest = 0,
-                        hour = 20, opening = "", actions = actionsClosing(onDismiss),
+                        hour = 20, opening = "", actions = actionsClosing(onDismiss, onInput),
                     )
                 }
             }
@@ -210,6 +211,30 @@ class AgentConversationEndTest {
     }
 
     @Test
+    fun somethingTypedIsClearedByTheCrossInsideTheField() {
+        coilReady
+        var typed by mutableStateOf("gggggggggg")
+        val s = Scene(
+            { AgentState(exchanges = listOf(short), input = TextFieldValue(typed)) },
+            onInput = { typed = it.text },
+        )
+        try {
+            s.frames(5)
+            val clear = assertNotNull(s.labelled(EnglishStrings.clear), "typed, the field wears a clear cross")
+            val send = assertNotNull(s.labelled(EnglishStrings.agentSend), "and the send button beside it")
+            assertTrue(clear.right <= send.left, "the cross is inside the field, left of the send button")
+            s.scene.sendPointerEvent(PointerEventType.Press, clear.center, timeMillis = s.t / 1_000_000)
+            s.frames(1)
+            s.scene.sendPointerEvent(PointerEventType.Release, clear.center, timeMillis = s.t / 1_000_000)
+            s.frames(3)
+            assertEquals("", typed, "the cross empties the field")
+            assertTrue(s.labelled(EnglishStrings.clear) == null, "empty, the field wears no cross")
+        } finally {
+            s.close()
+        }
+    }
+
+    @Test
     fun theCloseButtonSitsBesideTheFieldAndTheMicrophoneIsGone() {
         coilReady
         val s = Scene({ AgentState(exchanges = listOf(earlier)) })
@@ -224,8 +249,8 @@ class AgentConversationEndTest {
     }
 }
 
-private fun actionsClosing(onDismiss: () -> Unit) = AgentActions(
-    onInput = {}, onSend = {}, onAsk = {}, onRetry = {},
+private fun actionsClosing(onDismiss: () -> Unit, onInput: (TextFieldValue) -> Unit = {}) = AgentActions(
+    onInput = onInput, onSend = {}, onAsk = {}, onRetry = {},
     onOpenCard = { _, _ -> }, onPlayAll = {}, onSave = {}, onSeeMore = {}, onOpenVideo = {},
     onDismiss = onDismiss,
 )

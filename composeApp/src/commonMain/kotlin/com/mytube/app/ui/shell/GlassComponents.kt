@@ -330,7 +330,13 @@ fun GlassTextField(
     keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
     keyboardActions: KeyboardActions = KeyboardActions.Default,
     focusRequester: FocusRequester? = null,
-) = GlassFieldPane(value.text.isEmpty(), placeholder, modifier, focusRequester) { fieldModifier, style ->
+    /**
+     * Empties the field: a cross at its end while something is typed. Null
+     * draws none. [clearLabel] is what it is called aloud.
+     */
+    onClear: (() -> Unit)? = null,
+    clearLabel: String = "",
+) = GlassFieldPane(value.text.isEmpty(), placeholder, modifier, focusRequester, onClear, clearLabel) { fieldModifier, style ->
     BasicTextField(
         value = value,
         onValueChange = onValueChange,
@@ -356,16 +362,20 @@ private fun GlassFieldPane(
     placeholder: String,
     modifier: Modifier,
     focusRequester: FocusRequester?,
+    onClear: (() -> Unit)? = null,
+    clearLabel: String = "",
     field: @Composable (fieldModifier: Modifier, style: TextStyle) -> Unit,
 ) {
-    Box(
+    val clears = onClear != null && !isEmpty
+    Row(
         modifier
             .fillMaxWidth()
             .height(FIELD_HEIGHT)
             .glassControl(GlassRadius.control)
-            .padding(horizontal = 16.dp),
-        contentAlignment = Alignment.CenterStart,
+            .padding(start = 16.dp, end = if (clears) 0.dp else 16.dp),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
+    Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
         if (isEmpty) {
             Text(
                 text = placeholder,
@@ -387,7 +397,26 @@ private fun GlassFieldPane(
             ),
         )
     }
+    // Inside the pane, as iOS's own search fields have it: it empties what is
+    // typed, where the round button beside the field sends or closes.
+    if (clears) {
+        Box(
+            Modifier.fillMaxHeight().width(FIELD_CLEAR_WIDTH).pressable(onClick = { onClear?.invoke() }),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                com.mytube.app.ui.watch.CloseIcon,
+                contentDescription = clearLabel,
+                tint = Tokens.text2,
+                modifier = Modifier.size(18.dp),
+            )
+        }
+    }
+    }
 }
+
+/** The clear cross's width: the field's height is its height, so it is a fair target. */
+private val FIELD_CLEAR_WIDTH = 44.dp
 
 /**
  * What a pull-to-refresh shows instead of Material's disc.

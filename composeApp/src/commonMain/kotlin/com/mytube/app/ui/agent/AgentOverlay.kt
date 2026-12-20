@@ -839,6 +839,8 @@ internal fun InputRow(state: AgentState, focusRequest: Int, hint: String, action
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
             keyboardActions = KeyboardActions(onSend = { actions.onSend() }),
             focusRequester = focus,
+            onClear = { actions.onInput(TextFieldValue("")) },
+            clearLabel = strings.clear,
         )
         // Send once something is typed, else the way out, where the eye
         // already is: nothing sits over the conversation's top. Speaking is
