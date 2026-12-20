@@ -195,8 +195,12 @@ fun answerMoments(text: String, cards: Int): List<Pair<Int, String>> {
     return out
 }
 
-// Where a phrase ends: a sentence's end, or a comma, semicolon or colon.
-private val PHRASE_END = Regex("[.!?…\\n,;:]")
+// Where a phrase ends: a sentence's end, or a comma, semicolon or colon,
+// never the colon of "0:00" or the point of "21.000".
+private val PHRASE_END = Regex("[!?…\\n;]|[.,:](?!\\d)")
+
+// A time written out as words before the button that says it again.
+private val WRITTEN_TIME = Regex("\\d{1,2}(:\\d{2}){1,2}")
 
 // The fewest words a phrase before a moment needs to say what it is.
 private const val PHRASE_WORDS = 3
@@ -208,8 +212,9 @@ private val TRAILING_POINTERS = setOf("ở", "tại", "lúc", "từ", "vào", "k
 
 /**
  * The phrase naming the moment at [index]: what comes before it back to the
- * last comma or full stop (one sentence often names several), the words after
- * it too when that is too short to say anything ("Đến đoạn ⟦@890⟧ thì căng").
+ * last comma or full stop (one sentence often names several); when that is
+ * too short to say anything, the phrase after it ("rồi ⟦@62⟧ Manhattan
+ * Project"), or both when neither says enough ("Đến đoạn ⟦@890⟧ thì căng").
  * Moments side by side share a phrase.
  */
 private fun momentLabel(parts: List<AnswerPart>, index: Int): String {
@@ -243,12 +248,16 @@ private fun momentLabel(parts: List<AnswerPart>, index: Int): String {
         }
         after.append(p.text)
     }
+    val following = tidyPhrase(after.toString())
+    if (following.split(' ').count { it.isNotEmpty() } >= PHRASE_WORDS) return following
     return tidyPhrase(before.toString() + " " + after.toString())
 }
 
 private fun tidyPhrase(raw: String): String {
     val words = raw.replace(Regex("[*_#`]+"), "").split(Regex("\\s+")).filter { it.isNotEmpty() }.toMutableList()
-    while (words.isNotEmpty() && words.first().lowercase() in LEADING_JOINS) words.removeAt(0)
+    while (words.isNotEmpty() && (words.first().lowercase() in LEADING_JOINS || WRITTEN_TIME.matches(words.first()))) {
+        words.removeAt(0)
+    }
     while (words.isNotEmpty() && words.last().lowercase() in TRAILING_POINTERS) words.removeAt(words.lastIndex)
     val phrase = words.joinToString(" ").trim(',', ';', ':', '-', '–', ' ')
     return phrase.replaceFirstChar { it.uppercaseChar() }

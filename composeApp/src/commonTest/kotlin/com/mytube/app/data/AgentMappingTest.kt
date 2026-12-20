@@ -234,6 +234,31 @@ class AgentMappingTest {
     }
 
     @Test
+    fun aChapterListKeepsEachTitleWholeWithoutItsWrittenTime() {
+        // As the gateway wrote it (2026-12-21): the colon inside "0:00" cut
+        // the title, which read "00 Chín quốc gia…".
+        val answer = "Bạn ơi, mình liệt kê lại cho bạn nha :\n0:00 Chín quốc gia sở hữu vũ khí hạt nhân ⟦@0⟧\n1:02 Manhattan Project và Mỹ có bom đầu tiên ⟦@62⟧\nBom nổ bằng 21.000 tấn TNT ⟦@700⟧"
+        assertEquals(
+            listOf(
+                0 to "Chín quốc gia sở hữu vũ khí hạt nhân",
+                62 to "Manhattan Project và Mỹ có bom đầu tiên",
+                700 to "Bom nổ bằng 21.000 tấn TNT",
+            ),
+            answerMoments(answer, cards = 0),
+        )
+    }
+
+    @Test
+    fun aTimeWrittenBeforeItsTitleTakesTheTitleAfterIt() {
+        // As the gateway wrote it (2026-12-21).
+        val answer = "Mục lục: bắt đầu từ ⟦@0⟧ Chín quốc gia sở hữu vũ khí hạt nhân, rồi ⟦@62⟧ Manhattan Project, ⟦@378⟧ gián điệp Liên Xô."
+        assertEquals(
+            listOf(0 to "Chín quốc gia sở hữu vũ khí hạt nhân", 62 to "Manhattan Project", 378 to "Gián điệp Liên Xô"),
+            answerMoments(answer, cards = 0),
+        )
+    }
+
+    @Test
     fun momentsNamedInOneSentenceEachKeepTheirOwnPhrase() {
         // As the gateway wrote it (2026-12-21): three rows had read the same sentence.
         val answer = "Các đoạn hay bạn có thể xem: đoạn bàn về Crillion ở ⟦@36⟧, đoạn kể về giải thưởng ở ⟦@317⟧ và đoạn phỏng vấn Witcher 4 ở ⟦@2856⟧."
