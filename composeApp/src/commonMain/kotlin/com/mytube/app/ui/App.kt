@@ -3111,8 +3111,6 @@ fun App(
                             agentOpen = false
                             openVideo(video.id, start = StartAt.Resume)
                         },
-                        onMicDown = if (dictation != null) ({ startListening() }) else null,
-                        onMicUp = { stopListening() },
                         onDismiss = {
                             dictation?.cancel()
                             agent.listeningEnded("")

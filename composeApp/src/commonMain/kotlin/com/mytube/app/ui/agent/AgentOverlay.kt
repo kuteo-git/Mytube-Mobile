@@ -5,11 +5,7 @@ import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
-import androidx.compose.foundation.gestures.awaitEachGesture
-import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.gestures.scrollBy
-import androidx.compose.foundation.gestures.waitForUpOrCancellation
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -50,11 +46,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.runtime.setValue
-import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -140,9 +133,6 @@ class AgentActions(
     val onSave: (Int) -> Unit,
     val onSeeMore: (String) -> Unit,
     val onOpenVideo: (Video) -> Unit,
-    /** Null where the device has no recogniser: no microphone is drawn. */
-    val onMicDown: (() -> Unit)?,
-    val onMicUp: () -> Unit,
     val onDismiss: () -> Unit,
 )
 
@@ -210,16 +200,6 @@ fun BoxScope.AgentOverlay(
                 }
                 InputRow(state, focusRequest, actions)
             }
-            RoundButton(
-                CloseIcon,
-                strings.close,
-                lit = false,
-                onClick = actions.onDismiss,
-                modifier = Modifier
-                    .align(Alignment.TopEnd)
-                    .windowInsetsPadding(WindowInsets.statusBars)
-                    .padding(horizontal = Space.md, vertical = Space.xs),
-            )
         }
     }
 }
@@ -263,32 +243,16 @@ private fun Conversation(
     val list = rememberLazyListState()
     val focusManager = LocalFocusManager.current
     val hideKeyboard = remember(focusManager) { hideKeyboardOnScroll { focusManager.clearFocus() } }
-    val newest = state.exchanges.lastOrNull()
-    // Opened, it shows the end of the conversation, as a chat does; it was
-    // left at its top, and had to be scrolled down by hand.
-    var opened by remember { mutableStateOf(false) }
-    LaunchedEffect(newest?.number, newest?.cards?.size, newest?.reply, newest?.answer, newest?.status) {
-        val rows = if (state.exchanges.isEmpty() && state.resume.isNotEmpty()) 1 + state.resume.size else state.exchanges.size
-        if (!opened) {
-            opened = true
-            if (rows > 0) list.scrollToItem(rows - 1, PAST_THE_END)
-        } else if (state.exchanges.isNotEmpty()) {
-            list.animateScrollToItem(state.exchanges.lastIndex)
-        }
-    }
-    // The keyboard rising shrinks the list from below: what was at its end
-    // stays in sight rather than going under the field.
-    LaunchedEffect(list) {
-        var height = 0
-        var atEnd = true
-        snapshotFlow { list.layoutInfo }.collect { info ->
-            val h = info.viewportSize.height
-            if (atEnd && height > 0 && h < height) list.scrollBy((height - h).toFloat())
-            height = h
-            val last = info.visibleItemsInfo.lastOrNull()
-            atEnd = last == null || (last.index == info.totalItemsCount - 1 && last.offset + last.size <= info.viewportEndOffset + 1)
-        }
-    }
+    // Laid out from the bottom (`reverseLayout`), the newest first: the list
+    // rests on its end, as a chat does. An answer being written grows upward
+    // from there with no scrolling at all, the conversation read when the
+    // overlay opens is shown at its end, and the keyboard rising keeps the
+    // end above the field. It used to follow the newest answer's top with an
+    // animation restarted on every piece: the cards went on under the chips,
+    // and the restarts were the stutter while it streamed.
+    val newest = state.exchanges.lastOrNull()?.number
+    // A new question is the end again, even after scrolling up to read.
+    LaunchedEffect(newest) { if (newest != null) list.scrollToItem(0) }
     val dismiss by rememberUpdatedState(actions.onDismiss)
     val pullToClose = rememberPullToClose(LocalDensity.current.run { PULL_TO_CLOSE.toPx() }) { dismiss() }
     LazyColumn(
@@ -302,21 +266,23 @@ private fun Conversation(
                 detectTapGestures { tap -> if (tap.y < contentTop(list)) dismiss() }
             },
         state = list,
-        // The list's start clears the status bar and the X over it.
-        contentPadding = PaddingValues(top = topFade + ROUND_BUTTON + Space.xs * 2),
+        // The list's start clears the status bar.
+        contentPadding = PaddingValues(top = topFade + Space.xs),
+        reverseLayout = true,
         verticalArrangement = Arrangement.Bottom,
     ) {
+        // Newest first: the list is laid out from the bottom.
+        items(state.exchanges.asReversed(), key = { it.number }) { exchange ->
+            ExchangeView(
+                exchange = exchange,
+                save = state.save,
+                mediaBaseUrl = mediaBaseUrl,
+                opening = opening,
+                actions = actions,
+            )
+        }
         if (state.exchanges.isEmpty() && state.resume.isNotEmpty()) {
-            item(key = "resume") {
-                Text(
-                    strings.agentResume,
-                    color = Tokens.text2,
-                    fontSize = 13.sp,
-                    lineHeight = 18.sp,
-                    modifier = Modifier.padding(start = Space.lg, end = Space.lg, top = Space.sm),
-                )
-            }
-            items(state.resume, key = { "resume-${it.id}" }) { video ->
+            items(state.resume.asReversed(), key = { "resume-${it.id}" }) { video ->
                 SmallRow(
                     video.thumbnailPath,
                     video.title,
@@ -330,15 +296,15 @@ private fun Conversation(
                     actions.onOpenVideo(video)
                 }
             }
-        }
-        items(state.exchanges, key = { it.number }) { exchange ->
-            ExchangeView(
-                exchange = exchange,
-                save = state.save,
-                mediaBaseUrl = mediaBaseUrl,
-                opening = opening,
-                actions = actions,
-            )
+            item(key = "resume") {
+                Text(
+                    strings.agentResume,
+                    color = Tokens.text2,
+                    fontSize = 13.sp,
+                    lineHeight = 18.sp,
+                    modifier = Modifier.padding(start = Space.lg, end = Space.lg, top = Space.sm),
+                )
+            }
         }
     }
 }
@@ -364,10 +330,17 @@ private fun Modifier.fadingTop(height: Dp): Modifier = graphicsLayer { compositi
         }
     }
 
-/** Where the list's first row starts, or 0 once the list is fuller than its viewport. */
+/**
+ * Where the conversation's top row starts, or 0 once it is fuller than the
+ * list. Rows rest on the bottom, so with every row in sight the top is the
+ * height they leave free; read from sizes alone, whichever way the list runs.
+ */
 private fun contentTop(list: LazyListState): Float {
-    val first = list.layoutInfo.visibleItemsInfo.firstOrNull() ?: return Float.MAX_VALUE
-    return if (first.index == 0) first.offset.toFloat().coerceAtLeast(0f) else 0f
+    val info = list.layoutInfo
+    val rows = info.visibleItemsInfo
+    if (rows.isEmpty()) return Float.MAX_VALUE
+    if (rows.size < info.totalItemsCount) return 0f
+    return (info.viewportSize.height - rows.sumOf { it.size }).toFloat().coerceAtLeast(0f)
 }
 
 /**
@@ -775,16 +748,14 @@ private fun InputRow(state: AgentState, focusRequest: Int, actions: AgentActions
             keyboardActions = KeyboardActions(onSend = { actions.onSend() }),
             focusRequester = focus,
         )
-        val micDown = actions.onMicDown
-        when {
-            state.input.text.isNotBlank() && !state.listening -> {
-                Spacer(Modifier.width(Space.sm))
-                RoundButton(SendIcon, strings.agentSend, lit = true, onClick = actions.onSend)
-            }
-            micDown != null -> {
-                Spacer(Modifier.width(Space.sm))
-                MicButton(state.listening, strings.agentHoldToSpeak, micDown, actions.onMicUp)
-            }
+        // Send once something is typed, else the way out, where the eye
+        // already is: nothing sits over the conversation's top. Speaking is
+        // the search button held.
+        Spacer(Modifier.width(Space.sm))
+        if (state.input.text.isNotBlank() && !state.listening) {
+            RoundButton(SendIcon, strings.agentSend, lit = true, onClick = actions.onSend)
+        } else {
+            RoundButton(CloseIcon, strings.close, lit = false, onClick = actions.onDismiss)
         }
     }
 }
@@ -806,33 +777,6 @@ private fun RoundButton(
         contentAlignment = Alignment.Center,
     ) {
         Icon(icon, contentDescription = label, tint = if (lit) Tokens.bg else Tokens.text, modifier = Modifier.size(22.dp))
-    }
-}
-
-/** Held to talk: down starts listening, up asks what was heard. */
-@Composable
-private fun MicButton(listening: Boolean, label: String, onDown: () -> Unit, onUp: () -> Unit) {
-    val tick = rememberSelectionTick()
-    val down by rememberUpdatedState(onDown)
-    val up by rememberUpdatedState(onUp)
-    Box(
-        Modifier
-            .size(ROUND_BUTTON)
-            .clip(CircleShape)
-            .background(if (listening) Tokens.brand else Tokens.surfaceHover)
-            .pointerInput(Unit) {
-                // focus-guard: hold-to-talk is the phone's; the field takes the keyboard's words, and the TV has its own voice search.
-                awaitEachGesture {
-                    awaitFirstDown().consume()
-                    tick()
-                    down()
-                    waitForUpOrCancellation()?.consume()
-                    up()
-                }
-            },
-        contentAlignment = Alignment.Center,
-    ) {
-        Icon(MicIcon, contentDescription = label, tint = Tokens.text, modifier = Modifier.size(22.dp))
     }
 }
 
@@ -893,9 +837,6 @@ private const val FROST_TINT = 0.62f
 /** With nothing to sample: nearly the page's own colour. */
 private const val FROST_WASH = 0.94f
 
-/** A scroll offset past any answer's height: the list stops at its end. */
-private const val PAST_THE_END = 100_000
-
 /** How far below the status bar the conversation is fully drawn again. */
 private val TOP_FADE = 16.dp
 
@@ -911,7 +852,7 @@ private val ROUND_BUTTON = 48.dp
 private val PreviewActions = AgentActions(
     onInput = {}, onSend = {}, onAsk = {}, onRetry = {},
     onOpenCard = { _, _ -> }, onPlayAll = {}, onSave = {}, onSeeMore = {}, onOpenVideo = {},
-    onMicDown = {}, onMicUp = {}, onDismiss = {},
+    onDismiss = {},
 )
 
 private fun previewVideo(id: String, title: String) = Video(

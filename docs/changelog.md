@@ -9517,3 +9517,29 @@ answer is said in the narration voice as it is written, cut as the R1 cuts,
 its pauses short, laughing or sighing where it fits; it is one travelling
 line over cards and whole without them. The house is reached through the
 gateway's Home Assistant plugin, which acts at once.
+
+## The agent's conversation rests on its end (2026-12-20)
+
+Reported on the iPhone with the keyboard up: the newest answer's cards went
+on under the chips and the field, their titles hidden, as it streamed and
+again when the overlay was opened (the conversation arrives a moment after
+it opens); and the streaming "lags". The list followed the newest
+exchange's *top* with `animateScrollToItem`, restarted by a
+`LaunchedEffect` keyed on the answer for every piece that arrived, so a
+tall answer could never show its end and each piece cancelled the last
+animation. The list is now laid out from the bottom (`reverseLayout`,
+newest first): an answer grows upward with no scrolling, the end is in
+sight when opened and when the keyboard rises, and a new question is a
+`scrollToItem(0)` once. `contentTop` (a tap on the empty frost closes) reads
+sizes, not offsets, so it holds whichever way the list runs. At the
+household's word the microphone beside the field is gone, and the X sits
+there instead of over the conversation's top; speaking stays on the search
+button held.
+
+Measured: `AgentConversationEndTest` (jvm render, 390x844 at 3x) went red
+on the old layout for the newest card under the field when opened and
+while streaming, and the X over the top; green after, with a tap on the
+frost and a 600 px pull still closing it. On the iPhone 16e simulator with
+the keyboard up: an answer with cards shows its titles and view counts
+above the chips, opened again and while streaming. 944 jvm tests, Android
+and iOS compile.

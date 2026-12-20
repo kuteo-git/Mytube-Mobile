@@ -670,7 +670,10 @@ Everything on the external volume; `source env.sh` before working.
   never a route. It asks the gateway (`/api/agent/*`), shows a grey line
   while it looks, then streams an answer whose ①② open the cards wearing
   the same numbers. The conversation is the gateway's per profile, drawn
-  when the overlay opens. A card found in a video's captions opens at the
+  when the overlay opens, resting on its end as a chat does (laid out from
+  the bottom, `reverseLayout`). Beside the field: send once something is
+  typed, else the X (no microphone there, none over the top: speaking is
+  the search button held). A card found in a video's captions opens at the
   second it is said (`StartAt.At`, decided once in the mapper, `startOf`).
   The TV has its own overlay (§3).
 - **A video that speaks Vietnamese opens with narration off** (v0.1.19): the
@@ -749,6 +752,11 @@ the measurement. Search `docs/changelog.md` for it before arguing with the rule.
   [A premiere opened to "could not play" and nowhere to go]
 
 ### Compose state and lifetime
+
+- **A conversation rests on its end** (`reverseLayout`, newest first), never
+  scrolled to by an animation restarted on every streamed piece: that left
+  the newest cards under the field and stuttered while it was written.
+  [The agent's conversation rests on its end]
 
 - **`remember` with no key captures the first value for ever**; read live values
   from snapshot state (`layoutInfo`), not from captured parameters inside

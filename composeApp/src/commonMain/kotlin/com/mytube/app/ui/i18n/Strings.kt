@@ -494,7 +494,6 @@ interface Strings {
     fun agentSaved(title: String): String
     val agentSaveFailed: String
     val agentSend: String
-    val agentHoldToSpeak: String
     val agentMicRefused: String
     val agentResume: String
     fun agentCount(count: Int): String
@@ -864,7 +863,6 @@ object EnglishStrings : Strings {
     override fun agentSaved(title: String) = "Saved as “$title”"
     override val agentSaveFailed = "Couldn’t save the playlist."
     override val agentSend = "Send"
-    override val agentHoldToSpeak = "Hold to speak"
     override val tvAgentHint = "Press the microphone on the remote and ask."
     override val tvAgentHearing = "Making out what you said…"
     override val tvAgentNotHeard = "Didn’t catch that. Press the microphone and say it again."
@@ -1225,7 +1223,6 @@ object VietnameseStrings : Strings {
     override fun agentSaved(title: String) = "Đã lưu “$title”"
     override val agentSaveFailed = "Không lưu được playlist."
     override val agentSend = "Gửi"
-    override val agentHoldToSpeak = "Giữ để nói"
     override val tvAgentHint = "Bấm nút micro trên điều khiển rồi hỏi."
     override val tvAgentHearing = "Đang nghe rõ câu hỏi…"
     override val tvAgentNotHeard = "Chưa nghe rõ. Bấm nút micro rồi nói lại nhé."
