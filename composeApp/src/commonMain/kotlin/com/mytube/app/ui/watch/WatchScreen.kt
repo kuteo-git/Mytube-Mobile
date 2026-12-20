@@ -28,6 +28,14 @@ import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsTopHeight
 import androidx.compose.foundation.lazy.LazyColumn
+import com.mytube.app.ui.home.formatDuration
+import com.mytube.app.ui.shell.pressableCard
+import com.mytube.app.ui.shell.rememberSelectionTick
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.border
+import com.mytube.app.domain.model.VideoChapter
+import com.mytube.app.domain.model.chapterAt
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
@@ -391,6 +399,9 @@ fun WatchContent(
         }
     }
     LaunchedEffect(videoAgent?.seeks) { videoAgent?.seeks?.collect { goToMoment(it) } }
+    // The chapters the gateway kept for this video (or read from its
+    // description); only with the agent switched on, which is what writes them.
+    val chapters = videoAgent?.state?.guide?.chapters.orEmpty()
     // Where the finger is on the seek bar, or -1: written by the controls,
     // read by them and by the reflection. Never read here, or every frame of
     // a scrub would recompose the whole page.
@@ -849,6 +860,7 @@ fun WatchContent(
                         // server casts nothing of Plex's.
                         onCast = if (state.isLive || state.film is FilmPlaying.Film) null else onCast,
                         onAsk = videoAgent?.ask?.onAsk?.takeIf { fullscreen == Fullscreen.Landscape && !agentOpen },
+                        chapters = chapters,
                         casting = casting,
                         arrival = pictureArrival(state.video.id, fullscreen.on, drag),
                         actions = if (fullscreen == Fullscreen.Portrait) {
@@ -1097,6 +1109,17 @@ fun WatchContent(
                             onToggleExpanded = { descriptionOpen = !descriptionOpen },
                             modifier = Modifier.padding(horizontal = Space.lg),
                         )
+                    }
+
+                    if (chapters.isNotEmpty()) {
+                        item(key = "chapters") {
+                            ChapterRow(
+                                chapters = chapters,
+                                current = chapterAt(chapters, state.playback.positionSeconds),
+                                still = { seconds, modifier -> MomentStill(state.storyboard, video, seconds, mediaBaseUrl, modifier) },
+                                onSeek = { onSeek(it.toDouble()) },
+                            )
+                        }
                     }
 
                     // The break between the video's own facts and the sections
@@ -1570,3 +1593,75 @@ private fun MomentStill(storyboard: StoryboardState, video: Video, seconds: Int,
         ScrubPreview(storyboard, seconds.toDouble(), mediaBaseUrl, fill = true, modifier = Modifier.matchParentSize())
     }
 }
+
+/**
+ * The video's chapters under its description, a still and a name each,
+ * sideways; the one playing lit, a tap goes to its start.
+ */
+@Composable
+private fun ChapterRow(
+    chapters: List<VideoChapter>,
+    current: Int,
+    still: @Composable (Int, Modifier) -> Unit,
+    onSeek: (Int) -> Unit,
+) {
+    val strings = LocalStrings.current
+    val tick = rememberSelectionTick()
+    Column(Modifier.fillMaxWidth().padding(top = Space.md)) {
+        Text(
+            strings.videoChapters,
+            color = Tokens.text,
+            fontSize = 16.sp,
+            fontWeight = FontWeight.SemiBold,
+            modifier = Modifier.padding(horizontal = Space.lg, vertical = Space.sm),
+        )
+        LazyRow(
+            contentPadding = PaddingValues(horizontal = Space.lg),
+            horizontalArrangement = Arrangement.spacedBy(Space.md),
+        ) {
+            itemsIndexed(chapters, key = { _, chapter -> chapter.startSeconds }) { index, chapter ->
+                val lit = index == current
+                Column(
+                    Modifier
+                        .width(CHAPTER_CARD_WIDTH)
+                        .pressableCard(onLongClick = null, onClick = { tick(); onSeek(chapter.startSeconds) }),
+                ) {
+                    Box(
+                        Modifier
+                            .fillMaxWidth()
+                            .aspectRatio(16f / 9f)
+                            .clip(RoundedCornerShape(8.dp))
+                            .then(if (lit) Modifier.border(2.dp, Tokens.brand, RoundedCornerShape(8.dp)) else Modifier),
+                    ) {
+                        // A few seconds in: a chapter's first frame is often
+                        // a cut to black, and the video's first always is.
+                        still(chapter.startSeconds + CHAPTER_STILL_INTO, Modifier.matchParentSize())
+                        Text(
+                            formatDuration(chapter.startSeconds),
+                            color = Color.White,
+                            fontSize = 12.sp,
+                            modifier = Modifier
+                                .align(Alignment.BottomEnd)
+                                .padding(Space.xs)
+                                .background(Color.Black.copy(alpha = 0.7f), RoundedCornerShape(4.dp))
+                                .padding(horizontal = Space.xs),
+                        )
+                    }
+                    Text(
+                        chapter.title,
+                        color = if (lit) Tokens.text else Tokens.text2,
+                        fontSize = 13.sp,
+                        fontWeight = if (lit) FontWeight.SemiBold else FontWeight.Normal,
+                        lineHeight = 17.sp,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.padding(top = Space.xs),
+                    )
+                }
+            }
+        }
+    }
+}
+
+private val CHAPTER_CARD_WIDTH = 148.dp
+private const val CHAPTER_STILL_INTO = 3

@@ -34,6 +34,7 @@ class SeekBarRenderTest {
             Box(Modifier.fillMaxSize().background(Color.Black), contentAlignment = Alignment.BottomCenter) {
                 SeekBar(
                     progress = 0.5f,
+                    marks = emptyList(),
                     enabled = true,
                     expanded = false,
                     scrub = -1f,

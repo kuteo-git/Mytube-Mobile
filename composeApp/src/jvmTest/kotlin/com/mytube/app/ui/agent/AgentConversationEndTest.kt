@@ -6,6 +6,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.ExperimentalComposeUiApi
+import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.ImageComposeScene
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -77,6 +78,18 @@ class AgentConversationEndTest {
 
         fun frames(n: Int) = repeat(n) { scene.render(t); t += 16_000_000L }
 
+        /**
+         * Closed with every snapshot change already sent: one left for
+         * Compose's global snapshot manager read the overlay's transition
+         * after the scene had dropped its animations, an
+         * IndexOutOfBoundsException in `Transition.calculateTotalDurationNanos`
+         * reported in whichever coroutine test ran next.
+         */
+        fun close() {
+            Snapshot.sendApplyNotifications()
+            scene.close()
+        }
+
         private fun nodes() = scene.semanticsOwners.flatMap { it.unmergedRootSemanticsNode.descendants() }
 
         /** Where [text] is drawn; none while it is not placed (a zero rectangle). */
@@ -121,7 +134,7 @@ class AgentConversationEndTest {
             s.frames(30)
             assertTrue(s.shownAboveField("LAST CARD ONE"), "the newest card's title is above the field, not under the chips")
         } finally {
-            s.scene.close()
+            s.close()
         }
     }
 
@@ -145,7 +158,7 @@ class AgentConversationEndTest {
             s.frames(10)
             assertTrue(s.shownAboveField("LAST CARD ONE"), "the cards stay in sight while the answer is written")
         } finally {
-            s.scene.close()
+            s.close()
         }
     }
 
@@ -170,7 +183,7 @@ class AgentConversationEndTest {
             tap(Offset(540f, question.top / 2))
             assertEquals(1, closed, "a tap on the frost above it closes it")
         } finally {
-            s.scene.close()
+            s.close()
         }
     }
 
@@ -192,7 +205,7 @@ class AgentConversationEndTest {
             s.frames(5)
             assertEquals(1, closed, "pulled down by 600 px, it closes")
         } finally {
-            s.scene.close()
+            s.close()
         }
     }
 
@@ -206,7 +219,7 @@ class AgentConversationEndTest {
             assertTrue(close.top >= s.fieldTop() - 1f, "the X is in the field's row, not over the conversation's top")
             assertTrue(s.labelled("Hold to speak") == null, "no microphone beside the field")
         } finally {
-            s.scene.close()
+            s.close()
         }
     }
 }

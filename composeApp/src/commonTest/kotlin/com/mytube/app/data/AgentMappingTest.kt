@@ -261,4 +261,11 @@ class AgentMappingTest {
         /** Copied from the gateway: a channel's video, a film and a YouTube result. */
         const val CARDS_LINE = """{"type":"cards","cards":[{"source":"channel","video":{"id":"bgSQw8dLg0g","title":"Cận Cảnh iPhone Air sau 1 năm không ốp","channelName":"Tinh tế","channelId":"UCyQobySFx_h9oFwsBV0KGdg","durationSeconds":346,"viewCount":24000,"thumbnailUrl":"https://i.ytimg.com/vi/bgSQw8dLg0g/hq720.jpg?sqp=-oaymwEXCNAFEJQDSFryq4qpAwkIARUAAIhCGAE=&rs=AOn4CLBzmB0OaFSpFBUlDS-tfEhheyhJHg","sourceUrl":"https://www.youtube.com/watch?v=bgSQw8dLg0g","publishedAt":"2026-12-15T13:25:40Z","inLibrary":true}},{"source":"films","film":{"id":"plex-921","kind":"movie","title":"Bí Kíp Luyện Rồng","year":2025,"posterPath":"plex-921/poster.jpg","progress":0,"addedAt":"2026-06-09T04:11:03Z","thumbnailPath":"plex-921/backdrop.jpg","durationSeconds":7519,"genres":["Phim Gia Đình","Phim Hành Động"],"seasonCount":0,"episodeCount":0,"unwatchedCount":0,"showId":"","season":0,"episode":0,"episodeTitle":""}},{"source":"youtube","video":{"id":"CxbMDiwPTs0","title":"Is the iPhone 17 still worth buying?","channelName":"Duy Luân Dễ Thương","channelId":"UCQ0jSGgYMLmRMeTE6UaPPXg","channelAvatarPath":"channels/UCQ0jSGgYMLmRMeTE6UaPPXg/avatar.jpg","durationSeconds":533,"viewCount":37093,"thumbnailUrl":"https://i.ytimg.com/vi/CxbMDiwPTs0/hq720.jpg","sourceUrl":"https://www.youtube.com/watch?v=CxbMDiwPTs0","publishedAt":"2026-11-29T00:00:00Z","inLibrary":true}}]}"""
     }
+
+    @Test
+    fun theSeekBarBreaksWhereEachChapterAfterTheFirstStarts() {
+        val chapters = listOf(VideoChapter(0, "a"), VideoChapter(250, "b"), VideoChapter(750, "c"), VideoChapter(1200, "past the end"))
+        assertEquals(listOf(0.25f, 0.75f), com.mytube.app.domain.model.chapterMarks(chapters, 1000.0))
+        assertEquals(emptyList(), com.mytube.app.domain.model.chapterMarks(chapters, 0.0))
+    }
 }

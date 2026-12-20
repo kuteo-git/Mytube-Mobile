@@ -53,6 +53,15 @@ data class VideoGuide(
 fun chapterAt(chapters: List<VideoChapter>, seconds: Double): Int =
     chapters.indexOfLast { it.startSeconds <= seconds }
 
+/**
+ * Where the seek bar is broken between chapters, as fractions of the video:
+ * every chapter's start but the first, and none past the end. None for a
+ * video whose length is not known yet.
+ */
+fun chapterMarks(chapters: List<VideoChapter>, durationSeconds: Double): List<Float> =
+    if (durationSeconds <= 0) emptyList()
+    else chapters.drop(1).map { (it.startSeconds / durationSeconds).toFloat() }.filter { it > 0f && it < 1f }
+
 /** Where a card came from, the household's own sources first. */
 enum class AgentSource { Films, Library, Channel, History, Chart, YouTube, Transcript }
 
