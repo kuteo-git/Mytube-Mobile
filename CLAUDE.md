@@ -676,6 +676,12 @@ Everything on the external volume; `source env.sh` before working.
   the search button held). A card found in a video's captions opens at the
   second it is said (`StartAt.At`, decided once in the mapper, `startOf`).
   The TV has its own overlay (§3).
+- **The agent asked about the video being watched** (branch
+  `feat/video-agent`, not released): a panel under the picture opened by the
+  Ask pill (held: the microphone), one conversation per profile and video,
+  times in the answer that seek, a chip back, chapters under the description
+  and on the seek bar. Phone only, while the search agent is on. See
+  changelog, "The agent asked about the video being watched".
 - **A video that speaks Vietnamese opens with narration off** (v0.1.19): the
   language from the gateway, on the phone, the TV and the speakers.
 - **The band under the picture reflects only the storyboard still while
@@ -758,6 +764,10 @@ the measurement. Search `docs/changelog.md` for it before arguing with the rule.
   the newest cards under the field and stuttered while it was written.
   [The agent's conversation rests on its end]
 
+- **A render test sends its snapshot changes before it closes its scene**
+  (`Snapshot.sendApplyNotifications()`): one left behind failed the next
+  coroutine test, one run in two. [The agent asked about the video being
+  watched]
 - **`remember` with no key captures the first value for ever**; read live values
   from snapshot state (`layoutInfo`), not from captured parameters inside
   `derivedStateOf`. [The feed stopped at 48]

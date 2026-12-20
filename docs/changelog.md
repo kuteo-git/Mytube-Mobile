@@ -9543,3 +9543,50 @@ frost and a 600 px pull still closing it. On the iPhone 16e simulator with
 the keyboard up: an answer with cards shows its titles and view counts
 above the chips, opened again and while streaming. 944 jvm tests, Android
 and iOS compile.
+
+## The agent asked about the video being watched (2026-12-20)
+
+Asked for through a grilling session and built the same night, on
+`feat/video-agent` (app) and `feat/video-agent` (server, from
+`feat/web-agent-settings`). Phone only; the TV and the web are a later round.
+Only while Settings → Search agent is on.
+
+- **A panel under the picture, never over it.** The Ask pill in the actions
+  row opens it; the video plays on above. The keyboard pushes the panel up
+  between the picture and the keys. Sideways, the picture keeps 60% of the
+  screen and the panel the rest (`AGENT_SIDE_PICTURE`; built, not yet seen on
+  a phone). Upright fullscreen is left for the page the panel stands on.
+- **One conversation per profile and video**, kept by the gateway
+  (`agentThread`), with every tool the search agent has plus `read_video`
+  (the captions, from a time to a time, up to the playhead unless asked past
+  it) and `video_comments`.
+- **Spoilers**: the transcript the model reads carries a "they are here"
+  line at the playhead; a moment after it is given its time and how it feels,
+  never what happens. "Tell me the whole story" is a chip.
+- **Times are links.** The gateway writes `⟦@s⟧` for a time inside the video
+  (`timesFor`); the app draws it as `▶ 12:34` (`AnswerPart.Moment`), and each
+  moment once more as a row with its storyboard still under the answer
+  (`answerMoments`). The one moment an answer asks for (`seekSeconds` on
+  `done`) is sought at once, and a chip goes back to where the video was.
+  Measured on the simulator: the row sought to 1:03:07 and Back to 0:04
+  returned. The chip did not show at first: the lambda that records the way
+  back was remembered before the video id arrived and wrote into the state of
+  no video (`remember(videoId)`).
+- **Chapters**: the description's own when it has three or more from 0:00,
+  else written by the model on the first open of a video of 15 minutes or
+  more with captions, kept per language for the household, with one or two
+  questions for the chips. A row of stills under the description, the one
+  playing lit, a tap seeks; a break in the seek line at each start
+  (`chapterMarks`), the name under the scrubbed time. The first still is
+  taken three seconds in: a video's first frame is black.
+- **Held, the Ask pill listens**, the video paused while it does and played
+  again once the question is asked.
+
+The overlay's render test (`AgentConversationEndTest`, from the same day)
+closed its scenes with a snapshot change unsent. Compose's global snapshot
+manager then read the closed overlay's transition, and the
+`IndexOutOfBoundsException` in `Transition.calculateTotalDurationNanos`
+surfaced as "uncaught exceptions before the test started" in the next
+coroutine test, about one full verification run in two (only with the
+Android and iOS compiles beside it). Sending the changes before `close()`:
+four runs clean in a row. Running the tests on the AWT thread did not help.
