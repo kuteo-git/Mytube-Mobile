@@ -9590,3 +9590,22 @@ surfaced as "uncaught exceptions before the test started" in the next
 coroutine test, about one full verification run in two (only with the
 Android and iOS compiles beside it). Sending the changes before `close()`:
 four runs clean in a row. Running the tests on the AWT thread did not help.
+
+The next morning, three faults from the household's phone:
+
+- **The panel stayed whole while the page was dragged to the miniplayer.**
+  It is drawn beside the page, outside the page's fade, so it now takes
+  the same fade (`pageFade`, one function for both), and the keyboard,
+  which cannot fade, goes as the drag begins. On the simulator, the chips'
+  bright pixels mid-drag went from 6932 (as at rest) to 0.
+- **Every moment row read the same sentence.** "Đoạn bàn về Crillion ở
+  [0:36], đoạn kể về giải thưởng ở [5:17] và đoạn phỏng vấn Witcher 4 ở
+  [47:36]" put that whole sentence under three pictures. A row now reads
+  the phrase that names its moment, back to the last comma or full stop,
+  the words after it too when that is under three words, without the
+  "ở"/"at" left pointing at the time taken out.
+- **"Kể hết luôn" was refused** (server, same branch): the answer was told
+  to hold back what lies past the playhead "unless they ask for the whole
+  video", and refused two times in three. `read_video` now takes `whole`,
+  and a call with it gives the answer a rule to tell all of it instead. Five
+  in five told the ending; "Tóm tắt tới đây" still stops at the playhead.

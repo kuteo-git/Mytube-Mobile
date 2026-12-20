@@ -74,6 +74,7 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.foundation.layout.requiredHeight
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -129,6 +130,13 @@ import org.jetbrains.compose.ui.tooling.preview.Preview
  * the two need to hand over, not tuned by eye.
  */
 private const val CONTENT_FADE_RATE = 2.2f
+
+/**
+ * How much of the page under the picture shows at [drag] of the way to the
+ * miniplayer. The agent's panel stands on the page and fades with it: drawn
+ * beside the page rather than in it, it once stayed whole while the page went.
+ */
+internal fun pageFade(drag: Float): Float = (1f - drag * CONTENT_FADE_RATE).coerceAtLeast(0f)
 
 /** How long a released pinch takes to carry the picture to fit or fill. */
 private const val FILL_SETTLE_MILLIS = 250
@@ -968,7 +976,7 @@ fun WatchContent(
                     alpha = if (upright) {
                         0f
                     } else {
-                        (1f - drag * CONTENT_FADE_RATE).coerceAtLeast(0f) * pull.pageShown
+                        pageFade(drag) * pull.pageShown
                     }
                 }
                 .nestedScroll(pull.connection),
@@ -1190,6 +1198,10 @@ fun WatchContent(
     // over it. Upright fullscreen is left for the page the panel stands on.
     if (videoAgent != null && state is WatchState.Playing) {
         LaunchedEffect(agentOpen) { if (agentOpen && fullscreen == Fullscreen.Portrait) leaveFullscreen() }
+        // The keyboard cannot fade with the panel, so it goes as the drag begins.
+        val focusManager = LocalFocusManager.current
+        val dragging = drag > 0f
+        LaunchedEffect(dragging) { if (dragging) focusManager.clearFocus() }
         val sideways = fullscreen == Fullscreen.Landscape
         val pictureBottom = with(LocalDensity.current) {
             WindowInsets.statusBars.getTop(this).toDp() + (pictureBoxWidth * 9f / 16f).toDp()
@@ -1212,7 +1224,7 @@ fun WatchContent(
                 Modifier.align(Alignment.TopEnd).fillMaxHeight().fillMaxWidth(1f - AGENT_SIDE_PICTURE)
             } else {
                 Modifier.fillMaxSize().padding(top = pictureBottom)
-            },
+            }.graphicsLayer { alpha = pageFade(drag) * pull.pageShown },
         )
     }
 

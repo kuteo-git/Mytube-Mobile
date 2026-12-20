@@ -182,8 +182,7 @@ private val CUE_ARRIVING = Regex("\\[[\\p{L} ]{0,20}$")
 
 /**
  * The moments an answer names, each once, in the order it names them, each
- * with the sentence it was named in (its words only): the rows under the
- * answer, a picture of each.
+ * with the phrase that names it: the rows under the answer, a picture of each.
  */
 fun answerMoments(text: String, cards: Int): List<Pair<Int, String>> {
     val parts = answerParts(text, cards)
@@ -191,41 +190,68 @@ fun answerMoments(text: String, cards: Int): List<Pair<Int, String>> {
     val seen = mutableSetOf<Int>()
     parts.forEachIndexed { i, part ->
         if (part !is AnswerPart.Moment || !seen.add(part.seconds)) return@forEachIndexed
-        out += part.seconds to sentenceAround(parts, i)
+        out += part.seconds to momentLabel(parts, i)
     }
     return out
 }
 
-private val SENTENCE_END = Regex("[.!?…\\n]")
+// Where a phrase ends: a sentence's end, or a comma, semicolon or colon.
+private val PHRASE_END = Regex("[.!?…\\n,;:]")
 
-/** The words of the sentence the part at [index] sits in. */
-private fun sentenceAround(parts: List<AnswerPart>, index: Int): String {
+// The fewest words a phrase before a moment needs to say what it is.
+private const val PHRASE_WORDS = 3
+
+// Words that join a phrase to the one before it, and words left pointing at
+// the time that was taken out ("ở", "at").
+private val LEADING_JOINS = setOf("và", "rồi", "còn", "hoặc", "and", "then", "or")
+private val TRAILING_POINTERS = setOf("ở", "tại", "lúc", "từ", "vào", "khoảng", "at", "in", "from", "around", "on")
+
+/**
+ * The phrase naming the moment at [index]: what comes before it back to the
+ * last comma or full stop (one sentence often names several), the words after
+ * it too when that is too short to say anything ("Đến đoạn ⟦@890⟧ thì căng").
+ * Moments side by side share a phrase.
+ */
+private fun momentLabel(parts: List<AnswerPart>, index: Int): String {
     val before = StringBuilder()
     for (j in index - 1 downTo 0) {
-        val p = parts[j] as? AnswerPart.Words ?: continue
-        val cut = SENTENCE_END.findAll(p.text).lastOrNull()
-        if (cut != null) {
-            before.insert(0, p.text.substring(cut.range.last + 1))
-            break
+        when (val p = parts[j]) {
+            is AnswerPart.Moment -> if (before.isNotBlank()) break
+            is AnswerPart.Words -> {
+                val cut = PHRASE_END.findAll(p.text).lastOrNull()
+                if (cut != null) {
+                    before.insert(0, p.text.substring(cut.range.last + 1))
+                    if (before.isNotBlank()) break
+                } else {
+                    before.insert(0, p.text)
+                }
+            }
+            else -> Unit
         }
-        before.insert(0, p.text)
     }
+    val label = tidyPhrase(before.toString())
+    if (label.split(' ').count { it.isNotEmpty() } >= PHRASE_WORDS) return label
     val after = StringBuilder()
     for (j in index + 1 until parts.size) {
-        val p = parts[j] as? AnswerPart.Words ?: continue
-        val cut = SENTENCE_END.find(p.text)
+        val p = parts[j]
+        if (p is AnswerPart.Moment) break
+        if (p !is AnswerPart.Words) continue
+        val cut = PHRASE_END.find(p.text)
         if (cut != null) {
             after.append(p.text.substring(0, cut.range.first))
             break
         }
         after.append(p.text)
     }
-    return (before.toString() + " " + after.toString())
-        .replace(Regex("[*_#`]+"), "")
-        .replace(Regex("\\s+"), " ")
-        .trim()
-        .trim(',', ';', ':', '-', '–')
-        .trim()
+    return tidyPhrase(before.toString() + " " + after.toString())
+}
+
+private fun tidyPhrase(raw: String): String {
+    val words = raw.replace(Regex("[*_#`]+"), "").split(Regex("\\s+")).filter { it.isNotEmpty() }.toMutableList()
+    while (words.isNotEmpty() && words.first().lowercase() in LEADING_JOINS) words.removeAt(0)
+    while (words.isNotEmpty() && words.last().lowercase() in TRAILING_POINTERS) words.removeAt(words.lastIndex)
+    val phrase = words.joinToString(" ").trim(',', ';', ':', '-', '–', ' ')
+    return phrase.replaceFirstChar { it.uppercaseChar() }
 }
 
 /**

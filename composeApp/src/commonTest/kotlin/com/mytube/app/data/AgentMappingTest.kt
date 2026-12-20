@@ -213,7 +213,7 @@ class AgentMappingTest {
     }
 
     @Test
-    fun aMomentIsAButtonAndKeepsTheSentenceItWasNamedIn() {
+    fun aMomentIsAButtonAndKeepsThePhraseItWasNamedIn() {
         val answer = "Video kể từ mảnh xương ở Lebombo ⟦@0⟧, qua sổ sách Lưỡng Hà ⟦@224⟧ ⟦@353⟧. Đến đoạn ⟦@890⟧ thì căng."
         val parts = answerParts(answer, cards = 0)
         assertEquals(
@@ -223,14 +223,28 @@ class AgentMappingTest {
         assertEquals(listOf(AnswerPart.Words("Đến đoạn ")), answerParts("Đến đoạn ⟦@89", cards = 0), "half a moment waits")
         assertEquals(
             listOf(
-                0 to "Video kể từ mảnh xương ở Lebombo qua sổ sách Lưỡng Hà",
-                224 to "Video kể từ mảnh xương ở Lebombo qua sổ sách Lưỡng Hà",
-                353 to "Video kể từ mảnh xương ở Lebombo qua sổ sách Lưỡng Hà",
+                0 to "Video kể từ mảnh xương ở Lebombo",
+                224 to "Qua sổ sách Lưỡng Hà",
+                353 to "Qua sổ sách Lưỡng Hà",
                 890 to "Đến đoạn thì căng",
             ),
-            answerMoments(answer, cards = 0).map { (s, line) -> s to line.replace(" ,", "").replace("  ", " ") },
+            answerMoments(answer, cards = 0),
         )
         assertEquals(listOf(0), answerMoments("⟦@0⟧ rồi lại ⟦@0⟧", cards = 0).map { it.first }, "each moment once")
+    }
+
+    @Test
+    fun momentsNamedInOneSentenceEachKeepTheirOwnPhrase() {
+        // As the gateway wrote it (2026-12-21): three rows had read the same sentence.
+        val answer = "Các đoạn hay bạn có thể xem: đoạn bàn về Crillion ở ⟦@36⟧, đoạn kể về giải thưởng ở ⟦@317⟧ và đoạn phỏng vấn Witcher 4 ở ⟦@2856⟧."
+        assertEquals(
+            listOf(
+                36 to "Đoạn bàn về Crillion",
+                317 to "Đoạn kể về giải thưởng",
+                2856 to "Đoạn phỏng vấn Witcher 4",
+            ),
+            answerMoments(answer, cards = 0),
+        )
     }
 
     @Test
