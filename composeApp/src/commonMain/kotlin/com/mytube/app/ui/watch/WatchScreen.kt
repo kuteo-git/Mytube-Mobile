@@ -10,6 +10,12 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxHeight
+import com.mytube.app.domain.model.StoryboardState
+import com.mytube.app.ui.agent.MomentActions
+import com.mytube.app.ui.agent.NO_SEEK_BACK
+import com.mytube.app.ui.agent.VideoAgentPane
+import com.mytube.app.ui.agent.VideoAgentPanel
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
@@ -194,11 +200,14 @@ fun WatchScreen(
      * TV): a null draws no row. Its curve is set in Settings → Sound.
      */
     onToggleEqualizer: (() -> Unit)?,
+    /** The agent asked about this video; null (switched off) draws no pill and no panel. */
+    videoAgent: VideoAgentPane?,
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
 
     WatchContent(
         state = state,
+        videoAgent = videoAgent,
         equalizer = equalizer,
         onToggleEqualizer = onToggleEqualizer,
         onCast = onCast,
@@ -250,6 +259,8 @@ fun WatchScreen(
 @Composable
 fun WatchContent(
     state: WatchState,
+    /** The agent asked about this video; null draws no pill and no panel. */
+    videoAgent: VideoAgentPane?,
     equalizer: Boolean,
     onToggleEqualizer: (() -> Unit)?,
     player: VideoPlayer?,
@@ -363,6 +374,23 @@ fun WatchContent(
     }
     var settingsOpen by remember { mutableStateOf(false) }
     val videoId = (state as? WatchState.Playing)?.video?.id.orEmpty()
+    // Where the video was before the agent took it to a moment: one tap
+    // takes it back. Kept from the first such seek until it is used, the
+    // panel closes, or another video opens.
+    var seekBack by remember(videoId) { mutableIntStateOf(NO_SEEK_BACK) }
+    val agentOpen = videoAgent?.open == true && state is WatchState.Playing
+    LaunchedEffect(agentOpen) { if (!agentOpen) seekBack = NO_SEEK_BACK }
+    val playheadNow by rememberUpdatedState((state as? WatchState.Playing)?.playback?.positionSeconds ?: 0.0)
+    val seekFor by rememberUpdatedState(onSeek)
+    // Keyed as `seekBack` is: a lambda kept from before the video opened
+    // wrote the way back into the state of no video, and the chip never showed.
+    val goToMoment: (Int) -> Unit = remember(videoId) {
+        { seconds ->
+            if (seekBack == NO_SEEK_BACK) seekBack = playheadNow.toInt()
+            seekFor(seconds.toDouble())
+        }
+    }
+    LaunchedEffect(videoAgent?.seeks) { videoAgent?.seeks?.collect { goToMoment(it) } }
     // Where the finger is on the seek bar, or -1: written by the controls,
     // read by them and by the reflection. Never read here, or every frame of
     // a scrub would recompose the whole page.
@@ -555,7 +583,11 @@ fun WatchContent(
         // on the frames where that would be felt.
         Box(
             if (fullscreen.on) {
-                Modifier.fillMaxSize().background(Color.Black)
+                // Sideways with the agent's panel open, the picture keeps the
+                // left of the screen and the panel the right: neither covers
+                // the other.
+                val share = if (agentOpen && fullscreen == Fullscreen.Landscape) AGENT_SIDE_PICTURE else 1f
+                Modifier.fillMaxHeight().fillMaxWidth(share).background(Color.Black)
             } else {
                 Modifier
                     .fillMaxWidth()
@@ -816,6 +848,7 @@ fun WatchContent(
                         // Nor for a film: the speakers play music, and the
                         // server casts nothing of Plex's.
                         onCast = if (state.isLive || state.film is FilmPlaying.Film) null else onCast,
+                        onAsk = videoAgent?.ask?.onAsk?.takeIf { fullscreen == Fullscreen.Landscape && !agentOpen },
                         casting = casting,
                         arrival = pictureArrival(state.video.id, fullscreen.on, drag),
                         actions = if (fullscreen == Fullscreen.Portrait) {
@@ -1052,6 +1085,7 @@ fun WatchContent(
                             onReact = onReact,
                             onToggleSaved = onToggleSaved,
                             onShare = share,
+                            ask = videoAgent?.ask,
                         )
                     }
 
@@ -1126,6 +1160,36 @@ fun WatchContent(
             }
         }
         }
+    }
+
+    // The agent's panel: under the picture upright, beside it sideways, never
+    // over it. Upright fullscreen is left for the page the panel stands on.
+    if (videoAgent != null && state is WatchState.Playing) {
+        LaunchedEffect(agentOpen) { if (agentOpen && fullscreen == Fullscreen.Portrait) leaveFullscreen() }
+        val sideways = fullscreen == Fullscreen.Landscape
+        val pictureBottom = with(LocalDensity.current) {
+            WindowInsets.statusBars.getTop(this).toDp() + (pictureBoxWidth * 9f / 16f).toDp()
+        }
+        VideoAgentPanel(
+            pane = videoAgent,
+            backdrop = sheetBackdrop,
+            mediaBaseUrl = mediaBaseUrl,
+            moments = MomentActions(
+                onMoment = goToMoment,
+                still = { seconds, modifier -> MomentStill(state.storyboard, state.video, seconds, mediaBaseUrl, modifier) },
+            ),
+            seekBack = seekBack,
+            onSeekBack = {
+                val back = seekBack
+                seekBack = NO_SEEK_BACK
+                if (back != NO_SEEK_BACK) onSeek(back.toDouble())
+            },
+            modifier = if (sideways) {
+                Modifier.align(Alignment.TopEnd).fillMaxHeight().fillMaxWidth(1f - AGENT_SIDE_PICTURE)
+            } else {
+                Modifier.fillMaxSize().padding(top = pictureBottom)
+            },
+        )
     }
 
     // Drawn last, over the whole page, so it is on top of it.
@@ -1386,6 +1450,7 @@ private fun preview(state: WatchState) {
     MytubeTheme {
         WatchContent(
             state = state,
+            videoAgent = null,
             equalizer = false,
             onToggleEqualizer = null,
             onCast = null,
@@ -1483,5 +1548,25 @@ private fun Modifier.underCentredPicture(): Modifier = layout { measurable, cons
     val band = measurable.measure(Constraints.fixed(width, (pictureHeight * REFLECTION_BAND).toInt()))
     layout(width, constraints.maxHeight) {
         band.place(0, (constraints.maxHeight + pictureHeight) / 2)
+    }
+}
+
+/** How much of a sideways screen the picture keeps beside the agent's panel. */
+private const val AGENT_SIDE_PICTURE = 0.6f
+
+/**
+ * A moment of the video as a still: its storyboard's frame, over the video's
+ * own thumbnail for the many videos that have none.
+ */
+@Composable
+private fun MomentStill(storyboard: StoryboardState, video: Video, seconds: Int, mediaBaseUrl: String, modifier: Modifier) {
+    Box(modifier) {
+        AsyncImage(
+            model = imageModel(mediaBaseUrl, video.thumbnailPath),
+            contentDescription = null,
+            contentScale = ContentScale.Crop,
+            modifier = Modifier.matchParentSize(),
+        )
+        ScrubPreview(storyboard, seconds.toDouble(), mediaBaseUrl, fill = true, modifier = Modifier.matchParentSize())
     }
 }

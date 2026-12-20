@@ -1,7 +1,9 @@
 package com.mytube.app.domain.repository
 
+import com.mytube.app.domain.model.AgentAbout
 import com.mytube.app.domain.model.AgentEvent
 import com.mytube.app.domain.model.AgentTurn
+import com.mytube.app.domain.model.VideoGuide
 import kotlinx.coroutines.flow.Flow
 
 /**
@@ -12,11 +14,17 @@ import kotlinx.coroutines.flow.Flow
  * question replaces one still being answered.
  */
 interface AgentRepository {
-    /** The gateway reads the question with the conversation it keeps for this profile. */
-    fun ask(question: String): Flow<AgentEvent>
+    /**
+     * The gateway reads the question with the conversation it keeps for this
+     * profile, or for this profile over the video [about] names.
+     */
+    fun ask(question: String, about: AgentAbout): Flow<AgentEvent>
 
-    /** This profile's last turns, oldest first, as the gateway kept them. */
-    suspend fun conversation(): List<AgentTurn>
+    /** The last turns of the conversation [about] names, oldest first, as the gateway kept them. */
+    suspend fun conversation(about: AgentAbout): List<AgentTurn>
+
+    /** A video's chapters and the questions worth asking about it. */
+    suspend fun guide(videoId: String): VideoGuide
 
     /**
      * Things this member might ask now, written by the gateway from what they

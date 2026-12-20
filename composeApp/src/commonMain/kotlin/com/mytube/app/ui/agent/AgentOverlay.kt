@@ -96,6 +96,7 @@ import com.mytube.app.domain.model.StartAt
 import com.mytube.app.domain.model.AnswerPart
 import com.mytube.app.domain.model.FilmCard
 import com.mytube.app.domain.model.Video
+import com.mytube.app.domain.model.answerMoments
 import com.mytube.app.domain.model.answerParts
 import com.mytube.app.ui.home.ChipStrip
 import com.mytube.app.ui.home.DurationBadge
@@ -120,6 +121,15 @@ import com.mytube.app.ui.theme.Tokens
 import com.mytube.app.ui.watch.CloseIcon
 import kotlin.time.Clock
 import kotlin.time.Instant
+
+/**
+ * Over a video: a moment an answer names goes there, and its row shows a
+ * still of it.
+ */
+class MomentActions(
+    val onMoment: (seconds: Int) -> Unit,
+    val still: @Composable (seconds: Int, modifier: Modifier) -> Unit,
+)
 
 /** What the overlay can be asked to do; one object so the call site stays readable. */
 class AgentActions(
@@ -185,7 +195,7 @@ fun BoxScope.AgentOverlay(
                 // The conversation runs to the top of the screen, under the X
                 // and fading out under the status bar, rather than ending at a
                 // hard edge below the X.
-                Conversation(state, mediaBaseUrl, opening, actions, topFade = statusBar, Modifier.weight(1f))
+                Conversation(state, mediaBaseUrl, opening, actions, moments = null, topFade = statusBar, Modifier.weight(1f))
                 // Painted chips, not sampled: under them is the frost, and
                 // a chip sampling the page would show it sharp through a hole.
                 CompositionLocalProvider(LocalBackdrop provides null) {
@@ -198,7 +208,7 @@ fun BoxScope.AgentOverlay(
                         modifier = Modifier.fillMaxWidth(),
                     )
                 }
-                InputRow(state, focusRequest, actions)
+                InputRow(state, focusRequest, strings.agentHint, actions)
             }
         }
     }
@@ -206,7 +216,7 @@ fun BoxScope.AgentOverlay(
 
 /** The page under the overlay, blurred and darkened; a plain wash where nothing samples it. */
 @Composable
-private fun Frost(backdrop: LayerBackdrop?, modifier: Modifier) {
+internal fun Frost(backdrop: LayerBackdrop?, modifier: Modifier) {
     if (backdrop == null) {
         Box(modifier.background(Tokens.bg.copy(alpha = FROST_WASH)))
         return
@@ -231,11 +241,13 @@ private fun Frost(backdrop: LayerBackdrop?, modifier: Modifier) {
  * view: the start of a long answer, or the whole of a short one.
  */
 @Composable
-private fun Conversation(
+internal fun Conversation(
     state: AgentState,
     mediaBaseUrl: String,
     opening: String,
     actions: AgentActions,
+    /** Over a video, what its moments do; null elsewhere. */
+    moments: MomentActions?,
     topFade: Dp,
     modifier: Modifier,
 ) {
@@ -279,6 +291,7 @@ private fun Conversation(
                 mediaBaseUrl = mediaBaseUrl,
                 opening = opening,
                 actions = actions,
+                moments = moments,
             )
         }
         if (state.exchanges.isEmpty() && state.resume.isNotEmpty()) {
@@ -377,6 +390,7 @@ private fun ExchangeView(
     mediaBaseUrl: String,
     opening: String,
     actions: AgentActions,
+    moments: MomentActions?,
 ) {
     val strings = LocalStrings.current
     Column(Modifier.fillMaxWidth().padding(bottom = Space.lg)) {
@@ -396,7 +410,13 @@ private fun ExchangeView(
         // The quick line is what the agent is doing, grey, until the answer
         // written from what it found takes its place.
         if (exchange.answer.isEmpty() && exchange.reply.isNotEmpty()) Line(exchange.reply, Tokens.text2, 15.sp)
-        if (exchange.answer.isNotEmpty()) AnswerText(exchange) { card -> actions.onOpenCard(card, exchange.cards) }
+        if (exchange.answer.isNotEmpty()) AnswerText(exchange, moments) { card -> actions.onOpenCard(card, exchange.cards) }
+        // The moments it named, a still of each, once the answer is whole.
+        if (moments != null && exchange.status == ExchangeStatus.Answered) {
+            answerMoments(exchange.answer, exchange.cards.size).forEach { (seconds, line) ->
+                MomentRow(seconds, line, moments)
+            }
+        }
         exchange.facts.forEach { Line(factText(it, strings), Tokens.text2, 13.sp) }
         if (exchange.fallback) Line(strings.agentFallback, Tokens.text2, 12.sp)
 
@@ -432,11 +452,15 @@ private fun Line(text: String, color: Color, size: TextUnit) {
     )
 }
 
-/** The answer, each card it points at a number that opens that card. */
+/**
+ * The answer, each card it points at a number that opens that card, and
+ * over a video each moment it names a time that goes there.
+ */
 @Composable
-private fun AnswerText(exchange: AgentExchange, onCite: (AgentCard) -> Unit) {
+private fun AnswerText(exchange: AgentExchange, moments: MomentActions?, onCite: (AgentCard) -> Unit) {
     val tick = rememberSelectionTick()
     val citeStyle = TextLinkStyles(SpanStyle(color = Tokens.link, fontWeight = FontWeight.SemiBold))
+    val momentStyle = TextLinkStyles(SpanStyle(color = Tokens.link, fontWeight = FontWeight.SemiBold, background = Tokens.surfaceHover))
     val text = buildAnnotatedString {
         answerParts(exchange.answer, exchange.cards.size).forEach { part ->
             when (part) {
@@ -451,6 +475,15 @@ private fun AnswerText(exchange: AgentExchange, onCite: (AgentCard) -> Unit) {
                 }
                 // Heard on the TV, never shown.
                 is AnswerPart.Cue -> Unit
+                is AnswerPart.Moment -> if (moments == null) {
+                    append(clockOf(part.seconds))
+                } else {
+                    val link = LinkAnnotation.Clickable("moment-${part.seconds}-$length", momentStyle) {
+                        tick()
+                        moments.onMoment(part.seconds)
+                    }
+                    withLink(link) { append("\u2009▶ ${clockOf(part.seconds)}\u2009") }
+                }
             }
         }
     }
@@ -461,6 +494,49 @@ private fun AnswerText(exchange: AgentExchange, onCite: (AgentCard) -> Unit) {
         lineHeight = 21.sp,
         modifier = Modifier.fillMaxWidth().padding(horizontal = Space.lg, vertical = 4.dp),
     )
+}
+
+/** A moment an answer named: a still of it, its time, and what the answer said of it. */
+@Composable
+private fun MomentRow(seconds: Int, line: String, moments: MomentActions) {
+    val tick = rememberSelectionTick()
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .pressableCard(onLongClick = null, onClick = {
+                tick()
+                moments.onMoment(seconds)
+            })
+            .padding(horizontal = Space.lg, vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(Modifier.width(MOMENT_STILL_WIDTH).aspectRatio(16f / 9f).clip(RoundedCornerShape(8.dp)).background(Tokens.surfaceHover)) {
+            moments.still(seconds, Modifier.matchParentSize())
+            Text(
+                clockOf(seconds),
+                color = Color.White,
+                fontSize = 11.sp,
+                lineHeight = 13.sp,
+                fontWeight = FontWeight.SemiBold,
+                modifier = Modifier
+                    .align(Alignment.BottomEnd)
+                    .padding(4.dp)
+                    .clip(RoundedCornerShape(4.dp))
+                    .background(Color.Black.copy(alpha = 0.7f))
+                    .padding(horizontal = 4.dp, vertical = 1.dp),
+            )
+        }
+        Spacer(Modifier.width(Space.md))
+        Text(
+            line.ifEmpty { clockOf(seconds) },
+            color = Tokens.text,
+            fontSize = 14.sp,
+            lineHeight = 19.sp,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f),
+        )
+    }
 }
 
 /** A card's number in its corner, matching the answer's pointer at it. */
@@ -719,7 +795,7 @@ private fun SmallRow(
 }
 
 @Composable
-private fun InputRow(state: AgentState, focusRequest: Int, actions: AgentActions) {
+internal fun InputRow(state: AgentState, focusRequest: Int, hint: String, actions: AgentActions) {
     val strings = LocalStrings.current
     val focus = remember { FocusRequester() }
     // Once per tap on the search button, never on being composed again.
@@ -741,7 +817,7 @@ private fun InputRow(state: AgentState, focusRequest: Int, actions: AgentActions
             placeholder = when {
                 state.listening -> strings.agentListening
                 state.micRefused -> strings.agentMicRefused
-                else -> strings.agentHint
+                else -> hint
             },
             modifier = Modifier.weight(1f),
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
@@ -822,7 +898,7 @@ fun cardMeta(card: AgentCard, strings: Strings, now: Instant): List<String> = wh
 }
 
 /** No chip is lit: they are things to ask, not a choice being made. */
-private const val NO_CHIP = ""
+internal const val NO_CHIP = ""
 
 /** How far a pull down past the conversation's start closes the overlay. */
 private val PULL_TO_CLOSE = 96.dp
@@ -848,6 +924,9 @@ private val CARD_PAGE_SIZE = object : PageSize {
 }
 private val CARD_RADIUS = 14.dp
 private val ROUND_BUTTON = 48.dp
+
+/** A moment row's still, beside what the answer said of it. */
+private val MOMENT_STILL_WIDTH = 96.dp
 
 private val PreviewActions = AgentActions(
     onInput = {}, onSend = {}, onAsk = {}, onRetry = {},

@@ -32,3 +32,19 @@ internal val SendIcon: ImageVector by lazy {
         lineTo(19f, 12f)
     }
 }
+
+/** A four-pointed spark and a small one: ask the agent. */
+internal val SparkIcon: ImageVector by lazy {
+    stroke("Spark") {
+        moveTo(12f, 3f)
+        curveTo(12.6f, 8.4f, 15.6f, 11.4f, 21f, 12f)
+        curveTo(15.6f, 12.6f, 12.6f, 15.6f, 12f, 21f)
+        curveTo(11.4f, 15.6f, 8.4f, 12.6f, 3f, 12f)
+        curveTo(8.4f, 11.4f, 11.4f, 8.4f, 12f, 3f)
+        close()
+        moveTo(19f, 2f)
+        verticalLineToRelative(4f)
+        moveTo(17f, 4f)
+        horizontalLineToRelative(4f)
+    }
+}

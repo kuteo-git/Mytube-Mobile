@@ -11,6 +11,48 @@ package com.mytube.app.domain.model
  * The gateway keeps the conversation, per profile.
  */
 
+/**
+ * What a question is asked over: nothing in particular, or the video being
+ * watched, at the second it had reached. A video has a conversation of its
+ * own, kept by the gateway per profile and video.
+ */
+sealed interface AgentAbout {
+    data object Anything : AgentAbout
+
+    data class Video(val id: String, val atSeconds: Int) : AgentAbout
+}
+
+/** Where the answer sends the video asked over: nowhere, or to a moment of it. */
+sealed interface AgentSeek {
+    data object Stay : AgentSeek
+
+    data class To(val seconds: Int) : AgentSeek
+}
+
+/** One part of a long video, as the gateway's model or its uploader named it. */
+data class VideoChapter(val startSeconds: Int, val title: String)
+
+/** Whether a video's chapters are known, being written, or not to be had. */
+enum class GuideStatus { Ready, Making, None }
+
+/**
+ * What the agent knows of a video before it is asked anything: its chapters
+ * and a couple of questions worth asking about it.
+ */
+data class VideoGuide(
+    val status: GuideStatus,
+    val chapters: List<VideoChapter>,
+    val questions: List<String>,
+) {
+    companion object {
+        val Empty = VideoGuide(GuideStatus.None, emptyList(), emptyList())
+    }
+}
+
+/** The chapter playing at [seconds]: the last that starts at or before it, or -1 with none. */
+fun chapterAt(chapters: List<VideoChapter>, seconds: Double): Int =
+    chapters.indexOfLast { it.startSeconds <= seconds }
+
 /** Where a card came from, the household's own sources first. */
 enum class AgentSource { Films, Library, Channel, History, Chart, YouTube, Transcript }
 
@@ -89,6 +131,8 @@ sealed interface AgentEvent {
         val moreQuery: String,
         /** The model did not answer in time, so the question was searched as typed. */
         val fallback: Boolean,
+        /** Over a video: the one moment asked for, to go to at once. */
+        val seek: AgentSeek,
     ) : AgentEvent
 }
 
@@ -114,14 +158,66 @@ sealed interface AnswerPart {
      * for a cue it cannot make. Heard, never shown.
      */
     data class Cue(val sound: String) : AnswerPart
+
+    /** A moment of the video asked over, written ⟦@754⟧: a button that goes there. */
+    data class Moment(val seconds: Int) : AnswerPart
 }
 
 /** What the narration voice (VieNeu v3) can do when it reads "[cười]". */
 val SOUND_CUES = listOf("cười", "thở dài", "hắng giọng")
 
-// A cue is letters and spaces in square brackets, and the spaces after it.
-private val MARK = Regex("⟦(\\d+)⟧|\\[\\s*([\\p{L} ]{1,20}?)\\s*]\\s*")
+// A cue is letters and spaces in square brackets, and the spaces after it;
+// a moment is ⟦@seconds⟧.
+private val MARK = Regex("⟦(@?)(\\d+)⟧|\\[\\s*([\\p{L} ]{1,20}?)\\s*]\\s*")
 private val CUE_ARRIVING = Regex("\\[[\\p{L} ]{0,20}$")
+
+/**
+ * The moments an answer names, each once, in the order it names them, each
+ * with the sentence it was named in (its words only): the rows under the
+ * answer, a picture of each.
+ */
+fun answerMoments(text: String, cards: Int): List<Pair<Int, String>> {
+    val parts = answerParts(text, cards)
+    val out = mutableListOf<Pair<Int, String>>()
+    val seen = mutableSetOf<Int>()
+    parts.forEachIndexed { i, part ->
+        if (part !is AnswerPart.Moment || !seen.add(part.seconds)) return@forEachIndexed
+        out += part.seconds to sentenceAround(parts, i)
+    }
+    return out
+}
+
+private val SENTENCE_END = Regex("[.!?…\\n]")
+
+/** The words of the sentence the part at [index] sits in. */
+private fun sentenceAround(parts: List<AnswerPart>, index: Int): String {
+    val before = StringBuilder()
+    for (j in index - 1 downTo 0) {
+        val p = parts[j] as? AnswerPart.Words ?: continue
+        val cut = SENTENCE_END.findAll(p.text).lastOrNull()
+        if (cut != null) {
+            before.insert(0, p.text.substring(cut.range.last + 1))
+            break
+        }
+        before.insert(0, p.text)
+    }
+    val after = StringBuilder()
+    for (j in index + 1 until parts.size) {
+        val p = parts[j] as? AnswerPart.Words ?: continue
+        val cut = SENTENCE_END.find(p.text)
+        if (cut != null) {
+            after.append(p.text.substring(0, cut.range.first))
+            break
+        }
+        after.append(p.text)
+    }
+    return (before.toString() + " " + after.toString())
+        .replace(Regex("[*_#`]+"), "")
+        .replace(Regex("\\s+"), " ")
+        .trim()
+        .trim(',', ';', ':', '-', '–')
+        .trim()
+}
 
 /**
  * An answer cut into words and pointers at cards. A pointer at a card the
@@ -136,11 +232,13 @@ fun answerParts(text: String, cards: Int): List<AnswerPart> {
     var at = 0
     for (match in MARK.findAll(whole)) {
         if (match.range.first > at) parts += AnswerPart.Words(whole.substring(at, match.range.first))
-        val number = match.groupValues[1]
+        val number = match.groupValues[2]
         if (number.isNotEmpty()) {
-            if (number.toInt() in 1..cards) parts += AnswerPart.Cite(number.toInt())
+            val n = number.toIntOrNull() ?: 0
+            if (match.groupValues[1] == "@") parts += AnswerPart.Moment(n)
+            else if (n in 1..cards) parts += AnswerPart.Cite(n)
         } else {
-            val sound = match.groupValues[2].trim().lowercase().replace(Regex("\\s+"), " ")
+            val sound = match.groupValues[3].trim().lowercase().replace(Regex("\\s+"), " ")
             parts += AnswerPart.Cue(sound.takeIf { it in SOUND_CUES }.orEmpty())
         }
         at = match.range.last + 1

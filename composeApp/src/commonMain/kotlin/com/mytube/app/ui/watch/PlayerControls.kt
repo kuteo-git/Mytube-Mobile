@@ -271,6 +271,8 @@ fun PlayerControls(
     settingsOpen: Boolean,
     /** Plays on a speaker in the house; null draws no button (no speaker answers, or a broadcast). */
     onCast: (() -> Unit)?,
+    /** Opens the agent's panel beside the picture, sideways; null draws no button. */
+    onAsk: (() -> Unit)?,
     /** A speaker is playing: the cast item is drawn lit, and pressing it asks. */
     casting: Boolean,
     /** Hides the controls whenever it changes; see [PictureArrival]. */
@@ -538,6 +540,19 @@ fun PlayerControls(
                     // behind it.
                     GlassPane("player-top-right", GlassPaneShape.Capsule) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
+                    if (onAsk != null) {
+                        GlassItem(
+                            id = "ask",
+                            symbol = "sparkles",
+                            onPress = { onAsk(); lastTouch++ },
+                        ) {
+                            ControlButton(
+                                icon = com.mytube.app.ui.agent.SparkIcon,
+                                label = strings.agentAskVideo,
+                                onClick = { onAsk(); lastTouch++ },
+                            )
+                        }
+                    }
                     if (onCast != null) {
                         GlassItem(
                             id = "cast",

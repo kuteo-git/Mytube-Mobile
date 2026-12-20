@@ -13,6 +13,12 @@ import com.mytube.app.domain.model.AgentTurn
 import com.mytube.app.domain.model.AnswerPart
 import com.mytube.app.domain.model.FilmCard
 import com.mytube.app.domain.model.answerParts
+import com.mytube.app.domain.model.AgentSeek
+import com.mytube.app.domain.model.GuideStatus
+import com.mytube.app.domain.model.VideoChapter
+import com.mytube.app.domain.model.answerMoments
+import com.mytube.app.domain.model.chapterAt
+import com.mytube.app.data.remote.dto.VideoChaptersDto
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
@@ -195,6 +201,60 @@ class AgentMappingTest {
         val cards = assertIs<AgentEvent.Cards>(event("""{"type":"cards","cards":[{"source":"transcript","video":{"id":"talk","title":"Intro","channelName":"C","durationSeconds":90,"viewCount":1,"thumbnailUrl":"","sourceUrl":"https://www.youtube.com/watch?v=talk","inLibrary":true}},{"source":"library","video":{"id":"song","title":"Song","channelName":"C","durationSeconds":200,"viewCount":1,"thumbnailUrl":"","sourceUrl":"https://www.youtube.com/watch?v=song","inLibrary":true}}]}"""))
         assertEquals(StartAt.At(0), assertIs<AgentCard.OfVideo>(cards.cards[0]).start)
         assertEquals(StartAt.Resume, assertIs<AgentCard.OfVideo>(cards.cards[1]).start, "any other card opens where it was left")
+    }
+
+    @Test
+    fun theMomentAskedForOverAVideoIsSought() {
+        // Copied from the gateway: "tới đoạn nói về số 0 đi" at 15:00.
+        val done = assertIs<AgentEvent.Done>(event("""{"type":"done","intent":"chat","seekSeconds":1172,"moreQuery":"tới đoạn nói về số 0 đi"}"""))
+        assertEquals(AgentSeek.To(1172), done.seek)
+        assertEquals(AgentSeek.Stay, assertIs<AgentEvent.Done>(event("""{"type":"done","intent":"chat"}""")).seek)
+        assertEquals(AgentSeek.To(0), assertIs<AgentEvent.Done>(event("""{"type":"done","seekSeconds":0}""")).seek, "the start is a moment too")
+    }
+
+    @Test
+    fun aMomentIsAButtonAndKeepsTheSentenceItWasNamedIn() {
+        val answer = "Video kể từ mảnh xương ở Lebombo ⟦@0⟧, qua sổ sách Lưỡng Hà ⟦@224⟧ ⟦@353⟧. Đến đoạn ⟦@890⟧ thì căng."
+        val parts = answerParts(answer, cards = 0)
+        assertEquals(
+            listOf(AnswerPart.Moment(0), AnswerPart.Moment(224), AnswerPart.Moment(353), AnswerPart.Moment(890)),
+            parts.filterIsInstance<AnswerPart.Moment>(),
+        )
+        assertEquals(listOf(AnswerPart.Words("Đến đoạn ")), answerParts("Đến đoạn ⟦@89", cards = 0), "half a moment waits")
+        assertEquals(
+            listOf(
+                0 to "Video kể từ mảnh xương ở Lebombo qua sổ sách Lưỡng Hà",
+                224 to "Video kể từ mảnh xương ở Lebombo qua sổ sách Lưỡng Hà",
+                353 to "Video kể từ mảnh xương ở Lebombo qua sổ sách Lưỡng Hà",
+                890 to "Đến đoạn thì căng",
+            ),
+            answerMoments(answer, cards = 0).map { (s, line) -> s to line.replace(" ,", "").replace("  ", " ") },
+        )
+        assertEquals(listOf(0), answerMoments("⟦@0⟧ rồi lại ⟦@0⟧", cards = 0).map { it.first }, "each moment once")
+    }
+
+    @Test
+    fun chaptersComeAsTheGatewayWroteThem() {
+        // Copied from the gateway (doHm3dK2qRY, first two of twelve).
+        val guide = json.decodeFromString(
+            VideoChaptersDto.serializer(),
+            """{"status":"ready","chapters":[{"startSeconds":0,"title":"Mảnh xương khắc vạch 40.000 năm"},{"startSeconds":93,"title":"Trẻ em và cảm giác về số lượng"}],"questions":["Ai là người đầu tiên phát minh ra toán học?","Toán học là phát minh hay khám phá?"]}""",
+        ).toDomain()
+        assertEquals(GuideStatus.Ready, guide.status)
+        assertEquals(VideoChapter(93, "Trẻ em và cảm giác về số lượng"), guide.chapters[1])
+        assertEquals(2, guide.questions.size)
+        val making = json.decodeFromString(VideoChaptersDto.serializer(), """{"status":"making","chapters":[],"questions":[]}""").toDomain()
+        assertEquals(GuideStatus.Making, making.status)
+        assertEquals(GuideStatus.None, json.decodeFromString(VideoChaptersDto.serializer(), """{}""").toDomain().status)
+    }
+
+    @Test
+    fun theChapterPlayingIsTheLastStarted() {
+        val chapters = listOf(VideoChapter(0, "a"), VideoChapter(93, "b"), VideoChapter(192, "c"))
+        assertEquals(0, chapterAt(chapters, 92.9))
+        assertEquals(1, chapterAt(chapters, 93.0))
+        assertEquals(2, chapterAt(chapters, 4000.0))
+        assertEquals(-1, chapterAt(emptyList(), 10.0))
     }
 
     private companion object {

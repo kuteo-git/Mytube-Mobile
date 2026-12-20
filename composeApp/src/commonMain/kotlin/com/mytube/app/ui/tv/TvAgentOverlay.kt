@@ -50,6 +50,7 @@ import com.mytube.app.domain.model.answerParts
 import com.mytube.app.ui.agent.AgentExchange
 import com.mytube.app.ui.agent.AgentState
 import com.mytube.app.ui.agent.ExchangeStatus
+import com.mytube.app.ui.agent.clockOf
 import com.mytube.app.ui.agent.MicIcon
 import com.mytube.app.ui.agent.cardNumeral
 import com.mytube.app.ui.agent.factText
@@ -207,6 +208,7 @@ private fun Exchange(exchange: AgentExchange, strings: Strings, modifier: Modifi
                     }
                     // Heard, never shown.
                     is AnswerPart.Cue -> Unit
+                    is AnswerPart.Moment -> append(clockOf(part.seconds))
                 }
             }
         }

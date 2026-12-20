@@ -569,11 +569,13 @@ fun GlassPill(
     selected: Boolean = false,
     /** Vertically mirrored, for a thumb pointing the other way. */
     flipped: Boolean = false,
+    /** A held press; null for none. */
+    onLongClick: (() -> Unit)? = null,
 ) {
     val ink = if (selected) Tokens.invertText else Tokens.text
     Row(
         modifier
-            .pressableGlassControl(GlassRadius.control, selected = selected, onClick = onClick)
+            .pressableGlassControl(GlassRadius.control, selected = selected, onLongClick = onLongClick, onClick = onClick)
             .padding(horizontal = 14.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {

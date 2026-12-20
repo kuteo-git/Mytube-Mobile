@@ -41,6 +41,7 @@ import com.mytube.app.data.remote.dto.TopicsDto
 import com.mytube.app.data.remote.dto.VideoDto
 import com.mytube.app.data.remote.dto.AgentEventDto
 import com.mytube.app.data.remote.dto.AgentConversationDto
+import com.mytube.app.data.remote.dto.VideoChaptersDto
 import com.mytube.app.data.remote.dto.AgentRequestDto
 import com.mytube.app.data.remote.dto.AgentHeardDto
 import com.mytube.app.data.remote.dto.AgentSuggestionsDto
@@ -187,9 +188,20 @@ class GatewayDataSource(private val client: HttpClient) {
         }
     }
 
-    /** This member's kept conversation with the agent, its films titled in [language]. */
-    suspend fun agentConversation(baseUrl: String, userId: String, language: String): AgentConversationDto =
+    /**
+     * This member's kept conversation with the agent, or the one over [videoId]
+     * when it is not empty, its films titled in [language].
+     */
+    suspend fun agentConversation(baseUrl: String, userId: String, language: String, videoId: String): AgentConversationDto =
         client.get("${baseUrl.trimEnd('/')}/api/agent/conversation") {
+            identify(userId)
+            inLanguage(language)
+            if (videoId.isNotEmpty()) parameter("video", videoId)
+        }.orThrow().body()
+
+    /** A video's chapters and the questions worth asking about it, in [language]. */
+    suspend fun videoChapters(baseUrl: String, userId: String, language: String, videoId: String): VideoChaptersDto =
+        client.get("${baseUrl.trimEnd('/')}/api/videos/$videoId/chapters") {
             identify(userId)
             inLanguage(language)
         }.orThrow().body()
