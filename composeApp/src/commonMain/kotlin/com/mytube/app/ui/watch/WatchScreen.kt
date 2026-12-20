@@ -388,14 +388,15 @@ fun WatchContent(
     var seekBack by remember(videoId) { mutableIntStateOf(NO_SEEK_BACK) }
     val agentOpen = videoAgent?.open == true && state is WatchState.Playing
     LaunchedEffect(agentOpen) { if (!agentOpen) seekBack = NO_SEEK_BACK }
-    val playheadNow by rememberUpdatedState((state as? WatchState.Playing)?.playback?.positionSeconds ?: 0.0)
-    val seekFor by rememberUpdatedState(onSeek)
+    // The pane's, so a time seeks the speaker while one plays the video.
+    val playheadNow by rememberUpdatedState(videoAgent?.playhead ?: { 0 })
+    val seekFor by rememberUpdatedState(videoAgent?.seek ?: { seconds: Int -> onSeek(seconds.toDouble()) })
     // Keyed as `seekBack` is: a lambda kept from before the video opened
     // wrote the way back into the state of no video, and the chip never showed.
     val goToMoment: (Int) -> Unit = remember(videoId) {
         { seconds ->
-            if (seekBack == NO_SEEK_BACK) seekBack = playheadNow.toInt()
-            seekFor(seconds.toDouble())
+            if (seekBack == NO_SEEK_BACK) seekBack = playheadNow()
+            seekFor(seconds)
         }
     }
     LaunchedEffect(videoAgent?.seeks) { videoAgent?.seeks?.collect { goToMoment(it) } }
@@ -1117,7 +1118,7 @@ fun WatchContent(
                                 chapters = chapters,
                                 current = chapterAt(chapters, state.playback.positionSeconds),
                                 still = { seconds, modifier -> MomentStill(state.storyboard, video, seconds, mediaBaseUrl, modifier) },
-                                onSeek = { onSeek(it.toDouble()) },
+                                onSeek = seekFor,
                             )
                         }
                     }
@@ -1205,7 +1206,7 @@ fun WatchContent(
             onSeekBack = {
                 val back = seekBack
                 seekBack = NO_SEEK_BACK
-                if (back != NO_SEEK_BACK) onSeek(back.toDouble())
+                if (back != NO_SEEK_BACK) seekFor(back)
             },
             modifier = if (sideways) {
                 Modifier.align(Alignment.TopEnd).fillMaxHeight().fillMaxWidth(1f - AGENT_SIDE_PICTURE)

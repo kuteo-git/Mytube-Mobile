@@ -52,6 +52,10 @@ class VideoAgentPane(
     val ask: com.mytube.app.ui.watch.AskAction,
     /** What the conversation does, with where the video is read at each press. */
     val actions: AgentActions,
+    /** Where the video is, in seconds: on the speaker while one plays it. */
+    val playhead: () -> Int,
+    /** Takes the video to a second: the speaker's while one plays it. */
+    val seek: (Int) -> Unit,
 )
 
 /** No moment to go back to. */

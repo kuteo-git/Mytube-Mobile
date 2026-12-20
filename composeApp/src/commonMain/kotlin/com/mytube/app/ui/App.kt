@@ -2874,10 +2874,15 @@ fun App(
                             val watchNow by watch.state.collectAsStateWithLifecycle()
                             val playingId = (watchNow as? WatchState.Playing)?.video?.id.orEmpty()
                             // Read at each press: the question carries the
-                            // second the video had reached.
-                            fun videoAbout(): AgentAbout = (watch.state.value as? WatchState.Playing)
-                                ?.let { AgentAbout.Video(it.video.id, it.playback.positionSeconds.toInt()) }
-                                ?: AgentAbout.Video(session.videoId, 0)
+                            // second the video had reached: the speaker's while
+                            // one plays it, the phone's player being paused.
+                            fun videoPlayhead(): Int = castSpeaker?.positionSeconds
+                                ?: (watch.state.value as? WatchState.Playing)?.playback?.positionSeconds?.toInt()
+                                ?: 0
+                            fun videoAbout(): AgentAbout = AgentAbout.Video(
+                                (watch.state.value as? WatchState.Playing)?.video?.id ?: session.videoId,
+                                videoPlayhead(),
+                            )
                             val askOver = agentSearch && !television
                             LaunchedEffect(playingId, askOver) {
                                 if (!askOver || playingId.isEmpty()) return@LaunchedEffect
@@ -2954,6 +2959,8 @@ fun App(
                                         videoAgentOpen = false
                                     },
                                 ),
+                                playhead = ::videoPlayhead,
+                                seek = { seconds -> if (castSpeaker != null) cast.seek(seconds) else watch.seekTo(seconds.toDouble()) },
                             ) else null
                             WatchScreen(
                                 viewModel = watch,
