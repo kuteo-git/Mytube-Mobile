@@ -265,6 +265,22 @@ internal fun Conversation(
     val newest = state.exchanges.lastOrNull()?.number
     // A new question is the end again, even after scrolling up to read.
     LaunchedEffect(newest) { if (newest != null) list.scrollToItem(0) }
+    // Over a video the answer is what is read, not its row of moments: a
+    // finished answer longer than the list rests on its beginning, once, as
+    // it finishes or when the panel opens on it. Resting on the end put the
+    // moments in sight and the summary up out of it.
+    val finished = state.exchanges.lastOrNull()?.takeIf { it.status != ExchangeStatus.Asking }?.number
+    if (moments != null) {
+        LaunchedEffect(finished) {
+            if (finished == null) return@LaunchedEffect
+            withFrameNanos {}
+            val info = list.layoutInfo
+            val newestRow = info.visibleItemsInfo.firstOrNull { it.index == 0 } ?: return@LaunchedEffect
+            val room = info.viewportSize.height - info.beforeContentPadding - info.afterContentPadding
+            val over = newestRow.size - room
+            if (over > 0) list.scrollToItem(0, over)
+        }
+    }
     val dismiss by rememberUpdatedState(actions.onDismiss)
     val pullToClose = rememberPullToClose(LocalDensity.current.run { PULL_TO_CLOSE.toPx() }) { dismiss() }
     LazyColumn(

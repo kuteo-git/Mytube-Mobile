@@ -9609,3 +9609,21 @@ The next morning, three faults from the household's phone:
   video", and refused two times in three. `read_video` now takes `whole`,
   and a call with it gives the answer a rule to tell all of it instead. Five
   in five told the ending; "Tóm tắt tới đây" still stops at the playhead.
+
+Then three more from the phone:
+
+- **A moment row read "00 Chín quốc gia…"**: the colon inside "0:00" was
+  taken for the end of a phrase. A colon, comma or point before a digit no
+  longer ends one, a time written out before its button is dropped, and a
+  moment named after its time ("rồi [1:02] Manhattan Project") takes the
+  words after it. The gateway is told to write a time once, in its bracket.
+- **A long answer rested on its row of moments**, the summary itself gone
+  up out of sight. Over a video, a finished answer longer than the panel
+  now rests once on its beginning (`VideoAnswerStartTest`, which went red
+  with the question 300 px above the list); the search overlay, whose
+  cards are what is looked for, still rests on its end.
+- **A moment tapped on a paused video only sought.** A moment, a chapter or
+  the chip back now plays from there (`playFrom`); on a speaker the seek and
+  the resume go in one command, since two are not kept in order. On the
+  simulator: paused at 7:31, ▶ 6:02 tapped, the picture moving two seconds
+  later.

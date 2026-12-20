@@ -763,6 +763,9 @@ the measurement. Search `docs/changelog.md` for it before arguing with the rule.
   scrolled to by an animation restarted on every streamed piece: that left
   the newest cards under the field and stuttered while it was written.
   [The agent's conversation rests on its end]
+  Over a video the answer is what is read: a finished answer longer than
+  the panel rests once on its beginning, its moments below it. [The agent
+  asked about the video being watched]
 
 - **A render test sends its snapshot changes before it closes its scene**
   (`Snapshot.sendApplyNotifications()`): one left behind failed the next

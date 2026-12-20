@@ -2960,7 +2960,7 @@ fun App(
                                     },
                                 ),
                                 playhead = ::videoPlayhead,
-                                seek = { seconds -> if (castSpeaker != null) cast.seek(seconds) else watch.seekTo(seconds.toDouble()) },
+                                seek = { seconds -> if (castSpeaker != null) cast.playFrom(seconds) else watch.playFrom(seconds.toDouble()) },
                             ) else null
                             WatchScreen(
                                 viewModel = watch,

@@ -670,6 +670,12 @@ class WatchViewModel(
         retargetNarration(seconds)
     }
 
+    /** Goes to a moment asked for (the agent's, a chapter) and plays it, paused or not. */
+    fun playFrom(seconds: Double) {
+        seekTo(seconds)
+        play()
+    }
+
     /**
      * Tell a running pass where the viewer went.
      *

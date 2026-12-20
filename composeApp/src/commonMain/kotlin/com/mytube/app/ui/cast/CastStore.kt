@@ -317,6 +317,16 @@ class CastStore(
     fun next() = command(repository::next)
     fun stop() = command(repository::stop)
     fun seek(seconds: Int) = command { repository.seek(it, seconds) }
+
+    /**
+     * Goes to a moment and plays it: a moment asked for is to be heard. In
+     * one command, the seek answered before the resume is sent, since two
+     * commands are not kept in order.
+     */
+    fun playFrom(seconds: Int) = command { id ->
+        val sought = repository.seek(id, seconds)
+        if (sought is CastAnswer.Done && sought.value.state == CastState.Paused) repository.resume(id) else sought
+    }
     fun volume(percent: Int) = command { repository.volume(it, percent) }
     fun jump(index: Int) = command { repository.jump(it, index) }
 
