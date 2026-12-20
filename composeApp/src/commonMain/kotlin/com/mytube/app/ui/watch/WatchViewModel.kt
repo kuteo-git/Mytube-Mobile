@@ -1,5 +1,6 @@
 package com.mytube.app.ui.watch
 
+import com.mytube.app.domain.model.StartAt
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.mytube.app.domain.repository.ServerNotConfigured
@@ -314,7 +315,7 @@ class WatchViewModel(
      * flag exists to prevent. A default here buys one short call site and pays
      * for it with a fault nothing can catch.
      */
-    startAtBeginning: Boolean,
+    start: StartAt,
     /**
      * Whether to start playing as soon as the stream is ready.
      *
@@ -325,7 +326,7 @@ class WatchViewModel(
      * that does it gets complained about. Pressing play then resumes from where
      * they left off, which the server already knows.
      *
-     * **No default**, following [startAtBeginning] and for the same reason: a
+     * **No default**, following [start] and for the same reason: a
      * default here buys one short call site and pays for it with a video that
      * silently plays, or silently does not, at a call site nobody updated.
      */
@@ -362,7 +363,7 @@ class WatchViewModel(
      * The tallest rung to ask the server for: [PHONE_MAX_HEIGHT] or
      * [TV_MAX_HEIGHT].
      *
-     * **No default**, for [startAtBeginning]'s reason. A defaulted 720 would be
+     * **No default**, for [start]'s reason. A defaulted 720 would be
      * right on every phone and silently wrong on the one television, where it
      * reads as the app being blurry rather than as a missing argument.
      */
@@ -412,7 +413,7 @@ class WatchViewModel(
     private var videoId: String = videoId
 
     /** See [advanceTo]. Set per video, not once per object. */
-    private var startAtBeginning: Boolean = startAtBeginning
+    private var start: StartAt = start
     private var autoPlay: Boolean = autoPlay
 
     /**
@@ -554,7 +555,7 @@ class WatchViewModel(
         // route's business — but it is told after the fact, and it may be told
         // while nothing is being composed at all. What must not depend on a
         // frame is the loading of the next video, and that is this line.
-        advanceTo(current.nextId, fromTheStart = true)
+        advanceTo(current.nextId, StartAt.Beginning)
         onFinished(current.nextId)
     }
 
@@ -566,7 +567,7 @@ class WatchViewModel(
      * second is idempotent — it checks the id first — so the two cannot load the
      * same video twice when composition catches up with a background advance.
      */
-    fun advanceTo(next: String, fromTheStart: Boolean) {
+    fun advanceTo(next: String, start: StartAt) {
         if (next.isEmpty() || next == videoId) return
         // The finished video's last position, before its id is gone. Same
         // reasoning as `close()`: the moment somebody stops watching something
@@ -588,7 +589,7 @@ class WatchViewModel(
         // says the household left it. The distinction is the caller's, and it is
         // the one that stops "previous" restarting a video somebody was half way
         // through.
-        startAtBeginning = fromTheStart
+        this.start = start
         // Always. Every path into this is somebody asking for a video to play.
         autoPlay = true
         advanced = false
@@ -1503,19 +1504,11 @@ class WatchViewModel(
                         // A broadcast has no position to resume to — its zero is
                         // an hour ago and its end is now — so it always opens at
                         // the live edge, which is where the playlist starts. And
-                        // `startAtBeginning` is set when this video was arrived
+                        // `StartAt.Beginning` is set when this video was arrived
                         // at by pressing next: advancing means "play me the next
                         // thing", and dropping somebody into the middle of a
                         // track they did not pick reads as a glitch.
-                        val resumeAt = when {
-                            stream.isLive || startAtBeginning -> 0.0
-                            else -> video.watchPositionSeconds.toDouble()
-                        }
-                        // Where playback really starts, which is not always
-                        // where it was left: a video watched to the end opens
-                        // at zero. Counting from the old position instead held
-                        // every report back until the playhead got there again.
-                        val startAt = if (video.isInProgress) resumeAt else 0.0
+                        val startAt = openingSecond(start, stream.isLive, video.isInProgress, video.watchPositionSeconds)
                         lastReported = startAt
                         // The device's equaliser, before the stream is opened:
                         // on iOS the engine that can shape it is made ready

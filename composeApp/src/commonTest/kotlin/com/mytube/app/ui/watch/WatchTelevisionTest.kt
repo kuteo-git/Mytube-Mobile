@@ -1,5 +1,6 @@
 package com.mytube.app.ui.watch
 
+import com.mytube.app.domain.model.StartAt
 import com.mytube.app.StubVideoRepository
 import com.mytube.app.domain.model.Channel
 import com.mytube.app.domain.model.Playlist
@@ -148,7 +149,7 @@ class WatchTelevisionTest {
         val factory = FakePlayerFactory()
         val model = WatchViewModel(
             videoId = "abc",
-            startAtBeginning = true,
+            start = StartAt.Beginning,
             autoPlay = autoPlay,
             onFinished = {},
             mediaBaseUrl = "http://mac:8180",

@@ -8,6 +8,7 @@ import com.mytube.app.data.remote.dto.PlexErrorDto
 import com.mytube.app.data.remote.dto.PlexStatusDto
 import com.mytube.app.data.remote.dto.FilmShelfDto
 import com.mytube.app.data.remote.dto.VideoTranslationDto
+import com.mytube.app.data.remote.dto.SpeakRequestDto
 import com.mytube.app.data.remote.dto.VoiceListDto
 import com.mytube.app.data.remote.dto.wireName
 import com.mytube.app.domain.model.ChartKind
@@ -38,7 +39,18 @@ import com.mytube.app.data.remote.dto.StoryboardDto
 import com.mytube.app.data.remote.dto.StreamDto
 import com.mytube.app.data.remote.dto.TopicsDto
 import com.mytube.app.data.remote.dto.VideoDto
+import com.mytube.app.data.remote.dto.AgentEventDto
+import com.mytube.app.data.remote.dto.AgentConversationDto
+import com.mytube.app.data.remote.dto.AgentRequestDto
+import com.mytube.app.data.remote.dto.AgentHeardDto
+import com.mytube.app.data.remote.dto.AgentSuggestionsDto
 import io.ktor.client.HttpClient
+import io.ktor.client.request.preparePost
+import io.ktor.client.statement.bodyAsChannel
+import io.ktor.utils.io.readUTF8Line
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.channelFlow
+import kotlinx.serialization.json.Json
 import io.ktor.client.plugins.timeout
 import io.ktor.client.call.body
 import io.ktor.client.request.delete
@@ -54,6 +66,12 @@ import io.ktor.http.contentType
 import io.ktor.client.request.parameter
 import io.ktor.client.statement.HttpResponse
 import io.ktor.http.isSuccess
+
+/** Longer than the client's 15 s: the agent may wait on the web and a second model call. */
+private const val AGENT_TIMEOUT_MILLIS = 45_000L
+
+/** Lines of the agent's stream are decoded one by one, not by content negotiation. */
+private val agentJson = Json { ignoreUnknownKeys = true; isLenient = true }
 
 /**
  * The one place this app makes an HTTP request.
@@ -132,6 +150,62 @@ class GatewayDataSource(private val client: HttpClient) {
             identify(userId)
             parameter("q", query)
             parameter("limit", limit)
+        }.orThrow().body()
+
+    /**
+     * The search agent's answer, one event per line as the gateway writes it.
+     *
+     * Read as it arrives rather than as a body: the agent's line and the
+     * library's cards are meant to be on screen while YouTube is still being
+     * asked. Its own timeout, longer than the client's: a news question waits
+     * on the web and on a second model call.
+     *
+     * A `channelFlow`, not a `flow`: on iOS Ktor runs `execute`'s block on
+     * `Dispatchers.IO`, and a `flow` refuses an emission from there ("Flow
+     * invariant is violated"). OkHttp does not switch, so only the iPhone showed it.
+     */
+    fun agentSearch(
+        baseUrl: String,
+        userId: String,
+        language: String,
+        request: AgentRequestDto,
+    ): Flow<AgentEventDto> = channelFlow {
+        client.preparePost("${baseUrl.trimEnd('/')}/api/agent/search") {
+            identify(userId)
+            inLanguage(language)
+            contentType(ContentType.Application.Json)
+            setBody(request)
+            timeout { requestTimeoutMillis = AGENT_TIMEOUT_MILLIS }
+        }.execute { response ->
+            response.orThrow()
+            val lines = response.bodyAsChannel()
+            while (true) {
+                val line = lines.readUTF8Line() ?: break
+                if (line.isBlank()) continue
+                send(agentJson.decodeFromString(AgentEventDto.serializer(), line))
+            }
+        }
+    }
+
+    /** This member's kept conversation with the agent, its films titled in [language]. */
+    suspend fun agentConversation(baseUrl: String, userId: String, language: String): AgentConversationDto =
+        client.get("${baseUrl.trimEnd('/')}/api/agent/conversation") {
+            identify(userId)
+            inLanguage(language)
+        }.orThrow().body()
+
+    /** The agent's suggestion chips for this member, in [language]. */
+    suspend fun agentSuggestions(baseUrl: String, userId: String, language: String): AgentSuggestionsDto =
+        client.get("${baseUrl.trimEnd('/')}/api/agent/suggestions") {
+            identify(userId)
+            inLanguage(language)
+        }.orThrow().body()
+
+    suspend fun agentHear(baseUrl: String, userId: String, wav: ByteArray): AgentHeardDto =
+        client.post("${baseUrl.trimEnd('/')}/api/agent/hear") {
+            identify(userId)
+            contentType(ContentType("audio", "wav"))
+            setBody(wav)
         }.orThrow().body()
 
     suspend fun ensureExternal(baseUrl: String, userId: String, sourceUrl: String): String =
@@ -374,6 +448,14 @@ class GatewayDataSource(private val client: HttpClient) {
     suspend fun voices(baseUrl: String, userId: String): VoiceListDto =
         client.get("${baseUrl.trimEnd('/')}/api/tts/voices") {
             identify(userId)
+        }.orThrow().body()
+
+    /** [text] said in [voice] (empty: the household's), as a wav; kept nowhere. */
+    suspend fun speak(baseUrl: String, userId: String, text: String, voice: String): ByteArray =
+        client.post("${baseUrl.trimEnd('/')}/api/tts") {
+            identify(userId)
+            contentType(ContentType.Application.Json)
+            setBody(SpeakRequestDto(text = text, voice = voice))
         }.orThrow().body()
 
     suspend fun voiceSample(baseUrl: String, userId: String, voice: String): ByteArray =

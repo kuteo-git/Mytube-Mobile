@@ -203,6 +203,14 @@ private fun activateSession(active: Boolean) {
     dispatch_async(sessionQueue) { AVAudioSession.sharedInstance().setActive(active, null) }
 }
 
+/**
+ * Other work on the audio session, in order with the player's: dictation
+ * switches the category to record and back, and must not cross an activation.
+ */
+internal fun onAudioSessionQueue(work: () -> Unit) {
+    dispatch_async(sessionQueue) { work() }
+}
+
 class VlcVideoPlayerFactory(private val engines: VlcEngineFactory) : VideoPlayerFactory {
     override fun create(): VideoPlayer = VlcVideoPlayer(engines)
 

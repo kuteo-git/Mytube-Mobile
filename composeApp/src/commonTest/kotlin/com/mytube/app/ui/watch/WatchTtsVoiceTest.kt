@@ -1,5 +1,6 @@
 package com.mytube.app.ui.watch
 
+import com.mytube.app.domain.model.StartAt
 import com.mytube.app.StubVideoRepository
 import com.mytube.app.domain.model.Channel
 import com.mytube.app.domain.model.SpokenLanguage
@@ -73,7 +74,7 @@ class WatchTtsVoiceTest {
     private fun TestScope.open(passes: RecordedPasses, prefs: Prefs): WatchViewModel {
         val model = WatchViewModel(
             videoId = "first",
-            startAtBeginning = true,
+            start = StartAt.Beginning,
             autoPlay = false,
             onFinished = {},
             mediaBaseUrl = "http://mac:8180",

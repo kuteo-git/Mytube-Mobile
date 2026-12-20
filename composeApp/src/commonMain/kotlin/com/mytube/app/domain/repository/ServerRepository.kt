@@ -84,6 +84,9 @@ interface ServerRepository {
 
     /** One voice saying the sample sentence, as a wav. Throws when it cannot be had. */
     suspend fun voiceSample(voice: String): ByteArray
+
+    /** [text] said in [voice] (empty: the household's default), as a wav. Throws when it cannot be had. */
+    suspend fun speak(text: String, voice: String): ByteArray
 }
 
 /**

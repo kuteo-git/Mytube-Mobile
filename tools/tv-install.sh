@@ -19,6 +19,15 @@
 #    override).
 # 3. It ends by printing the installed version and `status=speed`.
 #
+# # The remote's microphone
+#
+# The Chromecast sends its remote's microphone button to the television's
+# assistant, never to the app in front (measured 2026-12-20). The household
+# made Mytube that assistant, so the button opens the search agent listening;
+# this script grants the microphone and keeps the role on every install. To
+# give the button back to Google:
+#   adb -P 5038 shell cmd role add-role-holder android.app.role.ASSISTANT com.google.android.katniss
+#
 # # Why its own adb server
 #
 # The Mac's long-running adb server on 5037 (not started from here) answered
@@ -91,6 +100,10 @@ echo "==> connecting to $serial (own adb server on 5038)"
 
 echo "==> installing $(basename "$apk")"
 "$adb" -s "$serial" install -r "$apk"
+
+echo "==> the remote's microphone: Mytube listens, as the TV's assistant"
+"$adb" -s "$serial" shell pm grant com.mytube.app android.permission.RECORD_AUDIO
+"$adb" -s "$serial" shell cmd role add-role-holder android.app.role.ASSISTANT com.mytube.app
 
 echo "==> compiling ahead of time (about a minute on a Chromecast)"
 "$adb" -s "$serial" shell cmd package compile -m speed -f com.mytube.app

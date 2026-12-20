@@ -83,6 +83,8 @@ internal object InstantPreferences : PreferencesRepository {
     override suspend fun setEffects(on: Boolean) {}
     override suspend fun chartRegion() = ChartRegion.Vietnam
     override suspend fun setChartRegion(region: ChartRegion) {}
+    override suspend fun agentSearch() = true
+    override suspend fun setAgentSearch(on: Boolean) {}
     override suspend fun audioEffects() = com.mytube.app.domain.model.AudioEffects.Off
     override suspend fun setAudioEffects(effects: com.mytube.app.domain.model.AudioEffects) {}
     override suspend fun filmChoice(id: String): com.mytube.app.domain.model.FilmChoice =

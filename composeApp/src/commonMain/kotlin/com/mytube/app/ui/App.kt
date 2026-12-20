@@ -1,5 +1,14 @@
 package com.mytube.app.ui
 
+import kotlin.time.Clock
+import androidx.compose.runtime.rememberUpdatedState
+import com.mytube.app.domain.model.AgentCard
+import com.mytube.app.ui.agent.AgentActions
+import com.mytube.app.ui.agent.AgentOverlay
+import com.mytube.app.ui.agent.AgentViewModel
+import com.mytube.app.ui.agent.PlaylistSave
+import com.mytube.app.ui.agent.rememberDictation
+import com.mytube.app.ui.agent.vietnamHour
 import com.mytube.app.ui.shell.LocalPageEntry
 import com.mytube.app.ui.shell.claimFocus
 import com.mytube.app.ui.shell.FocusTrail
@@ -156,6 +165,7 @@ import com.mytube.app.ui.playlist.PlaylistsState
 import com.mytube.app.ui.playlist.PlaylistsViewModel
 import com.mytube.app.ui.playlist.PlaylistEdit
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.coroutineScope
 import com.mytube.app.ui.shell.shellTabs
 import com.mytube.app.domain.model.PlexServer
 import com.mytube.app.ui.settings.PlexViewModel
@@ -180,7 +190,13 @@ import com.mytube.app.ui.shell.on
 import com.mytube.app.ui.settings.VoiceScreen
 import com.mytube.app.ui.settings.VoiceSheet
 import com.mytube.app.ui.settings.VoicePickerViewModel
+import com.mytube.app.ui.settings.playToEnd
 import com.mytube.app.ui.settings.rememberClipPlayer
+import kotlinx.coroutines.flow.collectLatest
+import com.mytube.app.ui.tv.earcon
+import com.mytube.app.ui.tv.tightPauses
+import com.mytube.app.ui.tv.rememberRemoteListener
+import com.mytube.app.ui.tv.TvAgentOverlay
 import com.mytube.app.ui.settings.AudioScreen
 import com.mytube.app.ui.settings.audioSummary
 import com.mytube.app.ui.shell.AppShell
@@ -226,6 +242,7 @@ import com.mytube.app.ui.theme.Tokens
 import com.mytube.app.ui.watch.MiniPlayer
 import com.mytube.app.ui.watch.PHONE_MAX_HEIGHT
 import com.mytube.app.ui.watch.QueueItem
+import com.mytube.app.domain.model.StartAt
 import com.mytube.app.ui.watch.TV_MAX_HEIGHT
 import com.mytube.app.ui.watch.WatchCast
 import com.mytube.app.ui.watch.WatchLayer
@@ -340,8 +357,8 @@ private data class WatchSession(
      */
     val sittingId: Long = nextSittingId(),
     val minimised: Boolean = false,
-    /** Arrived at by pressing next, so it opens at zero rather than resuming. */
-    val startAtBeginning: Boolean = false,
+    /** Where it opens: resumed, at zero when arrived at by pressing next, or at a passage's second. */
+    val start: StartAt,
     /**
      * Whether opening this session should start the sound.
      *
@@ -584,6 +601,15 @@ fun App(
             // are composed under the watch layer, so a save made there reaches
             // them by no arrival of their own.
             var playlistEdits by remember { mutableIntStateOf(0) }
+            // The search agent's overlay, over whatever page is showing.
+            var agentOpen by remember { mutableStateOf(false) }
+            // Counts the taps that opened it: each puts the cursor in its field.
+            var agentFocus by remember { mutableIntStateOf(0) }
+            // Words for the plain search page, from the agent's See more.
+            var searchSeed by remember { mutableStateOf("") }
+            // Whether search is the agent on this device: the agent until turned off.
+            var agentSearch by remember { mutableStateOf(true) }
+            LaunchedEffect(Unit) { agentSearch = container.preferencesRepository.agentSearch() }
             val openSaveSheet: (SaveTarget) -> Unit = { target ->
                 savingTarget = target
                 sheetOpen = true
@@ -948,10 +974,10 @@ fun App(
                 if (castVideo.isEmpty()) return@LaunchedEffect
                 val open = watching
                 watching = when {
-                    open == null -> WatchSession(castVideo, minimised = !castRemoteOpen, autoPlay = false)
+                    open == null -> WatchSession(castVideo, minimised = !castRemoteOpen, autoPlay = false, start = StartAt.Resume)
                     open.videoId != castVideo || (castRemoteOpen && open.minimised) -> open.copy(
                         videoId = castVideo,
-                        startAtBeginning = false,
+                        start = StartAt.Resume,
                         minimised = open.minimised && !castRemoteOpen,
                     )
                     else -> open
@@ -968,24 +994,24 @@ fun App(
             // Every "open this video" in the app. While a speaker plays, the
             // video goes to the speaker and the watch screen opens on it — the
             // remote; otherwise it plays here.
-            fun openVideo(id: String, queue: List<QueueItem> = emptyList()) {
+            fun openVideo(id: String, queue: List<QueueItem> = emptyList(), start: StartAt) {
                 // A film plays here, and only here: the speakers are for music,
                 // and the server casts nothing of Plex's. Opening one ends the
                 // phone's casts (`filmOpened`); a television casts nothing.
                 if (isFilmId(id)) {
                     if (!television) cast.filmOpened()
-                    watching = WatchSession(id, queue = queue)
+                    watching = WatchSession(id, queue = queue, start = start)
                     return
                 }
                 if (!television && !playingHere && cast.pick(castQueueOf(id, queue))) {
-                    watching = watching?.copy(videoId = id, queue = queue, startAtBeginning = false, minimised = false)
-                        ?: WatchSession(id, queue = queue, autoPlay = false)
+                    watching = watching?.copy(videoId = id, queue = queue, start = StartAt.Resume, minimised = false)
+                        ?: WatchSession(id, queue = queue, autoPlay = false, start = StartAt.Resume)
                     return
                 }
-                watching = WatchSession(id, queue = queue)
+                watching = WatchSession(id, queue = queue, start = start)
             }
             var resumeFromSpeaker: (CastHandback) -> Unit by remember {
-                mutableStateOf({ back: CastHandback -> watching = WatchSession(back.videoId) })
+                mutableStateOf({ back: CastHandback -> watching = WatchSession(back.videoId, start = StartAt.Resume) })
             }
             LifecycleEventEffect(Lifecycle.Event.ON_STOP) { cast.setForeground(false) }
             LifecycleEventEffect(Lifecycle.Event.ON_START) { cast.setForeground(true) }
@@ -1150,7 +1176,7 @@ fun App(
                 val last = container.preferencesRepository.lastVideoId()
                 // Not over a speaker's song, if one was found first.
                 if (last.isNotEmpty() && watching == null) {
-                    watching = WatchSession(last, minimised = true, autoPlay = false, resumesWhenOpened = true)
+                    watching = WatchSession(last, minimised = true, autoPlay = false, resumesWhenOpened = true, start = StartAt.Resume)
                 }
             }
             // Written whenever what is open changes, and cleared when the
@@ -1181,6 +1207,130 @@ fun App(
             // on the page, opened nothing, and was gone only after a restart.
             // Reported exactly that way.
             val films = viewModel(key = "films-$baseUrl-$profileId-${chosen.code}") { FilmsViewModel(container.filmRepository) }
+            // The search agent's conversation, kept in the activity's store so
+            // the overlay closed and opened again finds it as it was left.
+            val agent = viewModel(key = "agent-$baseUrl-$profileId-${chosen.code}") {
+                AgentViewModel(container.agentRepository, container.videoRepository)
+            }
+            val dictation = if (television) null else rememberDictation(chosen.code)
+            // A card opens where any of its kind opens: a YouTube row written
+            // into the library first, a film by the rule its poster follows.
+            // The overlay goes once the video is on its way.
+            fun openAgentCard(card: AgentCard, cards: List<AgentCard>, continuing: Boolean) {
+                when (card) {
+                    is AgentCard.OfFilm -> {
+                        agentOpen = false
+                        val beside = cards.filterIsInstance<AgentCard.OfFilm>().map { it.film }
+                        when (val press = posterPress(card.film, beside, continuing)) {
+                            is PosterPress.Play -> openVideo(press.id, press.queue, start = StartAt.Resume)
+                            is PosterPress.OpenPage -> navigate(Route.Film(press.id))
+                        }
+                    }
+                    is AgentCard.OfChannel -> {
+                        agentOpen = false
+                        navigate(Route.Channel(card.channel.id))
+                    }
+                    is AgentCard.OfVideo -> agent.openVideo(card.video, cards) { id, queue ->
+                        agentOpen = false
+                        // A passage found in the captions opens where it is said.
+                        openVideo(id, queue, card.start)
+                    }
+                }
+            }
+            // "Mở luôn": the one card the agent is sure of opens by itself, and
+            // a film plays rather than showing its page.
+            val autoOpen by rememberUpdatedState { card: AgentCard -> openAgentCard(card, listOf(card), continuing = true) }
+            LaunchedEffect(agent) { agent.opens.collect { autoOpen(it) } }
+            // The overlay never covers the expanded player, and does not come
+            // back over it once collapsed.
+            LaunchedEffect(watching?.minimised) { if (!television && watching?.minimised == false) agentOpen = false }
+            fun startListening() {
+                val listener = dictation ?: return
+                pauseWatch()
+                agent.listeningStarted()
+                listener.start(onHeard = agent::heard, onRefused = agent::micRefused)
+            }
+            fun stopListening() {
+                if (agent.state.value.listening) dictation?.finish { agent.listeningEnded(it) }
+            }
+            // The television listens through the remote: its recording is made
+            // out by the gateway, and the answer to a spoken question is said
+            // in this device's narration voice.
+            val remoteListener = if (television) rememberRemoteListener() else null
+            fun listenOnTv() {
+                val listener = remoteListener ?: return
+                pauseWatch()
+                agent.listeningStarted()
+                clipPlayer.play(earcon(rising = true)) {
+                    listener.start { wav ->
+                        clipPlayer.play(earcon(rising = false)) {}
+                        agent.recorded(wav)
+                    }
+                }
+            }
+            fun openTvAgent() {
+                agent.opened()
+                agentOpen = true
+                listenOnTv()
+            }
+            LaunchedEffect(agent) {
+                agent.says.collectLatest { pieces ->
+                    val voice = container.preferencesRepository.ttsVoice()
+                    suspend fun made(piece: String): ByteArray? = try {
+                        tightPauses(container.serverRepository.speak(piece, voice))
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (_: Throwable) {
+                        null
+                    }
+                    // Each piece is made while the one before it plays.
+                    coroutineScope {
+                        val wavs = Channel<ByteArray?>(capacity = 1)
+                        val making = launch {
+                            pieces.collect { wavs.send(made(it)) }
+                            wavs.close()
+                        }
+                        for (wav in wavs) {
+                            val asking = agent.state.value.let { it.listening || it.hearing }
+                            if (!agentOpen || asking) break
+                            if (wav != null) clipPlayer.playToEnd(wav)
+                        }
+                        making.cancel()
+                    }
+                }
+            }
+            LaunchedEffect(agentOpen) { if (!agentOpen) clipPlayer.stop() }
+            // The remote's microphone (Mytube as the television's assistant).
+            // A press that started the app waits until the server and the
+            // profile are read: the agent is a new one once they are, and a
+            // recording handed to the first was answered on no screen.
+            val deciding = route is Route.Deciding
+            LaunchedEffect(agent, deciding) {
+                if (deciding) return@LaunchedEffect
+                container.remoteMicrophone.pressesSeen.collect {
+                    if (television) openTvAgent() else if (agentSearch) {
+                        agent.opened()
+                        agentFocus++
+                        agentOpen = true
+                    }
+                }
+            }
+            val openSearch: () -> Unit = {
+                if (television) {
+                    openTvAgent()
+                } else if (agentSearch) {
+                    agent.opened()
+                    agentFocus++
+                    agentOpen = true
+                } else {
+                    navigate(Route.Search)
+                }
+            }
+            val holdSearch: (() -> Unit)? = if (agentSearch && dictation != null) ({
+                agent.opened()
+                agentOpen = true
+                startListening()
+            }) else null
             val genresNow by films.genres.collectAsStateWithLifecycle()
             LaunchedEffect(genresNow) { filmGenres = genresNow }
             // A film held anywhere opens one menu, and a delete asks through
@@ -1408,7 +1558,7 @@ fun App(
                             mediaBaseUrl = baseUrl,
                             listState = tabScroll.getValue(Tab.History),
                             onOpenSettings = { navigate(Route.Setup) },
-                            onOpenVideo = { openVideo(it) },
+                            onOpenVideo = { openVideo(it, start = StartAt.Resume) },
                             onOpenChannel = openChannel,
                             onSaveToPlaylist = { openSaveSheet(saveTargetOf(it)) },
                             // A tab, so no back arrow — see `HistoryScreen`.
@@ -1424,7 +1574,7 @@ fun App(
                             mediaBaseUrl = baseUrl,
                             gridState = filmGenreGrid(""),
                             onOpenSettings = { navigate(Route.Setup) },
-                            onPlay = { id, queue -> openVideo(id, queue) },
+                            onPlay = { id, queue -> openVideo(id, queue, start = StartAt.Resume) },
                             onOpenPage = { navigate(Route.Film(it)) },
                             onOpenShelf = { navigate(Route.FilmShelf(it.key)) },
                         )
@@ -1453,6 +1603,11 @@ fun App(
                                 wantsEffects = it
                                 scope.launch { container.preferencesRepository.setEffects(it) }
                             },
+                            agentSearch = if (television) null else agentSearch,
+                            onAgentSearchChange = {
+                                agentSearch = it
+                                scope.launch { container.preferencesRepository.setAgentSearch(it) }
+                            },
                         )
                     }
 
@@ -1472,13 +1627,13 @@ fun App(
                             current = tab,
                             tabs = tabs,
                             onSelect = { tab = it },
-                            onSearch = { navigate(Route.Search) },
+                            onSearch = openSearch,
                         ) {
                             when (tab) {
                                 Tab.Home -> TvHomeScreen(
                                     viewModel = tvHome,
                                     mediaBaseUrl = baseUrl,
-                                    onOpenVideo = { id, queue -> openVideo(id, queue) },
+                                    onOpenVideo = { id, queue -> openVideo(id, queue, start = StartAt.Resume) },
                                     onOpenSettings = { navigate(Route.Setup) },
                                     onSaveToPlaylist = {
                                         openSaveSheet(saveTargetOf(it))
@@ -1502,7 +1657,7 @@ fun App(
                                     TvFilmsScreen(
                                         viewModel = films,
                                         mediaBaseUrl = baseUrl,
-                                        onPlay = { id, queue -> openVideo(id, queue) },
+                                        onPlay = { id, queue -> openVideo(id, queue, start = StartAt.Resume) },
                                         onOpenPage = { navigate(Route.Film(it)) },
                                         onOpenSettings = { navigate(Route.Setup) },
                                     )
@@ -1602,8 +1757,11 @@ fun App(
                             }
                             tab = picked
                         },
-                        // One search on every tab: the library's films first, then YouTube.
-                        onSearch = { navigate(Route.Search) },
+                        // One search on every tab: the agent, or the library's
+                        // films first, then YouTube.
+                        onSearch = openSearch,
+                        onSearchHold = holdSearch,
+                        onSearchRelease = { stopListening() },
                     ) {
                             HorizontalPager(
                                 state = tabsPager,
@@ -1646,7 +1804,7 @@ fun App(
                                             listState = homeFeedScroll.getValue(chip.key),
                                             viewModel = feed,
                                             mediaBaseUrl = baseUrl,
-                                            onOpenVideo = { openVideo(it) },
+                                            onOpenVideo = { openVideo(it, start = StartAt.Resume) },
                                             onOpenChannel = openChannel,
                                             onOpenServer = { navigate(Route.Setup) },
                                             onSaveToPlaylist = {
@@ -1680,7 +1838,7 @@ fun App(
                                             gridState = filmGenreGrid(filmPageKey(row)),
                                             refreshing = (filmsNow as? FilmsState.Ready)?.refreshing == true,
                                             onRefresh = films::refresh,
-                                            onPlay = { id, queue -> openVideo(id, queue) },
+                                            onPlay = { id, queue -> openVideo(id, queue, start = StartAt.Resume) },
                                             onOpenPage = { navigate(Route.Film(it)) },
                                         )
                                     }
@@ -1967,7 +2125,7 @@ fun App(
                         // stay inside the playlist. `WatchSession.queue` already
                         // carries this for the channel page; nothing in the
                         // player had to change.
-                        onOpenVideo = { id, queue -> openVideo(id, queue) },
+                        onOpenVideo = { id, queue -> openVideo(id, queue, start = StartAt.Resume) },
                         onOpenChannel = openChannel,
                         edits = playlistEdits,
                     )
@@ -1992,7 +2150,7 @@ fun App(
                     // that is where leaving it returns to — the rule every other
                     // page here follows: back goes to whatever listed you.
                     onOpenSettings = { navigate(Route.Setup) },
-                    onOpenVideo = { openVideo(it) },
+                    onOpenVideo = { openVideo(it, start = StartAt.Resume) },
                     onOpenChannel = openChannel,
                 )
 
@@ -2006,7 +2164,7 @@ fun App(
                     },
                     mediaBaseUrl = baseUrl,
                     listState = rememberLazyListState(),
-                    onOpenVideo = { openVideo(it) },
+                    onOpenVideo = { openVideo(it, start = StartAt.Resume) },
                     onOpenChannel = openChannel,
                     onOpenServer = { navigate(Route.Setup) },
                     onBack = { goBack() },
@@ -2020,7 +2178,7 @@ fun App(
                     },
                     mediaBaseUrl = baseUrl,
                     listState = rememberLazyListState(),
-                    onOpenVideo = { openVideo(it) },
+                    onOpenVideo = { openVideo(it, start = StartAt.Resume) },
                     onOpenChannel = openChannel,
                     onOpenServer = { navigate(Route.Setup) },
                     onBack = { goBack() },
@@ -2035,7 +2193,7 @@ fun App(
                     mediaBaseUrl = baseUrl,
                     onBack = { goBack() },
                     onOpenSettings = { navigate(Route.Setup) },
-                    onPlay = { id, queue -> openVideo(id, queue) },
+                    onPlay = { id, queue -> openVideo(id, queue, start = StartAt.Resume) },
                     onOpenPage = { navigate(Route.Film(it)) },
                 )
 
@@ -2053,14 +2211,14 @@ fun App(
                             viewModel = film,
                             mediaBaseUrl = baseUrl,
                             onOpenSettings = { navigate(Route.Setup) },
-                            onPlay = { openVideo(it) },
+                            onPlay = { openVideo(it, start = StartAt.Resume) },
                         )
                     } else {
                         FilmDetailScreen(
                             viewModel = film,
                             mediaBaseUrl = baseUrl,
                             onOpenSettings = { navigate(Route.Setup) },
-                            onPlay = { openVideo(it) },
+                            onPlay = { openVideo(it, start = StartAt.Resume) },
                         )
                     }
                 }
@@ -2076,7 +2234,7 @@ fun App(
                     mediaBaseUrl = baseUrl,
                     onOpenSettings = { navigate(Route.Setup) },
                     // The chart is the queue, so next is the next rank down.
-                    onOpenVideo = { id, queue -> openVideo(id, queue) },
+                    onOpenVideo = { id, queue -> openVideo(id, queue, start = StartAt.Resume) },
                 )
 
                 // A keyboard on the page beside the results, on a television —
@@ -2089,30 +2247,39 @@ fun App(
                         viewModel = search,
                         mediaBaseUrl = baseUrl,
                         languageCode = chosen.code,
-                        onOpenVideo = { openVideo(it) },
+                        onOpenVideo = { openVideo(it, start = StartAt.Resume) },
                         onOpenChannel = openChannel,
                         onSaveToPlaylist = openSaveSheet,
                         onOpenFilm = { card, beside ->
                             when (val press = posterPress(card, beside, continuing = false)) {
-                                is PosterPress.Play -> openVideo(press.id, press.queue)
+                                is PosterPress.Play -> openVideo(press.id, press.queue, start = StartAt.Resume)
                                 is PosterPress.OpenPage -> navigate(Route.Film(press.id))
                             }
                         },
                     )
-                    else SearchScreen(
+                    else {
+                    // The agent's See more: its words, searched plainly.
+                    LaunchedEffect(search, searchSeed) {
+                        if (searchSeed.isNotEmpty()) {
+                            search.type(searchSeed)
+                            searchSeed = ""
+                        }
+                    }
+                    SearchScreen(
                         viewModel = search,
                         mediaBaseUrl = baseUrl,
                         onBack = { goBack() },
-                        onOpenVideo = { openVideo(it) },
+                        onOpenVideo = { openVideo(it, start = StartAt.Resume) },
                         onOpenChannel = openChannel,
                         onSaveToPlaylist = openSaveSheet,
                         onOpenFilm = { card, beside ->
                             when (val press = posterPress(card, beside, continuing = false)) {
-                                is PosterPress.Play -> openVideo(press.id, press.queue)
+                                is PosterPress.Play -> openVideo(press.id, press.queue, start = StartAt.Resume)
                                 is PosterPress.OpenPage -> navigate(Route.Film(press.id))
                             }
                         },
                     )
+                    }
                 }
 
                     is Route.Channel -> ChannelScreen(
@@ -2123,7 +2290,7 @@ fun App(
                         onOpenSettings = { navigate(Route.Setup) },
                         // The channel's own order comes with the video, so next
                         // stays inside the list that was being read.
-                        onOpenVideo = { id, queue -> openVideo(id, queue) },
+                        onOpenVideo = { id, queue -> openVideo(id, queue, start = StartAt.Resume) },
                         onSaveToPlaylist = {
                             openSaveSheet(saveTargetOf(it))
                         },
@@ -2143,7 +2310,7 @@ fun App(
                         },
                         mediaBaseUrl = baseUrl,
                         onOpenSettings = { navigate(Route.Setup) },
-                        onOpenVideo = { id, queue -> openVideo(id, queue) },
+                        onOpenVideo = { id, queue -> openVideo(id, queue, start = StartAt.Resume) },
                         onSaveToPlaylist = {
                             openSaveSheet(saveTargetOf(it))
                         },
@@ -2308,7 +2475,7 @@ fun App(
                 val watch = remember(session.sittingId) {
                     WatchViewModel(
                         videoId = session.videoId,
-                        startAtBeginning = session.startAtBeginning,
+                        start = session.start,
                         // Not while a speaker plays: the song goes there instead.
                         autoPlay = session.autoPlay && !castState.casting,
                         mediaBaseUrl = baseUrl,
@@ -2329,7 +2496,7 @@ fun App(
                             trail.add(watching?.videoId ?: session.videoId)
                             watching = watching?.copy(
                                 videoId = next,
-                                startAtBeginning = true,
+                                start = StartAt.Beginning,
                             )
                         },
                         maxHeight = if (television) TV_MAX_HEIGHT else PHONE_MAX_HEIGHT,
@@ -2367,7 +2534,7 @@ fun App(
                         } else {
                             // Opens from the position the cast service has just
                             // written to history.
-                            watching = WatchSession(back.videoId)
+                            watching = WatchSession(back.videoId, start = StartAt.Resume)
                         }
                     }
                     LaunchedEffect(watch) { cast.loadDevices() }
@@ -2399,7 +2566,7 @@ fun App(
                 // moved first and told the route afterwards — costs nothing
                 // here.
                 LaunchedEffect(session.videoId) {
-                    watch.advanceTo(session.videoId, session.startAtBeginning)
+                    watch.advanceTo(session.videoId, session.start)
                 }
 
                 // A collapsed video that plays to its end closes itself.
@@ -2446,24 +2613,24 @@ fun App(
                 // tear the sound down between two tracks meant to run on.
                 //
                 // Written once: the television's player and the phone's had a
-                // copy each, and `startAtBeginning` is the flag the charter says
+                // copy each, and `start` is the flag the charter says
                 // a call site forgets.
                 val openFromRail: (String) -> Unit = {
                     if (castSpeaker != null) {
-                        openVideo(it, session.queue)
+                        openVideo(it, session.queue, start = StartAt.Resume)
                     } else {
                         trail.add(session.videoId)
-                        watching = session.copy(videoId = it, startAtBeginning = false)
+                        watching = session.copy(videoId = it, start = StartAt.Resume)
                     }
                 }
                 val advanceTo: (String) -> Unit = {
                     trail.add(session.videoId)
-                    watching = session.copy(videoId = it, startAtBeginning = true)
+                    watching = session.copy(videoId = it, start = StartAt.Beginning)
                 }
                 val playPrevious: () -> Unit = {
                     val previous = trail.removeLastOrNull()
                     if (previous != null) {
-                        watching = session.copy(videoId = previous, startAtBeginning = false)
+                        watching = session.copy(videoId = previous, start = StartAt.Resume)
                     }
                 }
 
@@ -2885,6 +3052,73 @@ fun App(
                         picker.stopSample()
                         voicePickerOpen = false
                     },
+                )
+            }
+
+            if (television) {
+                val agentState by agent.state.collectAsStateWithLifecycle()
+                val agentOpening by agent.opening.collectAsStateWithLifecycle()
+                TvAgentOverlay(
+                    state = agentState,
+                    visible = agentOpen,
+                    mediaBaseUrl = baseUrl,
+                    opening = agentOpening,
+                    onListen = if (remoteListener != null) ({ listenOnTv() }) else null,
+                    onAsk = agent::ask,
+                    onType = {
+                        remoteListener?.cancel()
+                        agent.listeningCancelled()
+                        agentOpen = false
+                        navigate(Route.Search)
+                    },
+                    onRetry = agent::retry,
+                    onOpenCard = { card, cards -> openAgentCard(card, cards, continuing = false) },
+                    onDismiss = {
+                        remoteListener?.cancel()
+                        agent.listeningCancelled()
+                        agentOpen = false
+                    },
+                )
+            }
+            // The search agent, drawn with the sheets for their reason: its
+            // glass samples the page, and nothing that records holds it.
+            if (!television) {
+                val agentState by agent.state.collectAsStateWithLifecycle()
+                val agentOpening by agent.opening.collectAsStateWithLifecycle()
+                LaunchedEffect(agentState.save) { if (agentState.save is PlaylistSave.Saved) playlistEdits++ }
+                AgentOverlay(
+                    state = agentState,
+                    visible = agentOpen && watching?.minimised != false,
+                    backdrop = backdrop,
+                    mediaBaseUrl = baseUrl,
+                    focusRequest = agentFocus,
+                    hour = remember(agentOpen) { vietnamHour(Clock.System.now().epochSeconds) },
+                    opening = agentOpening,
+                    actions = AgentActions(
+                        onInput = agent::inputChanged,
+                        onSend = agent::send,
+                        onAsk = agent::ask,
+                        onRetry = agent::retry,
+                        onOpenCard = { card, cards -> openAgentCard(card, cards, continuing = false) },
+                        onPlayAll = { cards -> cards.firstOrNull()?.let { openAgentCard(it, cards, continuing = true) } },
+                        onSave = { number -> agent.savePlaylist(number, title = "") },
+                        onSeeMore = { query ->
+                            agentOpen = false
+                            searchSeed = query
+                            navigate(Route.Search)
+                        },
+                        onOpenVideo = { video ->
+                            agentOpen = false
+                            openVideo(video.id, start = StartAt.Resume)
+                        },
+                        onMicDown = if (dictation != null) ({ startListening() }) else null,
+                        onMicUp = { stopListening() },
+                        onDismiss = {
+                            dictation?.cancel()
+                            agent.listeningEnded("")
+                            agentOpen = false
+                        },
+                    ),
                 )
             }
 

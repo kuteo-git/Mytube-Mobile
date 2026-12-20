@@ -139,6 +139,27 @@ to reach for ExoPlayer directly.
   never draws it.
 - **The profile question is asked once**: while the stored profile id names
   nobody in the household (`asksWhoIsWatching`). Settings → Profile changes it.
+- **The remote's microphone opens the search agent** (`TvAgentOverlay`, the
+  whole screen dimmed, listening at once). The Chromecast gives that button
+  to the television's assistant, never to the app in front, so Mytube *is*
+  the assistant (`AssistantService`; `tools/tv-install.sh` sets the role and
+  grants the microphone). Its session starts the activity with `LISTEN`,
+  `RemoteMicrophone` carries the press to `App` once the server and profile
+  are read, a rising chime plays (`earcon`) and then an `AudioRecord` hears
+  the remote (the remote submix) until `SpeechEnd` says the question is
+  over, a falling chime, the gateway makes out the words
+  (`/api/agent/hear`), and the answer to a spoken question is said in this
+  device's narration voice as it is written, cut as the R1 speaker cuts
+  (`SpeechCutter`; a long sentence only at a comma, never inside a phrase),
+  each piece's pauses shortened (`tightPauses`),
+  laughing, sighing and clearing its throat as the R1 does (`[cười]`,
+  `[thở dài]`, `[hắng giọng]`, written by the gateway's answer; a sound cue is
+  `AnswerPart.Cue`, heard and never shown, on the TV or the phone), the next piece made while one plays (`says`,
+  `spokenWords`, `spokenAnswer`). The answer is one line over the cards that
+  travels when it is longer than the screen (`basicMarquee`, as the phone's
+  miniplayer title); with no cards under it (the weather, a light at home)
+  it is shown whole (`answerTravels`). Search on the rail opens
+  the same; its Type instead opens the keyboard search.
 
 ## 4. Versions — read `gradle/libs.versions.toml` before changing anything
 
@@ -361,7 +382,7 @@ Playlists page Rename and Delete.
 
 On the TV: a rail instead of the tab bar; Home as shelves; the player always
 full screen with no miniplayer (Back closes it, after taking away whatever is
-over the picture); search with an on-screen keyboard and voice; Home's button
+over the picture); the search agent (the remote's microphone or Search, listening; Type instead opens the keyboard search); Home's button
 pauses; a held OK opens a card's menu; the rail's current tab picked again goes
 to its top (and Home asks again, as it does whenever the player closes).
 Vietnam's three charts are shelves under Continue watching and Missed
@@ -489,7 +510,9 @@ press bloom is not clipped). They read source at run time, so `jvmTest` declares
   `genrePages`, `genreChipLabel`, `pageKept`, `shelfPreview`, `headingIndices`,
   `pinnedHeading`, `pageSwipeStart`, `swipeCommits`, `pageAfterSwipe`, `pageKey`,
   `leaveCommits`, `leaveReveal`, `turningLayout`, `thumbnailDecodeWidth`,
-  `sharperYouTubeThumbnail`.
+  `sharperYouTubeThumbnail`, `openingSecond`, `startOf`, `answerParts`,
+  `SpeechEnd`, `loudness`, `wavOf`, `earcon`, `spokenAnswer`, `spokenWords`,
+  `SpeechCutter`, `tvAgentStatus`, `answerTravels`, `tightPauses`.
 - **Regression tests go red on the reported symptom first.** Test bodies for wire
   mapping are copied from the running gateway, not invented.
 - **A `jvm` target exists only to run tests.** It does not contradict "no desktop".
@@ -557,7 +580,7 @@ Everything on the external volume; `source env.sh` before working.
   tap, not by remembered coordinates.
 - **When Data2 is not mounted, this project cannot be built.**
 
-## 10. Status (v0.3.16, 2026-12-19)
+## 10. Status (v0.3.17, 2026-12-20)
 
 - **Films** (v0.3.0, server v0.1.22; second round v0.3.1, server v0.1.23):
   the household's Plex as a tab on the phone. Three shelves (Continue
@@ -609,7 +632,7 @@ Everything on the external volume; `source env.sh` before working.
   focus moves, the app's MediaPlayer starts once it rests; installed on the
   Chromecast), the web's popover, the speaker in the caster's voice.
 - **Runs on Android (emulator and phone) and iOS (iPhone 16e simulator and the
-  household's iPhone, release build via AltStore).** 873 tests, seven guards.
+  household's iPhone, release build via AltStore).** 939 tests, seven guards.
 - **Runs on the household's Chromecast with Google TV** (release build over
   `adb`): rail, shelves, the full-screen player with D-pad seeking, search with
   an on-screen keyboard and voice, the profile question. Released in v0.1.12;
@@ -639,6 +662,17 @@ Everything on the external volume; `source env.sh` before working.
   empty or answerless query, a spinner in the field, and a result's avatar
   opening its channel; a video opened from a channel's tab has that tab as up
   next.
+- **On the television too** (same branch): the remote's microphone or
+  Search on the rail opens the agent listening, and its answer is said in
+  the narration voice — see §3, The television.
+- **On the phone, search is an agent** (v0.3.17, server v0.1.39; Settings → Search switches it off per device): a frosted
+  overlay over the page, opened by tapping search (held: the microphone),
+  never a route. It asks the gateway (`/api/agent/*`), shows a grey line
+  while it looks, then streams an answer whose ①② open the cards wearing
+  the same numbers. The conversation is the gateway's per profile, drawn
+  when the overlay opens. A card found in a video's captions opens at the
+  second it is said (`StartAt.At`, decided once in the mapper, `startOf`).
+  The TV has its own overlay (§3).
 - **A video that speaks Vietnamese opens with narration off** (v0.1.19): the
   language from the gateway, on the phone, the TV and the speakers.
 - **The band under the picture reflects only the storyboard still while
@@ -745,8 +779,10 @@ the measurement. Search `docs/changelog.md` for it before arguing with the rule.
   the same one is not. [Search is YouTube's answer, read from its top]
 - **A page's contents change by more than arrival** — anything composed under the
   watch layer must refresh on edits made elsewhere (`playlistEdits`).
-- **No default on a flag where the rare value matters** (`startAtBeginning`,
-  `showSurface`, `fromSeconds`): a defaulted flag is the one call site forgets.
+- **No default on a flag where the rare value matters** (`StartAt`, which
+  was `startAtBeginning`; `showSurface`, `fromSeconds`): a defaulted flag is
+  the one call site forgets. Every `openVideo` and `WatchSession` names its
+  `start`.
 - **Disposal must not stop playback**: the new screen composes before the old one
   disposes.
 - **What a gesture brings back is already composed**: upright fullscreen keeps
@@ -1133,6 +1169,16 @@ the measurement. Search `docs/changelog.md` for it before arguing with the rule.
 - **A list replaced under focus hands focus to its new first row**: the TV
   search remembers that the list held focus until the keyboard takes it
   back. [The search page's review round]
+- **The remote's microphone belongs to the television's assistant**: no key
+  reaches the app and no `SEARCH` intent arrives (measured). An app that
+  wants it is the assistant, and hears the remote through `AudioRecord`;
+  a lone loud slice after the press is the remote's click, not a voice.
+  [The remote's microphone opens the search agent]
+- **A voice at the remote is measured by the step between samples, never
+  the loudest sample**: the input drifts back from full scale after it
+  opens, louder than a voice, and every question not begun within 1.8 s
+  was cut off as "not heard". Nothing in the first 600 ms is the question.
+  [Every question at the remote was "not heard"]
 - **Every pointer gesture has a key, or `focus-guard:` says why not.**
 - **A rim must read on a white surface** — white rim, dark hairline inside;
   anything 480dp or wider keeps its size and wears the rim only.

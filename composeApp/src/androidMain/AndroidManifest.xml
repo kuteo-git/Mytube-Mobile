@@ -7,6 +7,8 @@
          cleartext by default, so it has to be allowed - deliberately, and only
          for that reason. -->
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Hold the search button to ask the agent aloud. -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <!-- Audio has to keep playing with the screen off. That is the whole point
          of this app existing: risk 4 in the charter says a native app is the
          only path to background playback on iOS, and Android needs the service
@@ -30,6 +32,7 @@
     -->
     <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
     <uses-feature android:name="android.software.leanback" android:required="false" />
+    <uses-feature android:name="android.hardware.microphone" android:required="false" />
 
     <!--
       Voice search on the television asks whether a speech recogniser exists
@@ -80,6 +83,29 @@
           to promote the service and kills it the moment the app is
           backgrounded, which is precisely the case this app exists for.
         -->
+        <!-- The television's assistant, once the household picks Mytube for
+             it: the remote's microphone then opens the agent listening. -->
+        <service
+            android:name=".voice.AssistantService"
+            android:permission="android.permission.BIND_VOICE_INTERACTION"
+            android:exported="true">
+            <meta-data android:name="android.voice_interaction" android:resource="@xml/assistant" />
+            <intent-filter>
+                <action android:name="android.service.voice.VoiceInteractionService" />
+            </intent-filter>
+        </service>
+        <service
+            android:name=".voice.AssistantSessionService"
+            android:permission="android.permission.BIND_VOICE_INTERACTION"
+            android:exported="true" />
+        <service
+            android:name=".voice.AssistantRecognitionService"
+            android:exported="true">
+            <meta-data android:name="android.speech" android:resource="@xml/recognition" />
+            <intent-filter>
+                <action android:name="android.speech.RecognitionService" />
+            </intent-filter>
+        </service>
         <service
             android:name=".player.PlaybackService"
             android:exported="true"

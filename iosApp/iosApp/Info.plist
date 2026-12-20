@@ -17,9 +17,9 @@
 	<key>CFBundlePackageType</key>
 	<string>APPL</string>
 	<key>CFBundleShortVersionString</key>
-	<string>0.3.16</string>
+	<string>0.3.17</string>
 	<key>CFBundleVersion</key>
-	<string>54</string>
+	<string>55</string>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
 	<key>NSAppTransportSecurity</key>
@@ -27,6 +27,10 @@
 		<key>NSAllowsLocalNetworking</key>
 		<true/>
 	</dict>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>Hold the search button and say what you want to watch.</string>
+	<key>NSSpeechRecognitionUsageDescription</key>
+	<string>What you say while holding the search button is turned into your question.</string>
 	<key>NSLocalNetworkUsageDescription</key>
 	<string>Mytube plays videos from the library on your home network.</string>
 	<key>UIBackgroundModes</key>

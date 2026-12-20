@@ -1,5 +1,6 @@
 package com.mytube.app.ui.watch
 
+import com.mytube.app.domain.model.StartAt
 import com.mytube.app.domain.repository.FeedPage
 import com.mytube.app.StubVideoRepository
 import com.mytube.app.domain.model.Channel
@@ -95,9 +96,9 @@ class WatchSpokenLanguageTest {
         model.toggleNarration() // off
         model.toggleNarration() // on again: the switch is on
         advanceUntilIdle()
-        model.advanceTo("second", fromTheStart = true)
+        model.advanceTo("second", start = StartAt.Beginning)
         advanceUntilIdle()
-        model.advanceTo("first", fromTheStart = true)
+        model.advanceTo("first", start = StartAt.Beginning)
         advanceUntilIdle()
         assertTrue(playing(model).narrating, "came back to with the switch on, and opened plain")
     }
@@ -126,7 +127,7 @@ class WatchSpokenLanguageTest {
         val videos = Spoken(mapOf("first" to SpokenLanguage.Other, "second" to SpokenLanguage.Vietnamese))
         val model = open(videos, passes, Prefs(narration = true))
         assertTrue(playing(model).narrating)
-        model.advanceTo("second", fromTheStart = true)
+        model.advanceTo("second", start = StartAt.Beginning)
         advanceUntilIdle()
         assertFalse(playing(model).narrating)
         assertEquals(listOf("first"), passes.started)
@@ -139,7 +140,7 @@ class WatchSpokenLanguageTest {
         val passes = RecordedPasses()
         val videos = Spoken(mapOf("second" to SpokenLanguage.Vietnamese), pending = mapOf("first" to slow))
         val model = open(videos, passes, Prefs(narration = true))
-        model.advanceTo("second", fromTheStart = true)
+        model.advanceTo("second", start = StartAt.Beginning)
         advanceUntilIdle()
         slow.complete(SpokenLanguage.Other)
         advanceUntilIdle()
@@ -157,7 +158,7 @@ class WatchSpokenLanguageTest {
         model.toggleNarration() // off
         model.toggleNarration() // on again: the switch is left on
         advanceUntilIdle()
-        model.advanceTo("second", fromTheStart = true)
+        model.advanceTo("second", start = StartAt.Beginning)
         advanceUntilIdle()
         assertFalse(playing(model).narrating, "the press on the first video narrated the Vietnamese second")
     }
@@ -246,7 +247,7 @@ class WatchSpokenLanguageTest {
         val model = open(videos, RecordedPasses(), Prefs(narration = true))
         model.resumeFromSpeaker(100.0)
         advanceUntilIdle()
-        model.advanceTo("second", fromTheStart = true)
+        model.advanceTo("second", start = StartAt.Beginning)
         advanceUntilIdle()
         assertTrue(playing(model).narrating, "the English second should narrate")
         slow.complete(SpokenLanguage.Vietnamese)
@@ -278,7 +279,7 @@ class WatchSpokenLanguageTest {
     ): WatchViewModel {
         val model = WatchViewModel(
             videoId = "first",
-            startAtBeginning = true,
+            start = StartAt.Beginning,
             autoPlay = false,
             onFinished = {},
             mediaBaseUrl = "http://mac:8180",

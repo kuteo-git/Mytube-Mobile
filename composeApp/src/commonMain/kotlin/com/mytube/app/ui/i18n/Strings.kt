@@ -476,6 +476,49 @@ interface Strings {
     val ratingCritics: String
     val ratingAudience: String
     val ratingTmdb: String
+
+    // --- the search agent ----------------------------------------------------
+    val agentHint: String
+    val agentListening: String
+    val agentThinking: String
+    val agentFailed: String
+    /** Said under an answer the model was too slow for: the words were searched as typed. */
+    val agentFallback: String
+    fun agentFilmFound(name: String): String
+    fun agentFilmMissing(name: String): String
+    fun agentChannelMissing(name: String): String
+    val agentNothing: String
+    val agentSeeMore: String
+    val agentPlayAll: String
+    val agentSave: String
+    fun agentSaved(title: String): String
+    val agentSaveFailed: String
+    val agentSend: String
+    val agentHoldToSpeak: String
+    val agentMicRefused: String
+    val agentResume: String
+    fun agentCount(count: Int): String
+    /** Something to ask at this hour (0–23), for the empty overlay. */
+    fun agentSuggestions(hour: Int): List<String>
+    val agentFromLibrary: String
+    val agentFromHistory: String
+    val agentFromChart: String
+
+    /** A passage found in a video's captions: where it is said. */
+    fun agentSaysAt(time: String): String
+
+    /** A channel card's kind, first on its grey line. */
+    val agentChannel: String
+
+    /** How many of the library's videos on the topic are the channel's. */
+    fun agentChannelVideos(count: Int): String
+    val agentFilm: String
+    val settingsAgentSearch: String
+    val settingsAgentSearchDetail: String
+    val tvAgentHint: String
+    val tvAgentHearing: String
+    val tvAgentNotHeard: String
+    val tvAgentType: String
 }
 
 /** The units a relative time is expressed in, largest first. */
@@ -805,6 +848,46 @@ object EnglishStrings : Strings {
     override val ratingCritics = "Rotten Tomatoes"
     override val ratingAudience = "Audience"
     override val ratingTmdb = "TMDB"
+
+    override val agentHint = "Watch something?"
+    override val agentListening = "Listening…"
+    override val agentThinking = "Looking…"
+    override val agentFailed = "Couldn’t reach the agent."
+    override val agentFallback = "Searched for your words as they are."
+    override fun agentFilmFound(name: String) = "“$name” is in the library."
+    override fun agentFilmMissing(name: String) = "“$name” isn’t in the library."
+    override fun agentChannelMissing(name: String) = "Couldn’t find the channel “$name”."
+    override val agentNothing = "Nothing came up."
+    override val agentSeeMore = "See more"
+    override val agentPlayAll = "Play all"
+    override val agentSave = "Save as playlist"
+    override fun agentSaved(title: String) = "Saved as “$title”"
+    override val agentSaveFailed = "Couldn’t save the playlist."
+    override val agentSend = "Send"
+    override val agentHoldToSpeak = "Hold to speak"
+    override val tvAgentHint = "Press the microphone on the remote and ask."
+    override val tvAgentHearing = "Making out what you said…"
+    override val tvAgentNotHeard = "Didn’t catch that. Press the microphone and say it again."
+    override val tvAgentType = "Type instead"
+    override val agentMicRefused = "The microphone isn’t allowed yet."
+    override val agentResume = "Carry on watching"
+    override fun agentCount(count: Int) = if (count == 1) "1 video" else "$count videos"
+    override fun agentSuggestions(hour: Int) = when (hour) {
+        in 5..10 -> listOf("Calm music for the morning", "Today’s news", "Something short to watch")
+        in 11..13 -> listOf("Something funny for lunch", "What to cook today", "Music to relax")
+        in 14..17 -> listOf("Music to focus", "New tech reviews", "A good documentary")
+        in 18..21 -> listOf("A good film tonight", "Chill music for the evening", "Something funny")
+        else -> listOf("Soft music to sleep", "A podcast before bed", "Rain sounds")
+    }
+    override val agentFromLibrary = "Library"
+    override val agentFromHistory = "Watched"
+    override val agentFromChart = "Chart"
+    override fun agentSaysAt(time: String) = "Said at $time"
+    override val agentChannel = "Channel"
+    override fun agentChannelVideos(count: Int) = if (count == 1) "1 video on it" else "$count videos on it"
+    override val agentFilm = "Film"
+    override val settingsAgentSearch = "Search agent"
+    override val settingsAgentSearchDetail = "Ask in your own words. Off: the plain search page"
 }
 
 object VietnameseStrings : Strings {
@@ -1126,6 +1209,46 @@ object VietnameseStrings : Strings {
     override val ratingCritics = "Rotten Tomatoes"
     override val ratingAudience = "Khán giả"
     override val ratingTmdb = "TMDB"
+
+    override val agentHint = "Hôm nay xem gì?"
+    override val agentListening = "Đang nghe…"
+    override val agentThinking = "Đang tìm…"
+    override val agentFailed = "Không hỏi được trợ lý."
+    override val agentFallback = "Mình tìm đúng theo chữ bạn gõ."
+    override fun agentFilmFound(name: String) = "Có “$name” trong thư viện."
+    override fun agentFilmMissing(name: String) = "Thư viện chưa có “$name”."
+    override fun agentChannelMissing(name: String) = "Không thấy kênh “$name”."
+    override val agentNothing = "Không tìm thấy gì."
+    override val agentSeeMore = "Xem thêm"
+    override val agentPlayAll = "Phát tất cả"
+    override val agentSave = "Lưu playlist"
+    override fun agentSaved(title: String) = "Đã lưu “$title”"
+    override val agentSaveFailed = "Không lưu được playlist."
+    override val agentSend = "Gửi"
+    override val agentHoldToSpeak = "Giữ để nói"
+    override val tvAgentHint = "Bấm nút micro trên điều khiển rồi hỏi."
+    override val tvAgentHearing = "Đang nghe rõ câu hỏi…"
+    override val tvAgentNotHeard = "Chưa nghe rõ. Bấm nút micro rồi nói lại nhé."
+    override val tvAgentType = "Gõ để tìm"
+    override val agentMicRefused = "Chưa được dùng micro."
+    override val agentResume = "Xem tiếp"
+    override fun agentCount(count: Int) = "$count video"
+    override fun agentSuggestions(hour: Int) = when (hour) {
+        in 5..10 -> listOf("Nhạc nhẹ buổi sáng", "Tin tức hôm nay", "Video ngắn xem nhanh")
+        in 11..13 -> listOf("Clip hài giờ nghỉ trưa", "Trưa nay nấu món gì", "Nhạc thư giãn")
+        in 14..17 -> listOf("Nhạc tập trung làm việc", "Review công nghệ mới", "Phim tài liệu hay")
+        in 18..21 -> listOf("Tối nay xem phim gì", "Nhạc chill buổi tối", "Video hài")
+        else -> listOf("Nhạc êm dễ ngủ", "Podcast nghe trước khi ngủ", "Tiếng mưa")
+    }
+    override val agentFromLibrary = "Thư viện"
+    override val agentFromHistory = "Đã xem"
+    override val agentFromChart = "Bảng xếp hạng"
+    override fun agentSaysAt(time: String) = "Nói ở phút $time"
+    override val agentChannel = "Kênh"
+    override fun agentChannelVideos(count: Int) = "$count video về chủ đề này"
+    override val agentFilm = "Phim"
+    override val settingsAgentSearch = "Trợ lý tìm kiếm"
+    override val settingsAgentSearchDetail = "Hỏi bằng lời của bạn. Tắt: trang tìm kiếm như cũ"
 }
 
 enum class Language(val code: String) {

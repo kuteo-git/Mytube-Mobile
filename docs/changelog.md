@@ -9333,3 +9333,187 @@ which way it started.
 Upright fullscreen is left by a swipe up from anywhere on the picture,
 the pause disc included, on iOS 26; one drag from it may go down and then
 back up past the middle, and the page follows.
+
+## The search agent answers from what it found, and remembers (unreleased, 2026-12-20)
+
+Agent search v2 (server: docs/agent-search-v2-plan.md, reviewed before it
+was built). The answer is written by the model after it has seen the real
+results, streamed in pieces (`AgentEvent.AnswerPiece`), and points at the
+cards it chose as ①②③ (`answerParts`): a tap opens that card, and the
+cards wear the same numbers. The grey quick line stands only until the
+answer starts. The conversation is the gateway's, per profile
+(`GET /api/agent/conversation`): opening the overlay draws it, after the app
+was closed or on another phone; the 30-minute reset and the history the app
+sent with each question are gone.
+
+- A passage found in a video's captions opens the video at the second it
+  is said: `StartAt` (Resume, Beginning, At) replaces `startAtBeginning`,
+  decided in one pure function, `openingSecond`.
+- A channel suggested for a topic is a card (`AgentCard.OfChannel`) that
+  opens the channel's page.
+- Thinking measured on four questions: no better answers, up to twice as
+  slow (bolero 8.2 s off, 16.3 s on). Left off.
+- Measured on the simulator: the streamed answer with its numbers, and the
+  conversation back after a relaunch. IPA agent11.
+
+## The remote's microphone opens the search agent (2026-12-20)
+
+Asked for: the Chromecast's microphone button opens the agent, and the answer
+is read in the narration voice chosen in the app.
+
+- **The button is the assistant's, never the app's.** Logged on the
+  household's Chromecast with Mytube in front: every press started Google's
+  assistant (`katniss`), which ended in 60 ms with `AccountIdMissing`; no key
+  reached the app (`getevent` silent), and declaring `SEARCH` and
+  `MEDIA_PLAY_FROM_SEARCH` delivered nothing. YouTube's TV app declares only
+  the second; Plex and Netflix nothing.
+- **So Mytube is the assistant**, by the household's choice (`cmd role
+  add-role-holder android.app.role.ASSISTANT com.mytube.app`, kept across
+  installs, set again by `tools/tv-install.sh`). The session starts the
+  activity with `com.mytube.app.LISTEN` and hides. Measured: an `AudioRecord`
+  at 16 kHz (`VOICE_RECOGNITION`) then reads the remote through the remote
+  submix, the room at 100-600, a voice at 1,200-3,400, the first 200 ms the
+  input switching (peaks of 32,767). The system's recogniser stays Google's.
+- **Google's recogniser is not used**: it fails with the assistant. The
+  gateway's `/api/agent/hear` hands the wav to the R1's speech-to-text
+  (ChunkFormer); a test sentence came back word for word in 0.26 s.
+- **`SpeechEnd` decides the question is over**: 1.2 s quiet after the last
+  voice, 6 s with no voice, 12 s at most. A voice is two loud slices running:
+  two recordings of 1.2 s with no words had stopped a pause after a lone click.
+- **The answer is said once, only for a spoken question** (`says`,
+  `spokenAnswer`: the words without ①② or markdown), through `/api/tts` in
+  this device's voice and the clip player; closing the overlay stops it.
+  Measured: about 2.6 s of synthesis per answer.
+- **A press that starts the app waits for the server and the profile**: the
+  first answer of a cold start was handed to the agent of the empty profile
+  while the screen showed the new one.
+- **The cards keep their size and the words give way**: a four-line answer
+  pushed the cards' titles off the bottom of the screen.
+- Search on the rail opens the same overlay; Type instead opens the old
+  keyboard search, which would otherwise have no way in.
+
+## Every question at the remote was "not heard" (2026-12-20)
+
+Reported: the TV overlay said "Chưa nghe rõ. Bấm nút micro rồi nói lại
+nhé." nearly every time. The gateway's log had the signature: most failed
+recordings were exactly 44,844 bytes with no words, 1.4 s after the 400 ms
+skipped at the start, so 1.8 s in all.
+
+Measured on the Chromecast, slice by slice (100 ms, loudest sample, largest
+step between neighbouring samples) on a press nobody spoke into:
+
+| ms | 100 | 200 | 300 | 400 | 500 | 600 | 700 |
+|---|---|---|---|---|---|---|---|
+| loudest | 32,767 | 18,543 | 10,320 | 5,744 | 3,197 | 1,780 | 991 |
+| step | 19,451 | 7 | 4 | 3 | 2 | 1 | 1 |
+
+The input opens at full scale and drifts back, 0.557 of itself each 100 ms.
+`SpeechEnd` judged a voice by the loudest sample over 1,000, two slices
+running, so 500 and 600 ms were "a voice", and 1.2 s of quiet after them
+ended the recording at 1,800 ms: before anyone who waits a moment has
+spoken. The same trace showed the other half: a real question at the remote
+peaked at only 500-1,300, so a soft one never counted at all and ended as
+silence after 6 s, sent nowhere.
+
+The step between samples separates them cleanly: a voice 110-1,200, the
+quiet room 7-65, the drift under 8. `SpeechEnd.heard` now takes the slice's
+samples and keeps its own clock; `loudness` is the largest step, a voice 90
+or more. The remote's own audio joins 300-500 ms in (a step of 3,989-6,573,
+once followed by a slice of 817), so the first 600 ms are skipped, not
+400. Regression tests feed PCM shaped like the measurement (the drift, the
+remote joining, a voice peaking at 700) and went red on the old measure at
+1,800 and 1,700 ms. On the TV after the fix: 6 of 6 real questions made out,
+then 4 of 4 with the chimes.
+
+### Said sooner, with a chime each way
+
+- **The answer is said a sentence at a time** (`spokenSentences`), the next
+  made while one plays. Measured at the gateway: 0.4 s to make a short
+  sentence, 1.7-2.1 s for a first sentence of ~95 letters, 2.9 s for a
+  whole answer, so a first sentence over 60 letters is cut at its first
+  comma (2.13 s to 0.56 s for the weather's). Making is about four times
+  faster than playing, so the rest never waits.
+- **A rising chime as listening starts, a falling one as it ends**
+  (`earcon`, two 80 ms notes, faded). The recording starts once the rising
+  chime has played, so it is never in the question.
+- From the press to the recording: 0.5 s with the app open, 2.1 s from
+  cold (0.54 s to the first frame, the rest reading the server and the
+  profile); the chime says when to speak, so nothing is lost.
+- What is left between a question's end and its first word: the agent
+  itself, 3.0 s for the weather (its tool took 26 ms).
+
+### Said as it is written, cut as the R1 cuts (2026-12-20, later the same day)
+
+Reported: the answer still began slowly, and the overlay showed "…" where
+it ran out of lines. Asked for: cut it the way the R1 speaker does.
+
+- **The pieces are the R1's** (xiaozhi-server `_get_segment_text`, 80
+  letters), cut from the answer while it is still streaming
+  (`SpeechCutter`, fed `spokenWords` of the exchange on every piece, closed
+  with the answer): the first at the earliest sentence end, after it as many
+  whole sentences as fit in 80 letters, a longer sentence at its last comma
+  or space inside them. ~~A long first sentence is cut at its first comma~~,
+  written above an hour earlier: the R1 had tried exactly that and dropped it,
+  a sentence cut at a comma being said in two breaths, so this follows the R1.
+  A dot after a digit with nothing yet after it waits (it may be 3.5), the
+  last dot of "..." is the end.
+- `says` is one flow per spoken answer; `App` makes each piece while the one
+  before it plays (a channel of one) and stops at a new question or a
+  closed overlay.
+- **The whole answer is shown**: it was three lines and an ellipsis so the
+  cards kept their place; it now shrinks from 24sp to 16sp to fit what the
+  cards leave it (`TextAutoSize.StepBased`), the question two lines.
+- ~~**The whole answer is shown**, shrinking from 24sp to 16sp~~: on the
+  Chromecast the cards left it one line, so it still ended in "…". **The
+  answer is one line that travels** when it is longer than the screen
+  (`basicMarquee`, 120dp/s, a 1.5 s pause before and between runs), as the
+  phone's miniplayer title does, by the household's word.
+- The gateway now says the agent's answer before a watched video's
+  narration (server `tts_gate.go`): the paused video's pass, still polled,
+  had kept the TTS engine in turn with it.
+
+
+### An answer with nothing under it is shown whole (2026-12-20)
+
+The travelling line is for an answer over cards. An answer with none (the
+weather, a light at home) has the screen to itself and was still one line
+running past: it is now shown whole, every line (`answerTravels`). Home
+Assistant acts at once on the gateway's side ("tắt đèn" turns it off, no
+"nhé?"), and names a device as people call it.
+
+### The answer is read on, not stopped and started (2026-12-20)
+
+Heard on the TV: the voice broke off mid-answer, and rested long at commas.
+Measured:
+
+| | before | after |
+|---|---|---|
+| a piece's lead / tail silence (VieNeu keeps 180 ms each) | 180 / 180 ms | 40 / 120 ms |
+| a comma's breath inside a piece | 330-690 ms | 220 ms at most |
+| "…như Thỏ Ơi Full \| Giam Sóng Gió, …" | two clips, a title broken | cut at the comma |
+
+A sentence longer than 80 letters was cut at its last space when no comma
+fell inside the 80: a title said in two breaths with a clip's gap between.
+`SpeechCutter` now cuts a long sentence only at a comma, says it whole when
+it has none, and cuts at a space only after 200 letters with no mark.
+`tightPauses` shortens the silences of each piece before it plays.
+
+### The answer laughs and sighs, as the R1 does (2026-12-20)
+
+The gateway's answer is a cheerful friend's, and in Vietnamese may carry
+one sound cue VieNeu v3 makes: `[cười]`, `[thở dài]`, `[hắng giọng]`
+(measured: "[thở dài] Tối nay có mưa nhẹ đó bạn." is 0.68 s longer, the sigh
+peaking near 4800, well above `tightPauses`' quiet level, so it is kept).
+`answerParts` gives a cue as `AnswerPart.Cue`: the TV's voice says it
+(`spokenWords`), no screen shows it, and a bracketed word the voice cannot
+make is dropped from both. A half cue still arriving is held back, as half a
+card pointer is.
+
+## v0.3.17 (55), 2026-12-20
+
+Search is an agent, on the phone and the television (server v0.1.39). On the
+TV the remote's microphone opens it listening, with a chime each way; the
+answer is said in the narration voice as it is written, cut as the R1 cuts,
+its pauses short, laughing or sighing where it fits; it is one travelling
+line over cards and whole without them. The house is reached through the
+gateway's Home Assistant plugin, which acts at once.

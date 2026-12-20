@@ -132,4 +132,11 @@ interface PreferencesRepository {
     /** Which country's charts the Charts page shows. Vietnam until somebody picks. */
     suspend fun chartRegion(): ChartRegion
     suspend fun setChartRegion(region: ChartRegion)
+
+    /**
+     * Whether search is the agent (a question in one's own words) or the
+     * plain search page. The agent until somebody turns it off on this device.
+     */
+    suspend fun agentSearch(): Boolean
+    suspend fun setAgentSearch(on: Boolean)
 }

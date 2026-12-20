@@ -1,0 +1,6 @@
+package com.mytube.app.ui.tv
+
+import androidx.compose.runtime.Composable
+
+@Composable
+actual fun rememberRemoteListener(): RemoteListener? = null

@@ -5,6 +5,11 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.interaction.PressInteraction
@@ -104,6 +109,13 @@ fun AppShell(
     onSelect: (Tab) -> Unit,
     /** Opens the search screen, from the button beside the tabs. */
     onSearch: () -> Unit = {},
+    /**
+     * The search button held: the agent listening. Null where there is no
+     * recogniser or no agent, and a hold is then just a tap.
+     */
+    onSearchHold: (() -> Unit)? = null,
+    /** The held search button let go. */
+    onSearchRelease: () -> Unit = {},
     /**
      * How far the two bars have slid out of the way: 0 down, 1 gone.
      *
@@ -250,6 +262,8 @@ fun AppShell(
                 onSelect = onSelect,
                 strings = { tab -> tabLabel(tab, strings) },
                 onSearch = onSearch,
+                onSearchHold = onSearchHold,
+                onSearchRelease = onSearchRelease,
                 searchLabel = strings.search,
                 hidden = barsHidden,
                 collapse = collapse,
@@ -371,6 +385,8 @@ private fun BottomBar(
     onSelect: (Tab) -> Unit,
     strings: (Tab) -> String,
     onSearch: () -> Unit,
+    onSearchHold: (() -> Unit)?,
+    onSearchRelease: () -> Unit,
     searchLabel: String,
     hidden: Float,
     /**
@@ -721,16 +737,41 @@ private fun BottomBar(
             // magnifier alone has never needed telling apart from anything.
             val searchSource = remember { MutableInteractionSource() }
             val searchPress = rememberGlassPress(searchSource)
+            // A hold that began, so its release is the agent's to hear.
+            var holding by remember { mutableStateOf(false) }
+            val release by rememberUpdatedState(onSearchRelease)
             Box(
                 Modifier
                     .size(Size.topBar)
                     .pressSquish(searchPress)
                     .clip(GLASS_SHAPE)
                     .consumeTaps()
-                    .clickable(
+                    // The release of a hold, which `combinedClickable` does
+                    // not report: watched on the way down, nothing consumed.
+                    .pointerInput(Unit) {
+                        // focus-guard: a hold is the microphone's; OK on a keyboard is the tap, which opens the agent with its field.
+                        awaitEachGesture {
+                            awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                            do {
+                                val event = awaitPointerEvent(PointerEventPass.Initial)
+                            } while (event.changes.any { it.pressed })
+                            if (holding) {
+                                holding = false
+                                release()
+                            }
+                        }
+                    }
+                    .combinedClickable(
                         interactionSource = searchSource,
                         indication = null,
                         onClick = { tick(); onSearch() },
+                        onLongClick = onSearchHold?.let { hold ->
+                            {
+                                tick()
+                                holding = true
+                                hold()
+                            }
+                        },
                     ),
                 contentAlignment = Alignment.Center,
             ) {
