@@ -9719,3 +9719,12 @@ voice reaches the remote's microphone from adb.
   closed the overlay without stopping its listening; the recording ended
   after, and its thinking sound played on (43 s in the log). The overlay
   closed any way now stops listening.
+
+**The quick line read its sound cues aloud on screen** (reported 2026-12-21,
+a TV photo: "[cười] Mình tìm lại nhạc Sơn Tùng M-TP cho bạn nha!"). The
+answer has hidden its cues since they began, but the quick line the gateway
+sends before it (`reply`) was shown as it came, on the TV's top line, the
+phone's grey line (the search overlay and the video's panel alike) and the
+web's spinner line. It keeps its cues, for the voice that may say it when
+the answer has no words; every place that shows it reads `withoutCues`,
+red first on the user's line.

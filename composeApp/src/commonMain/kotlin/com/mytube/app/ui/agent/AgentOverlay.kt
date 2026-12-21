@@ -96,6 +96,7 @@ import com.kyant.backdrop.backdrops.LayerBackdrop
 import com.kyant.backdrop.drawBackdrop
 import com.kyant.backdrop.effects.blur
 import com.kyant.backdrop.effects.vibrancy
+import com.mytube.app.domain.model.withoutCues
 import com.mytube.app.domain.model.AgentCard
 import com.mytube.app.domain.model.AgentFact
 import com.mytube.app.domain.model.AgentSource
@@ -435,7 +436,8 @@ private fun ExchangeView(
         }
         // The quick line is what the agent is doing, grey, until the answer
         // written from what it found takes its place.
-        if (exchange.answer.isEmpty() && exchange.reply.isNotEmpty()) Line(exchange.reply, Tokens.text2, 15.sp)
+        val quickLine = withoutCues(exchange.reply)
+        if (exchange.answer.isEmpty() && quickLine.isNotEmpty()) Line(quickLine, Tokens.text2, 15.sp)
         if (exchange.answer.isNotEmpty()) AnswerText(exchange, moments) { card -> actions.onOpenCard(card, exchange.cards) }
         // The moments it named, a still of each, once the answer is whole.
         if (moments != null && exchange.status == ExchangeStatus.Answered) {

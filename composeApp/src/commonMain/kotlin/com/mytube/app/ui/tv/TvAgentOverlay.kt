@@ -1,6 +1,7 @@
 package com.mytube.app.ui.tv
 
 import com.mytube.app.ui.watch.bleed
+import com.mytube.app.domain.model.withoutCues
 import com.mytube.app.domain.model.AgentAbout
 import com.mytube.app.domain.model.answerMoments
 import com.mytube.app.ui.agent.revealed
@@ -181,7 +182,7 @@ private fun StatusRow(status: TvAgentStatus, last: AgentExchange?, strings: Stri
             TvAgentStatus.Listening -> strings.agentListening
             TvAgentStatus.Hearing -> strings.tvAgentHearing
             TvAgentStatus.NotHeard -> strings.tvAgentNotHeard
-            TvAgentStatus.Asking -> last?.reply?.ifEmpty { null } ?: strings.agentThinking
+            TvAgentStatus.Asking -> last?.reply?.let(::withoutCues)?.ifEmpty { null } ?: strings.agentThinking
             TvAgentStatus.Failed -> strings.agentFailed
             // Answered, the question takes the line, leaving the answer the
             // room over the cards: over a video the chips take a row too.

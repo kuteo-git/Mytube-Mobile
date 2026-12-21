@@ -11,6 +11,7 @@ import com.mytube.app.domain.model.AgentSource
 import com.mytube.app.domain.model.StartAt
 import com.mytube.app.domain.model.AgentTurn
 import com.mytube.app.domain.model.AnswerPart
+import com.mytube.app.domain.model.withoutCues
 import com.mytube.app.domain.model.FilmCard
 import com.mytube.app.domain.model.answerParts
 import com.mytube.app.domain.model.AgentSeek
@@ -306,5 +307,16 @@ class AgentMappingTest {
         val chapters = listOf(VideoChapter(0, "a"), VideoChapter(250, "b"), VideoChapter(750, "c"), VideoChapter(1200, "past the end"))
         assertEquals(listOf(0.25f, 0.75f), com.mytube.app.domain.model.chapterMarks(chapters, 1000.0))
         assertEquals(emptyList(), com.mytube.app.domain.model.chapterMarks(chapters, 0.0))
+    }
+
+    @Test
+    fun theQuickLineIsShownWithoutItsSoundCues() {
+        // Seen on the TV: "[cười] Mình tìm lại nhạc Sơn Tùng M-TP cho bạn nha!"
+        // over the cards. The cue is for the voice that reads the line.
+        assertEquals(
+            "Mình tìm lại nhạc Sơn Tùng M-TP cho bạn nha!",
+            withoutCues("[cười] Mình tìm lại nhạc Sơn Tùng M-TP cho bạn nha!"),
+        )
+        assertEquals("Ừ, để mình xem.", withoutCues("Ừ, [hắng giọng] để mình xem. [thở dài]"))
     }
 }

@@ -264,6 +264,13 @@ private fun tidyPhrase(raw: String): String {
 }
 
 /**
+ * A line as it is shown: its sound cues are for the voice that reads it,
+ * never read on screen (the quick line before an answer, "[cười] Mình tìm…").
+ */
+fun withoutCues(text: String): String =
+    answerParts(text, cards = 0).joinToString("") { (it as? AnswerPart.Words)?.text.orEmpty() }.trim()
+
+/**
  * An answer cut into words and pointers at cards. A pointer at a card the
  * answer does not have is left out; one still arriving (half a marker at the
  * end) is held back rather than shown as a stray bracket.
