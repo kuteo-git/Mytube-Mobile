@@ -670,8 +670,9 @@ Everything on the external volume; `source env.sh` before working.
   never a route. It asks the gateway (`/api/agent/*`), shows a grey line
   while it looks, then streams an answer whose ①② open the cards wearing
   the same numbers. The conversation is the gateway's per profile, drawn
-  when the overlay opens, resting on its end as a chat does (laid out from
-  the bottom, `reverseLayout`). Beside the field: send once something is
+  when the overlay opens, the newest question at the top with its answer
+  written in under it, fading in, nothing scrolled as it arrives, as
+  Claude's app does. Beside the field: send once something is
   typed, else the X (no microphone there, none over the top: speaking is
   the search button held). A card found in a video's captions opens at the
   second it is said (`StartAt.At`, decided once in the mapper, `startOf`).
@@ -759,13 +760,12 @@ the measurement. Search `docs/changelog.md` for it before arguing with the rule.
 
 ### Compose state and lifetime
 
-- **A conversation rests on its end** (`reverseLayout`, newest first), never
-  scrolled to by an animation restarted on every streamed piece: that left
-  the newest cards under the field and stuttered while it was written.
-  [The agent's conversation rests on its end]
-  Over a video the answer is what is read: a finished answer longer than
-  the panel rests once on its beginning, its moments below it. [The agent
-  asked about the video being watched]
+- **A streamed answer moves nothing that is being read**: the newest
+  question rests at the top, the list's height of room under it, and the
+  answer grows down from there. Laid out from the bottom, every piece
+  pushed what was read up and out of sight; followed by an animated
+  scroll, it stuttered. [The agent's conversation rests on its end; The
+  agent asked about the video being watched]
 
 - **A render test sends its snapshot changes before it closes its scene**
   (`Snapshot.sendApplyNotifications()`): one left behind failed the next

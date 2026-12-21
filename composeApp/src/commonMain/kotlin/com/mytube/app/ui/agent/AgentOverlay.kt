@@ -1,5 +1,12 @@
 package com.mytube.app.ui.agent
 
+import kotlinx.coroutines.flow.first
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.animation.fadeIn
@@ -236,9 +243,8 @@ internal fun Frost(backdrop: LayerBackdrop?, modifier: Modifier) {
 }
 
 /**
- * The answers, oldest first, resting on the chips. A new question, and each
- * piece of its answer as it lands, brings the newest exchange's top into
- * view: the start of a long answer, or the whole of a short one.
+ * The answers, oldest first, the newest question at the top with its
+ * answer written in under it, nothing scrolled as it arrives.
  */
 @Composable
 internal fun Conversation(
@@ -255,31 +261,24 @@ internal fun Conversation(
     val list = rememberLazyListState()
     val focusManager = LocalFocusManager.current
     val hideKeyboard = remember(focusManager) { hideKeyboardOnScroll { focusManager.clearFocus() } }
-    // Laid out from the bottom (`reverseLayout`), the newest first: the list
-    // rests on its end, as a chat does. An answer being written grows upward
-    // from there with no scrolling at all, the conversation read when the
-    // overlay opens is shown at its end, and the keyboard rising keeps the
-    // end above the field. It used to follow the newest answer's top with an
-    // animation restarted on every piece: the cards went on under the chips,
-    // and the restarts were the stutter while it streamed.
+    // As in Claude's app: a question sent goes to the top, and its answer
+    // grows down under it with nothing scrolled by its arrival, what is read
+    // staying where it is. The newest exchange is given the list's height at
+    // least (`room` after it), so it can rest with its question at the top.
+    // It was laid out from the bottom, the newest first: every piece of an
+    // answer pushed what was being read up, then out of sight.
     val newest = state.exchanges.lastOrNull()?.number
-    // A new question is the end again, even after scrolling up to read.
-    LaunchedEffect(newest) { if (newest != null) list.scrollToItem(0) }
-    // Over a video the answer is what is read, not its row of moments: a
-    // finished answer longer than the list rests on its beginning, once, as
-    // it finishes or when the panel opens on it. Resting on the end put the
-    // moments in sight and the summary up out of it.
-    val finished = state.exchanges.lastOrNull()?.takeIf { it.status != ExchangeStatus.Asking }?.number
-    if (moments != null) {
-        LaunchedEffect(finished) {
-            if (finished == null) return@LaunchedEffect
-            withFrameNanos {}
-            val info = list.layoutInfo
-            val newestRow = info.visibleItemsInfo.firstOrNull { it.index == 0 } ?: return@LaunchedEffect
-            val room = info.viewportSize.height - info.beforeContentPadding - info.afterContentPadding
-            val over = newestRow.size - room
-            if (over > 0) list.scrollToItem(0, over)
-        }
+    var newestHeight by remember { mutableIntStateOf(0) }
+    val viewport by remember { derivedStateOf { list.layoutInfo.viewportSize.height - list.layoutInfo.beforeContentPadding } }
+    // A new question goes to the top, even after scrolling up to read; so
+    // does the newest when the conversation is drawn on opening.
+    // Once the room under it has its height: asked for before, the list
+    // clamped the scroll to an end that the room then moved.
+    LaunchedEffect(newest) {
+        if (newest == null) return@LaunchedEffect
+        snapshotFlow { viewport }.first { it > 0 }
+        repeat(2) { withFrameNanos { } }
+        list.scrollToItem(state.exchanges.lastIndex)
     }
     val dismiss by rememberUpdatedState(actions.onDismiss)
     val pullToClose = rememberPullToClose(LocalDensity.current.run { PULL_TO_CLOSE.toPx() }) { dismiss() }
@@ -291,17 +290,17 @@ internal fun Conversation(
             .fadingTop(topFade)
             .pointerInput(Unit) {
                 // focus-guard: a tap on the empty frost closes the overlay; Back does the same from a key.
-                detectTapGestures { tap -> if (tap.y < contentTop(list)) dismiss() }
+                detectTapGestures { tap -> if (onEmptyFrost(list, tap.y)) dismiss() }
             },
         state = list,
         // The list's start clears the status bar.
         contentPadding = PaddingValues(top = topFade + Space.xs),
-        reverseLayout = true,
+        // Rows rest on the bottom only with no exchange: the videos to resume.
         verticalArrangement = Arrangement.Bottom,
     ) {
-        // Newest first: the list is laid out from the bottom.
-        items(state.exchanges.asReversed(), key = { it.number }) { exchange ->
+        items(state.exchanges, key = { it.number }) { exchange ->
             ExchangeView(
+                modifier = if (exchange.number == newest) Modifier.onSizeChanged { newestHeight = it.height } else Modifier,
                 exchange = exchange,
                 save = state.save,
                 mediaBaseUrl = mediaBaseUrl,
@@ -310,8 +309,22 @@ internal fun Conversation(
                 moments = moments,
             )
         }
+        if (newest != null) {
+            item(key = ROOM) {
+                Spacer(Modifier.height(with(LocalDensity.current) { (viewport - newestHeight).coerceAtLeast(0).toDp() }))
+            }
+        }
         if (state.exchanges.isEmpty() && state.resume.isNotEmpty()) {
-            items(state.resume.asReversed(), key = { "resume-${it.id}" }) { video ->
+            item(key = "resume") {
+                Text(
+                    strings.agentResume,
+                    color = Tokens.text2,
+                    fontSize = 13.sp,
+                    lineHeight = 18.sp,
+                    modifier = Modifier.padding(start = Space.lg, end = Space.lg, top = Space.sm),
+                )
+            }
+            items(state.resume, key = { "resume-${it.id}" }) { video ->
                 SmallRow(
                     video.thumbnailPath,
                     video.title,
@@ -325,18 +338,12 @@ internal fun Conversation(
                     actions.onOpenVideo(video)
                 }
             }
-            item(key = "resume") {
-                Text(
-                    strings.agentResume,
-                    color = Tokens.text2,
-                    fontSize = 13.sp,
-                    lineHeight = 18.sp,
-                    modifier = Modifier.padding(start = Space.lg, end = Space.lg, top = Space.sm),
-                )
-            }
         }
     }
 }
+
+/** The space under the newest exchange that lets its question rest at the top. */
+private const val ROOM = "room"
 
 /** A finger dragging the conversation up or down puts the keyboard away. */
 private fun hideKeyboardOnScroll(hide: () -> Unit) = object : NestedScrollConnection {
@@ -360,16 +367,18 @@ private fun Modifier.fadingTop(height: Dp): Modifier = graphicsLayer { compositi
     }
 
 /**
- * Where the conversation's top row starts, or 0 once it is fuller than the
- * list. Rows rest on the bottom, so with every row in sight the top is the
- * height they leave free; read from sizes alone, whichever way the list runs.
+ * Whether [y], in the list, is on frost with nothing over it: the room under
+ * the newest exchange, or above rows that rest on the bottom without filling
+ * the list.
  */
-private fun contentTop(list: LazyListState): Float {
+private fun onEmptyFrost(list: LazyListState, y: Float): Boolean {
     val info = list.layoutInfo
     val rows = info.visibleItemsInfo
-    if (rows.isEmpty()) return Float.MAX_VALUE
-    if (rows.size < info.totalItemsCount) return 0f
-    return (info.viewportSize.height - rows.sumOf { it.size }).toFloat().coerceAtLeast(0f)
+    if (rows.isEmpty()) return true
+    val top = { row: androidx.compose.foundation.lazy.LazyListItemInfo -> (row.offset - info.viewportStartOffset).toFloat() }
+    rows.firstOrNull { it.key == ROOM }?.let { return y >= top(it) }
+    if (rows.size < info.totalItemsCount) return false
+    return y < top(rows.first())
 }
 
 /**
@@ -401,6 +410,7 @@ private fun rememberPullToClose(distance: Float, onClose: () -> Unit): NestedScr
 
 @Composable
 private fun ExchangeView(
+    modifier: Modifier,
     exchange: AgentExchange,
     save: PlaylistSave,
     mediaBaseUrl: String,
@@ -409,7 +419,7 @@ private fun ExchangeView(
     moments: MomentActions?,
 ) {
     val strings = LocalStrings.current
-    Column(Modifier.fillMaxWidth().padding(bottom = Space.lg)) {
+    Column(modifier.fillMaxWidth().padding(bottom = Space.lg)) {
         // The question, on the right, as a message one sent.
         Box(Modifier.fillMaxWidth().padding(horizontal = Space.lg, vertical = Space.sm), contentAlignment = Alignment.CenterEnd) {
             Text(
@@ -503,14 +513,51 @@ private fun AnswerText(exchange: AgentExchange, moments: MomentActions?, onCite:
             }
         }
     }
+    // Written in as it arrives, as Claude's app does: the shown part chases
+    // what has come, and its last characters fade in. An answer already
+    // written when it is drawn is shown whole.
+    var shown by remember(exchange.number) {
+        mutableFloatStateOf(if (exchange.status == ExchangeStatus.Asking) 0f else text.length.toFloat())
+    }
+    LaunchedEffect(exchange.number, text.length) {
+        while (shown < text.length) {
+            withFrameNanos { }
+            shown = revealedAfterFrame(shown, text.length)
+        }
+    }
     Text(
-        text,
+        if (shown >= text.length) text else fadingIn(text, shown.toInt()),
         color = Tokens.text,
         fontSize = 15.sp,
         lineHeight = 21.sp,
         modifier = Modifier.fillMaxWidth().padding(horizontal = Space.lg, vertical = 4.dp),
     )
 }
+
+/**
+ * How many characters of an answer of [length] are shown a frame after
+ * [shown]: an eighth of what is still to come, and never fewer than
+ * [REVEAL_MIN_STEP], so a large piece lands in about half a second and a
+ * trickle is written at once.
+ */
+internal fun revealedAfterFrame(shown: Float, length: Int): Float =
+    (shown + ((length - shown) / 8f).coerceAtLeast(REVEAL_MIN_STEP)).coerceAtMost(length.toFloat())
+
+/** The answer's first [shown] characters, the last [REVEAL_FADE] of them fading in. */
+private fun fadingIn(text: androidx.compose.ui.text.AnnotatedString, shown: Int): androidx.compose.ui.text.AnnotatedString {
+    val cut = text.subSequence(0, shown.coerceIn(0, text.length))
+    return buildAnnotatedString {
+        append(cut)
+        val from = (cut.length - REVEAL_FADE).coerceAtLeast(0)
+        for (i in from until cut.length) {
+            val alpha = (cut.length - i).toFloat() / (REVEAL_FADE + 1)
+            addStyle(SpanStyle(color = Tokens.text.copy(alpha = 1f - alpha)), i, i + 1)
+        }
+    }
+}
+
+private const val REVEAL_MIN_STEP = 1.5f
+private const val REVEAL_FADE = 12
 
 /** A moment an answer named: a still of it, its time, and what the answer said of it. */
 @Composable

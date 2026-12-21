@@ -119,7 +119,7 @@ class AgentConversationEndTest {
     }
 
     @Test
-    fun openedAgainItShowsTheEndOfTheNewestAnswer() {
+    fun openedAgainTheNewestQuestionIsAtTheTop() {
         coilReady
         // Opened, the kept conversation arrives a moment later from the gateway.
         var state by mutableStateOf(AgentState())
@@ -133,14 +133,20 @@ class AgentConversationEndTest {
                 ),
             )
             s.frames(30)
-            assertTrue(s.shownAboveField("LAST CARD ONE"), "the newest card's title is above the field, not under the chips")
+            val question = assertNotNull(s.textBounds("tell me a story"), "the newest question is placed")
+            assertTrue(question.top >= 0f && question.top < s.height / 4f, "the newest question is at the top (at ${question.top})")
         } finally {
             s.close()
         }
     }
 
+    /**
+     * "phần streaming nó append text xong nó scroll xuống hẳn thay vì giữ
+     * nguyên offset": as in Claude's app, the question stays where it is and
+     * the answer grows down under it, nothing scrolled by its arrival.
+     */
     @Test
-    fun anAnswerBeingWrittenKeepsItsEndInSight() {
+    fun anAnswerBeingWrittenLeavesItsQuestionWhereItIs() {
         coilReady
         var state by mutableStateOf(
             AgentState(exchanges = listOf(earlier, AgentExchange(number = 2, question = "tell me a story"))),
@@ -153,11 +159,17 @@ class AgentConversationEndTest {
                 s.frames(3)
             }
             newest { it.copy(reply = "Looking…") }
+            val asked = assertNotNull(s.textBounds("tell me a story"), "the question is placed").top
+            assertTrue(asked < s.height / 4f, "a question sent goes to the top (at $asked)")
             newest { it.copy(cards = cards) }
-            for (end in 20..answer.length step 20) newest { it.copy(answer = answer.take(end)) }
+            for (end in 20..answer.length step 20) {
+                newest { it.copy(answer = answer.take(end)) }
+                val now = assertNotNull(s.textBounds("tell me a story"), "the question stays placed at ${end} characters").top
+                assertEquals(asked, now, 1f, "the question does not move while the answer is written ($end characters)")
+            }
             newest { it.copy(answer = answer, status = ExchangeStatus.Answered) }
-            s.frames(10)
-            assertTrue(s.shownAboveField("LAST CARD ONE"), "the cards stay in sight while the answer is written")
+            s.frames(30)
+            assertEquals(asked, assertNotNull(s.textBounds("tell me a story")).top, 1f, "nor once it is written")
         } finally {
             s.close()
         }
@@ -166,7 +178,7 @@ class AgentConversationEndTest {
     private val short = AgentExchange(number = 1, question = "short one", answer = "A short answer.", status = ExchangeStatus.Answered)
 
     @Test
-    fun aTapOnTheEmptyFrostAboveTheConversationClosesIt() {
+    fun aTapOnTheEmptyFrostUnderTheConversationClosesIt() {
         coilReady
         var closed = 0
         val s = Scene({ AgentState(exchanges = listOf(short)) }, onDismiss = { closed++ })
@@ -181,8 +193,9 @@ class AgentConversationEndTest {
             val question = assertNotNull(s.textBounds("short one"))
             tap(question.center)
             assertEquals(0, closed, "a tap on the conversation keeps it open")
-            tap(Offset(540f, question.top / 2))
-            assertEquals(1, closed, "a tap on the frost above it closes it")
+            val answered = assertNotNull(s.textBounds("A short answer."))
+            tap(Offset(540f, (answered.bottom + s.fieldTop()) / 2))
+            assertEquals(1, closed, "a tap on the frost under it closes it")
         } finally {
             s.close()
         }

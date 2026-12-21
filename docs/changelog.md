@@ -9630,3 +9630,16 @@ Then three more from the phone:
 
 The chip back ("Về 8:45") is gone, at the household's word: a moment is
 tapped to go there, and the seek bar is the way anywhere else.
+
+**An answer being written scrolled what was read away** ("nó scroll xuống
+hẳn thay vì giữ nguyên offset", with Claude's app as the reference). The
+conversation was laid out from the bottom, so every piece of an answer
+pushed the question up and out of sight. It is now laid out from the top:
+a question sent goes to the top, the list's height of room under it, and
+the answer grows down with nothing scrolled; its last twelve characters
+fade in as the shown part chases what has come (`revealedAfterFrame`).
+`AgentConversationEndTest` went red with the question at 1884 px of 2532
+and held still to the pixel after; on the simulator the question stayed
+put through a whole summary, its tail fading in. Search and the panel
+over a video share it. The cards of a long answer are now under the
+field until scrolled to, as in Claude's app.
