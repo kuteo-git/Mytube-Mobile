@@ -1167,7 +1167,11 @@ the measurement. Search `docs/changelog.md` for it before arguing with the rule.
   trying the control it names in `LocalPageEntry` first), after focus is
   cleared from what it covers; its controls come with its data.
 - **One activity** (`singleTask`): a second one is a second player and a second
-  narrator over the same video.
+  narrator over the same video. The assistant opens it with an ordinary `startActivity`,
+  never `startAssistantActivity`, whose task singleTask cannot find: from
+  the TV's home the stopped activity took the microphone and the one in
+  front showed nothing (`ManifestGuardTest`). [The overlay went missing
+  from the TV's home]
 - **Everything pivots; a heading asks for itself whole** (`headingItem`): the
   grid's first item, answering focus inside it with its own rectangle, so a
   channel's subscribe and sorts show its avatar. Anything over the cards goes

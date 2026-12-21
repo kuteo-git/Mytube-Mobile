@@ -9657,3 +9657,19 @@ the top line, or the chips' row left the answer no room over the cards
 cards run to the screen's edges (`bleed`). An answer shown whole is written
 in as on the phone; a travelling one is not, a line changed every frame
 would start its travel again.
+
+**The overlay went missing from the TV's home** ("lâu lâu nó ko hiện dù nó
+vẫn hoạt động", random to the household). Measured on the Chromecast with a
+loop (`KEYCODE_ASSIST` is the remote's microphone through the assistant;
+the screen sampled for the red listening disc): pressed with the app open it
+showed 4 of 4; from the TV's home or from another app it never did, 8 of 8,
+while the system's microphone light said it was listening. The events log
+had the answer: the press created a second `MainActivity` (a new token)
+beside the stopped one. `startAssistantActivity` starts the activity in the
+assistant's own kind of task, where singleTask finds no Mytube. Two
+activities each collected the one `RemoteMicrophone` channel; when the
+stopped one took the press it listened and spoke unseen. The session now
+starts the activity as any app does: home 3/3, another app 3/3, killed in
+the background 3/3, force-stopped 3/3 (a black first second, then the
+disc), open 3/3, and one `MainActivity` in the task. `ManifestGuardTest`
+fails on `startAssistantActivity` (red on the old code).
