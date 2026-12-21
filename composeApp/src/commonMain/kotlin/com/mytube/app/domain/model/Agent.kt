@@ -183,7 +183,15 @@ private val MARK = Regex("⟦(@?)(\\d+)⟧|\\[\\s*([\\p{L} ]{1,20}?)\\s*]\\s*")
 // A cue taken out before a sentence's punctuation takes the space before it too.
 private val PUNCTUATION = Regex("^[.,!?…;:]")
 
-private fun cueOf(inside: String) = inside.trim().lowercase().replace(Regex("\\s+"), " ")
+/**
+ * The sound a bracket names, or null when it is the answer's own words. A
+ * model varies the cue ("[cười nhẹ]", "[Hắng giọng một cái]"), and every
+ * variant is the same sound to the voice: one that begins with a cue is it.
+ */
+private fun cueOf(inside: String): String? {
+    val said = inside.trim().lowercase().replace(Regex("\\s+"), " ")
+    return SOUND_CUES.firstOrNull { said == it || said.startsWith("$it ") }
+}
 private val CUE_ARRIVING = Regex("\\[[\\p{L} ]{0,20}$")
 
 /**
@@ -289,7 +297,8 @@ fun answerParts(text: String, cards: Int): List<AnswerPart> {
     var at = 0
     for (match in MARK.findAll(whole)) {
         val bracket = match.groups[3]?.value
-        if (bracket != null && cueOf(bracket) !in SOUND_CUES) continue
+        val cue = bracket?.let(::cueOf)
+        if (bracket != null && cue == null) continue
         val end = match.range.last + 1
         if (match.range.first > at) {
             val words = whole.substring(at, match.range.first)
@@ -302,7 +311,7 @@ fun answerParts(text: String, cards: Int): List<AnswerPart> {
             if (match.groupValues[1] == "@") parts += AnswerPart.Moment(n)
             else if (n in 1..cards) parts += AnswerPart.Cite(n)
         } else {
-            parts += AnswerPart.Cue(cueOf(bracket.orEmpty()))
+            parts += AnswerPart.Cue(cue.orEmpty())
         }
         at = end
     }

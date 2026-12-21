@@ -54,6 +54,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
@@ -66,6 +67,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.isSpecified
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.graphicsLayer
@@ -540,7 +542,9 @@ internal fun revealedAfterFrame(shown: Float, length: Int): Float =
  */
 @Composable
 internal fun revealed(exchange: AgentExchange, text: androidx.compose.ui.text.AnnotatedString): androidx.compose.ui.text.AnnotatedString {
-    var shown by remember(exchange.number) {
+    // Saveable, not remembered: a lazy item's remember is gone when it scrolls
+    // away, and an answer still coming would be written in again from nothing.
+    var shown by rememberSaveable(exchange.number) {
         mutableFloatStateOf(if (exchange.status == ExchangeStatus.Asking) 0f else text.length.toFloat())
     }
     LaunchedEffect(exchange.number, text.length) {
@@ -560,7 +564,9 @@ private fun fadingIn(text: androidx.compose.ui.text.AnnotatedString, shown: Int)
         val from = (cut.length - REVEAL_FADE).coerceAtLeast(0)
         for (i in from until cut.length) {
             val alpha = (cut.length - i).toFloat() / (REVEAL_FADE + 1)
-            addStyle(SpanStyle(color = Tokens.text.copy(alpha = 1f - alpha)), i, i + 1)
+            // A pointer or a moment keeps its own colour as it fades in.
+            val own = cut.spanStyles.lastOrNull { i >= it.start && i < it.end && it.item.color.isSpecified }?.item?.color
+            addStyle(SpanStyle(color = (own ?: Tokens.text).copy(alpha = 1f - alpha)), i, i + 1)
         }
     }
 }

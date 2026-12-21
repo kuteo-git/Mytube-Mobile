@@ -175,6 +175,34 @@ class AgentConversationEndTest {
         }
     }
 
+    /**
+     * A follow-up asked after an answer taller than the screen: the new
+     * question is appended below what is shown, never composed before the
+     * scroll, and the room under it was sized for the answer above.
+     */
+    @Test
+    fun aFollowUpAfterALongAnswerRestsAtTheTop() {
+        coilReady
+        var state by mutableStateOf(
+            AgentState(
+                exchanges = listOf(
+                    earlier,
+                    AgentExchange(number = 2, question = "tell me a story", answer = answer, cards = cards, status = ExchangeStatus.Answered),
+                ),
+            ),
+        )
+        val s = Scene({ state })
+        try {
+            s.frames(30)
+            state = state.copy(exchanges = state.exchanges + AgentExchange(number = 3, question = "and what happened next"))
+            s.frames(30)
+            val asked = assertNotNull(s.textBounds("and what happened next"), "the follow-up is placed")
+            assertTrue(asked.top >= 0f && asked.top < s.height / 4f, "the follow-up rests at the top (at ${asked.top})")
+        } finally {
+            s.close()
+        }
+    }
+
     private val short = AgentExchange(number = 1, question = "short one", answer = "A short answer.", status = ExchangeStatus.Answered)
 
     @Test

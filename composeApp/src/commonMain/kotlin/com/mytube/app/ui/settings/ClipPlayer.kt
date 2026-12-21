@@ -1,8 +1,6 @@
 package com.mytube.app.ui.settings
 
 import androidx.compose.runtime.Composable
-import kotlin.coroutines.resume
-import kotlinx.coroutines.suspendCancellableCoroutine
 
 /**
  * Plays one short recording to its end: a voice's sample. Not the video's
@@ -18,12 +16,6 @@ interface ClipPlayer {
 
     /** Silent at once; the pending [onEnd] is never called. */
     fun stop()
-}
-
-/** Plays [wav] and returns at its end; cancelled, the clip stops. A [ClipPlayer.stop] from elsewhere never returns. */
-suspend fun ClipPlayer.playToEnd(wav: ByteArray) = suspendCancellableCoroutine { done ->
-    play(wav) { done.resume(Unit) }
-    done.invokeOnCancellation { stop() }
 }
 
 /** Released when it leaves the composition. */

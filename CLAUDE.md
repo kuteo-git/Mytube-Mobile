@@ -582,7 +582,7 @@ Everything on the external volume; `source env.sh` before working.
   tap, not by remembered coordinates.
 - **When Data2 is not mounted, this project cannot be built.**
 
-## 10. Status (v0.3.19, 2026-12-21)
+## 10. Status (v0.3.20, 2026-12-21)
 
 - **Films** (v0.3.0, server v0.1.22; second round v0.3.1, server v0.1.23):
   the household's Plex as a tab on the phone. Three shelves (Continue
@@ -692,6 +692,10 @@ Everything on the external volume; `source env.sh` before working.
   brackets; on the TV the player takes focus back when the overlay over it
   closes, so the controls come after a moment is played; the web asks
   about the video being watched (server v0.1.41).
+- **The review and QA of 2026-12-21** (v0.3.20, server v0.1.50): a sound
+  cue the model varies ("[cười nhẹ]") is hidden too; an answer still being
+  written is not written in again when its row scrolls back; a pointer
+  keeps its colour as it fades in.
 - **A video that speaks Vietnamese opens with narration off** (v0.1.19): the
   language from the gateway, on the phone, the TV and the speakers.
 - **The band under the picture reflects only the storyboard still while

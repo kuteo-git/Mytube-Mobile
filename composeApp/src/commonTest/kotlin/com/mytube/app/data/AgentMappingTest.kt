@@ -328,4 +328,16 @@ class AgentMappingTest {
         )
         assertEquals("Ba triệu view. Có cả bản live.", withoutCues("Ba triệu view [cười]. Có cả bản live."))
     }
+
+    @Test
+    fun aCueTheModelVariesIsStillHidden() {
+        // The reported leak was "cười" and "hắng giọng" read on screen: a model
+        // that writes "[cười nhẹ]" or "[Hắng giọng một cái]" means the same sound.
+        assertEquals("Nghe hay đấy.", withoutCues("[cười nhẹ] Nghe hay đấy."))
+        assertEquals("Ừ, để mình xem.", withoutCues("Ừ, [Hắng giọng một cái] để mình xem."))
+        assertEquals(
+            listOf(AnswerPart.Cue("cười"), AnswerPart.Words("Nghe hay đấy.")),
+            answerParts("[cười lớn] Nghe hay đấy.", cards = 0),
+        )
+    }
 }
