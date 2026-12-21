@@ -76,6 +76,14 @@ data class CastUiState(
  * shows here within two; every five otherwise, which is only for the bar; never
  * in the background, where nobody is looking and the OS would rather we slept.
  */
+/**
+ * Whether a speaker holds this device's videos, so its own player waits
+ * paused. Never a television's: it casts nothing, and a song the profile's
+ * phone had playing on the R1 left every video opened on the TV unplayed
+ * until Play was pressed (measured on the Chromecast, 2026-12-21).
+ */
+fun yieldsToSpeaker(casting: Boolean, television: Boolean): Boolean = casting && !television
+
 fun castPollMillis(remoteOpen: Boolean, foreground: Boolean): Long? = when {
     !foreground -> null
     remoteOpen -> 1_000L

@@ -75,6 +75,15 @@ class RemoteVoiceTest {
     }
 
     @Test
+    fun theStartSoundHeardThroughTheRemoteIsNotAVoice() {
+        // The remote is heard while the R1's start sound (0.97 s) plays, so
+        // it may hear the sound; a question is asked once it has ended.
+        val (at, spoke) = stopsAt(recording(8_000, voice = listOf(0..969), voicePeak = 3_000))
+        assertEquals(6_000L, at)
+        assertFalse(spoke)
+    }
+
+    @Test
     fun aClickAfterThePressIsNotAVoice() {
         val (at, spoke) = stopsAt(recording(8_000, voice = listOf(1_000..1_099), voicePeak = 3_000))
         assertEquals(6_000L, at)

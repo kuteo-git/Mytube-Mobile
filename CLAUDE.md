@@ -145,8 +145,8 @@ to reach for ExoPlayer directly.
   the assistant (`AssistantService`; `tools/tv-install.sh` sets the role and
   grants the microphone). Its session starts the activity with `LISTEN`,
   `RemoteMicrophone` carries the press to `App` once the server and profile
-  are read, the R1's start sound plays and then an `AudioRecord` hears
-  the remote (the remote submix) until `SpeechEnd` says the question is
+  are read, the R1's start sound plays as an `AudioRecord` starts hearing
+  the remote (the remote submix), never after it, until `SpeechEnd` says the question is
   over, the R1's thinking sound loops while the gateway makes out the words
   (`/api/agent/hear`) and looks, until the answer speaks; the R1's end
   sound only when nothing was heard, so nothing is looked for
@@ -1196,6 +1196,15 @@ the measurement. Search `docs/changelog.md` for it before arguing with the rule.
 - **A list replaced under focus hands focus to its new first row**: the TV
   search remembers that the list held focus until the keyboard takes it
   back. [The search page's review round]
+- **The remote is heard from the start sound, not after it**: started once
+  the R1's 0.97 s sound had ended, the remote joining late and the switch
+  dropped, the first word went ("mở nhạc sơn tùng" heard as "nhạc sơn
+  tùng"). `SpeechEnd` takes nothing in the sound for a voice. [The R1's
+  sounds cost the first word, a cast held the TV's videos]
+- **A television never waits for a speaker** (`yieldsToSpeaker`): it casts
+  nothing, yet the phone's song on the R1 under the same profile left every
+  video it opened paused at 0:00. [The R1's sounds cost the first word, a
+  cast held the TV's videos]
 - **The remote's microphone belongs to the television's assistant**: no key
   reaches the app and no `SEARCH` intent arrives (measured). An app that
   wants it is the assistant, and hears the remote through `AudioRecord`;

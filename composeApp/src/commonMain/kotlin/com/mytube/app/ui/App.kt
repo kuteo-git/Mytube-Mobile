@@ -136,6 +136,7 @@ import com.mytube.app.ui.more.ChartScreen
 import com.mytube.app.ui.more.ChartsViewModel
 import com.mytube.app.ui.more.MoreContent
 import com.mytube.app.ui.shell.LocalGlassVisible
+import com.mytube.app.ui.cast.yieldsToSpeaker
 import com.mytube.app.ui.cast.CastNotice
 import com.mytube.app.domain.model.CastDevice
 import com.mytube.app.domain.model.CastHandback
@@ -956,6 +957,7 @@ fun App(
             // Anything of the cast's over the page. The player's own controls
             // are drawn by the platform above every Compose pixel on iOS 26, so
             // they are switched off while one is up, or they float over it.
+            val yieldsToSpeaker = yieldsToSpeaker(castState.casting, television)
             val castCovering = castState.pickerOpen || castState.asking || castState.notice != CastNotice.None
             // Whether this phone is playing a video itself. A speaker started
             // from another phone is then that phone's business: this one keeps
@@ -1291,11 +1293,10 @@ fun App(
                 val about = tvAbout()
                 pauseWatch()
                 agent.listeningStarted()
-                cue.listening {
-                    listener.start { wav ->
-                        cue.recorded(heldSomething = wav != null)
-                        agent.recorded(wav, about)
-                    }
+                cue.listening()
+                listener.start { wav ->
+                    cue.recorded(heldSomething = wav != null)
+                    agent.recorded(wav, about)
                 }
             }
             fun openTvAgent() {
@@ -1312,8 +1313,6 @@ fun App(
                 listenOnTv()
             }
             fun closeTvAgent(resume: Boolean) {
-                remoteListener?.cancel()
-                agent.listeningCancelled()
                 agentOpen = false
                 if (resume && resumeUnderTvAgent) playingOnTv?.play()
                 resumeUnderTvAgent = false
@@ -1355,7 +1354,16 @@ fun App(
                     }
                 }
             }
-            LaunchedEffect(agentOpen) { if (!agentOpen) { cues?.stop(); clipPlayer.stop() } }
+            // Closed any way (a card opened, Back, Type instead), it stops
+            // listening: a card opened mid-question left the recording running,
+            // and its thinking sound looped over the video it opened.
+            LaunchedEffect(agentOpen) {
+                if (agentOpen) return@LaunchedEffect
+                remoteListener?.cancel()
+                agent.listeningCancelled()
+                cues?.stop()
+                clipPlayer.stop()
+            }
             // A question the gateway made nothing of ends with the R1's end
             // sound; one heard goes on thinking until its answer speaks.
             LaunchedEffect(agent, cues) {
@@ -2539,7 +2547,7 @@ fun App(
                         videoId = session.videoId,
                         start = session.start,
                         // Not while a speaker plays: the song goes there instead.
-                        autoPlay = session.autoPlay && !castState.casting,
+                        autoPlay = session.autoPlay && !yieldsToSpeaker,
                         mediaBaseUrl = baseUrl,
                         videos = container.videoRepository,
                         streams = container.streamRepository,
@@ -2622,7 +2630,7 @@ fun App(
                         }
                     }
                     LaunchedEffect(watch) { cast.loadDevices() }
-                    watch.playsElsewhere = castState.casting && !isFilmId(watching?.videoId.orEmpty())
+                    watch.playsElsewhere = yieldsToSpeaker && !isFilmId(watching?.videoId.orEmpty())
                     // Only a change of playing or not, never the playhead: read
                     // here, every tick would recompose the app.
                     LaunchedEffect(watch) {

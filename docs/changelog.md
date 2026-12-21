@@ -9689,3 +9689,33 @@ loop 57 ms after it and still playing past its 14 s wrap, stopped by Back;
 with nothing said, start, then the end sound 7.3 s later, and no loop, in
 four presses of four. A question heard has not been measured there: no
 voice reaches the remote's microphone from adb.
+
+**The R1's sounds cost the first word, a cast held the TV's videos**
+(reported 2026-12-21, three faults at once, measured on the Chromecast).
+
+- *The first word was lost.* The gateway's log of what it heard: with last
+  night's short chime every question whole ("tắt giùm đèn chỗ rửa chén"),
+  with the R1's 0.97 s start sound many cut ("nhạc sơn tùng m tp", "trẻ nào
+  hay", "có gì"). The recording began only once the sound had ended:
+  1.16 s after the press by `dumpsys audio`, and then the remote joins
+  300-500 ms late and the first 600 ms are the input switching. The sound
+  and the recording now start together (0.075 s apart); nothing in the
+  sound's first second is taken for a voice (`START_SOUND_MILLIS`), since
+  the remote may hear it, red first: the sound alone ended a recording at
+  2.2 s as a question.
+- *The thinking sound now and then never played.* A question asked while
+  the last answer was still being said: that piece, cut off by the start
+  sound, never ended, and when the new answer began its cancellation stopped
+  the player, by then playing the thinking loop. A piece cancelled stops the
+  player only while it is still what it plays (`AssistantCues.say`, red
+  first).
+- *A video opened from the overlay or Home stayed paused at 0:00.* A song
+  the profile's phone had playing on the R1 made the TV, which casts
+  nothing, yield every video to the speaker (`autoPlay` false,
+  `playsElsewhere`); Play pressed played it. `yieldsToSpeaker` is false on a
+  television. Measured with the R1's session still running: Home's video
+  and a card opened mid-question both playing.
+- *The thinking sound looped over the video a card opened.* Opening a card
+  closed the overlay without stopping its listening; the recording ended
+  after, and its thinking sound played on (43 s in the log). The overlay
+  closed any way now stops listening.
