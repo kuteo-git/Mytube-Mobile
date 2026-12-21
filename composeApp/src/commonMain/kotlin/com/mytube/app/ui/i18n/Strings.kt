@@ -494,7 +494,6 @@ interface Strings {
     fun agentSaved(title: String): String
     val agentSaveFailed: String
     val agentSend: String
-    val agentHoldToSpeak: String
     val agentMicRefused: String
     val agentResume: String
     fun agentCount(count: Int): String
@@ -513,6 +512,19 @@ interface Strings {
     /** How many of the library's videos on the topic are the channel's. */
     fun agentChannelVideos(count: Int): String
     val agentFilm: String
+
+    /** The watch page's button that asks the agent about the video. */
+    val agentAskVideo: String
+
+    /** The field's hint over a video. */
+    val agentVideoHint: String
+
+    /** What to ask about any video, first and last on the chips around the video's own questions. */
+    val agentVideoFirstChips: List<String>
+    val agentVideoLastChips: List<String>
+
+    /** The heading of a video's chapters. */
+    val videoChapters: String
     val settingsAgentSearch: String
     val settingsAgentSearchDetail: String
     val tvAgentHint: String
@@ -864,7 +876,6 @@ object EnglishStrings : Strings {
     override fun agentSaved(title: String) = "Saved as “$title”"
     override val agentSaveFailed = "Couldn’t save the playlist."
     override val agentSend = "Send"
-    override val agentHoldToSpeak = "Hold to speak"
     override val tvAgentHint = "Press the microphone on the remote and ask."
     override val tvAgentHearing = "Making out what you said…"
     override val tvAgentNotHeard = "Didn’t catch that. Press the microphone and say it again."
@@ -886,6 +897,11 @@ object EnglishStrings : Strings {
     override val agentChannel = "Channel"
     override fun agentChannelVideos(count: Int) = if (count == 1) "1 video on it" else "$count videos on it"
     override val agentFilm = "Film"
+    override val agentAskVideo = "Ask"
+    override val agentVideoHint = "Ask about this video"
+    override val agentVideoFirstChips = listOf("Summary so far", "The most gripping part")
+    override val agentVideoLastChips = listOf("What was just said?", "Chapters", "What do the comments say?", "Tell me the whole story")
+    override val videoChapters = "Chapters"
     override val settingsAgentSearch = "Search agent"
     override val settingsAgentSearchDetail = "Ask in your own words. Off: the plain search page"
 }
@@ -1225,7 +1241,6 @@ object VietnameseStrings : Strings {
     override fun agentSaved(title: String) = "Đã lưu “$title”"
     override val agentSaveFailed = "Không lưu được playlist."
     override val agentSend = "Gửi"
-    override val agentHoldToSpeak = "Giữ để nói"
     override val tvAgentHint = "Bấm nút micro trên điều khiển rồi hỏi."
     override val tvAgentHearing = "Đang nghe rõ câu hỏi…"
     override val tvAgentNotHeard = "Chưa nghe rõ. Bấm nút micro rồi nói lại nhé."
@@ -1247,6 +1262,11 @@ object VietnameseStrings : Strings {
     override val agentChannel = "Kênh"
     override fun agentChannelVideos(count: Int) = "$count video về chủ đề này"
     override val agentFilm = "Phim"
+    override val agentAskVideo = "Hỏi"
+    override val agentVideoHint = "Hỏi về video này"
+    override val agentVideoFirstChips = listOf("Tóm tắt tới đây", "Đoạn nào gay cấn nhất")
+    override val agentVideoLastChips = listOf("Vừa nói gì vậy?", "Mục lục", "Bình luận nói gì", "Kể hết luôn")
+    override val videoChapters = "Chương"
     override val settingsAgentSearch = "Trợ lý tìm kiếm"
     override val settingsAgentSearchDetail = "Hỏi bằng lời của bạn. Tắt: trang tìm kiếm như cũ"
 }

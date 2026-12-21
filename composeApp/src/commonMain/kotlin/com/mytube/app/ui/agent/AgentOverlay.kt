@@ -1,15 +1,18 @@
 package com.mytube.app.ui.agent
 
+import kotlinx.coroutines.flow.first
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
-import androidx.compose.foundation.gestures.awaitEachGesture
-import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.gestures.scrollBy
-import androidx.compose.foundation.gestures.waitForUpOrCancellation
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -50,11 +53,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.runtime.setValue
-import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -103,6 +103,7 @@ import com.mytube.app.domain.model.StartAt
 import com.mytube.app.domain.model.AnswerPart
 import com.mytube.app.domain.model.FilmCard
 import com.mytube.app.domain.model.Video
+import com.mytube.app.domain.model.answerMoments
 import com.mytube.app.domain.model.answerParts
 import com.mytube.app.ui.home.ChipStrip
 import com.mytube.app.ui.home.DurationBadge
@@ -128,6 +129,15 @@ import com.mytube.app.ui.watch.CloseIcon
 import kotlin.time.Clock
 import kotlin.time.Instant
 
+/**
+ * Over a video: a moment an answer names goes there, and its row shows a
+ * still of it.
+ */
+class MomentActions(
+    val onMoment: (seconds: Int) -> Unit,
+    val still: @Composable (seconds: Int, modifier: Modifier) -> Unit,
+)
+
 /** What the overlay can be asked to do; one object so the call site stays readable. */
 class AgentActions(
     val onInput: (TextFieldValue) -> Unit,
@@ -140,9 +150,6 @@ class AgentActions(
     val onSave: (Int) -> Unit,
     val onSeeMore: (String) -> Unit,
     val onOpenVideo: (Video) -> Unit,
-    /** Null where the device has no recogniser: no microphone is drawn. */
-    val onMicDown: (() -> Unit)?,
-    val onMicUp: () -> Unit,
     val onDismiss: () -> Unit,
 )
 
@@ -195,7 +202,7 @@ fun BoxScope.AgentOverlay(
                 // The conversation runs to the top of the screen, under the X
                 // and fading out under the status bar, rather than ending at a
                 // hard edge below the X.
-                Conversation(state, mediaBaseUrl, opening, actions, topFade = statusBar, Modifier.weight(1f))
+                Conversation(state, mediaBaseUrl, opening, actions, moments = null, topFade = statusBar, Modifier.weight(1f))
                 // Painted chips, not sampled: under them is the frost, and
                 // a chip sampling the page would show it sharp through a hole.
                 CompositionLocalProvider(LocalBackdrop provides null) {
@@ -208,25 +215,15 @@ fun BoxScope.AgentOverlay(
                         modifier = Modifier.fillMaxWidth(),
                     )
                 }
-                InputRow(state, focusRequest, actions)
+                InputRow(state, focusRequest, strings.agentHint, actions)
             }
-            RoundButton(
-                CloseIcon,
-                strings.close,
-                lit = false,
-                onClick = actions.onDismiss,
-                modifier = Modifier
-                    .align(Alignment.TopEnd)
-                    .windowInsetsPadding(WindowInsets.statusBars)
-                    .padding(horizontal = Space.md, vertical = Space.xs),
-            )
         }
     }
 }
 
 /** The page under the overlay, blurred and darkened; a plain wash where nothing samples it. */
 @Composable
-private fun Frost(backdrop: LayerBackdrop?, modifier: Modifier) {
+internal fun Frost(backdrop: LayerBackdrop?, modifier: Modifier) {
     if (backdrop == null) {
         Box(modifier.background(Tokens.bg.copy(alpha = FROST_WASH)))
         return
@@ -246,16 +243,17 @@ private fun Frost(backdrop: LayerBackdrop?, modifier: Modifier) {
 }
 
 /**
- * The answers, oldest first, resting on the chips. A new question, and each
- * piece of its answer as it lands, brings the newest exchange's top into
- * view: the start of a long answer, or the whole of a short one.
+ * The answers, oldest first, the newest question at the top with its
+ * answer written in under it, nothing scrolled as it arrives.
  */
 @Composable
-private fun Conversation(
+internal fun Conversation(
     state: AgentState,
     mediaBaseUrl: String,
     opening: String,
     actions: AgentActions,
+    /** Over a video, what its moments do; null elsewhere. */
+    moments: MomentActions?,
     topFade: Dp,
     modifier: Modifier,
 ) {
@@ -263,31 +261,24 @@ private fun Conversation(
     val list = rememberLazyListState()
     val focusManager = LocalFocusManager.current
     val hideKeyboard = remember(focusManager) { hideKeyboardOnScroll { focusManager.clearFocus() } }
-    val newest = state.exchanges.lastOrNull()
-    // Opened, it shows the end of the conversation, as a chat does; it was
-    // left at its top, and had to be scrolled down by hand.
-    var opened by remember { mutableStateOf(false) }
-    LaunchedEffect(newest?.number, newest?.cards?.size, newest?.reply, newest?.answer, newest?.status) {
-        val rows = if (state.exchanges.isEmpty() && state.resume.isNotEmpty()) 1 + state.resume.size else state.exchanges.size
-        if (!opened) {
-            opened = true
-            if (rows > 0) list.scrollToItem(rows - 1, PAST_THE_END)
-        } else if (state.exchanges.isNotEmpty()) {
-            list.animateScrollToItem(state.exchanges.lastIndex)
-        }
-    }
-    // The keyboard rising shrinks the list from below: what was at its end
-    // stays in sight rather than going under the field.
-    LaunchedEffect(list) {
-        var height = 0
-        var atEnd = true
-        snapshotFlow { list.layoutInfo }.collect { info ->
-            val h = info.viewportSize.height
-            if (atEnd && height > 0 && h < height) list.scrollBy((height - h).toFloat())
-            height = h
-            val last = info.visibleItemsInfo.lastOrNull()
-            atEnd = last == null || (last.index == info.totalItemsCount - 1 && last.offset + last.size <= info.viewportEndOffset + 1)
-        }
+    // As in Claude's app: a question sent goes to the top, and its answer
+    // grows down under it with nothing scrolled by its arrival, what is read
+    // staying where it is. The newest exchange is given the list's height at
+    // least (`room` after it), so it can rest with its question at the top.
+    // It was laid out from the bottom, the newest first: every piece of an
+    // answer pushed what was being read up, then out of sight.
+    val newest = state.exchanges.lastOrNull()?.number
+    var newestHeight by remember { mutableIntStateOf(0) }
+    val viewport by remember { derivedStateOf { list.layoutInfo.viewportSize.height - list.layoutInfo.beforeContentPadding } }
+    // A new question goes to the top, even after scrolling up to read; so
+    // does the newest when the conversation is drawn on opening.
+    // Once the room under it has its height: asked for before, the list
+    // clamped the scroll to an end that the room then moved.
+    LaunchedEffect(newest) {
+        if (newest == null) return@LaunchedEffect
+        snapshotFlow { viewport }.first { it > 0 }
+        repeat(2) { withFrameNanos { } }
+        list.scrollToItem(state.exchanges.lastIndex)
     }
     val dismiss by rememberUpdatedState(actions.onDismiss)
     val pullToClose = rememberPullToClose(LocalDensity.current.run { PULL_TO_CLOSE.toPx() }) { dismiss() }
@@ -299,13 +290,30 @@ private fun Conversation(
             .fadingTop(topFade)
             .pointerInput(Unit) {
                 // focus-guard: a tap on the empty frost closes the overlay; Back does the same from a key.
-                detectTapGestures { tap -> if (tap.y < contentTop(list)) dismiss() }
+                detectTapGestures { tap -> if (onEmptyFrost(list, tap.y)) dismiss() }
             },
         state = list,
-        // The list's start clears the status bar and the X over it.
-        contentPadding = PaddingValues(top = topFade + ROUND_BUTTON + Space.xs * 2),
+        // The list's start clears the status bar.
+        contentPadding = PaddingValues(top = topFade + Space.xs),
+        // Rows rest on the bottom only with no exchange: the videos to resume.
         verticalArrangement = Arrangement.Bottom,
     ) {
+        items(state.exchanges, key = { it.number }) { exchange ->
+            ExchangeView(
+                modifier = if (exchange.number == newest) Modifier.onSizeChanged { newestHeight = it.height } else Modifier,
+                exchange = exchange,
+                save = state.save,
+                mediaBaseUrl = mediaBaseUrl,
+                opening = opening,
+                actions = actions,
+                moments = moments,
+            )
+        }
+        if (newest != null) {
+            item(key = ROOM) {
+                Spacer(Modifier.height(with(LocalDensity.current) { (viewport - newestHeight).coerceAtLeast(0).toDp() }))
+            }
+        }
         if (state.exchanges.isEmpty() && state.resume.isNotEmpty()) {
             item(key = "resume") {
                 Text(
@@ -331,17 +339,11 @@ private fun Conversation(
                 }
             }
         }
-        items(state.exchanges, key = { it.number }) { exchange ->
-            ExchangeView(
-                exchange = exchange,
-                save = state.save,
-                mediaBaseUrl = mediaBaseUrl,
-                opening = opening,
-                actions = actions,
-            )
-        }
     }
 }
+
+/** The space under the newest exchange that lets its question rest at the top. */
+private const val ROOM = "room"
 
 /** A finger dragging the conversation up or down puts the keyboard away. */
 private fun hideKeyboardOnScroll(hide: () -> Unit) = object : NestedScrollConnection {
@@ -364,10 +366,19 @@ private fun Modifier.fadingTop(height: Dp): Modifier = graphicsLayer { compositi
         }
     }
 
-/** Where the list's first row starts, or 0 once the list is fuller than its viewport. */
-private fun contentTop(list: LazyListState): Float {
-    val first = list.layoutInfo.visibleItemsInfo.firstOrNull() ?: return Float.MAX_VALUE
-    return if (first.index == 0) first.offset.toFloat().coerceAtLeast(0f) else 0f
+/**
+ * Whether [y], in the list, is on frost with nothing over it: the room under
+ * the newest exchange, or above rows that rest on the bottom without filling
+ * the list.
+ */
+private fun onEmptyFrost(list: LazyListState, y: Float): Boolean {
+    val info = list.layoutInfo
+    val rows = info.visibleItemsInfo
+    if (rows.isEmpty()) return true
+    val top = { row: androidx.compose.foundation.lazy.LazyListItemInfo -> (row.offset - info.viewportStartOffset).toFloat() }
+    rows.firstOrNull { it.key == ROOM }?.let { return y >= top(it) }
+    if (rows.size < info.totalItemsCount) return false
+    return y < top(rows.first())
 }
 
 /**
@@ -399,14 +410,16 @@ private fun rememberPullToClose(distance: Float, onClose: () -> Unit): NestedScr
 
 @Composable
 private fun ExchangeView(
+    modifier: Modifier,
     exchange: AgentExchange,
     save: PlaylistSave,
     mediaBaseUrl: String,
     opening: String,
     actions: AgentActions,
+    moments: MomentActions?,
 ) {
     val strings = LocalStrings.current
-    Column(Modifier.fillMaxWidth().padding(bottom = Space.lg)) {
+    Column(modifier.fillMaxWidth().padding(bottom = Space.lg)) {
         // The question, on the right, as a message one sent.
         Box(Modifier.fillMaxWidth().padding(horizontal = Space.lg, vertical = Space.sm), contentAlignment = Alignment.CenterEnd) {
             Text(
@@ -423,7 +436,13 @@ private fun ExchangeView(
         // The quick line is what the agent is doing, grey, until the answer
         // written from what it found takes its place.
         if (exchange.answer.isEmpty() && exchange.reply.isNotEmpty()) Line(exchange.reply, Tokens.text2, 15.sp)
-        if (exchange.answer.isNotEmpty()) AnswerText(exchange) { card -> actions.onOpenCard(card, exchange.cards) }
+        if (exchange.answer.isNotEmpty()) AnswerText(exchange, moments) { card -> actions.onOpenCard(card, exchange.cards) }
+        // The moments it named, a still of each, once the answer is whole.
+        if (moments != null && exchange.status == ExchangeStatus.Answered) {
+            answerMoments(exchange.answer, exchange.cards.size).forEach { (seconds, line) ->
+                MomentRow(seconds, line, moments)
+            }
+        }
         exchange.facts.forEach { Line(factText(it, strings), Tokens.text2, 13.sp) }
         if (exchange.fallback) Line(strings.agentFallback, Tokens.text2, 12.sp)
 
@@ -459,11 +478,15 @@ private fun Line(text: String, color: Color, size: TextUnit) {
     )
 }
 
-/** The answer, each card it points at a number that opens that card. */
+/**
+ * The answer, each card it points at a number that opens that card, and
+ * over a video each moment it names a time that goes there.
+ */
 @Composable
-private fun AnswerText(exchange: AgentExchange, onCite: (AgentCard) -> Unit) {
+private fun AnswerText(exchange: AgentExchange, moments: MomentActions?, onCite: (AgentCard) -> Unit) {
     val tick = rememberSelectionTick()
     val citeStyle = TextLinkStyles(SpanStyle(color = Tokens.link, fontWeight = FontWeight.SemiBold))
+    val momentStyle = TextLinkStyles(SpanStyle(color = Tokens.link, fontWeight = FontWeight.SemiBold, background = Tokens.surfaceHover))
     val text = buildAnnotatedString {
         answerParts(exchange.answer, exchange.cards.size).forEach { part ->
             when (part) {
@@ -478,16 +501,112 @@ private fun AnswerText(exchange: AgentExchange, onCite: (AgentCard) -> Unit) {
                 }
                 // Heard on the TV, never shown.
                 is AnswerPart.Cue -> Unit
+                is AnswerPart.Moment -> if (moments == null) {
+                    append(clockOf(part.seconds))
+                } else {
+                    val link = LinkAnnotation.Clickable("moment-${part.seconds}-$length", momentStyle) {
+                        tick()
+                        moments.onMoment(part.seconds)
+                    }
+                    withLink(link) { append("\u2009▶ ${clockOf(part.seconds)}\u2009") }
+                }
             }
         }
     }
     Text(
-        text,
+        revealed(exchange, text),
         color = Tokens.text,
         fontSize = 15.sp,
         lineHeight = 21.sp,
         modifier = Modifier.fillMaxWidth().padding(horizontal = Space.lg, vertical = 4.dp),
     )
+}
+
+/**
+ * How many characters of an answer of [length] are shown a frame after
+ * [shown]: an eighth of what is still to come, and never fewer than
+ * [REVEAL_MIN_STEP], so a large piece lands in about half a second and a
+ * trickle is written at once.
+ */
+internal fun revealedAfterFrame(shown: Float, length: Int): Float =
+    (shown + ((length - shown) / 8f).coerceAtLeast(REVEAL_MIN_STEP)).coerceAtMost(length.toFloat())
+
+/**
+ * [text], an answer's, written in as it arrives, as Claude's app does: the
+ * shown part chases what has come, and its last characters fade in. An
+ * answer already written when it is drawn is shown whole.
+ */
+@Composable
+internal fun revealed(exchange: AgentExchange, text: androidx.compose.ui.text.AnnotatedString): androidx.compose.ui.text.AnnotatedString {
+    var shown by remember(exchange.number) {
+        mutableFloatStateOf(if (exchange.status == ExchangeStatus.Asking) 0f else text.length.toFloat())
+    }
+    LaunchedEffect(exchange.number, text.length) {
+        while (shown < text.length) {
+            withFrameNanos { }
+            shown = revealedAfterFrame(shown, text.length)
+        }
+    }
+    return if (shown >= text.length) text else fadingIn(text, shown.toInt())
+}
+
+/** The answer's first [shown] characters, the last [REVEAL_FADE] of them fading in. */
+private fun fadingIn(text: androidx.compose.ui.text.AnnotatedString, shown: Int): androidx.compose.ui.text.AnnotatedString {
+    val cut = text.subSequence(0, shown.coerceIn(0, text.length))
+    return buildAnnotatedString {
+        append(cut)
+        val from = (cut.length - REVEAL_FADE).coerceAtLeast(0)
+        for (i in from until cut.length) {
+            val alpha = (cut.length - i).toFloat() / (REVEAL_FADE + 1)
+            addStyle(SpanStyle(color = Tokens.text.copy(alpha = 1f - alpha)), i, i + 1)
+        }
+    }
+}
+
+private const val REVEAL_MIN_STEP = 1.5f
+private const val REVEAL_FADE = 12
+
+/** A moment an answer named: a still of it, its time, and what the answer said of it. */
+@Composable
+private fun MomentRow(seconds: Int, line: String, moments: MomentActions) {
+    val tick = rememberSelectionTick()
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .pressableCard(onLongClick = null, onClick = {
+                tick()
+                moments.onMoment(seconds)
+            })
+            .padding(horizontal = Space.lg, vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(Modifier.width(MOMENT_STILL_WIDTH).aspectRatio(16f / 9f).clip(RoundedCornerShape(8.dp)).background(Tokens.surfaceHover)) {
+            moments.still(seconds, Modifier.matchParentSize())
+            Text(
+                clockOf(seconds),
+                color = Color.White,
+                fontSize = 11.sp,
+                lineHeight = 13.sp,
+                fontWeight = FontWeight.SemiBold,
+                modifier = Modifier
+                    .align(Alignment.BottomEnd)
+                    .padding(4.dp)
+                    .clip(RoundedCornerShape(4.dp))
+                    .background(Color.Black.copy(alpha = 0.7f))
+                    .padding(horizontal = 4.dp, vertical = 1.dp),
+            )
+        }
+        Spacer(Modifier.width(Space.md))
+        Text(
+            line.ifEmpty { clockOf(seconds) },
+            color = Tokens.text,
+            fontSize = 14.sp,
+            lineHeight = 19.sp,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f),
+        )
+    }
 }
 
 /** A card's number in its corner, matching the answer's pointer at it. */
@@ -746,7 +865,7 @@ private fun SmallRow(
 }
 
 @Composable
-private fun InputRow(state: AgentState, focusRequest: Int, actions: AgentActions) {
+internal fun InputRow(state: AgentState, focusRequest: Int, hint: String, actions: AgentActions) {
     val strings = LocalStrings.current
     val focus = remember { FocusRequester() }
     // Once per tap on the search button, never on being composed again.
@@ -768,23 +887,23 @@ private fun InputRow(state: AgentState, focusRequest: Int, actions: AgentActions
             placeholder = when {
                 state.listening -> strings.agentListening
                 state.micRefused -> strings.agentMicRefused
-                else -> strings.agentHint
+                else -> hint
             },
             modifier = Modifier.weight(1f),
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
             keyboardActions = KeyboardActions(onSend = { actions.onSend() }),
             focusRequester = focus,
+            onClear = { actions.onInput(TextFieldValue("")) },
+            clearLabel = strings.clear,
         )
-        val micDown = actions.onMicDown
-        when {
-            state.input.text.isNotBlank() && !state.listening -> {
-                Spacer(Modifier.width(Space.sm))
-                RoundButton(SendIcon, strings.agentSend, lit = true, onClick = actions.onSend)
-            }
-            micDown != null -> {
-                Spacer(Modifier.width(Space.sm))
-                MicButton(state.listening, strings.agentHoldToSpeak, micDown, actions.onMicUp)
-            }
+        // Send once something is typed, else the way out, where the eye
+        // already is: nothing sits over the conversation's top. Speaking is
+        // the search button held.
+        Spacer(Modifier.width(Space.sm))
+        if (state.input.text.isNotBlank() && !state.listening) {
+            RoundButton(SendIcon, strings.agentSend, lit = true, onClick = actions.onSend)
+        } else {
+            RoundButton(CloseIcon, strings.close, lit = false, onClick = actions.onDismiss)
         }
     }
 }
@@ -806,33 +925,6 @@ private fun RoundButton(
         contentAlignment = Alignment.Center,
     ) {
         Icon(icon, contentDescription = label, tint = if (lit) Tokens.bg else Tokens.text, modifier = Modifier.size(22.dp))
-    }
-}
-
-/** Held to talk: down starts listening, up asks what was heard. */
-@Composable
-private fun MicButton(listening: Boolean, label: String, onDown: () -> Unit, onUp: () -> Unit) {
-    val tick = rememberSelectionTick()
-    val down by rememberUpdatedState(onDown)
-    val up by rememberUpdatedState(onUp)
-    Box(
-        Modifier
-            .size(ROUND_BUTTON)
-            .clip(CircleShape)
-            .background(if (listening) Tokens.brand else Tokens.surfaceHover)
-            .pointerInput(Unit) {
-                // focus-guard: hold-to-talk is the phone's; the field takes the keyboard's words, and the TV has its own voice search.
-                awaitEachGesture {
-                    awaitFirstDown().consume()
-                    tick()
-                    down()
-                    waitForUpOrCancellation()?.consume()
-                    up()
-                }
-            },
-        contentAlignment = Alignment.Center,
-    ) {
-        Icon(MicIcon, contentDescription = label, tint = Tokens.text, modifier = Modifier.size(22.dp))
     }
 }
 
@@ -878,7 +970,7 @@ fun cardMeta(card: AgentCard, strings: Strings, now: Instant): List<String> = wh
 }
 
 /** No chip is lit: they are things to ask, not a choice being made. */
-private const val NO_CHIP = ""
+internal const val NO_CHIP = ""
 
 /** How far a pull down past the conversation's start closes the overlay. */
 private val PULL_TO_CLOSE = 96.dp
@@ -893,9 +985,6 @@ private const val FROST_TINT = 0.62f
 /** With nothing to sample: nearly the page's own colour. */
 private const val FROST_WASH = 0.94f
 
-/** A scroll offset past any answer's height: the list stops at its end. */
-private const val PAST_THE_END = 100_000
-
 /** How far below the status bar the conversation is fully drawn again. */
 private val TOP_FADE = 16.dp
 
@@ -908,10 +997,13 @@ private val CARD_PAGE_SIZE = object : PageSize {
 private val CARD_RADIUS = 14.dp
 private val ROUND_BUTTON = 48.dp
 
+/** A moment row's still, beside what the answer said of it. */
+private val MOMENT_STILL_WIDTH = 96.dp
+
 private val PreviewActions = AgentActions(
     onInput = {}, onSend = {}, onAsk = {}, onRetry = {},
     onOpenCard = { _, _ -> }, onPlayAll = {}, onSave = {}, onSeeMore = {}, onOpenVideo = {},
-    onMicDown = {}, onMicUp = {}, onDismiss = {},
+    onDismiss = {},
 )
 
 private fun previewVideo(id: String, title: String) = Video(

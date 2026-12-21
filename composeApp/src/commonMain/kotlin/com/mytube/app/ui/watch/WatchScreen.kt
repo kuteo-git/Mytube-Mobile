@@ -10,6 +10,11 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxHeight
+import com.mytube.app.domain.model.StoryboardState
+import com.mytube.app.ui.agent.MomentActions
+import com.mytube.app.ui.agent.VideoAgentPane
+import com.mytube.app.ui.agent.VideoAgentPanel
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
@@ -22,6 +27,14 @@ import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsTopHeight
 import androidx.compose.foundation.lazy.LazyColumn
+import com.mytube.app.ui.home.formatDuration
+import com.mytube.app.ui.shell.pressableCard
+import com.mytube.app.ui.shell.rememberSelectionTick
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.border
+import com.mytube.app.domain.model.VideoChapter
+import com.mytube.app.domain.model.chapterAt
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
@@ -60,6 +73,7 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.foundation.layout.requiredHeight
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -115,6 +129,13 @@ import org.jetbrains.compose.ui.tooling.preview.Preview
  * the two need to hand over, not tuned by eye.
  */
 private const val CONTENT_FADE_RATE = 2.2f
+
+/**
+ * How much of the page under the picture shows at [drag] of the way to the
+ * miniplayer. The agent's panel stands on the page and fades with it: drawn
+ * beside the page rather than in it, it once stayed whole while the page went.
+ */
+internal fun pageFade(drag: Float): Float = (1f - drag * CONTENT_FADE_RATE).coerceAtLeast(0f)
 
 /** How long a released pinch takes to carry the picture to fit or fill. */
 private const val FILL_SETTLE_MILLIS = 250
@@ -194,11 +215,14 @@ fun WatchScreen(
      * TV): a null draws no row. Its curve is set in Settings → Sound.
      */
     onToggleEqualizer: (() -> Unit)?,
+    /** The agent asked about this video; null (switched off) draws no pill and no panel. */
+    videoAgent: VideoAgentPane?,
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
 
     WatchContent(
         state = state,
+        videoAgent = videoAgent,
         equalizer = equalizer,
         onToggleEqualizer = onToggleEqualizer,
         onCast = onCast,
@@ -250,6 +274,8 @@ fun WatchScreen(
 @Composable
 fun WatchContent(
     state: WatchState,
+    /** The agent asked about this video; null draws no pill and no panel. */
+    videoAgent: VideoAgentPane?,
     equalizer: Boolean,
     onToggleEqualizer: (() -> Unit)?,
     player: VideoPlayer?,
@@ -363,6 +389,14 @@ fun WatchContent(
     }
     var settingsOpen by remember { mutableStateOf(false) }
     val videoId = (state as? WatchState.Playing)?.video?.id.orEmpty()
+    val agentOpen = videoAgent?.open == true && state is WatchState.Playing
+    // The pane's, so a time seeks the speaker while one plays the video.
+    val seekFor by rememberUpdatedState(videoAgent?.seek ?: { seconds: Int -> onSeek(seconds.toDouble()) })
+    val goToMoment: (Int) -> Unit = remember { { seconds -> seekFor(seconds) } }
+    LaunchedEffect(videoAgent?.seeks) { videoAgent?.seeks?.collect { goToMoment(it) } }
+    // The chapters the gateway kept for this video (or read from its
+    // description); only with the agent switched on, which is what writes them.
+    val chapters = videoAgent?.state?.guide?.chapters.orEmpty()
     // Where the finger is on the seek bar, or -1: written by the controls,
     // read by them and by the reflection. Never read here, or every frame of
     // a scrub would recompose the whole page.
@@ -555,7 +589,11 @@ fun WatchContent(
         // on the frames where that would be felt.
         Box(
             if (fullscreen.on) {
-                Modifier.fillMaxSize().background(Color.Black)
+                // Sideways with the agent's panel open, the picture keeps the
+                // left of the screen and the panel the right: neither covers
+                // the other.
+                val share = if (agentOpen && fullscreen == Fullscreen.Landscape) AGENT_SIDE_PICTURE else 1f
+                Modifier.fillMaxHeight().fillMaxWidth(share).background(Color.Black)
             } else {
                 Modifier
                     .fillMaxWidth()
@@ -816,6 +854,8 @@ fun WatchContent(
                         // Nor for a film: the speakers play music, and the
                         // server casts nothing of Plex's.
                         onCast = if (state.isLive || state.film is FilmPlaying.Film) null else onCast,
+                        onAsk = videoAgent?.ask?.onAsk?.takeIf { fullscreen == Fullscreen.Landscape && !agentOpen },
+                        chapters = chapters,
                         casting = casting,
                         arrival = pictureArrival(state.video.id, fullscreen.on, drag),
                         actions = if (fullscreen == Fullscreen.Portrait) {
@@ -922,7 +962,7 @@ fun WatchContent(
                     alpha = if (upright) {
                         0f
                     } else {
-                        (1f - drag * CONTENT_FADE_RATE).coerceAtLeast(0f) * pull.pageShown
+                        pageFade(drag) * pull.pageShown
                     }
                 }
                 .nestedScroll(pull.connection),
@@ -1052,6 +1092,7 @@ fun WatchContent(
                             onReact = onReact,
                             onToggleSaved = onToggleSaved,
                             onShare = share,
+                            ask = videoAgent?.ask,
                         )
                     }
 
@@ -1063,6 +1104,17 @@ fun WatchContent(
                             onToggleExpanded = { descriptionOpen = !descriptionOpen },
                             modifier = Modifier.padding(horizontal = Space.lg),
                         )
+                    }
+
+                    if (chapters.isNotEmpty()) {
+                        item(key = "chapters") {
+                            ChapterRow(
+                                chapters = chapters,
+                                current = chapterAt(chapters, state.playback.positionSeconds),
+                                still = { seconds, modifier -> MomentStill(state.storyboard, video, seconds, mediaBaseUrl, modifier) },
+                                onSeek = seekFor,
+                            )
+                        }
                     }
 
                     // The break between the video's own facts and the sections
@@ -1126,6 +1178,34 @@ fun WatchContent(
             }
         }
         }
+    }
+
+    // The agent's panel: under the picture upright, beside it sideways, never
+    // over it. Upright fullscreen is left for the page the panel stands on.
+    if (videoAgent != null && state is WatchState.Playing) {
+        LaunchedEffect(agentOpen) { if (agentOpen && fullscreen == Fullscreen.Portrait) leaveFullscreen() }
+        // The keyboard cannot fade with the panel, so it goes as the drag begins.
+        val focusManager = LocalFocusManager.current
+        val dragging = drag > 0f
+        LaunchedEffect(dragging) { if (dragging) focusManager.clearFocus() }
+        val sideways = fullscreen == Fullscreen.Landscape
+        val pictureBottom = with(LocalDensity.current) {
+            WindowInsets.statusBars.getTop(this).toDp() + (pictureBoxWidth * 9f / 16f).toDp()
+        }
+        VideoAgentPanel(
+            pane = videoAgent,
+            backdrop = sheetBackdrop,
+            mediaBaseUrl = mediaBaseUrl,
+            moments = MomentActions(
+                onMoment = goToMoment,
+                still = { seconds, modifier -> MomentStill(state.storyboard, state.video, seconds, mediaBaseUrl, modifier) },
+            ),
+            modifier = if (sideways) {
+                Modifier.align(Alignment.TopEnd).fillMaxHeight().fillMaxWidth(1f - AGENT_SIDE_PICTURE)
+            } else {
+                Modifier.fillMaxSize().padding(top = pictureBottom)
+            }.graphicsLayer { alpha = pageFade(drag) * pull.pageShown },
+        )
     }
 
     // Drawn last, over the whole page, so it is on top of it.
@@ -1386,6 +1466,7 @@ private fun preview(state: WatchState) {
     MytubeTheme {
         WatchContent(
             state = state,
+            videoAgent = null,
             equalizer = false,
             onToggleEqualizer = null,
             onCast = null,
@@ -1485,3 +1566,95 @@ private fun Modifier.underCentredPicture(): Modifier = layout { measurable, cons
         band.place(0, (constraints.maxHeight + pictureHeight) / 2)
     }
 }
+
+/** How much of a sideways screen the picture keeps beside the agent's panel. */
+private const val AGENT_SIDE_PICTURE = 0.6f
+
+/**
+ * A moment of the video as a still: its storyboard's frame, over the video's
+ * own thumbnail for the many videos that have none.
+ */
+@Composable
+internal fun MomentStill(storyboard: StoryboardState, video: Video, seconds: Int, mediaBaseUrl: String, modifier: Modifier) {
+    Box(modifier) {
+        AsyncImage(
+            model = imageModel(mediaBaseUrl, video.thumbnailPath),
+            contentDescription = null,
+            contentScale = ContentScale.Crop,
+            modifier = Modifier.matchParentSize(),
+        )
+        ScrubPreview(storyboard, seconds.toDouble(), mediaBaseUrl, fill = true, modifier = Modifier.matchParentSize())
+    }
+}
+
+/**
+ * The video's chapters under its description, a still and a name each,
+ * sideways; the one playing lit, a tap goes to its start.
+ */
+@Composable
+private fun ChapterRow(
+    chapters: List<VideoChapter>,
+    current: Int,
+    still: @Composable (Int, Modifier) -> Unit,
+    onSeek: (Int) -> Unit,
+) {
+    val strings = LocalStrings.current
+    val tick = rememberSelectionTick()
+    Column(Modifier.fillMaxWidth().padding(top = Space.md)) {
+        Text(
+            strings.videoChapters,
+            color = Tokens.text,
+            fontSize = 16.sp,
+            fontWeight = FontWeight.SemiBold,
+            modifier = Modifier.padding(horizontal = Space.lg, vertical = Space.sm),
+        )
+        LazyRow(
+            contentPadding = PaddingValues(horizontal = Space.lg),
+            horizontalArrangement = Arrangement.spacedBy(Space.md),
+        ) {
+            itemsIndexed(chapters, key = { _, chapter -> chapter.startSeconds }) { index, chapter ->
+                val lit = index == current
+                Column(
+                    Modifier
+                        .width(CHAPTER_CARD_WIDTH)
+                        .pressableCard(onLongClick = null, onClick = { tick(); onSeek(chapter.startSeconds) }),
+                ) {
+                    Box(
+                        Modifier
+                            .fillMaxWidth()
+                            .aspectRatio(16f / 9f)
+                            .clip(RoundedCornerShape(8.dp))
+                            .then(if (lit) Modifier.border(2.dp, Tokens.brand, RoundedCornerShape(8.dp)) else Modifier),
+                    ) {
+                        // A few seconds in: a chapter's first frame is often
+                        // a cut to black, and the video's first always is.
+                        still(chapter.startSeconds + CHAPTER_STILL_INTO, Modifier.matchParentSize())
+                        Text(
+                            formatDuration(chapter.startSeconds),
+                            color = Color.White,
+                            fontSize = 12.sp,
+                            modifier = Modifier
+                                .align(Alignment.BottomEnd)
+                                .padding(Space.xs)
+                                .background(Color.Black.copy(alpha = 0.7f), RoundedCornerShape(4.dp))
+                                .padding(horizontal = Space.xs),
+                        )
+                    }
+                    Text(
+                        chapter.title,
+                        color = if (lit) Tokens.text else Tokens.text2,
+                        fontSize = 13.sp,
+                        fontWeight = if (lit) FontWeight.SemiBold else FontWeight.Normal,
+                        lineHeight = 17.sp,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.padding(top = Space.xs),
+                    )
+                }
+            }
+        }
+    }
+}
+
+private val CHAPTER_CARD_WIDTH = 148.dp
+private const val CHAPTER_STILL_INTO = 3

@@ -9517,3 +9517,205 @@ answer is said in the narration voice as it is written, cut as the R1 cuts,
 its pauses short, laughing or sighing where it fits; it is one travelling
 line over cards and whole without them. The house is reached through the
 gateway's Home Assistant plugin, which acts at once.
+
+## The agent's conversation rests on its end (2026-12-20)
+
+Reported on the iPhone with the keyboard up: the newest answer's cards went
+on under the chips and the field, their titles hidden, as it streamed and
+again when the overlay was opened (the conversation arrives a moment after
+it opens); and the streaming "lags". The list followed the newest
+exchange's *top* with `animateScrollToItem`, restarted by a
+`LaunchedEffect` keyed on the answer for every piece that arrived, so a
+tall answer could never show its end and each piece cancelled the last
+animation. The list is now laid out from the bottom (`reverseLayout`,
+newest first): an answer grows upward with no scrolling, the end is in
+sight when opened and when the keyboard rises, and a new question is a
+`scrollToItem(0)` once. `contentTop` (a tap on the empty frost closes) reads
+sizes, not offsets, so it holds whichever way the list runs. At the
+household's word the microphone beside the field is gone, and the X sits
+there instead of over the conversation's top; speaking stays on the search
+button held.
+
+Measured: `AgentConversationEndTest` (jvm render, 390x844 at 3x) went red
+on the old layout for the newest card under the field when opened and
+while streaming, and the X over the top; green after, with a tap on the
+frost and a 600 px pull still closing it. On the iPhone 16e simulator with
+the keyboard up: an answer with cards shows its titles and view counts
+above the chips, opened again and while streaming. 944 jvm tests, Android
+and iOS compile.
+
+## The agent asked about the video being watched (2026-12-20)
+
+Asked for through a grilling session and built the same night, on
+`feat/video-agent` (app) and `feat/video-agent` (server, from
+`feat/web-agent-settings`). Phone only; the TV and the web are a later round.
+Only while Settings → Search agent is on.
+
+- **A panel under the picture, never over it.** The Ask pill in the actions
+  row opens it; the video plays on above. The keyboard pushes the panel up
+  between the picture and the keys. Sideways, the picture keeps 60% of the
+  screen and the panel the rest (`AGENT_SIDE_PICTURE`; built, not yet seen on
+  a phone). Upright fullscreen is left for the page the panel stands on.
+- **One conversation per profile and video**, kept by the gateway
+  (`agentThread`), with every tool the search agent has plus `read_video`
+  (the captions, from a time to a time, up to the playhead unless asked past
+  it) and `video_comments`.
+- **Spoilers**: the transcript the model reads carries a "they are here"
+  line at the playhead; a moment after it is given its time and how it feels,
+  never what happens. "Tell me the whole story" is a chip.
+- **Times are links.** The gateway writes `⟦@s⟧` for a time inside the video
+  (`timesFor`); the app draws it as `▶ 12:34` (`AnswerPart.Moment`), and each
+  moment once more as a row with its storyboard still under the answer
+  (`answerMoments`). The one moment an answer asks for (`seekSeconds` on
+  `done`) is sought at once, and a chip goes back to where the video was.
+  Measured on the simulator: the row sought to 1:03:07 and Back to 0:04
+  returned. The chip did not show at first: the lambda that records the way
+  back was remembered before the video id arrived and wrote into the state of
+  no video (`remember(videoId)`).
+- **Chapters**: the description's own when it has three or more from 0:00,
+  else written by the model on the first open of a video of 15 minutes or
+  more with captions, kept per language for the household, with one or two
+  questions for the chips. A row of stills under the description, the one
+  playing lit, a tap seeks; a break in the seek line at each start
+  (`chapterMarks`), the name under the scrubbed time. The first still is
+  taken three seconds in: a video's first frame is black.
+- **Held, the Ask pill listens**, the video paused while it does and played
+  again once the question is asked.
+
+The overlay's render test (`AgentConversationEndTest`, from the same day)
+closed its scenes with a snapshot change unsent. Compose's global snapshot
+manager then read the closed overlay's transition, and the
+`IndexOutOfBoundsException` in `Transition.calculateTotalDurationNanos`
+surfaced as "uncaught exceptions before the test started" in the next
+coroutine test, about one full verification run in two (only with the
+Android and iOS compiles beside it). Sending the changes before `close()`:
+four runs clean in a row. Running the tests on the AWT thread did not help.
+
+The next morning, three faults from the household's phone:
+
+- **The panel stayed whole while the page was dragged to the miniplayer.**
+  It is drawn beside the page, outside the page's fade, so it now takes
+  the same fade (`pageFade`, one function for both), and the keyboard,
+  which cannot fade, goes as the drag begins. On the simulator, the chips'
+  bright pixels mid-drag went from 6932 (as at rest) to 0.
+- **Every moment row read the same sentence.** "Đoạn bàn về Crillion ở
+  [0:36], đoạn kể về giải thưởng ở [5:17] và đoạn phỏng vấn Witcher 4 ở
+  [47:36]" put that whole sentence under three pictures. A row now reads
+  the phrase that names its moment, back to the last comma or full stop,
+  the words after it too when that is under three words, without the
+  "ở"/"at" left pointing at the time taken out.
+- **"Kể hết luôn" was refused** (server, same branch): the answer was told
+  to hold back what lies past the playhead "unless they ask for the whole
+  video", and refused two times in three. `read_video` now takes `whole`,
+  and a call with it gives the answer a rule to tell all of it instead. Five
+  in five told the ending; "Tóm tắt tới đây" still stops at the playhead.
+
+Then three more from the phone:
+
+- **A moment row read "00 Chín quốc gia…"**: the colon inside "0:00" was
+  taken for the end of a phrase. A colon, comma or point before a digit no
+  longer ends one, a time written out before its button is dropped, and a
+  moment named after its time ("rồi [1:02] Manhattan Project") takes the
+  words after it. The gateway is told to write a time once, in its bracket.
+- **A long answer rested on its row of moments**, the summary itself gone
+  up out of sight. Over a video, a finished answer longer than the panel
+  now rests once on its beginning (`VideoAnswerStartTest`, which went red
+  with the question 300 px above the list); the search overlay, whose
+  cards are what is looked for, still rests on its end.
+- **A moment tapped on a paused video only sought.** A moment, a chapter or
+  the chip back now plays from there (`playFrom`); on a speaker the seek and
+  the resume go in one command, since two are not kept in order. On the
+  simulator: paused at 7:31, ▶ 6:02 tapped, the picture moving two seconds
+  later.
+
+The chip back ("Về 8:45") is gone, at the household's word: a moment is
+tapped to go there, and the seek bar is the way anywhere else.
+
+**An answer being written scrolled what was read away** ("nó scroll xuống
+hẳn thay vì giữ nguyên offset", with Claude's app as the reference). The
+conversation was laid out from the bottom, so every piece of an answer
+pushed the question up and out of sight. It is now laid out from the top:
+a question sent goes to the top, the list's height of room under it, and
+the answer grows down with nothing scrolled; its last twelve characters
+fade in as the shown part chases what has come (`revealedAfterFrame`).
+`AgentConversationEndTest` went red with the question at 1884 px of 2532
+and held still to the pixel after; on the simulator the question stayed
+put through a whole summary, its tail fading in. Search and the panel
+over a video share it. The cards of a long answer are now under the
+field until scrolled to, as in Claude's app.
+
+**The television asks about the video it plays** (decided 2026-12-21): the
+remote's microphone pressed while a video plays opens the same overlay,
+asking with that video (`AgentAbout.Video`, so the gateway gives it the
+video's tools as well as search); the video pauses while it listens and
+speaks and plays on as Back closes it. The video's own questions are a row
+under the microphone; the moments an answer names lead the row of cards,
+each the storyboard's still with its time (`tvAgentRow`), and OK goes
+there, plays and closes the overlay. Answered, the question moves up into
+the top line, or the chips' row left the answer no room over the cards
+(measured on the Android TV emulator: one clipped line). The chips and the
+cards run to the screen's edges (`bleed`). An answer shown whole is written
+in as on the phone; a travelling one is not, a line changed every frame
+would start its travel again.
+
+**The overlay went missing from the TV's home** ("lâu lâu nó ko hiện dù nó
+vẫn hoạt động", random to the household). Measured on the Chromecast with a
+loop (`KEYCODE_ASSIST` is the remote's microphone through the assistant;
+the screen sampled for the red listening disc): pressed with the app open it
+showed 4 of 4; from the TV's home or from another app it never did, 8 of 8,
+while the system's microphone light said it was listening. The events log
+had the answer: the press created a second `MainActivity` (a new token)
+beside the stopped one. `startAssistantActivity` starts the activity in the
+assistant's own kind of task, where singleTask finds no Mytube. Two
+activities each collected the one `RemoteMicrophone` channel; when the
+stopped one took the press it listened and spoke unseen. The session now
+starts the activity as any app does: home 3/3, another app 3/3, killed in
+the background 3/3, force-stopped 3/3 (a black first second, then the
+disc), open 3/3, and one `MainActivity` in the task. `ManifestGuardTest`
+fails on `startAssistantActivity` (red on the old code).
+
+**The television sounds as the R1 does** (asked 2026-12-21): the speaker's
+own files, not a synthesised chime: its start sound as listening begins
+(the server's trimmed `start_of_request_short.wav`, 0.97 s, since listening
+waits for it to end), its thinking sound (`loading.mp3`, 14 s) looped from
+the moment a recording holds something until the answer's first piece is
+said, and its end sound (`end_of_request.wav`) only when nothing was heard
+or the gateway made nothing of it, so nothing is looked for: by the
+household's word, a question heard goes straight to thinking. One
+`ClipPlayer` plays them all and the answer (`AssistantCues`), so each ends
+the one before it, and the loop stops only itself, never a listening
+chime. Measured on the Chromecast (`dumpsys audio`): the start sound, the
+loop 57 ms after it and still playing past its 14 s wrap, stopped by Back;
+with nothing said, start, then the end sound 7.3 s later, and no loop, in
+four presses of four. A question heard has not been measured there: no
+voice reaches the remote's microphone from adb.
+
+**The R1's sounds cost the first word, a cast held the TV's videos**
+(reported 2026-12-21, three faults at once, measured on the Chromecast).
+
+- *The first word was lost.* The gateway's log of what it heard: with last
+  night's short chime every question whole ("tắt giùm đèn chỗ rửa chén"),
+  with the R1's 0.97 s start sound many cut ("nhạc sơn tùng m tp", "trẻ nào
+  hay", "có gì"). The recording began only once the sound had ended:
+  1.16 s after the press by `dumpsys audio`, and then the remote joins
+  300-500 ms late and the first 600 ms are the input switching. The sound
+  and the recording now start together (0.075 s apart); nothing in the
+  sound's first second is taken for a voice (`START_SOUND_MILLIS`), since
+  the remote may hear it, red first: the sound alone ended a recording at
+  2.2 s as a question.
+- *The thinking sound now and then never played.* A question asked while
+  the last answer was still being said: that piece, cut off by the start
+  sound, never ended, and when the new answer began its cancellation stopped
+  the player, by then playing the thinking loop. A piece cancelled stops the
+  player only while it is still what it plays (`AssistantCues.say`, red
+  first).
+- *A video opened from the overlay or Home stayed paused at 0:00.* A song
+  the profile's phone had playing on the R1 made the TV, which casts
+  nothing, yield every video to the speaker (`autoPlay` false,
+  `playsElsewhere`); Play pressed played it. `yieldsToSpeaker` is false on a
+  television. Measured with the R1's session still running: Home's video
+  and a card opened mid-question both playing.
+- *The thinking sound looped over the video a card opened.* Opening a card
+  closed the overlay without stopping its listening; the recording ended
+  after, and its thinking sound played on (43 s in the log). The overlay
+  closed any way now stops listening.

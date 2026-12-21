@@ -508,4 +508,13 @@ class CastStoreTest {
         runCurrent()
         assertEquals(listOf("pause", "stop"), fake.sent)
     }
+
+    @Test
+    fun aTelevisionNeverWaitsPausedForASpeaker() {
+        // Measured on the Chromecast: the phone's song on the R1, under the
+        // same profile, left every video the TV opened paused at 0:00.
+        assertEquals(false, yieldsToSpeaker(casting = true, television = true))
+        assertEquals(true, yieldsToSpeaker(casting = true, television = false))
+        assertEquals(false, yieldsToSpeaker(casting = false, television = false))
+    }
 }

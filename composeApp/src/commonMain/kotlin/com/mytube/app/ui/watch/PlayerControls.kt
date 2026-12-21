@@ -22,6 +22,11 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.widthIn
+import com.mytube.app.domain.model.VideoChapter
+import com.mytube.app.domain.model.chapterAt
+import com.mytube.app.domain.model.chapterMarks
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
@@ -271,6 +276,10 @@ fun PlayerControls(
     settingsOpen: Boolean,
     /** Plays on a speaker in the house; null draws no button (no speaker answers, or a broadcast). */
     onCast: (() -> Unit)?,
+    /** Opens the agent's panel beside the picture, sideways; null draws no button. */
+    onAsk: (() -> Unit)?,
+    /** The video's chapters: breaks in the seek bar, and a name under the scrubbed time. Empty for none. */
+    chapters: List<VideoChapter>,
     /** A speaker is playing: the cast item is drawn lit, and pressing it asks. */
     casting: Boolean,
     /** Hides the controls whenever it changes; see [PictureArrival]. */
@@ -538,6 +547,19 @@ fun PlayerControls(
                     // behind it.
                     GlassPane("player-top-right", GlassPaneShape.Capsule) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
+                    if (onAsk != null) {
+                        GlassItem(
+                            id = "ask",
+                            symbol = "sparkles",
+                            onPress = { onAsk(); lastTouch++ },
+                        ) {
+                            ControlButton(
+                                icon = com.mytube.app.ui.agent.SparkIcon,
+                                label = strings.agentAskVideo,
+                                onClick = { onAsk(); lastTouch++ },
+                            )
+                        }
+                    }
                     if (onCast != null) {
                         GlassItem(
                             id = "cast",
@@ -845,6 +867,7 @@ fun PlayerControls(
             val seekBar: @Composable () -> Unit = {
                 SeekBar(
                     progress = playback.progress,
+                    marks = if (isLive) emptyList() else chapterMarks(chapters, playback.durationSeconds),
                     enabled = playback.hasLiveWindow || playback.durationSeconds > 0,
                     expanded = visible,
                     scrub = scrub,
@@ -934,12 +957,25 @@ fun PlayerControls(
                     .background(Color.Black.copy(alpha = 0.72f))
                     .padding(horizontal = Space.lg, vertical = Space.sm),
             ) {
-                Text(
-                    text = formatDuration(aimedAt.toInt()),
-                    color = Color.White,
-                    fontSize = 22.sp,
-                    fontWeight = FontWeight.Medium,
-                )
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text(
+                        text = formatDuration(aimedAt.toInt()),
+                        color = Color.White,
+                        fontSize = 22.sp,
+                        fontWeight = FontWeight.Medium,
+                    )
+                    val chapter = chapters.getOrNull(chapterAt(chapters, aimedAt))
+                    if (chapter != null) {
+                        Text(
+                            text = chapter.title,
+                            color = Color.White.copy(alpha = 0.8f),
+                            fontSize = 13.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.widthIn(max = 260.dp),
+                        )
+                    }
+                }
             }
         }
     }
@@ -1166,6 +1202,8 @@ internal fun DiscButton(
 @Composable
 internal fun SeekBar(
     progress: Float,
+    /** Where chapters meet, 0..1: a short break in the line at each. */
+    marks: List<Float>,
     enabled: Boolean,
     /** The controls are up, so the bar shows it can be grabbed. */
     expanded: Boolean,
@@ -1278,6 +1316,14 @@ internal fun SeekBar(
                 .background(Color.White.copy(alpha = 0.3f)),
         ) {
             Box(Modifier.fillMaxWidth(shown).fillMaxHeight().background(Tokens.brand))
+            if (marks.isNotEmpty()) {
+                Canvas(Modifier.matchParentSize()) {
+                    val gap = CHAPTER_GAP.toPx()
+                    marks.forEach { mark ->
+                        drawRect(Color.Black, topLeft = Offset(size.width * mark - gap / 2, 0f), size = Size(gap, size.height))
+                    }
+                }
+            }
 
             // The knob rides the filled portion's right edge, **inside the
             // track** so it is centred on the line rather than resting on it.
@@ -1565,3 +1611,6 @@ internal fun ControlButton(
         Icon(icon, contentDescription = label, tint = Color.White, modifier = Modifier.size(size))
     }
 }
+
+/** The break in the seek line between two chapters. */
+private val CHAPTER_GAP = 2.dp

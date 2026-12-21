@@ -1,7 +1,12 @@
 package com.mytube.app.ui.agent
 
 import com.mytube.app.StubVideoRepository
+import com.mytube.app.domain.model.AgentAbout
 import com.mytube.app.domain.model.AgentCard
+import com.mytube.app.domain.model.AgentSeek
+import com.mytube.app.domain.model.GuideStatus
+import com.mytube.app.domain.model.VideoChapter
+import com.mytube.app.domain.model.VideoGuide
 import com.mytube.app.domain.model.AgentEvent
 import com.mytube.app.domain.model.AgentFact
 import com.mytube.app.domain.model.AgentIntent
@@ -19,6 +24,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.channels.Channel as Pipe
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
@@ -57,7 +63,7 @@ class AgentViewModelTest {
             }
         }
         val model = AgentViewModel(agent, StubVideoRepository())
-        model.ask("  nhạc mưa  ")
+        model.ask("  nhạc mưa  ", AgentAbout.Anything)
         advanceUntilIdle()
 
         val exchange = model.state.value.exchanges.single()
@@ -86,7 +92,7 @@ class AgentViewModelTest {
         val said = mutableListOf<String>()
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { model.says.collect { answer -> answer.collect { said += it } } }
         model.listeningStarted()
-        model.recorded(byteArrayOf(1, 2))
+        model.recorded(byteArrayOf(1, 2), AgentAbout.Anything)
         assertTrue(model.state.value.hearing)
         advanceUntilIdle()
 
@@ -97,12 +103,21 @@ class AgentViewModelTest {
     }
 
     @Test
+    fun aQuestionSpokenOverAPlayingVideoIsAskedAboutIt() = runTest(dispatcher) {
+        val agent = ScriptedAgent(heard = { "đoạn nào hay" }) { _ -> flow { emit(done(AgentIntent.Chat)) } }
+        val model = AgentViewModel(agent, StubVideoRepository())
+        model.recorded(byteArrayOf(1), AgentAbout.Video("v", 120))
+        advanceUntilIdle()
+        assertEquals(listOf<AgentAbout>(AgentAbout.Video("v", 120)), agent.asked, "the remote's question carries the video and where it was")
+    }
+
+    @Test
     fun aTypedQuestionIsNeverSaidAloud() = runTest(dispatcher) {
         val agent = ScriptedAgent { _ -> flow { emit(AgentEvent.AnswerPiece("Có.")); emit(done(AgentIntent.Find)) } }
         val model = AgentViewModel(agent, StubVideoRepository())
         val said = mutableListOf<String>()
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { model.says.collect { answer -> answer.collect { said += it } } }
-        model.ask("bolero")
+        model.ask("bolero", AgentAbout.Anything)
         advanceUntilIdle()
         assertEquals(emptyList(), said)
     }
@@ -119,7 +134,7 @@ class AgentViewModelTest {
         val model = AgentViewModel(agent, StubVideoRepository())
         val said = mutableListOf<String>()
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { model.says.collect { answer -> answer.collect { said += it } } }
-        model.recorded(byteArrayOf(1))
+        model.recorded(byteArrayOf(1), AgentAbout.Anything)
         written.send("Hôm nay trời **nắng**, 32 độ")
         advanceUntilIdle()
         assertEquals(emptyList(), said)
@@ -138,11 +153,11 @@ class AgentViewModelTest {
         val asked = mutableListOf<String>()
         val agent = ScriptedAgent(heard = { "  " }) { q -> asked += q; flow { emit(done(AgentIntent.Find)) } }
         val model = AgentViewModel(agent, StubVideoRepository())
-        model.recorded(null)
+        model.recorded(null, AgentAbout.Anything)
         assertTrue(model.state.value.notHeard)
         model.listeningStarted()
         assertEquals(false, model.state.value.notHeard)
-        model.recorded(byteArrayOf(1))
+        model.recorded(byteArrayOf(1), AgentAbout.Anything)
         advanceUntilIdle()
         assertTrue(model.state.value.notHeard)
         assertEquals(emptyList(), asked)
@@ -159,9 +174,9 @@ class AgentViewModelTest {
             }
         }
         val model = AgentViewModel(agent, StubVideoRepository())
-        model.ask("first")
+        model.ask("first", AgentAbout.Anything)
         advanceUntilIdle()
-        model.ask("second")
+        model.ask("second", AgentAbout.Anything)
         advanceUntilIdle()
 
         val (first, second) = model.state.value.exchanges
@@ -185,7 +200,7 @@ class AgentViewModelTest {
             }
         }
         val model = AgentViewModel(agent, StubVideoRepository())
-        model.ask("bolero")
+        model.ask("bolero", AgentAbout.Anything)
         advanceUntilIdle()
         val exchange = model.state.value.exchanges.single()
         assertEquals("Nghe ⟦1⟧ rồi ⟦2⟧.", exchange.answer)
@@ -201,7 +216,7 @@ class AgentViewModelTest {
             AgentTurn("bolero", "", AgentIntent.Playlist, "Bolero", listOf(card("b1"))),
         )
         val model = AgentViewModel(ScriptedAgent(turns = kept) { _ -> flow { } }, StubVideoRepository())
-        model.opened()
+        model.opened(AgentAbout.Anything)
         advanceUntilIdle()
         val exchanges = model.state.value.exchanges
         assertEquals(listOf("nhạc US", "bolero"), exchanges.map { it.question })
@@ -211,17 +226,75 @@ class AgentViewModelTest {
     }
 
     @Test
+    fun aVideoHasAConversationOfItsOwn() = runTest(dispatcher) {
+        val agent = ScriptedAgent(
+            threads = { about ->
+                when (about) {
+                    AgentAbout.Anything -> listOf(AgentTurn("nhạc mưa", "", AgentIntent.Find, "", emptyList()))
+                    is AgentAbout.Video -> listOf(AgentTurn("tóm tắt ${about.id}", "", AgentIntent.Chat, "", emptyList()))
+                }
+            },
+        ) { flowOf(done(AgentIntent.Chat)) }
+        val model = AgentViewModel(agent, StubVideoRepository())
+        model.opened(AgentAbout.Video("ghost", 1495))
+        advanceUntilIdle()
+        assertEquals(listOf("tóm tắt ghost"), model.state.value.exchanges.map { it.question })
+
+        model.opened(AgentAbout.Video("other", 0))
+        advanceUntilIdle()
+        assertEquals(listOf("tóm tắt other"), model.state.value.exchanges.map { it.question }, "another video is another conversation")
+
+        model.ask("vừa nói gì", AgentAbout.Video("other", 61))
+        advanceUntilIdle()
+        assertEquals(AgentAbout.Video("other", 61), agent.asked.last(), "the question carries where the video had reached")
+        assertEquals(listOf("tóm tắt other", "vừa nói gì"), model.state.value.exchanges.map { it.question })
+    }
+
+    @Test
+    fun theOneMomentAnAnswerAsksForIsSoughtOnce() = runTest(dispatcher) {
+        val agent = ScriptedAgent {
+            flowOf(AgentEvent.AnswerPiece("ở ⟦@2292⟧"), done(AgentIntent.Chat).copy(seek = AgentSeek.To(2292)))
+        }
+        val model = AgentViewModel(agent, StubVideoRepository())
+        model.ask("tới đoạn con ma", AgentAbout.Video("ghost", 1495))
+        advanceUntilIdle()
+        assertEquals(2292, model.seeks.first())
+    }
+
+    @Test
+    fun chaptersStillBeingWrittenAreAskedForAgain() = runTest(dispatcher) {
+        var asks = 0
+        val agent = ScriptedAgent(
+            guides = {
+                asks++
+                if (asks == 1) VideoGuide(GuideStatus.Making, emptyList(), emptyList())
+                else VideoGuide(GuideStatus.Ready, listOf(VideoChapter(0, "Mở đầu")), listOf("Ba Lé là ai?"))
+            },
+        ) { flowOf() }
+        val model = AgentViewModel(agent, StubVideoRepository())
+        model.watching("ghost")
+        model.watching("ghost")
+        advanceUntilIdle()
+        assertEquals(2, asks, "asked once, then again while it was being written, and not twice for one video")
+        assertEquals(listOf("Ba Lé là ai?"), model.state.value.guide.questions)
+
+        model.watching("other")
+        assertEquals(VideoGuide.Empty, model.state.value.guide, "another video's chapters are not this one's")
+    }
+
+    @Test
     fun aQuestionAskedWhileTheConversationLoadsIsNotReplaced() = runTest(dispatcher) {
         val gate = CompletableDeferred<Unit>()
         val agent = object : AgentRepository {
-            override fun ask(question: String): Flow<AgentEvent> = flow { gate.await() }
-            override suspend fun conversation(): List<AgentTurn> = listOf(AgentTurn("old", "", AgentIntent.Find, "", emptyList()))
+            override fun ask(question: String, about: AgentAbout): Flow<AgentEvent> = flow { gate.await() }
+            override suspend fun conversation(about: AgentAbout): List<AgentTurn> = listOf(AgentTurn("old", "", AgentIntent.Find, "", emptyList()))
             override suspend fun suggestions(): List<String> = emptyList()
             override suspend fun hear(wav: ByteArray): String = ""
+            override suspend fun guide(videoId: String) = VideoGuide.Empty
         }
         val model = AgentViewModel(agent, StubVideoRepository())
-        model.opened()
-        model.ask("new")
+        model.opened(AgentAbout.Anything)
+        model.ask("new", AgentAbout.Anything)
         advanceUntilIdle()
         assertEquals(listOf("new"), model.state.value.exchanges.map { it.question })
     }
@@ -237,11 +310,11 @@ class AgentViewModelTest {
             }
         }
         val model = AgentViewModel(agent, StubVideoRepository())
-        model.ask("chào")
+        model.ask("chào", AgentAbout.Anything)
         advanceUntilIdle()
         assertEquals(ExchangeStatus.Failed, model.state.value.exchanges.single().status)
 
-        model.retry(1)
+        model.retry(1, AgentAbout.Anything)
         advanceUntilIdle()
         val exchanges = model.state.value.exchanges
         assertEquals(2, exchanges.size)
@@ -258,7 +331,7 @@ class AgentViewModelTest {
             }
         }
         val model = AgentViewModel(agent, StubVideoRepository())
-        model.ask("mở y")
+        model.ask("mở y", AgentAbout.Anything)
         advanceUntilIdle()
         assertEquals("y", model.opens.first().id)
     }
@@ -289,14 +362,14 @@ class AgentViewModelTest {
         model.heard("nhạc")
         model.heard("nhạc mưa")
         assertEquals("nhạc mưa", model.state.value.input.text)
-        model.listeningEnded("nhạc mưa to")
+        model.listeningEnded("nhạc mưa to", AgentAbout.Anything)
         advanceUntilIdle()
         assertEquals(listOf("nhạc mưa to"), asked)
         assertEquals(false, model.state.value.listening)
 
         // Nothing heard asks nothing.
         model.listeningStarted()
-        model.listeningEnded("")
+        model.listeningEnded("", AgentAbout.Anything)
         advanceUntilIdle()
         assertEquals(1, asked.size)
     }
@@ -311,7 +384,7 @@ class AgentViewModelTest {
             }
         }
         val model = AgentViewModel(agent, videos)
-        model.ask("nhạc mưa")
+        model.ask("nhạc mưa", AgentAbout.Anything)
         advanceUntilIdle()
         assertTrue(model.state.value.exchanges.single().isPlaylist)
 
@@ -337,7 +410,7 @@ class AgentViewModelTest {
             }
         }
         val model = AgentViewModel(agent, videos)
-        model.ask("nhạc mưa")
+        model.ask("nhạc mưa", AgentAbout.Anything)
         advanceUntilIdle()
         model.savePlaylist(1, title = "")
         advanceUntilIdle()
@@ -356,7 +429,7 @@ class AgentViewModelTest {
     fun theGatewaysChipsReplaceTheHoursOnOpening() = runTest(dispatcher) {
         val model = AgentViewModel(ScriptedAgent(chips = listOf("Video mới của Phê Game")) { _ -> flow { } }, StubVideoRepository())
         assertEquals(emptyList(), model.state.value.chips)
-        model.opened()
+        model.opened(AgentAbout.Anything)
         advanceUntilIdle()
         assertEquals(listOf("Video mới của Phê Game"), model.state.value.chips)
     }
@@ -364,7 +437,7 @@ class AgentViewModelTest {
     @Test
     fun noChipsFromTheGatewayKeepWhatWasThere() = runTest(dispatcher) {
         val model = AgentViewModel(ScriptedAgent { _ -> flow { } }, StubVideoRepository())
-        model.opened()
+        model.opened(AgentAbout.Anything)
         advanceUntilIdle()
         assertEquals(emptyList(), model.state.value.chips, "empty: the overlay shows the hour's own")
     }
@@ -382,10 +455,21 @@ private class ScriptedAgent(
     val chips: List<String> = emptyList(),
     val turns: List<AgentTurn> = emptyList(),
     val heard: (ByteArray) -> String = { "" },
+    val guides: (String) -> VideoGuide = { VideoGuide.Empty },
+    val threads: (AgentAbout) -> List<AgentTurn> = { turns },
     val answer: (String) -> Flow<AgentEvent>,
 ) : AgentRepository {
-    override fun ask(question: String): Flow<AgentEvent> = answer(question)
-    override suspend fun conversation(): List<AgentTurn> = turns
+    val asked = mutableListOf<AgentAbout>()
+    val guidesAsked = mutableListOf<String>()
+    override fun ask(question: String, about: AgentAbout): Flow<AgentEvent> {
+        asked += about
+        return answer(question)
+    }
+    override suspend fun conversation(about: AgentAbout): List<AgentTurn> = threads(about)
+    override suspend fun guide(videoId: String): VideoGuide {
+        guidesAsked += videoId
+        return guides(videoId)
+    }
     override suspend fun suggestions(): List<String> = chips
     override suspend fun hear(wav: ByteArray): String = heard(wav)
 }
@@ -420,4 +504,4 @@ private fun card(id: String, inLibrary: Boolean = true) = AgentCard.OfVideo(
 )
 
 private fun done(intent: AgentIntent, openId: String = "", playlistTitle: String = "", moreQuery: String = "") =
-    AgentEvent.Done(intent = intent, openId = openId, playlistTitle = playlistTitle, moreQuery = moreQuery, fallback = false)
+    AgentEvent.Done(intent = intent, openId = openId, playlistTitle = playlistTitle, moreQuery = moreQuery, fallback = false, seek = AgentSeek.Stay)

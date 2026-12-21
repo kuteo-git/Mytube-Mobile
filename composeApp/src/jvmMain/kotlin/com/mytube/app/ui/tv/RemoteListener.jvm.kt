@@ -4,3 +4,6 @@ import androidx.compose.runtime.Composable
 
 @Composable
 actual fun rememberRemoteListener(): RemoteListener? = null
+
+@Composable
+actual fun rememberAssistantSounds(): AssistantSounds? = null

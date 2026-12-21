@@ -133,6 +133,7 @@ class VoicePickerViewModelTest {
         override fun play(wav: ByteArray, onEnd: () -> Unit) {
             this.onEnd = onEnd
         }
+        override fun loop(sound: ByteArray) = Unit
         override fun stop() {
             stopped++
             onEnd = null

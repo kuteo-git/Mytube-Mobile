@@ -2,10 +2,13 @@ package com.mytube.app.ui
 
 import kotlin.time.Clock
 import androidx.compose.runtime.rememberUpdatedState
+import com.mytube.app.domain.model.AgentAbout
 import com.mytube.app.domain.model.AgentCard
 import com.mytube.app.ui.agent.AgentActions
 import com.mytube.app.ui.agent.AgentOverlay
 import com.mytube.app.ui.agent.AgentViewModel
+import com.mytube.app.ui.agent.VideoAgentPane
+import com.mytube.app.ui.watch.AskAction
 import com.mytube.app.ui.agent.PlaylistSave
 import com.mytube.app.ui.agent.rememberDictation
 import com.mytube.app.ui.agent.vietnamHour
@@ -133,6 +136,7 @@ import com.mytube.app.ui.more.ChartScreen
 import com.mytube.app.ui.more.ChartsViewModel
 import com.mytube.app.ui.more.MoreContent
 import com.mytube.app.ui.shell.LocalGlassVisible
+import com.mytube.app.ui.cast.yieldsToSpeaker
 import com.mytube.app.ui.cast.CastNotice
 import com.mytube.app.domain.model.CastDevice
 import com.mytube.app.domain.model.CastHandback
@@ -190,13 +194,16 @@ import com.mytube.app.ui.shell.on
 import com.mytube.app.ui.settings.VoiceScreen
 import com.mytube.app.ui.settings.VoiceSheet
 import com.mytube.app.ui.settings.VoicePickerViewModel
-import com.mytube.app.ui.settings.playToEnd
 import com.mytube.app.ui.settings.rememberClipPlayer
 import kotlinx.coroutines.flow.collectLatest
-import com.mytube.app.ui.tv.earcon
+import com.mytube.app.ui.tv.AssistantCues
+import com.mytube.app.ui.tv.rememberAssistantSounds
 import com.mytube.app.ui.tv.tightPauses
 import com.mytube.app.ui.tv.rememberRemoteListener
 import com.mytube.app.ui.tv.TvAgentOverlay
+import com.mytube.app.ui.watch.MomentStill
+import com.mytube.app.ui.tv.TvAgentVideo
+import com.mytube.app.ui.tv.TvPlaying
 import com.mytube.app.ui.settings.AudioScreen
 import com.mytube.app.ui.settings.audioSummary
 import com.mytube.app.ui.shell.AppShell
@@ -933,6 +940,8 @@ fun App(
             // The voice picker's two reaches into the playing video, set the
             // same way: a sample pauses it, and a chosen voice reads it again.
             var pauseWatch: () -> Unit by remember { mutableStateOf({}) }
+            // The video playing on the television, for its agent; null with none.
+            var playingOnTv: TvPlaying? by remember { mutableStateOf(null) }
             var voiceToWatch: (String) -> Unit by remember { mutableStateOf({}) }
             // The household's speakers. The store outlives every screen — a
             // speaker plays on whatever page is open — and stops asking while
@@ -948,6 +957,7 @@ fun App(
             // Anything of the cast's over the page. The player's own controls
             // are drawn by the platform above every Compose pixel on iOS 26, so
             // they are switched off while one is up, or they float over it.
+            val yieldsToSpeaker = yieldsToSpeaker(castState.casting, television)
             val castCovering = castState.pickerOpen || castState.asking || castState.notice != CastNotice.None
             // Whether this phone is playing a video itself. A speaker started
             // from another phone is then that phone's business: this one keeps
@@ -1212,6 +1222,18 @@ fun App(
             val agent = viewModel(key = "agent-$baseUrl-$profileId-${chosen.code}") {
                 AgentViewModel(container.agentRepository, container.videoRepository)
             }
+            // The agent asked about the video being watched: a conversation of
+            // its own per video, in a panel under the picture. Its own
+            // instance, so the search agent's conversation is not disturbed.
+            val videoAgent = viewModel(key = "video-agent-$baseUrl-$profileId-${chosen.code}") {
+                AgentViewModel(container.agentRepository, container.videoRepository)
+            }
+            var videoAgentOpen by remember { mutableStateOf(false) }
+            var videoAgentFocus by remember { mutableIntStateOf(0) }
+            // The panel belongs to the expanded player: it goes with it.
+            LaunchedEffect(watching?.minimised, watching == null) {
+                if (watching == null || watching?.minimised == true) videoAgentOpen = false
+            }
             val dictation = if (television) null else rememberDictation(chosen.code)
             // A card opens where any of its kind opens: a YouTube row written
             // into the library first, a film by the rule its poster follows.
@@ -1251,27 +1273,59 @@ fun App(
                 listener.start(onHeard = agent::heard, onRefused = agent::micRefused)
             }
             fun stopListening() {
-                if (agent.state.value.listening) dictation?.finish { agent.listeningEnded(it) }
+                if (agent.state.value.listening) dictation?.finish { agent.listeningEnded(it, AgentAbout.Anything) }
             }
             // The television listens through the remote: its recording is made
             // out by the gateway, and the answer to a spoken question is said
             // in this device's narration voice.
             val remoteListener = if (television) rememberRemoteListener() else null
+            val assistantSounds = if (television) rememberAssistantSounds() else null
+            val cues = remember(clipPlayer, assistantSounds) { assistantSounds?.let { AssistantCues(clipPlayer, it) } }
+            // Opened over a playing video, the overlay asks about it (the
+            // gateway still finds anything else asked), the video paused
+            // while it listens and speaks and played on as it closes.
+            var tvAgentOverVideo by remember { mutableStateOf(false) }
+            var resumeUnderTvAgent by remember { mutableStateOf(false) }
+            fun tvAbout(): AgentAbout = playingOnTv?.takeIf { tvAgentOverVideo }?.about?.invoke() ?: AgentAbout.Anything
             fun listenOnTv() {
                 val listener = remoteListener ?: return
+                val cue = cues ?: return
+                val about = tvAbout()
                 pauseWatch()
                 agent.listeningStarted()
-                clipPlayer.play(earcon(rising = true)) {
-                    listener.start { wav ->
-                        clipPlayer.play(earcon(rising = false)) {}
-                        agent.recorded(wav)
-                    }
+                cue.listening()
+                listener.start { wav ->
+                    cue.recorded(heldSomething = wav != null)
+                    agent.recorded(wav, about)
                 }
             }
             fun openTvAgent() {
-                agent.opened()
+                // A press while it is open listens again, about what it was opened over.
+                if (!agentOpen) {
+                    val playing = playingOnTv
+                    tvAgentOverVideo = playing != null
+                    resumeUnderTvAgent = playing?.isPlaying() == true
+                }
+                val about = tvAbout()
+                if (about is AgentAbout.Video) agent.watching(about.id)
+                agent.opened(about)
                 agentOpen = true
                 listenOnTv()
+            }
+            fun closeTvAgent(resume: Boolean) {
+                agentOpen = false
+                if (resume && resumeUnderTvAgent) playingOnTv?.play()
+                resumeUnderTvAgent = false
+            }
+            // A confident answer takes the video to its moment; it plays from
+            // there once the overlay closes.
+            LaunchedEffect(agent, television) {
+                if (!television) return@LaunchedEffect
+                agent.seeks.collect { seconds ->
+                    val playing = playingOnTv?.takeIf { tvAgentOverVideo } ?: return@collect
+                    playing.seekTo(seconds)
+                    resumeUnderTvAgent = true
+                }
             }
             LaunchedEffect(agent) {
                 agent.says.collectLatest { pieces ->
@@ -1293,13 +1347,29 @@ fun App(
                         for (wav in wavs) {
                             val asking = agent.state.value.let { it.listening || it.hearing }
                             if (!agentOpen || asking) break
-                            if (wav != null) clipPlayer.playToEnd(wav)
+                            if (wav != null) cues?.say(wav)
                         }
                         making.cancel()
+                        cues?.answered()
                     }
                 }
             }
-            LaunchedEffect(agentOpen) { if (!agentOpen) clipPlayer.stop() }
+            // Closed any way (a card opened, Back, Type instead), it stops
+            // listening: a card opened mid-question left the recording running,
+            // and its thinking sound looped over the video it opened.
+            LaunchedEffect(agentOpen) {
+                if (agentOpen) return@LaunchedEffect
+                remoteListener?.cancel()
+                agent.listeningCancelled()
+                cues?.stop()
+                clipPlayer.stop()
+            }
+            // A question the gateway made nothing of ends with the R1's end
+            // sound; one heard goes on thinking until its answer speaks.
+            LaunchedEffect(agent, cues) {
+                val cue = cues ?: return@LaunchedEffect
+                agent.state.map { it.notHeard }.distinctUntilChanged().collect { if (it && agentOpen) cue.notHeard() }
+            }
             // The remote's microphone (Mytube as the television's assistant).
             // A press that started the app waits until the server and the
             // profile are read: the agent is a new one once they are, and a
@@ -1309,7 +1379,7 @@ fun App(
                 if (deciding) return@LaunchedEffect
                 container.remoteMicrophone.pressesSeen.collect {
                     if (television) openTvAgent() else if (agentSearch) {
-                        agent.opened()
+                        agent.opened(AgentAbout.Anything)
                         agentFocus++
                         agentOpen = true
                     }
@@ -1319,7 +1389,7 @@ fun App(
                 if (television) {
                     openTvAgent()
                 } else if (agentSearch) {
-                    agent.opened()
+                    agent.opened(AgentAbout.Anything)
                     agentFocus++
                     agentOpen = true
                 } else {
@@ -1327,7 +1397,7 @@ fun App(
                 }
             }
             val holdSearch: (() -> Unit)? = if (agentSearch && dictation != null) ({
-                agent.opened()
+                agent.opened(AgentAbout.Anything)
                 agentOpen = true
                 startListening()
             }) else null
@@ -2477,7 +2547,7 @@ fun App(
                         videoId = session.videoId,
                         start = session.start,
                         // Not while a speaker plays: the song goes there instead.
-                        autoPlay = session.autoPlay && !castState.casting,
+                        autoPlay = session.autoPlay && !yieldsToSpeaker,
                         mediaBaseUrl = baseUrl,
                         videos = container.videoRepository,
                         streams = container.streamRepository,
@@ -2510,6 +2580,28 @@ fun App(
                 stopWatch = { watch.stop() }
                 pauseWatch = { watch.pause() }
                 voiceToWatch = { chosen -> watch.chooseTtsVoice(chosen) }
+                if (television) {
+                    val tvPlaying = remember(watch) {
+                        TvPlaying(
+                            about = {
+                                val now = watch.state.value as? WatchState.Playing
+                                AgentAbout.Video(now?.video?.id ?: session.videoId, now?.playback?.positionSeconds?.toInt() ?: 0)
+                            },
+                            isPlaying = { (watch.state.value as? WatchState.Playing)?.playback?.isPlaying == true },
+                            play = { watch.play() },
+                            seekTo = { watch.seekTo(it.toDouble()) },
+                            playFrom = { watch.playFrom(it.toDouble()) },
+                            still = { seconds, modifier ->
+                                val now by watch.state.collectAsStateWithLifecycle()
+                                (now as? WatchState.Playing)?.let { MomentStill(it.storyboard, it.video, seconds, baseUrl, modifier) }
+                            },
+                        )
+                    }
+                    DisposableEffect(tvPlaying) {
+                        playingOnTv = tvPlaying
+                        onDispose { if (playingOnTv === tvPlaying) playingOnTv = null }
+                    }
+                }
                 DisposableEffect(watch) {
                     onDispose {
                         pauseWatch = {}
@@ -2538,7 +2630,7 @@ fun App(
                         }
                     }
                     LaunchedEffect(watch) { cast.loadDevices() }
-                    watch.playsElsewhere = castState.casting && !isFilmId(watching?.videoId.orEmpty())
+                    watch.playsElsewhere = yieldsToSpeaker && !isFilmId(watching?.videoId.orEmpty())
                     // Only a change of playing or not, never the playhead: read
                     // here, every tick would recompose the app.
                     LaunchedEffect(watch) {
@@ -2854,8 +2946,101 @@ fun App(
                                 if (filmEdit.count == 0) return@LaunchedEffect
                                 if (session.videoId in filmEdit.deleted) closeWatch() else watch.rereadFilmPage()
                             }
+                            val videoAgentState by videoAgent.state.collectAsStateWithLifecycle()
+                            val videoAgentOpening by videoAgent.opening.collectAsStateWithLifecycle()
+                            val watchNow by watch.state.collectAsStateWithLifecycle()
+                            val playingId = (watchNow as? WatchState.Playing)?.video?.id.orEmpty()
+                            // Read at each press: the question carries the
+                            // second the video had reached: the speaker's while
+                            // one plays it, the phone's player being paused.
+                            fun videoPlayhead(): Int = castSpeaker?.positionSeconds
+                                ?: (watch.state.value as? WatchState.Playing)?.playback?.positionSeconds?.toInt()
+                                ?: 0
+                            fun videoAbout(): AgentAbout = AgentAbout.Video(
+                                (watch.state.value as? WatchState.Playing)?.video?.id ?: session.videoId,
+                                videoPlayhead(),
+                            )
+                            val askOver = agentSearch && !television
+                            LaunchedEffect(playingId, askOver) {
+                                if (!askOver || playingId.isEmpty()) return@LaunchedEffect
+                                videoAgent.watching(playingId)
+                                // Autoplay moved on with the panel open: the next
+                                // video's conversation is the one shown.
+                                if (videoAgentOpen) videoAgent.opened(videoAbout())
+                            }
+                            var resumeAfterListening by remember { mutableStateOf(false) }
+                            val videoAgentPane = if (askOver) VideoAgentPane(
+                                state = videoAgentState,
+                                open = videoAgentOpen,
+                                opening = videoAgentOpening,
+                                focusRequest = videoAgentFocus,
+                                seeks = videoAgent.seeks,
+                                ask = AskAction(
+                                    onAsk = {
+                                        videoAgent.opened(videoAbout())
+                                        videoAgentFocus++
+                                        videoAgentOpen = true
+                                    },
+                                    // Held, it listens: the video pauses so the
+                                    // microphone hears the question, and plays
+                                    // on once it is asked.
+                                    onHold = dictation?.let { listener ->
+                                        {
+                                            videoAgent.opened(videoAbout())
+                                            videoAgentOpen = true
+                                            resumeAfterListening = (watch.state.value as? WatchState.Playing)?.playback?.isPlaying == true
+                                            watch.pause()
+                                            videoAgent.listeningStarted()
+                                            listener.start(onHeard = videoAgent::heard, onRefused = videoAgent::micRefused)
+                                        }
+                                    },
+                                    onRelease = {
+                                        if (videoAgent.state.value.listening) dictation?.finish { heard ->
+                                            videoAgent.listeningEnded(heard, videoAbout())
+                                            if (resumeAfterListening) watch.play()
+                                            resumeAfterListening = false
+                                        }
+                                    },
+                                ),
+                                actions = AgentActions(
+                                    onInput = videoAgent::inputChanged,
+                                    onSend = { videoAgent.send(videoAbout()) },
+                                    onAsk = { videoAgent.ask(it, videoAbout()) },
+                                    onRetry = { videoAgent.retry(it, videoAbout()) },
+                                    onOpenCard = { card, cards ->
+                                        videoAgentOpen = false
+                                        openAgentCard(card, cards, continuing = false)
+                                    },
+                                    onPlayAll = { cards ->
+                                        videoAgentOpen = false
+                                        cards.firstOrNull()?.let { openAgentCard(it, cards, continuing = true) }
+                                    },
+                                    onSave = { number -> videoAgent.savePlaylist(number, title = "") },
+                                    onSeeMore = { query ->
+                                        videoAgentOpen = false
+                                        searchSeed = query
+                                        collapseWatch()
+                                        navigate(Route.Search)
+                                    },
+                                    onOpenVideo = { video ->
+                                        videoAgentOpen = false
+                                        openVideo(video.id, start = StartAt.Resume)
+                                    },
+                                    onDismiss = {
+                                        if (videoAgent.state.value.listening) {
+                                            dictation?.cancel()
+                                            videoAgent.listeningEnded("", videoAbout())
+                                            if (resumeAfterListening) watch.play()
+                                            resumeAfterListening = false
+                                        }
+                                        videoAgentOpen = false
+                                    },
+                                ),
+                                seek = { seconds -> if (castSpeaker != null) cast.playFrom(seconds) else watch.playFrom(seconds.toDouble()) },
+                            ) else null
                             WatchScreen(
                                 viewModel = watch,
+                                videoAgent = videoAgentPane,
                                 mediaBaseUrl = baseUrl,
                                 onBack = { collapseWatch() },
                                 onOpenVideo = openFromRail,
@@ -3058,26 +3243,30 @@ fun App(
             if (television) {
                 val agentState by agent.state.collectAsStateWithLifecycle()
                 val agentOpening by agent.opening.collectAsStateWithLifecycle()
+                val overVideo = playingOnTv?.takeIf { tvAgentOverVideo }
                 TvAgentOverlay(
                     state = agentState,
                     visible = agentOpen,
                     mediaBaseUrl = baseUrl,
+                    video = overVideo?.let { playing ->
+                        TvAgentVideo(still = playing.still) { seconds ->
+                            closeTvAgent(resume = false)
+                            playing.playFrom(seconds)
+                        }
+                    },
                     opening = agentOpening,
                     onListen = if (remoteListener != null) ({ listenOnTv() }) else null,
-                    onAsk = agent::ask,
+                    onAsk = { agent.ask(it, tvAbout()) },
                     onType = {
-                        remoteListener?.cancel()
-                        agent.listeningCancelled()
-                        agentOpen = false
+                        closeTvAgent(resume = false)
                         navigate(Route.Search)
                     },
-                    onRetry = agent::retry,
-                    onOpenCard = { card, cards -> openAgentCard(card, cards, continuing = false) },
-                    onDismiss = {
-                        remoteListener?.cancel()
-                        agent.listeningCancelled()
-                        agentOpen = false
+                    onRetry = { agent.retry(it, tvAbout()) },
+                    onOpenCard = { card, cards ->
+                        resumeUnderTvAgent = false
+                        openAgentCard(card, cards, continuing = false)
                     },
+                    onDismiss = { closeTvAgent(resume = true) },
                 )
             }
             // The search agent, drawn with the sheets for their reason: its
@@ -3096,9 +3285,9 @@ fun App(
                     opening = agentOpening,
                     actions = AgentActions(
                         onInput = agent::inputChanged,
-                        onSend = agent::send,
-                        onAsk = agent::ask,
-                        onRetry = agent::retry,
+                        onSend = { agent.send(AgentAbout.Anything) },
+                        onAsk = { agent.ask(it, AgentAbout.Anything) },
+                        onRetry = { agent.retry(it, AgentAbout.Anything) },
                         onOpenCard = { card, cards -> openAgentCard(card, cards, continuing = false) },
                         onPlayAll = { cards -> cards.firstOrNull()?.let { openAgentCard(it, cards, continuing = true) } },
                         onSave = { number -> agent.savePlaylist(number, title = "") },
@@ -3111,11 +3300,9 @@ fun App(
                             agentOpen = false
                             openVideo(video.id, start = StartAt.Resume)
                         },
-                        onMicDown = if (dictation != null) ({ startListening() }) else null,
-                        onMicUp = { stopListening() },
                         onDismiss = {
                             dictation?.cancel()
-                            agent.listeningEnded("")
+                            agent.listeningEnded("", AgentAbout.Anything)
                             agentOpen = false
                         },
                     ),

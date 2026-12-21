@@ -24,7 +24,13 @@ class AssistantSessionService : VoiceInteractionSessionService() {
 class AssistantSession(service: VoiceInteractionSessionService) : VoiceInteractionSession(service) {
     override fun onShow(args: Bundle?, showFlags: Int) {
         super.onShow(args, showFlags)
-        startAssistantActivity(
+        // An ordinary start, never `startAssistantActivity`: that one puts the
+        // activity in the assistant's own kind of task, where singleTask finds
+        // no Mytube and makes a second MainActivity beside the stopped one.
+        // Measured on the household's Chromecast from its home screen: the
+        // stopped one took the press, listened and spoke, and the one in front
+        // showed no overlay, every time.
+        context.startActivity(
             Intent(context, MainActivity::class.java)
                 .setAction(ACTION_LISTEN)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP),

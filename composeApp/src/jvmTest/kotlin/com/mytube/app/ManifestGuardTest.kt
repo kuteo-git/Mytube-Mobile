@@ -33,4 +33,21 @@ class ManifestGuardTest {
                 "is a second player and a second narrator over the same video:\n$activity",
         )
     }
+    /**
+     * Measured on the Chromecast (2026-12-21): `startAssistantActivity` puts
+     * the activity in the assistant's own kind of task, where singleTask finds
+     * no Mytube, and the remote's microphone pressed from the TV's home screen
+     * made a second MainActivity beside the stopped one. The stopped one took
+     * the press, listened and spoke; the one in front showed no overlay, 4 of
+     * 4 times. The session starts the activity as any app does.
+     */
+    @Test
+    fun theAssistantOpensTheOneActivityItself() {
+        val session = File("src/androidMain/kotlin/com/mytube/app/voice/AssistantServices.kt").readLines()
+            .filterNot { it.trimStart().startsWith("//") || it.trimStart().startsWith("*") }
+        assertTrue(
+            session.none { "startAssistantActivity(" in it },
+            "AssistantSession must not use startAssistantActivity: it makes a second MainActivity",
+        )
+    }
 }

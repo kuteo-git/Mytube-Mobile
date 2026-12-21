@@ -83,6 +83,20 @@ class WatchRestoredTest {
         assertEquals(1, player.plays)
     }
 
+    @Test
+    fun `a moment asked for plays from there even when the video was paused`() = runTest(dispatcher) {
+        val player = CountingPlayer()
+        val model = restored(player)
+        advanceUntilIdle()
+        assertEquals(0, player.plays, "loaded paused")
+
+        model.playFrom(754.0)
+        advanceUntilIdle()
+
+        assertEquals(listOf(754.0), player.sought)
+        assertEquals(1, player.plays, "the moment is played, not only sought")
+    }
+
     private fun restored(player: CountingPlayer) = WatchViewModel(
         videoId = "v",
         start = StartAt.Resume,
@@ -105,13 +119,14 @@ class WatchRestoredTest {
 
     private class CountingPlayer : VideoPlayer {
         var plays = 0
+        val sought = mutableListOf<Double>()
         override val state = MutableStateFlow(PlaybackState())
         override val rendersSubtitles = false
         override fun shapeSound(effects: com.mytube.app.domain.model.AudioEffects) {}
         override fun load(media: PlayingMedia, startAtSeconds: Double) {}
         override fun play() { plays++ }
         override fun pause() {}
-        override fun seekTo(seconds: Double) {}
+        override fun seekTo(seconds: Double) { sought += seconds }
         override fun narrate(clips: List<NarrationClip>) {}
         override fun setNarrationLevels(voice: Float, duck: Float) {}
         override fun showSubtitles(language: String) {}

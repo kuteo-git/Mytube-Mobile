@@ -4,6 +4,10 @@ import com.mytube.app.domain.model.AgentCard
 import com.mytube.app.domain.model.AgentEvent
 import com.mytube.app.domain.model.AgentFact
 import com.mytube.app.domain.model.AgentIntent
+import com.mytube.app.domain.model.AgentSeek
+import com.mytube.app.domain.model.GuideStatus
+import com.mytube.app.domain.model.VideoChapter
+import com.mytube.app.domain.model.VideoGuide
 import com.mytube.app.domain.model.AgentSource
 import com.mytube.app.domain.model.StartAt
 import com.mytube.app.domain.model.AgentTurn
@@ -30,6 +34,8 @@ data class AgentEventDto(
     val playlistTitle: String = "",
     val moreQuery: String = "",
     val fallback: Boolean = false,
+    /** done, over a video: the moment asked for. Absent, nowhere. */
+    val seekSeconds: Int? = null,
 )
 
 /** A video in the search page's shape, or a Plex card: one of the two is set. */
@@ -63,7 +69,33 @@ data class AgentSuggestionsDto(val chips: List<String> = emptyList())
 data class AgentHeardDto(val text: String? = null)
 
 @Serializable
-data class AgentRequestDto(val question: String)
+data class AgentRequestDto(
+    val question: String,
+    /** The video asked over and the second it had reached; empty and 0 for neither. */
+    val videoId: String = "",
+    val positionSeconds: Int = 0,
+)
+
+/** GET /api/videos/{id}/chapters. */
+@Serializable
+data class VideoChaptersDto(
+    val status: String = "",
+    val chapters: List<VideoChapterDto> = emptyList(),
+    val questions: List<String> = emptyList(),
+)
+
+@Serializable
+data class VideoChapterDto(val startSeconds: Int = 0, val title: String = "")
+
+fun VideoChaptersDto.toDomain(): VideoGuide = VideoGuide(
+    status = when (status) {
+        "ready" -> GuideStatus.Ready
+        "making" -> GuideStatus.Making
+        else -> GuideStatus.None
+    },
+    chapters = chapters.filter { it.title.isNotBlank() }.map { VideoChapter(it.startSeconds, it.title.trim()) },
+    questions = questions.map { it.trim() }.filter { it.isNotEmpty() },
+)
 
 /** `GET /api/agent/conversation`. */
 @Serializable
@@ -106,6 +138,7 @@ fun AgentEventDto.toDomain(): List<AgentEvent> = when (type) {
             playlistTitle = playlistTitle,
             moreQuery = moreQuery,
             fallback = fallback,
+            seek = seekSeconds?.takeIf { it >= 0 }?.let { AgentSeek.To(it) } ?: AgentSeek.Stay,
         ),
     )
     else -> emptyList()

@@ -50,6 +50,12 @@ expect fun rememberRemoteListener(): RemoteListener?
  * tell that drift from a voice, which peaks at only 500-1,300. [loudness]
  * can: a voice steps 110-1,200 between neighbouring samples, the quiet room
  * 7-65, the drift under 8.
+ *
+ * The recording starts with the R1's start sound, not after it: started
+ * after its 0.97 s, the remote joining late and the switch dropped, the first
+ * word of a question asked as the sound ended was lost ("mở nhạc sơn tùng"
+ * heard as "nhạc sơn tùng"). Nothing during [START_SOUND_MILLIS] is taken
+ * for a voice, since the remote may hear the sound, but it is kept.
  */
 class SpeechEnd {
     var spoke = false
@@ -66,7 +72,7 @@ class SpeechEnd {
     fun heard(pcm: ShortArray, from: Int, to: Int): Boolean {
         samples += to - from
         val atMillis = samples * 1000 / SAMPLE_RATE
-        if (atMillis < SWITCHING_MILLIS) return false
+        if (atMillis < START_SOUND_MILLIS) return false
         val loud = loudness(pcm, from, to) >= VOICE_STEP
         if (loud && (loudBefore || spoke)) {
             spoke = true
@@ -83,6 +89,7 @@ class SpeechEnd {
     companion object {
         const val SAMPLE_RATE = 16_000
         const val SWITCHING_MILLIS = 600L
+        const val START_SOUND_MILLIS = 1_000L
         const val VOICE_STEP = 90
         const val PAUSE_MILLIS = 1_200L
         const val SILENT_START_MILLIS = 6_000L
@@ -99,27 +106,6 @@ fun loudness(pcm: ShortArray, from: Int, to: Int): Int {
     for (i in from + 1 until to) step = maxOf(step, kotlin.math.abs(pcm[i] - pcm[i - 1]))
     return step
 }
-
-/**
- * The chime as listening starts ([rising]) and as it ends: two short notes,
- * each faded in and out so neither clicks. Listening starts once the first has
- * played, so the chime is never in the recording.
- */
-fun earcon(rising: Boolean): ByteArray {
-    val rate = SpeechEnd.SAMPLE_RATE
-    val notes = if (rising) listOf(660.0, 990.0) else listOf(990.0, 660.0)
-    val each = rate * EARCON_NOTE_MILLIS / 1000
-    val fade = rate * 8.0 / 1000
-    val pcm = ShortArray(each * notes.size) { i ->
-        val k = i % each
-        val gain = minOf(1.0, k / fade, (each - k) / fade)
-        (EARCON_LEVEL * gain * kotlin.math.sin(2 * kotlin.math.PI * notes[i / each] * i / rate)).toInt().toShort()
-    }
-    return wavOf(pcm, pcm.size, rate)
-}
-
-const val EARCON_NOTE_MILLIS = 80
-private const val EARCON_LEVEL = 0.25 * 32_767
 
 /** 16-bit mono PCM as a wav file. */
 /**

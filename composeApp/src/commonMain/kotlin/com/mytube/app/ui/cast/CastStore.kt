@@ -76,6 +76,14 @@ data class CastUiState(
  * shows here within two; every five otherwise, which is only for the bar; never
  * in the background, where nobody is looking and the OS would rather we slept.
  */
+/**
+ * Whether a speaker holds this device's videos, so its own player waits
+ * paused. Never a television's: it casts nothing, and a song the profile's
+ * phone had playing on the R1 left every video opened on the TV unplayed
+ * until Play was pressed (measured on the Chromecast, 2026-12-21).
+ */
+fun yieldsToSpeaker(casting: Boolean, television: Boolean): Boolean = casting && !television
+
 fun castPollMillis(remoteOpen: Boolean, foreground: Boolean): Long? = when {
     !foreground -> null
     remoteOpen -> 1_000L
@@ -317,6 +325,16 @@ class CastStore(
     fun next() = command(repository::next)
     fun stop() = command(repository::stop)
     fun seek(seconds: Int) = command { repository.seek(it, seconds) }
+
+    /**
+     * Goes to a moment and plays it: a moment asked for is to be heard. In
+     * one command, the seek answered before the resume is sent, since two
+     * commands are not kept in order.
+     */
+    fun playFrom(seconds: Int) = command { id ->
+        val sought = repository.seek(id, seconds)
+        if (sought is CastAnswer.Done && sought.value.state == CastState.Paused) repository.resume(id) else sought
+    }
     fun volume(percent: Int) = command { repository.volume(it, percent) }
     fun jump(index: Int) = command { repository.jump(it, index) }
 

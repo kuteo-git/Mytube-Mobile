@@ -145,10 +145,12 @@ to reach for ExoPlayer directly.
   the assistant (`AssistantService`; `tools/tv-install.sh` sets the role and
   grants the microphone). Its session starts the activity with `LISTEN`,
   `RemoteMicrophone` carries the press to `App` once the server and profile
-  are read, a rising chime plays (`earcon`) and then an `AudioRecord` hears
-  the remote (the remote submix) until `SpeechEnd` says the question is
-  over, a falling chime, the gateway makes out the words
-  (`/api/agent/hear`), and the answer to a spoken question is said in this
+  are read, the R1's start sound plays as an `AudioRecord` starts hearing
+  the remote (the remote submix), never after it, until `SpeechEnd` says the question is
+  over, the R1's thinking sound loops while the gateway makes out the words
+  (`/api/agent/hear`) and looks, until the answer speaks; the R1's end
+  sound only when nothing was heard, so nothing is looked for
+  (`AssistantCues`, the speaker's own files in `res/raw`). The answer to a spoken question is said in this
   device's narration voice as it is written, cut as the R1 speaker cuts
   (`SpeechCutter`; a long sentence only at a comma, never inside a phrase),
   each piece's pauses shortened (`tightPauses`),
@@ -511,7 +513,7 @@ press bloom is not clipped). They read source at run time, so `jvmTest` declares
   `pinnedHeading`, `pageSwipeStart`, `swipeCommits`, `pageAfterSwipe`, `pageKey`,
   `leaveCommits`, `leaveReveal`, `turningLayout`, `thumbnailDecodeWidth`,
   `sharperYouTubeThumbnail`, `openingSecond`, `startOf`, `answerParts`,
-  `SpeechEnd`, `loudness`, `wavOf`, `earcon`, `spokenAnswer`, `spokenWords`,
+  `SpeechEnd`, `loudness`, `wavOf`, `AssistantCues`, `spokenAnswer`, `spokenWords`,
   `SpeechCutter`, `tvAgentStatus`, `answerTravels`, `tightPauses`.
 - **Regression tests go red on the reported symptom first.** Test bodies for wire
   mapping are copied from the running gateway, not invented.
@@ -580,7 +582,7 @@ Everything on the external volume; `source env.sh` before working.
   tap, not by remembered coordinates.
 - **When Data2 is not mounted, this project cannot be built.**
 
-## 10. Status (v0.3.17, 2026-12-20)
+## 10. Status (v0.3.18, 2026-12-21)
 
 - **Films** (v0.3.0, server v0.1.22; second round v0.3.1, server v0.1.23):
   the household's Plex as a tab on the phone. Three shelves (Continue
@@ -670,9 +672,21 @@ Everything on the external volume; `source env.sh` before working.
   never a route. It asks the gateway (`/api/agent/*`), shows a grey line
   while it looks, then streams an answer whose ①② open the cards wearing
   the same numbers. The conversation is the gateway's per profile, drawn
-  when the overlay opens. A card found in a video's captions opens at the
+  when the overlay opens, the newest question at the top with its answer
+  written in under it, fading in, nothing scrolled as it arrives, as
+  Claude's app does. Beside the field: send once something is
+  typed, else the X (no microphone there, none over the top: speaking is
+  the search button held). A card found in a video's captions opens at the
   second it is said (`StartAt.At`, decided once in the mapper, `startOf`).
   The TV has its own overlay (§3).
+- **The agent asked about the video being watched** (v0.3.18, server
+  v0.1.40): a panel under the picture opened by the Ask pill (held: the
+  microphone), one conversation per profile and video, times in the answer
+  that seek and play, chapters under the description and on the seek bar;
+  the answer written in under its question, as Claude's app does. On the TV
+  the remote's microphone over a playing video asks about it, its moments
+  as cards, with the R1's start, thinking and end sounds. See changelog,
+  "The agent asked about the video being watched".
 - **A video that speaks Vietnamese opens with narration off** (v0.1.19): the
   language from the gateway, on the phone, the TV and the speakers.
 - **The band under the picture reflects only the storyboard still while
@@ -750,6 +764,17 @@ the measurement. Search `docs/changelog.md` for it before arguing with the rule.
 
 ### Compose state and lifetime
 
+- **A streamed answer moves nothing that is being read**: the newest
+  question rests at the top, the list's height of room under it, and the
+  answer grows down from there. Laid out from the bottom, every piece
+  pushed what was read up and out of sight; followed by an animated
+  scroll, it stuttered. [The agent's conversation rests on its end; The
+  agent asked about the video being watched]
+
+- **A render test sends its snapshot changes before it closes its scene**
+  (`Snapshot.sendApplyNotifications()`): one left behind failed the next
+  coroutine test, one run in two. [The agent asked about the video being
+  watched]
 - **`remember` with no key captures the first value for ever**; read live values
   from snapshot state (`layoutInfo`), not from captured parameters inside
   `derivedStateOf`. [The feed stopped at 48]
@@ -1146,7 +1171,11 @@ the measurement. Search `docs/changelog.md` for it before arguing with the rule.
   trying the control it names in `LocalPageEntry` first), after focus is
   cleared from what it covers; its controls come with its data.
 - **One activity** (`singleTask`): a second one is a second player and a second
-  narrator over the same video.
+  narrator over the same video. The assistant opens it with an ordinary `startActivity`,
+  never `startAssistantActivity`, whose task singleTask cannot find: from
+  the TV's home the stopped activity took the microphone and the one in
+  front showed nothing (`ManifestGuardTest`). [The overlay went missing
+  from the TV's home]
 - **Everything pivots; a heading asks for itself whole** (`headingItem`): the
   grid's first item, answering focus inside it with its own rectangle, so a
   channel's subscribe and sorts show its avatar. Anything over the cards goes
@@ -1169,6 +1198,15 @@ the measurement. Search `docs/changelog.md` for it before arguing with the rule.
 - **A list replaced under focus hands focus to its new first row**: the TV
   search remembers that the list held focus until the keyboard takes it
   back. [The search page's review round]
+- **The remote is heard from the start sound, not after it**: started once
+  the R1's 0.97 s sound had ended, the remote joining late and the switch
+  dropped, the first word went ("mở nhạc sơn tùng" heard as "nhạc sơn
+  tùng"). `SpeechEnd` takes nothing in the sound for a voice. [The R1's
+  sounds cost the first word, a cast held the TV's videos]
+- **A television never waits for a speaker** (`yieldsToSpeaker`): it casts
+  nothing, yet the phone's song on the R1 under the same profile left every
+  video it opened paused at 0:00. [The R1's sounds cost the first word, a
+  cast held the TV's videos]
 - **The remote's microphone belongs to the television's assistant**: no key
   reaches the app and no `SEARCH` intent arrives (measured). An app that
   wants it is the assistant, and hears the remote through `AudioRecord`;

@@ -18,7 +18,15 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -40,7 +48,7 @@ import com.mytube.app.ui.shell.pressableGlassControl
 import com.mytube.app.ui.theme.Tokens
 
 /**
- * Like · Dislike · Save, under the video.
+ * Ask · Like · Dislike · Share · Save, under the video.
  *
  * ## What is deliberately not here
  *
@@ -60,6 +68,8 @@ fun WatchActions(
     onReact: (Reaction) -> Unit,
     onToggleSaved: () -> Unit,
     onShare: () -> Unit,
+    /** Asks the agent about the video; null (the agent switched off) draws no pill. */
+    ask: AskAction?,
     modifier: Modifier = Modifier,
 ) {
     val strings = LocalStrings.current
@@ -70,6 +80,10 @@ fun WatchActions(
             .padding(horizontal = Space.lg),
         horizontalArrangement = Arrangement.spacedBy(Space.sm),
     ) {
+        // Ask leads the row: it opens what this page is for while the agent
+        // is on, where Like is a press made once.
+        if (ask != null) AskPill(ask)
+
         // Like and dislike are **one pill with a divider**. Two separate pills
         // is what this was, and beside the web app it reads as two unrelated
         // opinions rather than one control with two directions — which is what
@@ -265,5 +279,46 @@ private fun ActionPill(
         onClick = onClick,
         selected = active,
         flipped = flipped,
+    )
+}
+
+/**
+ * The agent's pill on the watch page: a tap opens the panel under the
+ * picture, a hold asks aloud until the finger lifts.
+ */
+class AskAction(
+    val onAsk: () -> Unit,
+    /** Null where nothing listens. */
+    val onHold: (() -> Unit)?,
+    val onRelease: () -> Unit,
+)
+
+@Composable
+private fun AskPill(ask: AskAction) {
+    var holding by remember { mutableStateOf(false) }
+    val release by rememberUpdatedState(ask.onRelease)
+    GlassPill(
+        icon = com.mytube.app.ui.agent.SparkIcon,
+        label = LocalStrings.current.agentAskVideo,
+        onClick = ask.onAsk,
+        onLongClick = ask.onHold?.let { hold ->
+            {
+                holding = true
+                hold()
+            }
+        },
+        modifier = Modifier.pointerInput(Unit) {
+            // focus-guard: a hold is the microphone's; OK on a keyboard is the tap, which opens the panel with its field.
+            awaitEachGesture {
+                awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                do {
+                    val event = awaitPointerEvent(PointerEventPass.Initial)
+                } while (event.changes.any { it.pressed })
+                if (holding) {
+                    holding = false
+                    release()
+                }
+            }
+        },
     )
 }
