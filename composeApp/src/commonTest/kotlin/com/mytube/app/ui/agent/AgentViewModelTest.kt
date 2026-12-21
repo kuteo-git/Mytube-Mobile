@@ -92,7 +92,7 @@ class AgentViewModelTest {
         val said = mutableListOf<String>()
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { model.says.collect { answer -> answer.collect { said += it } } }
         model.listeningStarted()
-        model.recorded(byteArrayOf(1, 2))
+        model.recorded(byteArrayOf(1, 2), AgentAbout.Anything)
         assertTrue(model.state.value.hearing)
         advanceUntilIdle()
 
@@ -100,6 +100,15 @@ class AgentViewModelTest {
         assertEquals(listOf("bolero"), asked)
         assertEquals(listOf("Đây là bolero."), said)
         assertEquals(false, model.state.value.hearing)
+    }
+
+    @Test
+    fun aQuestionSpokenOverAPlayingVideoIsAskedAboutIt() = runTest(dispatcher) {
+        val agent = ScriptedAgent(heard = { "đoạn nào hay" }) { _ -> flow { emit(done(AgentIntent.Chat)) } }
+        val model = AgentViewModel(agent, StubVideoRepository())
+        model.recorded(byteArrayOf(1), AgentAbout.Video("v", 120))
+        advanceUntilIdle()
+        assertEquals(listOf<AgentAbout>(AgentAbout.Video("v", 120)), agent.asked, "the remote's question carries the video and where it was")
     }
 
     @Test
@@ -125,7 +134,7 @@ class AgentViewModelTest {
         val model = AgentViewModel(agent, StubVideoRepository())
         val said = mutableListOf<String>()
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { model.says.collect { answer -> answer.collect { said += it } } }
-        model.recorded(byteArrayOf(1))
+        model.recorded(byteArrayOf(1), AgentAbout.Anything)
         written.send("Hôm nay trời **nắng**, 32 độ")
         advanceUntilIdle()
         assertEquals(emptyList(), said)
@@ -144,11 +153,11 @@ class AgentViewModelTest {
         val asked = mutableListOf<String>()
         val agent = ScriptedAgent(heard = { "  " }) { q -> asked += q; flow { emit(done(AgentIntent.Find)) } }
         val model = AgentViewModel(agent, StubVideoRepository())
-        model.recorded(null)
+        model.recorded(null, AgentAbout.Anything)
         assertTrue(model.state.value.notHeard)
         model.listeningStarted()
         assertEquals(false, model.state.value.notHeard)
-        model.recorded(byteArrayOf(1))
+        model.recorded(byteArrayOf(1), AgentAbout.Anything)
         advanceUntilIdle()
         assertTrue(model.state.value.notHeard)
         assertEquals(emptyList(), asked)

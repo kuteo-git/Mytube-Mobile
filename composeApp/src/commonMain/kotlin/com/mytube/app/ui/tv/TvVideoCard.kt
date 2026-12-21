@@ -109,6 +109,8 @@ fun TvCard(
     placeholder: ImageVector? = null,
     /** See [TvThumbnail]. A playlist's card is never ranked. */
     rank: Int = NO_RANK,
+    /** See [TvThumbnail]. */
+    cover: (@Composable (Modifier) -> Unit)? = null,
 ) {
     // Unspecified in a grid, where the card fills the cell — see [TvGrid].
     Column(if (width == Dp.Unspecified) modifier.fillMaxWidth() else modifier.width(width)) {
@@ -123,6 +125,7 @@ fun TvCard(
             modifier = Modifier.fillMaxWidth(),
             placeholder = placeholder,
             rank = rank,
+            cover = cover,
         )
         // The type and the gaps are YouTube's TV app's, measured off a
         // screenshot of it on the household's Chromecast: an 18sp title on a

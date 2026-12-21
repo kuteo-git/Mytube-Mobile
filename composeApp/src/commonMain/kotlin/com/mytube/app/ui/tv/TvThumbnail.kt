@@ -76,6 +76,8 @@ fun TvThumbnail(
     rank: Int = NO_RANK,
     /** Width over height: a video's 16:9, or a film poster's 2:3. */
     aspectRatio: Float = 16f / 9f,
+    /** Drawn over the picture, filling it: a moment's still from the storyboard. */
+    cover: (@Composable (Modifier) -> Unit)? = null,
 ) {
     val (anchor, show) = rememberMenuAnchor()
     val decodeWidth = with(LocalDensity.current) { thumbnailDecodeWidth(aspectRatio).roundToPx() }
@@ -125,6 +127,7 @@ fun TvThumbnail(
                 modifier = Modifier.align(Alignment.Center).size(40.dp),
             )
         }
+        cover?.invoke(Modifier.fillMaxSize())
         if (rank != NO_RANK) {
             Text(
                 text = rank.toString(),

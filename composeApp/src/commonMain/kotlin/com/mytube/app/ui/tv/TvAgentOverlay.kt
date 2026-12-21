@@ -1,5 +1,10 @@
 package com.mytube.app.ui.tv
 
+import com.mytube.app.ui.watch.bleed
+import com.mytube.app.domain.model.AgentAbout
+import com.mytube.app.domain.model.answerMoments
+import com.mytube.app.ui.agent.revealed
+import com.mytube.app.ui.agent.videoChips
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -100,6 +105,8 @@ fun TvAgentOverlay(
     state: AgentState,
     visible: Boolean,
     mediaBaseUrl: String,
+    /** The video it was opened over, playing under it; null over anything else. */
+    video: TvAgentVideo?,
     /** The id of a YouTube card being written into the library, or empty. */
     opening: String,
     /** Null where nothing can record: then no microphone is drawn. */
@@ -117,11 +124,11 @@ fun TvAgentOverlay(
     val status = tvAgentStatus(state)
     val last = state.exchanges.lastOrNull()
     val firstCard = remember { FocusRequester() }
-    // The answer's cards arriving take focus from the microphone, so OK plays
-    // the first; the microphone is one press up.
-    val cardsShown = last?.takeIf { it.status == ExchangeStatus.Answered }?.cards.orEmpty()
-    LaunchedEffect(last?.number, cardsShown.isNotEmpty()) {
-        if (cardsShown.isNotEmpty()) {
+    // The answer's cards (over a video its moments first) arriving take focus
+    // from the microphone, so OK plays the first; the microphone is one press up.
+    val row = last?.let { tvAgentRow(it, overVideo = video != null) }.orEmpty()
+    LaunchedEffect(last?.number, row.isNotEmpty()) {
+        if (row.isNotEmpty()) {
             awaitPlaced()
             runCatching { firstCard.requestFocus() }
         }
@@ -133,19 +140,21 @@ fun TvAgentOverlay(
             .tvModal(visible),
     ) {
         Column(
-            Modifier.fillMaxSize().padding(horizontal = 48.dp, vertical = 36.dp),
+            Modifier.fillMaxSize().padding(horizontal = OVERLAY_MARGIN, vertical = 36.dp),
             verticalArrangement = Arrangement.spacedBy(Space.lg),
         ) {
             StatusRow(status, last, strings, onListen, onType)
+            // Over a video, its own questions, a press away under the microphone.
+            if (video != null) Chips(videoChips(strings, state.guide), onAsk)
             // The cards keep their size and the words give way: measured on the
             // Chromecast, a four-line answer pushed the cards' titles off the
             // bottom of the screen.
-            if (last != null) Exchange(last, strings, Modifier.weight(1f, fill = false))
+            if (last != null) Exchange(last, strings, overVideo = video != null, Modifier.weight(1f, fill = false))
             when {
                 status == TvAgentStatus.Failed && last != null ->
                     GlassButton(label = strings.tryAgain, onClick = { onRetry(last.number) }, modifier = Modifier.padding(start = FOCUS_MAX_OUTSET))
-                cardsShown.isNotEmpty() -> CardRow(last!!, mediaBaseUrl, opening, strings, firstCard, onOpenCard)
-                last == null && state.chips.isNotEmpty() -> Chips(state.chips, onAsk)
+                row.isNotEmpty() -> CardRow(last!!, row, video, mediaBaseUrl, opening, strings, firstCard, onOpenCard)
+                video == null && last == null && state.chips.isNotEmpty() -> Chips(state.chips, onAsk)
             }
         }
     }
@@ -174,7 +183,9 @@ private fun StatusRow(status: TvAgentStatus, last: AgentExchange?, strings: Stri
             TvAgentStatus.NotHeard -> strings.tvAgentNotHeard
             TvAgentStatus.Asking -> last?.reply?.ifEmpty { null } ?: strings.agentThinking
             TvAgentStatus.Failed -> strings.agentFailed
-            TvAgentStatus.Answered -> ""
+            // Answered, the question takes the line, leaving the answer the
+            // room over the cards: over a video the chips take a row too.
+            TvAgentStatus.Answered -> last?.let { "“${it.question}”" }.orEmpty()
         }
         if (status == TvAgentStatus.Hearing || status == TvAgentStatus.Asking) {
             CircularProgressIndicator(color = Tokens.text2, strokeWidth = 2.dp, modifier = Modifier.size(22.dp))
@@ -196,9 +207,11 @@ private fun StatusRow(status: TvAgentStatus, last: AgentExchange?, strings: Stri
 
 /** The last question, and its answer as it arrives, the cards' numbers in the link colour. */
 @Composable
-private fun Exchange(exchange: AgentExchange, strings: Strings, modifier: Modifier) {
+private fun Exchange(exchange: AgentExchange, strings: Strings, overVideo: Boolean, modifier: Modifier) {
     Column(modifier.padding(start = FOCUS_MAX_OUTSET).widthIn(max = 1100.dp), verticalArrangement = Arrangement.spacedBy(Space.sm)) {
-        Text("“${exchange.question}”", color = Tokens.text2, fontSize = 20.sp, lineHeight = 26.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        if (exchange.status != ExchangeStatus.Answered) {
+            Text("“${exchange.question}”", color = Tokens.text2, fontSize = 20.sp, lineHeight = 26.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        }
         val answer = buildAnnotatedString {
             answerParts(exchange.answer, exchange.cards.size).forEach { part ->
                 when (part) {
@@ -218,9 +231,11 @@ private fun Exchange(exchange: AgentExchange, strings: Strings, modifier: Modifi
         // keeps near the voice reading it (about 15 letters a second). With
         // nothing under it (the weather, a light at home) it is shown whole.
         if (answer.isNotEmpty()) {
-            val travels = answerTravels(exchange)
+            val travels = answerTravels(exchange, overVideo)
+            // Written in as it arrives when it is shown whole; a travelling
+            // line changed every frame would start its travel again each time.
             Text(
-                answer,
+                if (travels) answer else revealed(exchange, answer),
                 color = Tokens.text,
                 fontSize = 24.sp,
                 lineHeight = 32.sp,
@@ -242,6 +257,8 @@ private fun Exchange(exchange: AgentExchange, strings: Strings, modifier: Modifi
 @Composable
 private fun CardRow(
     exchange: AgentExchange,
+    row: List<TvAgentRowItem>,
+    video: TvAgentVideo?,
     mediaBaseUrl: String,
     opening: String,
     strings: Strings,
@@ -249,11 +266,33 @@ private fun CardRow(
     onOpenCard: (AgentCard, List<AgentCard>) -> Unit,
 ) {
     LazyRow(
-        contentPadding = PaddingValues(horizontal = FOCUS_MAX_OUTSET, vertical = FOCUS_MAX_OUTSET),
+        // To the screen's edges, the margin inside the scroll.
+        modifier = Modifier.bleed(OVERLAY_MARGIN),
+        contentPadding = PaddingValues(horizontal = OVERLAY_MARGIN + FOCUS_MAX_OUTSET, vertical = FOCUS_MAX_OUTSET),
         horizontalArrangement = Arrangement.spacedBy(TV_CARD_GAP),
     ) {
-        itemsIndexed(exchange.cards, key = { _, card -> card.id }) { index, card ->
-            val modifier = if (index == 0) Modifier.focusRequester(firstCard) else Modifier
+        itemsIndexed(row, key = { _, item -> item.key }) { place, item ->
+            val modifier = if (place == 0) Modifier.focusRequester(firstCard) else Modifier
+            if (item is TvAgentRowItem.Moment) {
+                // The picture is the moment's still, its time in the corner.
+                TvCard(
+                    thumbnail = "",
+                    title = item.line,
+                    channel = "",
+                    meta = "",
+                    durationSeconds = item.seconds,
+                    watchedFraction = 0.0,
+                    opening = false,
+                    onClick = { video?.onMoment?.invoke(item.seconds) },
+                    menu = emptyList(),
+                    withMeta = false,
+                    modifier = modifier,
+                    width = TV_CARD_WIDTH,
+                    cover = video?.let { v -> { m: Modifier -> v.still(item.seconds, m) } },
+                )
+                return@itemsIndexed
+            }
+            val (card, index) = item as TvAgentRowItem.Card
             val open = { onOpenCard(card, exchange.cards) }
             Box {
                 when (card) {
@@ -297,8 +336,55 @@ private fun CardRow(
     }
 }
 
-/** The answer is one travelling line only when cards sit under it; alone it is shown whole. */
-internal fun answerTravels(exchange: AgentExchange): Boolean = exchange.cards.isNotEmpty()
+/**
+ * The answer is one travelling line only when cards sit under it (over a
+ * video, its moments too); alone it is shown whole.
+ */
+internal fun answerTravels(exchange: AgentExchange, overVideo: Boolean): Boolean =
+    exchange.cards.isNotEmpty() || (overVideo && answerMoments(exchange.answer, exchange.cards.size).isNotEmpty())
+
+/** The video playing on the television, as its agent reaches it. */
+class TvPlaying(
+    /** The video and the second it has reached, read at each press. */
+    val about: () -> AgentAbout.Video,
+    val isPlaying: () -> Boolean,
+    val play: () -> Unit,
+    val seekTo: (seconds: Int) -> Unit,
+    val playFrom: (seconds: Int) -> Unit,
+    val still: @Composable (seconds: Int, modifier: Modifier) -> Unit,
+)
+
+/** The video the overlay was opened over: a still of a moment, and where picking one goes. */
+class TvAgentVideo(
+    val still: @Composable (seconds: Int, modifier: Modifier) -> Unit,
+    /** Goes to the moment, plays it and closes the overlay. */
+    val onMoment: (seconds: Int) -> Unit,
+)
+
+/** One card of the row under an answer. */
+sealed interface TvAgentRowItem {
+    val key: String
+
+    /** A moment the answer named in the video it was asked over. */
+    data class Moment(val seconds: Int, val line: String) : TvAgentRowItem {
+        override val key get() = "moment-$seconds"
+    }
+
+    /** One of the answer's cards, [index] its place among them (its number less one). */
+    data class Card(val card: AgentCard, val index: Int) : TvAgentRowItem {
+        override val key get() = card.id
+    }
+}
+
+/**
+ * The row under a finished answer: over a video, the moments it named first,
+ * then its cards; nothing while it is still being answered.
+ */
+internal fun tvAgentRow(exchange: AgentExchange, overVideo: Boolean): List<TvAgentRowItem> {
+    if (exchange.status != ExchangeStatus.Answered) return emptyList()
+    val moments = if (overVideo) answerMoments(exchange.answer, exchange.cards.size).map { (s, line) -> TvAgentRowItem.Moment(s, line) } else emptyList()
+    return moments + exchange.cards.mapIndexed { i, card -> TvAgentRowItem.Card(card, i) }
+}
 
 /** A card's number in its corner, matching the answer's pointer at it. */
 @Composable
@@ -321,7 +407,8 @@ private fun BoxScope.NumberBadge(number: Int) {
 @Composable
 private fun Chips(chips: List<String>, onAsk: (String) -> Unit) {
     LazyRow(
-        contentPadding = PaddingValues(horizontal = FOCUS_MAX_OUTSET, vertical = FOCUS_MAX_OUTSET),
+        modifier = Modifier.bleed(OVERLAY_MARGIN),
+        contentPadding = PaddingValues(horizontal = OVERLAY_MARGIN + FOCUS_MAX_OUTSET, vertical = FOCUS_MAX_OUTSET),
         horizontalArrangement = Arrangement.spacedBy(Space.md),
     ) {
         itemsIndexed(chips, key = { _, chip -> chip }) { _, chip ->
@@ -331,11 +418,12 @@ private fun Chips(chips: List<String>, onAsk: (String) -> Unit) {
 }
 
 private const val GROUND_ALPHA = 0.94f
+private val OVERLAY_MARGIN = 48.dp
 private val MIC_SIZE = 56.dp
 private val POSTER_WIDTH = 148.dp
 
 @Composable
-private fun preview(state: AgentState, vietnamese: Boolean = false) = MytubeTheme {
+private fun preview(state: AgentState, vietnamese: Boolean = false, overVideo: Boolean = false) = MytubeTheme {
     CompositionLocalProvider(
         LocalTelevision provides true,
         LocalStrings provides if (vietnamese) VietnameseStrings else LocalStrings.current,
@@ -345,6 +433,7 @@ private fun preview(state: AgentState, vietnamese: Boolean = false) = MytubeThem
                 state = state,
                 visible = true,
                 mediaBaseUrl = "",
+                video = if (overVideo) TvAgentVideo(still = { _, m -> Box(m.background(Tokens.surfaceHover)) }, onMoment = {}) else null,
                 opening = "",
                 onListen = {},
                 onAsk = {},
@@ -401,6 +490,23 @@ private fun TvAgentAnsweredPreview() = preview(answered)
 @Composable
 private fun TvAgentFailedPreview() = preview(
     AgentState(exchanges = listOf(AgentExchange(number = 1, question = "bolero", status = ExchangeStatus.Failed))),
+)
+
+@Preview(widthDp = 960, heightDp = 540)
+@Composable
+private fun TvAgentOverVideoPreview() = preview(
+    AgentState(
+        exchanges = listOf(
+            AgentExchange(
+                number = 1,
+                question = "đoạn nào gay cấn nhất",
+                answer = "Căng nhất là trận pháo ⟦@362⟧ khi hơn 60.000 quả pháo bắn sang, rồi tới ⟦@754⟧ trận đánh lớn nhất.",
+                status = ExchangeStatus.Answered,
+            ),
+        ),
+    ),
+    vietnamese = true,
+    overVideo = true,
 )
 
 @Preview(widthDp = 960, heightDp = 540)

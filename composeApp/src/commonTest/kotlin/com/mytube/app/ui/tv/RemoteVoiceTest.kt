@@ -174,19 +174,37 @@ class RemoteVoiceTest {
 
     private fun le16(b: ByteArray, at: Int) = ((b[at].toInt() and 0xFF) or (b[at + 1].toInt() shl 8)).toShort().toInt()
 
+    private val card = AgentCard.OfVideo(
+        Video(
+            id = "a", title = "Bolero", channel = Channel(id = "", name = "Kênh", handle = "", avatarPath = ""),
+            durationSeconds = 200, viewCount = 1, publishedAt = "", thumbnailPath = "",
+            sourceUrl = "", inLibrary = true,
+        ),
+        AgentSource.Library,
+        start = StartAt.Resume,
+    )
+
     @Test
     fun anAnswerWithNothingUnderItIsShownWholeAndOverCardsTravels() {
-        assertFalse(answerTravels(exchange("Đã tắt đèn phòng khách trong.")))
-        val card = AgentCard.OfVideo(
-            Video(
-                id = "a", title = "Bolero", channel = Channel(id = "", name = "Kênh", handle = "", avatarPath = ""),
-                durationSeconds = 200, viewCount = 1, publishedAt = "", thumbnailPath = "",
-                sourceUrl = "", inLibrary = true,
-            ),
-            AgentSource.Library,
-            start = StartAt.Resume,
-        )
-        assertTrue(answerTravels(exchange("Đây ⟦1⟧").copy(cards = listOf(card))))
+        assertFalse(answerTravels(exchange("Đã tắt đèn phòng khách trong."), overVideo = false))
+        assertTrue(answerTravels(exchange("Đây ⟦1⟧").copy(cards = listOf(card)), overVideo = false))
+    }
+
+    @Test
+    fun overAVideoItsMomentsAreInTheRowAndTheAnswerTravelsOverThem() {
+        val moments = exchange("Căng nhất là ⟦@362⟧ khi pháo bắn sang, rồi tới ⟦@754⟧ trận đánh lớn nhất.")
+        assertTrue(answerTravels(moments, overVideo = true))
+        assertFalse(answerTravels(moments, overVideo = false), "away from a video a time is only words")
+    }
+
+    @Test
+    fun overAVideoItsMomentsLeadTheRowBeforeItsCards() {
+        val answered = exchange("Căng nhất là ⟦@362⟧ khi pháo bắn sang, rồi tới ⟦@754⟧ trận đánh lớn nhất ⟦1⟧.").copy(cards = listOf(card))
+        val row = tvAgentRow(answered, overVideo = true)
+        assertEquals(listOf(362, 754), row.filterIsInstance<TvAgentRowItem.Moment>().map { it.seconds })
+        assertTrue(row.first() is TvAgentRowItem.Moment && row.last() is TvAgentRowItem.Card, "the moments first, then the cards")
+        assertEquals(listOf<TvAgentRowItem>(TvAgentRowItem.Card(card, 0)), tvAgentRow(answered, overVideo = false))
+        assertEquals(emptyList(), tvAgentRow(answered.copy(status = ExchangeStatus.Asking), overVideo = true), "nothing until it is answered")
     }
 
     @Test

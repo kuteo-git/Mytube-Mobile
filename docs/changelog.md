@@ -9643,3 +9643,17 @@ and held still to the pixel after; on the simulator the question stayed
 put through a whole summary, its tail fading in. Search and the panel
 over a video share it. The cards of a long answer are now under the
 field until scrolled to, as in Claude's app.
+
+**The television asks about the video it plays** (decided 2026-12-21): the
+remote's microphone pressed while a video plays opens the same overlay,
+asking with that video (`AgentAbout.Video`, so the gateway gives it the
+video's tools as well as search); the video pauses while it listens and
+speaks and plays on as Back closes it. The video's own questions are a row
+under the microphone; the moments an answer names lead the row of cards,
+each the storyboard's still with its time (`tvAgentRow`), and OK goes
+there, plays and closes the overlay. Answered, the question moves up into
+the top line, or the chips' row left the answer no room over the cards
+(measured on the Android TV emulator: one clipped line). The chips and the
+cards run to the screen's edges (`bleed`). An answer shown whole is written
+in as on the phone; a travelling one is not, a line changed every frame
+would start its travel again.

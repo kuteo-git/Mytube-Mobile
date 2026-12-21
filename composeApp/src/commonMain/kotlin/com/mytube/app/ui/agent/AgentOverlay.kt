@@ -513,20 +513,8 @@ private fun AnswerText(exchange: AgentExchange, moments: MomentActions?, onCite:
             }
         }
     }
-    // Written in as it arrives, as Claude's app does: the shown part chases
-    // what has come, and its last characters fade in. An answer already
-    // written when it is drawn is shown whole.
-    var shown by remember(exchange.number) {
-        mutableFloatStateOf(if (exchange.status == ExchangeStatus.Asking) 0f else text.length.toFloat())
-    }
-    LaunchedEffect(exchange.number, text.length) {
-        while (shown < text.length) {
-            withFrameNanos { }
-            shown = revealedAfterFrame(shown, text.length)
-        }
-    }
     Text(
-        if (shown >= text.length) text else fadingIn(text, shown.toInt()),
+        revealed(exchange, text),
         color = Tokens.text,
         fontSize = 15.sp,
         lineHeight = 21.sp,
@@ -542,6 +530,25 @@ private fun AnswerText(exchange: AgentExchange, moments: MomentActions?, onCite:
  */
 internal fun revealedAfterFrame(shown: Float, length: Int): Float =
     (shown + ((length - shown) / 8f).coerceAtLeast(REVEAL_MIN_STEP)).coerceAtMost(length.toFloat())
+
+/**
+ * [text], an answer's, written in as it arrives, as Claude's app does: the
+ * shown part chases what has come, and its last characters fade in. An
+ * answer already written when it is drawn is shown whole.
+ */
+@Composable
+internal fun revealed(exchange: AgentExchange, text: androidx.compose.ui.text.AnnotatedString): androidx.compose.ui.text.AnnotatedString {
+    var shown by remember(exchange.number) {
+        mutableFloatStateOf(if (exchange.status == ExchangeStatus.Asking) 0f else text.length.toFloat())
+    }
+    LaunchedEffect(exchange.number, text.length) {
+        while (shown < text.length) {
+            withFrameNanos { }
+            shown = revealedAfterFrame(shown, text.length)
+        }
+    }
+    return if (shown >= text.length) text else fadingIn(text, shown.toInt())
+}
 
 /** The answer's first [shown] characters, the last [REVEAL_FADE] of them fading in. */
 private fun fadingIn(text: androidx.compose.ui.text.AnnotatedString, shown: Int): androidx.compose.ui.text.AnnotatedString {

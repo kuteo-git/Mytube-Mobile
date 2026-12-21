@@ -1575,7 +1575,7 @@ private const val AGENT_SIDE_PICTURE = 0.6f
  * own thumbnail for the many videos that have none.
  */
 @Composable
-private fun MomentStill(storyboard: StoryboardState, video: Video, seconds: Int, mediaBaseUrl: String, modifier: Modifier) {
+internal fun MomentStill(storyboard: StoryboardState, video: Video, seconds: Int, mediaBaseUrl: String, modifier: Modifier) {
     Box(modifier) {
         AsyncImage(
             model = imageModel(mediaBaseUrl, video.thumbnailPath),

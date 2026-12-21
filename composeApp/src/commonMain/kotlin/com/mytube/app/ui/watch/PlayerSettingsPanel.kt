@@ -292,7 +292,7 @@ private fun ChipSection(title: String, chips: @Composable () -> Unit) {
  * sideways reaches the sheet's edges past the column's padding. It takes the
  * column's width plus both margins, whatever it holds.
  */
-private fun Modifier.bleed(margin: Dp) = layout { measurable, constraints ->
+internal fun Modifier.bleed(margin: Dp) = layout { measurable, constraints ->
     val side = margin.roundToPx()
     val width = constraints.maxWidth + 2 * side
     val placeable = measurable.measure(constraints.copy(minWidth = width, maxWidth = width))

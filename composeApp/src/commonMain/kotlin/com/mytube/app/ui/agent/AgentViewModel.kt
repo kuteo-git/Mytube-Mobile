@@ -321,9 +321,9 @@ class AgentViewModel(
 
     /**
      * The remote's recording is over: its words are made out by the gateway
-     * and asked, and the answer said aloud. Null is nothing said.
+     * and asked about [about], and the answer said aloud. Null is nothing said.
      */
-    fun recorded(wav: ByteArray?) {
+    fun recorded(wav: ByteArray?, about: AgentAbout) {
         hearingJob?.cancel()
         if (wav == null) {
             _state.update { it.copy(listening = false, notHeard = true) }
@@ -339,7 +339,7 @@ class AgentViewModel(
                 ""
             }
             if (words.isBlank()) _state.update { it.copy(hearing = false, notHeard = true) }
-            else ask(words, AgentAbout.Anything, aloud = true)
+            else ask(words, about, aloud = true)
         }
     }
 

@@ -200,6 +200,9 @@ import com.mytube.app.ui.tv.earcon
 import com.mytube.app.ui.tv.tightPauses
 import com.mytube.app.ui.tv.rememberRemoteListener
 import com.mytube.app.ui.tv.TvAgentOverlay
+import com.mytube.app.ui.watch.MomentStill
+import com.mytube.app.ui.tv.TvAgentVideo
+import com.mytube.app.ui.tv.TvPlaying
 import com.mytube.app.ui.settings.AudioScreen
 import com.mytube.app.ui.settings.audioSummary
 import com.mytube.app.ui.shell.AppShell
@@ -936,6 +939,8 @@ fun App(
             // The voice picker's two reaches into the playing video, set the
             // same way: a sample pauses it, and a chosen voice reads it again.
             var pauseWatch: () -> Unit by remember { mutableStateOf({}) }
+            // The video playing on the television, for its agent; null with none.
+            var playingOnTv: TvPlaying? by remember { mutableStateOf(null) }
             var voiceToWatch: (String) -> Unit by remember { mutableStateOf({}) }
             // The household's speakers. The store outlives every screen — a
             // speaker plays on whatever page is open — and stops asking while
@@ -1272,21 +1277,53 @@ fun App(
             // out by the gateway, and the answer to a spoken question is said
             // in this device's narration voice.
             val remoteListener = if (television) rememberRemoteListener() else null
+            // Opened over a playing video, the overlay asks about it (the
+            // gateway still finds anything else asked), the video paused
+            // while it listens and speaks and played on as it closes.
+            var tvAgentOverVideo by remember { mutableStateOf(false) }
+            var resumeUnderTvAgent by remember { mutableStateOf(false) }
+            fun tvAbout(): AgentAbout = playingOnTv?.takeIf { tvAgentOverVideo }?.about?.invoke() ?: AgentAbout.Anything
             fun listenOnTv() {
                 val listener = remoteListener ?: return
+                val about = tvAbout()
                 pauseWatch()
                 agent.listeningStarted()
                 clipPlayer.play(earcon(rising = true)) {
                     listener.start { wav ->
                         clipPlayer.play(earcon(rising = false)) {}
-                        agent.recorded(wav)
+                        agent.recorded(wav, about)
                     }
                 }
             }
             fun openTvAgent() {
-                agent.opened(AgentAbout.Anything)
+                // A press while it is open listens again, about what it was opened over.
+                if (!agentOpen) {
+                    val playing = playingOnTv
+                    tvAgentOverVideo = playing != null
+                    resumeUnderTvAgent = playing?.isPlaying() == true
+                }
+                val about = tvAbout()
+                if (about is AgentAbout.Video) agent.watching(about.id)
+                agent.opened(about)
                 agentOpen = true
                 listenOnTv()
+            }
+            fun closeTvAgent(resume: Boolean) {
+                remoteListener?.cancel()
+                agent.listeningCancelled()
+                agentOpen = false
+                if (resume && resumeUnderTvAgent) playingOnTv?.play()
+                resumeUnderTvAgent = false
+            }
+            // A confident answer takes the video to its moment; it plays from
+            // there once the overlay closes.
+            LaunchedEffect(agent, television) {
+                if (!television) return@LaunchedEffect
+                agent.seeks.collect { seconds ->
+                    val playing = playingOnTv?.takeIf { tvAgentOverVideo } ?: return@collect
+                    playing.seekTo(seconds)
+                    resumeUnderTvAgent = true
+                }
             }
             LaunchedEffect(agent) {
                 agent.says.collectLatest { pieces ->
@@ -2525,6 +2562,28 @@ fun App(
                 stopWatch = { watch.stop() }
                 pauseWatch = { watch.pause() }
                 voiceToWatch = { chosen -> watch.chooseTtsVoice(chosen) }
+                if (television) {
+                    val tvPlaying = remember(watch) {
+                        TvPlaying(
+                            about = {
+                                val now = watch.state.value as? WatchState.Playing
+                                AgentAbout.Video(now?.video?.id ?: session.videoId, now?.playback?.positionSeconds?.toInt() ?: 0)
+                            },
+                            isPlaying = { (watch.state.value as? WatchState.Playing)?.playback?.isPlaying == true },
+                            play = { watch.play() },
+                            seekTo = { watch.seekTo(it.toDouble()) },
+                            playFrom = { watch.playFrom(it.toDouble()) },
+                            still = { seconds, modifier ->
+                                val now by watch.state.collectAsStateWithLifecycle()
+                                (now as? WatchState.Playing)?.let { MomentStill(it.storyboard, it.video, seconds, baseUrl, modifier) }
+                            },
+                        )
+                    }
+                    DisposableEffect(tvPlaying) {
+                        playingOnTv = tvPlaying
+                        onDispose { if (playingOnTv === tvPlaying) playingOnTv = null }
+                    }
+                }
                 DisposableEffect(watch) {
                     onDispose {
                         pauseWatch = {}
@@ -3166,26 +3225,30 @@ fun App(
             if (television) {
                 val agentState by agent.state.collectAsStateWithLifecycle()
                 val agentOpening by agent.opening.collectAsStateWithLifecycle()
+                val overVideo = playingOnTv?.takeIf { tvAgentOverVideo }
                 TvAgentOverlay(
                     state = agentState,
                     visible = agentOpen,
                     mediaBaseUrl = baseUrl,
+                    video = overVideo?.let { playing ->
+                        TvAgentVideo(still = playing.still) { seconds ->
+                            closeTvAgent(resume = false)
+                            playing.playFrom(seconds)
+                        }
+                    },
                     opening = agentOpening,
                     onListen = if (remoteListener != null) ({ listenOnTv() }) else null,
-                    onAsk = { agent.ask(it, AgentAbout.Anything) },
+                    onAsk = { agent.ask(it, tvAbout()) },
                     onType = {
-                        remoteListener?.cancel()
-                        agent.listeningCancelled()
-                        agentOpen = false
+                        closeTvAgent(resume = false)
                         navigate(Route.Search)
                     },
-                    onRetry = { agent.retry(it, AgentAbout.Anything) },
-                    onOpenCard = { card, cards -> openAgentCard(card, cards, continuing = false) },
-                    onDismiss = {
-                        remoteListener?.cancel()
-                        agent.listeningCancelled()
-                        agentOpen = false
+                    onRetry = { agent.retry(it, tvAbout()) },
+                    onOpenCard = { card, cards ->
+                        resumeUnderTvAgent = false
+                        openAgentCard(card, cards, continuing = false)
                     },
+                    onDismiss = { closeTvAgent(resume = true) },
                 )
             }
             // The search agent, drawn with the sheets for their reason: its
