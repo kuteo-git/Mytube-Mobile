@@ -45,6 +45,16 @@ private class IosClipPlayer : ClipPlayer {
         }
     }
 
+    @OptIn(ExperimentalForeignApi::class)
+    override fun loop(sound: ByteArray) {
+        stop()
+        val data = sound.usePinned { NSData.dataWithBytes(it.addressOf(0), sound.size.toULong()) }
+        val made = AVAudioPlayer(data = data, error = null)
+        made.numberOfLoops = -1
+        playing = made
+        made.play()
+    }
+
     override fun stop() {
         watch?.cancel()
         watch = null

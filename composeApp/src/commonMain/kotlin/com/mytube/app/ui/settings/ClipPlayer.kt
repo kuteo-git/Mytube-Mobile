@@ -13,6 +13,9 @@ interface ClipPlayer {
     /** Plays [wav] from the start, replacing anything playing; [onEnd] when it finishes. */
     fun play(wav: ByteArray, onEnd: () -> Unit)
 
+    /** Plays [sound] over and over, replacing anything playing, until stopped or replaced. */
+    fun loop(sound: ByteArray)
+
     /** Silent at once; the pending [onEnd] is never called. */
     fun stop()
 }

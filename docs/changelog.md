@@ -9673,3 +9673,19 @@ starts the activity as any app does: home 3/3, another app 3/3, killed in
 the background 3/3, force-stopped 3/3 (a black first second, then the
 disc), open 3/3, and one `MainActivity` in the task. `ManifestGuardTest`
 fails on `startAssistantActivity` (red on the old code).
+
+**The television sounds as the R1 does** (asked 2026-12-21): the speaker's
+own files, not a synthesised chime: its start sound as listening begins
+(the server's trimmed `start_of_request_short.wav`, 0.97 s, since listening
+waits for it to end), its thinking sound (`loading.mp3`, 14 s) looped from
+the moment a recording holds something until the answer's first piece is
+said, and its end sound (`end_of_request.wav`) only when nothing was heard
+or the gateway made nothing of it, so nothing is looked for: by the
+household's word, a question heard goes straight to thinking. One
+`ClipPlayer` plays them all and the answer (`AssistantCues`), so each ends
+the one before it, and the loop stops only itself, never a listening
+chime. Measured on the Chromecast (`dumpsys audio`): the start sound, the
+loop 57 ms after it and still playing past its 14 s wrap, stopped by Back;
+with nothing said, start, then the end sound 7.3 s later, and no loop, in
+four presses of four. A question heard has not been measured there: no
+voice reaches the remote's microphone from adb.

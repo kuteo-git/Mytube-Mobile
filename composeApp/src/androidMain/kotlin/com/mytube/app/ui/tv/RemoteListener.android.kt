@@ -12,6 +12,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalContext
 import androidx.core.content.ContextCompat
+import com.mytube.app.R
 import kotlin.concurrent.thread
 
 @Composable
@@ -22,6 +23,19 @@ actual fun rememberRemoteListener(): RemoteListener? {
     val listener = remember { AudioRecordListener() }
     DisposableEffect(listener) { onDispose { listener.cancel() } }
     return if (allowed) listener else null
+}
+
+@Composable
+actual fun rememberAssistantSounds(): AssistantSounds? {
+    val resources = LocalContext.current.resources
+    return remember {
+        fun read(id: Int) = resources.openRawResource(id).use { it.readBytes() }
+        AssistantSounds(
+            start = read(R.raw.assistant_start),
+            end = read(R.raw.assistant_end),
+            thinking = read(R.raw.assistant_thinking),
+        )
+    }
 }
 
 /**

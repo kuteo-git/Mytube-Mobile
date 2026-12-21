@@ -145,10 +145,12 @@ to reach for ExoPlayer directly.
   the assistant (`AssistantService`; `tools/tv-install.sh` sets the role and
   grants the microphone). Its session starts the activity with `LISTEN`,
   `RemoteMicrophone` carries the press to `App` once the server and profile
-  are read, a rising chime plays (`earcon`) and then an `AudioRecord` hears
+  are read, the R1's start sound plays and then an `AudioRecord` hears
   the remote (the remote submix) until `SpeechEnd` says the question is
-  over, a falling chime, the gateway makes out the words
-  (`/api/agent/hear`), and the answer to a spoken question is said in this
+  over, the R1's thinking sound loops while the gateway makes out the words
+  (`/api/agent/hear`) and looks, until the answer speaks; the R1's end
+  sound only when nothing was heard, so nothing is looked for
+  (`AssistantCues`, the speaker's own files in `res/raw`). The answer to a spoken question is said in this
   device's narration voice as it is written, cut as the R1 speaker cuts
   (`SpeechCutter`; a long sentence only at a comma, never inside a phrase),
   each piece's pauses shortened (`tightPauses`),
@@ -511,7 +513,7 @@ press bloom is not clipped). They read source at run time, so `jvmTest` declares
   `pinnedHeading`, `pageSwipeStart`, `swipeCommits`, `pageAfterSwipe`, `pageKey`,
   `leaveCommits`, `leaveReveal`, `turningLayout`, `thumbnailDecodeWidth`,
   `sharperYouTubeThumbnail`, `openingSecond`, `startOf`, `answerParts`,
-  `SpeechEnd`, `loudness`, `wavOf`, `earcon`, `spokenAnswer`, `spokenWords`,
+  `SpeechEnd`, `loudness`, `wavOf`, `AssistantCues`, `spokenAnswer`, `spokenWords`,
   `SpeechCutter`, `tvAgentStatus`, `answerTravels`, `tightPauses`.
 - **Regression tests go red on the reported symptom first.** Test bodies for wire
   mapping are copied from the running gateway, not invented.

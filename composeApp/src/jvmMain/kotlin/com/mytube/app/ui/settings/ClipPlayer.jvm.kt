@@ -6,5 +6,6 @@ import androidx.compose.runtime.Composable
 @Composable
 actual fun rememberClipPlayer(): ClipPlayer = object : ClipPlayer {
     override fun play(wav: ByteArray, onEnd: () -> Unit) = Unit
+    override fun loop(sound: ByteArray) = Unit
     override fun stop() = Unit
 }

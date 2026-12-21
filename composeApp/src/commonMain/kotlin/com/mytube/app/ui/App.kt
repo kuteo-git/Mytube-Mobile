@@ -193,10 +193,10 @@ import com.mytube.app.ui.shell.on
 import com.mytube.app.ui.settings.VoiceScreen
 import com.mytube.app.ui.settings.VoiceSheet
 import com.mytube.app.ui.settings.VoicePickerViewModel
-import com.mytube.app.ui.settings.playToEnd
 import com.mytube.app.ui.settings.rememberClipPlayer
 import kotlinx.coroutines.flow.collectLatest
-import com.mytube.app.ui.tv.earcon
+import com.mytube.app.ui.tv.AssistantCues
+import com.mytube.app.ui.tv.rememberAssistantSounds
 import com.mytube.app.ui.tv.tightPauses
 import com.mytube.app.ui.tv.rememberRemoteListener
 import com.mytube.app.ui.tv.TvAgentOverlay
@@ -1277,6 +1277,8 @@ fun App(
             // out by the gateway, and the answer to a spoken question is said
             // in this device's narration voice.
             val remoteListener = if (television) rememberRemoteListener() else null
+            val assistantSounds = if (television) rememberAssistantSounds() else null
+            val cues = remember(clipPlayer, assistantSounds) { assistantSounds?.let { AssistantCues(clipPlayer, it) } }
             // Opened over a playing video, the overlay asks about it (the
             // gateway still finds anything else asked), the video paused
             // while it listens and speaks and played on as it closes.
@@ -1285,12 +1287,13 @@ fun App(
             fun tvAbout(): AgentAbout = playingOnTv?.takeIf { tvAgentOverVideo }?.about?.invoke() ?: AgentAbout.Anything
             fun listenOnTv() {
                 val listener = remoteListener ?: return
+                val cue = cues ?: return
                 val about = tvAbout()
                 pauseWatch()
                 agent.listeningStarted()
-                clipPlayer.play(earcon(rising = true)) {
+                cue.listening {
                     listener.start { wav ->
-                        clipPlayer.play(earcon(rising = false)) {}
+                        cue.recorded(heldSomething = wav != null)
                         agent.recorded(wav, about)
                     }
                 }
@@ -1345,13 +1348,20 @@ fun App(
                         for (wav in wavs) {
                             val asking = agent.state.value.let { it.listening || it.hearing }
                             if (!agentOpen || asking) break
-                            if (wav != null) clipPlayer.playToEnd(wav)
+                            if (wav != null) cues?.say(wav)
                         }
                         making.cancel()
+                        cues?.answered()
                     }
                 }
             }
-            LaunchedEffect(agentOpen) { if (!agentOpen) clipPlayer.stop() }
+            LaunchedEffect(agentOpen) { if (!agentOpen) { cues?.stop(); clipPlayer.stop() } }
+            // A question the gateway made nothing of ends with the R1's end
+            // sound; one heard goes on thinking until its answer speaks.
+            LaunchedEffect(agent, cues) {
+                val cue = cues ?: return@LaunchedEffect
+                agent.state.map { it.notHeard }.distinctUntilChanged().collect { if (it && agentOpen) cue.notHeard() }
+            }
             // The remote's microphone (Mytube as the television's assistant).
             // A press that started the app waits until the server and the
             // profile are read: the agent is a new one once they are, and a

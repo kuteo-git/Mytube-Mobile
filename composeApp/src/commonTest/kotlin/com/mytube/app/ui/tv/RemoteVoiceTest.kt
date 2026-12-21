@@ -99,15 +99,6 @@ class RemoteVoiceTest {
         assertEquals(listOf<Byte>(1, 0, -1, -1, 0, 1), wav.drop(44))
     }
 
-    @Test
-    fun theChimesAreTwoShortNotesThatStartAndEndSilent() {
-        val rising = earcon(rising = true)
-        val falling = earcon(rising = false)
-        assertEquals(44 + 2 * SpeechEnd.SAMPLE_RATE * 2 * EARCON_NOTE_MILLIS / 1000, rising.size)
-        assertEquals(0, le(rising, 44) and 0xFFFF)
-        assertTrue(rising.toList() != falling.toList())
-    }
-
     private fun le(b: ByteArray, at: Int) =
         (0 until 4).sumOf { (b[at + it].toInt() and 0xFF) shl (8 * it) }
 

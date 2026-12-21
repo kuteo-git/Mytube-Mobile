@@ -100,27 +100,6 @@ fun loudness(pcm: ShortArray, from: Int, to: Int): Int {
     return step
 }
 
-/**
- * The chime as listening starts ([rising]) and as it ends: two short notes,
- * each faded in and out so neither clicks. Listening starts once the first has
- * played, so the chime is never in the recording.
- */
-fun earcon(rising: Boolean): ByteArray {
-    val rate = SpeechEnd.SAMPLE_RATE
-    val notes = if (rising) listOf(660.0, 990.0) else listOf(990.0, 660.0)
-    val each = rate * EARCON_NOTE_MILLIS / 1000
-    val fade = rate * 8.0 / 1000
-    val pcm = ShortArray(each * notes.size) { i ->
-        val k = i % each
-        val gain = minOf(1.0, k / fade, (each - k) / fade)
-        (EARCON_LEVEL * gain * kotlin.math.sin(2 * kotlin.math.PI * notes[i / each] * i / rate)).toInt().toShort()
-    }
-    return wavOf(pcm, pcm.size, rate)
-}
-
-const val EARCON_NOTE_MILLIS = 80
-private const val EARCON_LEVEL = 0.25 * 32_767
-
 /** 16-bit mono PCM as a wav file. */
 /**
  * [wav] with its pauses made short, as one voice reading on: VieNeu keeps
