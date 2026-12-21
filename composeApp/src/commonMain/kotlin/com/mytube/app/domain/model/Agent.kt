@@ -163,8 +163,8 @@ sealed interface AnswerPart {
     data class Cite(val number: Int) : AnswerPart
 
     /**
-     * A sound the voice makes, as the R1's does: one of [SOUND_CUES], or ""
-     * for a cue it cannot make. Heard, never shown.
+     * A sound the voice makes, as the R1's does: one of [SOUND_CUES]. Heard,
+     * never shown.
      */
     data class Cue(val sound: String) : AnswerPart
 
@@ -175,9 +175,15 @@ sealed interface AnswerPart {
 /** What the narration voice (VieNeu v3) can do when it reads "[cười]". */
 val SOUND_CUES = listOf("cười", "thở dài", "hắng giọng")
 
-// A cue is letters and spaces in square brackets, and the spaces after it;
-// a moment is ⟦@seconds⟧.
+// A cue is one of [SOUND_CUES] in square brackets, and the spaces after it;
+// any other bracket is the answer's own words ("[Official MV]"). A moment is
+// ⟦@seconds⟧.
 private val MARK = Regex("⟦(@?)(\\d+)⟧|\\[\\s*([\\p{L} ]{1,20}?)\\s*]\\s*")
+
+// A cue taken out before a sentence's punctuation takes the space before it too.
+private val PUNCTUATION = Regex("^[.,!?…;:]")
+
+private fun cueOf(inside: String) = inside.trim().lowercase().replace(Regex("\\s+"), " ")
 private val CUE_ARRIVING = Regex("\\[[\\p{L} ]{0,20}$")
 
 /**
@@ -282,17 +288,23 @@ fun answerParts(text: String, cards: Int): List<AnswerPart> {
     val parts = mutableListOf<AnswerPart>()
     var at = 0
     for (match in MARK.findAll(whole)) {
-        if (match.range.first > at) parts += AnswerPart.Words(whole.substring(at, match.range.first))
+        val bracket = match.groups[3]?.value
+        if (bracket != null && cueOf(bracket) !in SOUND_CUES) continue
+        val end = match.range.last + 1
+        if (match.range.first > at) {
+            val words = whole.substring(at, match.range.first)
+            val beforePunctuation = bracket != null && PUNCTUATION.containsMatchIn(whole.substring(end))
+            parts += AnswerPart.Words(if (beforePunctuation) words.trimEnd() else words)
+        }
         val number = match.groupValues[2]
         if (number.isNotEmpty()) {
             val n = number.toIntOrNull() ?: 0
             if (match.groupValues[1] == "@") parts += AnswerPart.Moment(n)
             else if (n in 1..cards) parts += AnswerPart.Cite(n)
         } else {
-            val sound = match.groupValues[3].trim().lowercase().replace(Regex("\\s+"), " ")
-            parts += AnswerPart.Cue(sound.takeIf { it in SOUND_CUES }.orEmpty())
+            parts += AnswerPart.Cue(cueOf(bracket.orEmpty()))
         }
-        at = match.range.last + 1
+        at = end
     }
     if (at < whole.length) parts += AnswerPart.Words(whole.substring(at))
     return parts

@@ -174,7 +174,7 @@ class AgentMappingTest {
             parts,
         )
         assertEquals(listOf(AnswerPart.Words("Vui quá ")), answerParts("Vui quá [cư", cards = 0), "half a cue waits")
-        assertEquals(listOf(AnswerPart.Words("Ồ "), AnswerPart.Cue("")), answerParts("Ồ [vỗ tay]", cards = 0), "a cue the voice lacks is shown as nothing")
+        assertEquals(listOf(AnswerPart.Words("Ồ [vỗ tay]")), answerParts("Ồ [vỗ tay]", cards = 0), "a bracket the voice cannot make is the answer's own words")
         assertEquals(listOf(AnswerPart.Words("Giá [2025] đây")), answerParts("Giá [2025] đây", cards = 0))
     }
 
@@ -318,5 +318,14 @@ class AgentMappingTest {
             withoutCues("[cười] Mình tìm lại nhạc Sơn Tùng M-TP cho bạn nha!"),
         )
         assertEquals("Ừ, để mình xem.", withoutCues("Ừ, [hắng giọng] để mình xem. [thở dài]"))
+    }
+
+    @Test
+    fun aTitlesOwnBracketsStayAndOnlyTheVoicesSoundsGo() {
+        assertEquals(
+            "Nơi Này Có Anh [Official MV] và Lạc Trôi [Lyrics Video]",
+            withoutCues("Nơi Này Có Anh [Official MV] và Lạc Trôi [Lyrics Video]"),
+        )
+        assertEquals("Ba triệu view. Có cả bản live.", withoutCues("Ba triệu view [cười]. Có cả bản live."))
     }
 }
