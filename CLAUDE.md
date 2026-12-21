@@ -582,7 +582,7 @@ Everything on the external volume; `source env.sh` before working.
   tap, not by remembered coordinates.
 - **When Data2 is not mounted, this project cannot be built.**
 
-## 10. Status (v0.3.17, 2026-12-20)
+## 10. Status (v0.3.18, 2026-12-21)
 
 - **Films** (v0.3.0, server v0.1.22; second round v0.3.1, server v0.1.23):
   the household's Plex as a tab on the phone. Three shelves (Continue
@@ -679,12 +679,14 @@ Everything on the external volume; `source env.sh` before working.
   the search button held). A card found in a video's captions opens at the
   second it is said (`StartAt.At`, decided once in the mapper, `startOf`).
   The TV has its own overlay (§3).
-- **The agent asked about the video being watched** (branch
-  `feat/video-agent`, not released): a panel under the picture opened by the
-  Ask pill (held: the microphone), one conversation per profile and video,
-  times in the answer that seek and play, chapters under the description
-  and on the seek bar. Phone only, while the search agent is on. See
-  changelog, "The agent asked about the video being watched".
+- **The agent asked about the video being watched** (v0.3.18, server
+  v0.1.40): a panel under the picture opened by the Ask pill (held: the
+  microphone), one conversation per profile and video, times in the answer
+  that seek and play, chapters under the description and on the seek bar;
+  the answer written in under its question, as Claude's app does. On the TV
+  the remote's microphone over a playing video asks about it, its moments
+  as cards, with the R1's start, thinking and end sounds. See changelog,
+  "The agent asked about the video being watched".
 - **A video that speaks Vietnamese opens with narration off** (v0.1.19): the
   language from the gateway, on the phone, the TV and the speakers.
 - **The band under the picture reflects only the storyboard still while
