@@ -78,7 +78,12 @@ private class FakeCast : CastRepository {
         running = running.filterNot { it.id == id }
         return cmd("stop")
     }
-    override suspend fun seek(id: String, positionSeconds: Int) = cmd("seek $positionSeconds")
+    /** The state the speaker answers a seek in. */
+    var soughtState = CastState.Playing
+    override suspend fun seek(id: String, positionSeconds: Int): CastAnswer<CastSession> {
+        sent += "seek $positionSeconds"
+        return CastAnswer.Done(session(soughtState))
+    }
     override suspend fun volume(id: String, percent: Int) = cmd("volume $percent")
     override suspend fun jump(id: String, index: Int) = cmd("jump $index")
     override suspend fun narration(id: String, on: Boolean) = cmd("narration $on")
@@ -507,6 +512,25 @@ class CastStoreTest {
         store.stop()
         runCurrent()
         assertEquals(listOf("pause", "stop"), fake.sent)
+    }
+
+    @Test
+    fun aMomentPlaysOnTheSpeakerFromWhereItIsSaid() = runTest {
+        // The agent's time, or a chapter: sought, and played if the speaker was paused.
+        val fake = FakeCast()
+        val store = store(fake)
+        runCurrent()
+        fake.running = listOf(session())
+        advanceTimeBy(5_100)
+        store.playFrom(754)
+        runCurrent()
+        assertEquals(listOf("seek 754"), fake.sent, "a playing speaker is only sought")
+
+        fake.sent.clear()
+        fake.soughtState = CastState.Paused
+        store.playFrom(80)
+        runCurrent()
+        assertEquals(listOf("seek 80", "resume"), fake.sent, "a paused speaker is sought and played")
     }
 
     @Test
