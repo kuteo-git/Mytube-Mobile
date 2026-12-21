@@ -582,7 +582,7 @@ Everything on the external volume; `source env.sh` before working.
   tap, not by remembered coordinates.
 - **When Data2 is not mounted, this project cannot be built.**
 
-## 10. Status (v0.3.18, 2026-12-21)
+## 10. Status (v0.3.19, 2026-12-21)
 
 - **Films** (v0.3.0, server v0.1.22; second round v0.3.1, server v0.1.23):
   the household's Plex as a tab on the phone. Three shelves (Continue
@@ -687,6 +687,11 @@ Everything on the external volume; `source env.sh` before working.
   the remote's microphone over a playing video asks about it, its moments
   as cards, with the R1's start, thinking and end sounds. See changelog,
   "The agent asked about the video being watched".
+- **The agent's round after v0.3.18** (v0.3.19, server v0.1.41): the
+  quick line and every answer show no sound cue but keep a title's own
+  brackets; on the TV the player takes focus back when the overlay over it
+  closes, so the controls come after a moment is played; the web asks
+  about the video being watched (server v0.1.41).
 - **A video that speaks Vietnamese opens with narration off** (v0.1.19): the
   language from the gateway, on the phone, the TV and the speakers.
 - **The band under the picture reflects only the storyboard still while
