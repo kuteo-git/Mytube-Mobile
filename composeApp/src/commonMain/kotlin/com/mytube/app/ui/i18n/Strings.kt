@@ -523,9 +523,6 @@ interface Strings {
     val agentVideoFirstChips: List<String>
     val agentVideoLastChips: List<String>
 
-    /** Back to where the video was before the agent took it to a moment. */
-    fun agentBackTo(time: String): String
-
     /** The heading of a video's chapters. */
     val videoChapters: String
     val settingsAgentSearch: String
@@ -904,7 +901,6 @@ object EnglishStrings : Strings {
     override val agentVideoHint = "Ask about this video"
     override val agentVideoFirstChips = listOf("Summary so far", "The most gripping part")
     override val agentVideoLastChips = listOf("What was just said?", "Chapters", "What do the comments say?", "Tell me the whole story")
-    override fun agentBackTo(time: String) = "Back to $time"
     override val videoChapters = "Chapters"
     override val settingsAgentSearch = "Search agent"
     override val settingsAgentSearchDetail = "Ask in your own words. Off: the plain search page"
@@ -1270,7 +1266,6 @@ object VietnameseStrings : Strings {
     override val agentVideoHint = "Hỏi về video này"
     override val agentVideoFirstChips = listOf("Tóm tắt tới đây", "Đoạn nào gay cấn nhất")
     override val agentVideoLastChips = listOf("Vừa nói gì vậy?", "Mục lục", "Bình luận nói gì", "Kể hết luôn")
-    override fun agentBackTo(time: String) = "Về $time"
     override val videoChapters = "Chương"
     override val settingsAgentSearch = "Trợ lý tìm kiếm"
     override val settingsAgentSearchDetail = "Hỏi bằng lời của bạn. Tắt: trang tìm kiếm như cũ"

@@ -679,7 +679,7 @@ Everything on the external volume; `source env.sh` before working.
 - **The agent asked about the video being watched** (branch
   `feat/video-agent`, not released): a panel under the picture opened by the
   Ask pill (held: the microphone), one conversation per profile and video,
-  times in the answer that seek, a chip back, chapters under the description
+  times in the answer that seek and play, chapters under the description
   and on the seek bar. Phone only, while the search agent is on. See
   changelog, "The agent asked about the video being watched".
 - **A video that speaks Vietnamese opens with narration off** (v0.1.19): the

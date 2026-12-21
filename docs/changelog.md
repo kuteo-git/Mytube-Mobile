@@ -9627,3 +9627,6 @@ Then three more from the phone:
   the resume go in one command, since two are not kept in order. On the
   simulator: paused at 7:31, ▶ 6:02 tapped, the picture moving two seconds
   later.
+
+The chip back ("Về 8:45") is gone, at the household's word: a moment is
+tapped to go there, and the seek bar is the way anywhere else.

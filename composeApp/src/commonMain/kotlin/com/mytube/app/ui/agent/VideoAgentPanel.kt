@@ -31,7 +31,6 @@ import com.mytube.app.ui.home.ChipStrip
 import com.mytube.app.ui.home.Space
 import com.mytube.app.ui.i18n.LocalStrings
 import com.mytube.app.ui.i18n.Strings
-import com.mytube.app.ui.shell.GlassPill
 import com.mytube.app.ui.shell.LocalBackdrop
 import kotlinx.coroutines.flow.Flow
 
@@ -52,14 +51,9 @@ class VideoAgentPane(
     val ask: com.mytube.app.ui.watch.AskAction,
     /** What the conversation does, with where the video is read at each press. */
     val actions: AgentActions,
-    /** Where the video is, in seconds: on the speaker while one plays it. */
-    val playhead: () -> Int,
     /** Takes the video to a second: the speaker's while one plays it. */
     val seek: (Int) -> Unit,
 )
-
-/** No moment to go back to. */
-const val NO_SEEK_BACK = -1
 
 /**
  * The agent's panel over the watch page, under the picture, which stays in
@@ -73,9 +67,6 @@ fun VideoAgentPanel(
     backdrop: LayerBackdrop?,
     mediaBaseUrl: String,
     moments: MomentActions,
-    /** Where the video was before the agent took it to a moment, or [NO_SEEK_BACK]. */
-    seekBack: Int,
-    onSeekBack: () -> Unit,
     modifier: Modifier,
 ) {
     val focusManager = LocalFocusManager.current
@@ -102,11 +93,6 @@ fun VideoAgentPanel(
                     topFade = Space.sm,
                     modifier = Modifier.weight(1f),
                 )
-                if (seekBack != NO_SEEK_BACK) {
-                    Row(Modifier.fillMaxWidth().padding(horizontal = Space.lg, vertical = Space.xs)) {
-                        GlassPill(icon = com.mytube.app.ui.watch.BackIcon, label = strings.agentBackTo(clockOf(seekBack)), onClick = onSeekBack)
-                    }
-                }
                 CompositionLocalProvider(LocalBackdrop provides null) {
                     ChipStrip(
                         chips = videoChips(strings, pane.state.guide),

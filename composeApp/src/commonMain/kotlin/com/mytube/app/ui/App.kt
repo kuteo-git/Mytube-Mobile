@@ -2959,7 +2959,6 @@ fun App(
                                         videoAgentOpen = false
                                     },
                                 ),
-                                playhead = ::videoPlayhead,
                                 seek = { seconds -> if (castSpeaker != null) cast.playFrom(seconds) else watch.playFrom(seconds.toDouble()) },
                             ) else null
                             WatchScreen(

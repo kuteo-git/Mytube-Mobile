@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
 import com.mytube.app.domain.model.StoryboardState
 import com.mytube.app.ui.agent.MomentActions
-import com.mytube.app.ui.agent.NO_SEEK_BACK
 import com.mytube.app.ui.agent.VideoAgentPane
 import com.mytube.app.ui.agent.VideoAgentPanel
 import androidx.compose.foundation.layout.asPaddingValues
@@ -390,23 +389,10 @@ fun WatchContent(
     }
     var settingsOpen by remember { mutableStateOf(false) }
     val videoId = (state as? WatchState.Playing)?.video?.id.orEmpty()
-    // Where the video was before the agent took it to a moment: one tap
-    // takes it back. Kept from the first such seek until it is used, the
-    // panel closes, or another video opens.
-    var seekBack by remember(videoId) { mutableIntStateOf(NO_SEEK_BACK) }
     val agentOpen = videoAgent?.open == true && state is WatchState.Playing
-    LaunchedEffect(agentOpen) { if (!agentOpen) seekBack = NO_SEEK_BACK }
     // The pane's, so a time seeks the speaker while one plays the video.
-    val playheadNow by rememberUpdatedState(videoAgent?.playhead ?: { 0 })
     val seekFor by rememberUpdatedState(videoAgent?.seek ?: { seconds: Int -> onSeek(seconds.toDouble()) })
-    // Keyed as `seekBack` is: a lambda kept from before the video opened
-    // wrote the way back into the state of no video, and the chip never showed.
-    val goToMoment: (Int) -> Unit = remember(videoId) {
-        { seconds ->
-            if (seekBack == NO_SEEK_BACK) seekBack = playheadNow()
-            seekFor(seconds)
-        }
-    }
+    val goToMoment: (Int) -> Unit = remember { { seconds -> seekFor(seconds) } }
     LaunchedEffect(videoAgent?.seeks) { videoAgent?.seeks?.collect { goToMoment(it) } }
     // The chapters the gateway kept for this video (or read from its
     // description); only with the agent switched on, which is what writes them.
@@ -1214,12 +1200,6 @@ fun WatchContent(
                 onMoment = goToMoment,
                 still = { seconds, modifier -> MomentStill(state.storyboard, state.video, seconds, mediaBaseUrl, modifier) },
             ),
-            seekBack = seekBack,
-            onSeekBack = {
-                val back = seekBack
-                seekBack = NO_SEEK_BACK
-                if (back != NO_SEEK_BACK) seekFor(back)
-            },
             modifier = if (sideways) {
                 Modifier.align(Alignment.TopEnd).fillMaxHeight().fillMaxWidth(1f - AGENT_SIDE_PICTURE)
             } else {
