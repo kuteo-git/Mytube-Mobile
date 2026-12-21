@@ -1158,6 +1158,11 @@ the measurement. Search `docs/changelog.md` for it before arguing with the rule.
 - **A control floating over a list is a focus trap** — the list is not "below"
   it to the two-dimensional search. On a TV such a control is not drawn
   (the back arrow was not, before the phone dropped it too).
+- **The search agent's overlay over the TV player hands focus back to
+  it** (`covered`): the player asks focus for its surface only when what
+  is showing changes, so the moment's card that held it, gone with the
+  overlay, left the remote's keys going nowhere and the controls never
+  came up. [The quick line read its sound cues aloud on screen]
 - **Back from the TV player is one handler**, asking the player's step first
   (`onBackStep`), never a second `BackHandler`.
 - **What is covered stays composed and is handed focus back** — the tabs under

@@ -2751,6 +2751,7 @@ fun App(
                         },
                         onSaveVideo = { openSaveSheet(saveTargetOf(it)) },
                         onBackStep = { tvWatchBackStep = it },
+                        covered = agentOpen,
                     )
                 } else if (browsing) {
 
