@@ -9719,3 +9719,32 @@ voice reaches the remote's microphone from adb.
   closed the overlay without stopping its listening; the recording ended
   after, and its thinking sound played on (43 s in the log). The overlay
   closed any way now stops listening.
+
+**The quick line read its sound cues aloud on screen** (reported 2026-12-21,
+a TV photo: "[cười] Mình tìm lại nhạc Sơn Tùng M-TP cho bạn nha!"). The
+answer has hidden its cues since they began, but the quick line the gateway
+sends before it (`reply`) was shown as it came, on the TV's top line, the
+phone's grey line (the search overlay and the video's panel alike) and the
+web's spinner line. It keeps its cues, for the voice that may say it when
+the answer has no words; every place that shows it reads `withoutCues`,
+red first on the user's line.
+
+**The controls never came after a moment played on the TV** (reported
+2026-12-21: "phần nào gay cấn nhất", the moment's card pressed, the video
+played from there, and no key brought the controls up). Measured on the
+Chromecast: after OK on the card, up and down showed nothing; uiautomator
+put focus on an invisible node, and the next OK reached Switch Access,
+which opened its setup screen (it is on on this TV, and has opened it
+before). The player's surface asks for focus only when its controls,
+panel or entry change, and closing the overlay changes none of them: the
+card that held focus left the composition and nothing took it. The player
+now knows it is `covered` (the overlay open) and asks for focus again
+when it is not. `TvPlayerUncoveredFocusTest` (a jvm render with keys) was
+red first on the symptom; on the Chromecast after the fix, the card at
+2:12 played from 2:14 and up showed the controls focused on pause, and
+Back out of the overlay the same.
+
+**The answer's own brackets are shown** (the web's QA round): "[Official
+MV]" in a title was taken for a sound cue. Only [cười], [thở dài] and
+[hắng giọng] are cues; the voice still says no bracket.
+

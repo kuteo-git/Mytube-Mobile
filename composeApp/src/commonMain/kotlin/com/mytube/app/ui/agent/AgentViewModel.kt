@@ -477,16 +477,21 @@ fun spokenAnswer(exchange: AgentExchange): String {
     return spokenWords(exchange).ifEmpty { exchange.reply.trim() }
 }
 
+// Square brackets the voice would take for a sound it cannot make: shown on
+// screen ("[Official MV]"), never said.
+private val BRACKETED = Regex("\\s*\\[[^\\]]*]")
+
 /**
  * The words of [exchange]'s answer written so far, as they are said: no card
- * pointers, no markdown, and the sound cues the voice can make ("[cười]").
+ * pointers, no markdown, no other brackets, and the sound cues the voice can
+ * make ("[cười]").
  */
 fun spokenWords(exchange: AgentExchange): String =
     answerParts(exchange.answer, exchange.cards.size)
         .joinToString("") {
             when (it) {
-                is AnswerPart.Words -> it.text
-                is AnswerPart.Cue -> if (it.sound.isEmpty()) "" else "[${it.sound}] "
+                is AnswerPart.Words -> it.text.replace(BRACKETED, "")
+                is AnswerPart.Cue -> "[${it.sound}] "
                 is AnswerPart.Cite -> ""
                 is AnswerPart.Moment -> clockOf(it.seconds)
             }

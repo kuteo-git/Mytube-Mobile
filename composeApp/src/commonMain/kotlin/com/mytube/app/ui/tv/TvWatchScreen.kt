@@ -194,6 +194,8 @@ fun TvWatchScreen(
     onSaveVideo: (Video) -> Unit,
     /** See [TvWatchContent]'s parameter of the same name. */
     onBackStep: (step: () -> Boolean) -> Unit,
+    /** See [TvWatchContent]'s parameter of the same name. */
+    covered: Boolean,
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     TvWatchContent(
@@ -226,6 +228,7 @@ fun TvWatchScreen(
         onBackStep = onBackStep,
         onPickFilmQuality = viewModel::pickFilmQuality,
         onPickFilmAudio = viewModel::pickFilmAudio,
+        covered = covered,
     )
 }
 
@@ -272,6 +275,12 @@ fun TvWatchContent(
     /** A film's quality and audio track, from the Settings panel. */
     onPickFilmQuality: (FilmQuality) -> Unit,
     onPickFilmAudio: (position: Int) -> Unit,
+    /**
+     * Something drawn over the player holds focus (the search agent's
+     * overlay). Uncovered, the player takes focus back: the overlay's card
+     * that held it is gone, and the remote's next key went nowhere.
+     */
+    covered: Boolean,
 ) {
     val strings = LocalStrings.current
 
@@ -334,6 +343,7 @@ fun TvWatchContent(
                 onSaveVideo = onSaveVideo,
                 onMoreUpNext = onMoreUpNext,
                 onBackStep = onBackStep,
+                covered = covered,
             )
         }
     }
@@ -364,6 +374,7 @@ private fun Playing(
     onSaveVideo: (Video) -> Unit,
     onMoreUpNext: () -> Unit,
     onBackStep: (step: () -> Boolean) -> Unit,
+    covered: Boolean,
 ) {
     val playback = state.playback
     val live = state.isLive || playback.isLive
@@ -430,8 +441,9 @@ private fun Playing(
     }
 
     // Focus follows what is showing, once the node being asked has been
-    // composed and placed.
-    LaunchedEffect(controls, panel, entry) {
+    // composed and placed; never while something over the player holds it.
+    LaunchedEffect(controls, panel, entry, covered) {
+        if (covered) return@LaunchedEffect
         awaitPlaced()
         // A panel closing hands focus back to the button that opened it, not
         // to play: measured, closing the settings panel put focus three
@@ -1545,7 +1557,7 @@ private fun preview(state: WatchState, vietnamese: Boolean = false) = MytubeThem
         LocalTelevision provides true,
         LocalStrings provides if (vietnamese) VietnameseStrings else LocalStrings.current,
     ) {
-        TvWatchContent(state, null, "", false, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {})
+        TvWatchContent(state, null, "", false, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, covered = false)
     }
 }
 
