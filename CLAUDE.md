@@ -590,7 +590,7 @@ Everything on the external volume; `source env.sh` before working.
   tap, not by remembered coordinates.
 - **When Data2 is not mounted, this project cannot be built.**
 
-## 10. Status (v0.3.22, 2026-12-22)
+## 10. Status (v0.3.23, 2026-12-22)
 
 - **Films** (v0.3.0, server v0.1.22; second round v0.3.1, server v0.1.23):
   the household's Plex as a tab on the phone. Three shelves (Continue
@@ -714,6 +714,11 @@ Everything on the external volume; `source env.sh` before working.
   autoplay, a row pressed and a speaker follow the arranged list. The
   speaker's queue wears the same row, with its length, views and age. Web
   the same; the TV unchanged.
+- **The video already playing, opened again, plays on** (v0.3.23, server
+  v0.1.59): the agent's card for it, or any row for it, expands the same
+  sitting and plays on where it is (`WatchViewModel.openAgain`), up next
+  becoming the list it was pressed in; it used to load again from the
+  server's last kept second.
 - **The Xiaomi TV's remote microphone opens the agent** (v0.3.22): its
   remote sends the button as MENU; Mytube holds the assistant role there
   through `ACTION_ASSIST` and hears MENU from the TV's home through an
@@ -1154,6 +1159,9 @@ the measurement. Search `docs/changelog.md` for it before arguing with the rule.
   every swap): a lazy list keeps its first row by key, so a swap with it
   scrolled the held row off the screen and ended its drag. [Up next is
   arranged by hand]
+- **Opening the video already playing keeps its sitting** (`openAgain`):
+  a new `WatchSession` loads it again and goes back to the server's last
+  kept second. [The video already playing, opened again, plays on]
 - **Up next is the rest of the list a video was opened from, then the rail**
   (`upNextFrom`), and next is its first card. A queue used only for autoplay
   is a list nobody sees. [Up next is the channel's list]
