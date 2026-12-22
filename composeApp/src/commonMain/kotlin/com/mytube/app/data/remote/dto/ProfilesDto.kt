@@ -14,7 +14,7 @@ fun ProfileDto.toDomain() = Profile(id = id, name = name)
 
 /** `GET /api/tts/voices`: the household's default and the speech service's list. */
 @Serializable
-data class SpeakRequestDto(val text: String, val voice: String)
+data class SpeakRequestDto(val text: String, val voice: String, val stream: Boolean)
 
 @Serializable
 data class VoiceListDto(val default: String? = null, val voices: List<String>? = null)

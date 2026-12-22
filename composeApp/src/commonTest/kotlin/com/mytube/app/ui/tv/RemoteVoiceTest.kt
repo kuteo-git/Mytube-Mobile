@@ -146,17 +146,45 @@ class RemoteVoiceTest {
         fun tone(ms: Int) = ShortArray(rate * ms / 1000) { (8000 * sin(2 * PI * 440 * it / rate)).toInt().toShort() }
         fun quiet(ms: Int) = ShortArray(rate * ms / 1000) { (if (it % 2 == 0) 20 else -20).toShort() }
         val pcm = quiet(180) + tone(400) + quiet(690) + tone(400) + quiet(180)
-        val tight = tightPauses(wavOf(pcm, pcm.size, rate))
+        val tight = tightened(wavOf(pcm, pcm.size, rate))
         val silences = silencesOf(tight, rate)
         assertTrue(silences.first() <= TIGHT_LEAD_MILLIS + 10, "lead $silences")
         assertTrue(silences[1] in 200..TIGHT_PAUSE_MILLIS + 10, "comma $silences")
         assertTrue(silences.last() <= TIGHT_TAIL_MILLIS + 10, "tail $silences")
         // A short pause between words is left as it was.
         val words = tone(300) + quiet(120) + tone(300)
-        assertEquals(words.size, (tightPauses(wavOf(words, words.size, rate)).size - 44) / 2)
-        // What is not a 16-bit wav is played as it came.
-        val odd = byteArrayOf(1, 2, 3)
-        assertEquals(odd.toList(), tightPauses(odd).toList())
+        assertEquals(words.size, (tightened(wavOf(words, words.size, rate)).size - 44) / 2)
+        // What is not a 16-bit wav gives nothing to play.
+        assertEquals(0, TightSpeech().run { push(byteArrayOf(1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12)).size + finish().size })
+    }
+
+    // The answer is heard as it is made, so the piece arrives in pieces of
+    // any size, the header too; the voice is the same however it is cut.
+    @Test
+    fun aPieceIsTheSameVoiceHoweverItArrives() {
+        val rate = 48_000
+        val random = kotlin.random.Random(7)
+        val pcm = ShortArray(rate * 3) { i ->
+            val loud = (i / (rate / 5)) % 3 != 1
+            (if (loud) random.nextInt(-6000, 6000) else random.nextInt(-250, 250)).toShort()
+        }
+        val wav = wavOf(pcm, pcm.size, rate) + byteArrayOf(7)
+        val whole = tightened(wav, cut = wav.size)
+        for (cut in listOf(1, 3, 45, 961, 4096, 57_601)) {
+            assertEquals(whole.toList(), tightened(wav, cut).toList(), "arriving $cut bytes at a time")
+        }
+        // A stream names no length: the voice is read to its end.
+        val streamed = wav.copyOf().also { for (i in 40..43) it[i] = -1; for (i in 4..7) it[i] = -1 }
+        assertEquals(whole.toList(), tightened(streamed, cut = 1000).toList())
+    }
+
+    /** [wav] through [TightSpeech], [cut] bytes at a time, as a wav again. */
+    private fun tightened(wav: ByteArray, cut: Int = 4096): ByteArray {
+        val speech = TightSpeech()
+        val out = mutableListOf<Short>()
+        for (at in wav.indices step cut) out += speech.push(wav.copyOfRange(at, minOf(wav.size, at + cut))).toList()
+        out += speech.finish().toList()
+        return wavOf(out.toShortArray(), out.size, speech.rate)
     }
 
     /** Each quiet run's length in ms: the lead, the pauses, the tail. */

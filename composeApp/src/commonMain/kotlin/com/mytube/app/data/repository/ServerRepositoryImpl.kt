@@ -7,6 +7,9 @@ import com.mytube.app.domain.model.Profile
 import com.mytube.app.domain.model.VoiceCatalogue
 import com.mytube.app.data.remote.dto.toDomain
 import com.mytube.app.domain.repository.ServerRepository
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.emitAll
+import kotlinx.coroutines.flow.flow
 
 /**
  * The address and the profile, kept on the device.
@@ -49,8 +52,9 @@ class ServerRepositoryImpl(
     override suspend fun voiceSample(voice: String): ByteArray =
         gateway.voiceSample(requireBaseUrl(), profileId(), voice)
 
-    override suspend fun speak(text: String, voice: String): ByteArray =
-        gateway.speak(requireBaseUrl(), profileId(), text, voice)
+    override fun speech(text: String, voice: String): Flow<ByteArray> = flow {
+        emitAll(gateway.speech(requireBaseUrl(), profileId(), text, voice))
+    }
 
     private fun normalise(url: String) = normaliseBaseUrl(url)
 }

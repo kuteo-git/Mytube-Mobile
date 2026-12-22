@@ -107,68 +107,151 @@ fun loudness(pcm: ShortArray, from: Int, to: Int): Int {
     return step
 }
 
-/** 16-bit mono PCM as a wav file. */
 /**
- * [wav] with its pauses made short, as one voice reading on: VieNeu keeps
- * 180 ms of silence at each end of a piece and breathes 330-690 ms at a comma
- * (measured 2026-12-20), so an answer said piece after piece stopped and
- * started. The lead is cut to [TIGHT_LEAD_MILLIS], the tail to
- * [TIGHT_TAIL_MILLIS] and a pause to [TIGHT_PAUSE_MILLIS], keeping each
- * pause's two edges so the voice fades as it did. Anything but a 16-bit
- * mono PCM wav is given back as it came.
+ * One spoken piece's wav as it arrives, given back as samples with its pauses
+ * made short, as one voice reading on: VieNeu keeps 180 ms of silence at each
+ * end of a piece and breathes 330-690 ms at a comma (measured 2026-12-20), so
+ * an answer said piece after piece stopped and started. The lead is cut to
+ * [TIGHT_LEAD_MILLIS], the tail to [TIGHT_TAIL_MILLIS] and a pause to
+ * [TIGHT_PAUSE_MILLIS], keeping each pause's two edges so the voice fades as
+ * it did. A voice is given back as soon as it arrives; a pause waits until
+ * the voice after it, or the end, says how much of it to keep. Anything but
+ * a 16-bit mono PCM wav gives nothing, and [rate] stays 0.
  */
-fun tightPauses(wav: ByteArray): ByteArray {
-    fun int(at: Int, size: Int) = (0 until size).fold(0) { v, i -> v or ((wav[at + i].toInt() and 0xFF) shl (8 * i)) }
-    if (wav.size < 44 || wav.decodeToString(0, 4) != "RIFF" || wav.decodeToString(8, 12) != "WAVE") return wav
-    var at = 12
+class TightSpeech {
     var rate = 0
-    var mono16 = false
-    var data = -1
-    var size = 0
-    while (at + 8 <= wav.size) {
-        val id = wav.decodeToString(at, at + 4)
-        val length = int(at + 4, 4)
-        if (id == "fmt ") {
-            mono16 = int(at + 8, 2) == 1 && int(at + 10, 2) == 1 && int(at + 22, 2) == 16
-            rate = int(at + 12, 4)
+        private set
+
+    private var head = ByteArray(0)
+    private var unsupported = false
+    private var odd: Byte? = null
+    private var window = 0
+    private val partial = ShortArrayBuilder()
+    private val pause = ShortArrayBuilder()
+    private var spoken = false
+
+    /** The samples [bytes] complete, ready to be heard. */
+    fun push(bytes: ByteArray): ShortArray {
+        if (unsupported) return EMPTY
+        var data = bytes
+        if (window == 0) {
+            head += bytes
+            val at = dataStart(head) ?: return EMPTY
+            if (rate <= 0) { unsupported = true; return EMPTY }
+            window = rate / 100
+            data = head.copyOfRange(at, head.size)
+            head = ByteArray(0)
         }
-        if (id == "data") { data = at + 8; size = minOf(length, wav.size - data); break }
-        at += 8 + length + (length and 1)
+        val out = ShortArrayBuilder()
+        var i = 0
+        odd?.let { low ->
+            if (data.isEmpty()) return EMPTY
+            take(sample(low, data[0]), out)
+            odd = null
+            i = 1
+        }
+        while (i + 1 < data.size) { take(sample(data[i], data[i + 1]), out); i += 2 }
+        if (i < data.size) odd = data[i]
+        return out.build()
     }
-    if (!mono16 || data < 0 || rate <= 0) return wav
-    val samples = size / 2
-    val pcm = ShortArray(samples) { int(data + it * 2, 2).toShort() }
-    val window = rate / 100
-    val windows = samples / window
-    val quiet = BooleanArray(windows) { w -> (0 until window).all { abs(pcm[w * window + it].toInt()) < QUIET_LEVEL } }
-    val kept = ArrayList<IntRange>()
-    var w = 0
-    while (w < windows) {
-        var end = w
-        while (end < windows && quiet[end] == quiet[w]) end++
-        val from = w * window
-        val to = if (end == windows) samples else end * window
-        val keep = when {
-            !quiet[w] -> to - from
-            w == 0 -> minOf(to - from, TIGHT_LEAD_MILLIS * rate / 1000)
-            end == windows -> minOf(to - from, TIGHT_TAIL_MILLIS * rate / 1000)
-            else -> minOf(to - from, TIGHT_PAUSE_MILLIS * rate / 1000)
+
+    /** What was held back at the end of the piece: its tail, cut short. */
+    fun finish(): ShortArray {
+        if (window == 0 || unsupported || (!spoken && pause.size == 0)) return EMPTY
+        val out = ShortArrayBuilder()
+        if (pause.size == 0 && spoken) {
+            out.addAll(partial)
+        } else if (pause.size > 0 || partial.size > 0) {
+            pause.addAll(partial)
+            val keep = minOf(pause.size, (if (spoken) TIGHT_TAIL_MILLIS else TIGHT_LEAD_MILLIS) * rate / 1000)
+            if (spoken) out.addRange(pause, 0, keep) else out.addRange(pause, pause.size - keep, pause.size)
         }
-        when {
-            keep == to - from -> kept += from until to
-            w == 0 -> kept += (to - keep) until to
-            end == windows -> kept += from until (from + keep)
-            else -> { kept += from until (from + keep / 2); kept += (to - (keep - keep / 2)) until to }
-        }
-        w = end
+        partial.clear()
+        pause.clear()
+        return out.build()
     }
-    val out = ShortArray(kept.sumOf { it.last - it.first + 1 })
-    var n = 0
-    for (range in kept) for (i in range) out[n++] = pcm[i]
-    return wavOf(out, n, rate)
+
+    private fun take(sample: Short, out: ShortArrayBuilder) {
+        partial.add(sample)
+        if (partial.size < window) return
+        val quiet = partial.all { abs(it.toInt()) < QUIET_LEVEL }
+        if (quiet) {
+            pause.addAll(partial)
+        } else {
+            if (pause.size > 0) {
+                val cap = (if (spoken) TIGHT_PAUSE_MILLIS else TIGHT_LEAD_MILLIS) * rate / 1000
+                val keep = minOf(pause.size, cap)
+                if (spoken) {
+                    out.addRange(pause, 0, keep / 2)
+                    out.addRange(pause, pause.size - (keep - keep / 2), pause.size)
+                } else {
+                    out.addRange(pause, pause.size - keep, pause.size)
+                }
+                pause.clear()
+            }
+            out.addAll(partial)
+            spoken = true
+        }
+        partial.clear()
+    }
+
+    /** Where the samples begin once [head] holds the header, reading its format; null until then. */
+    private fun dataStart(head: ByteArray): Int? {
+        fun int(at: Int, size: Int) = (0 until size).fold(0) { v, i -> v or ((head[at + i].toInt() and 0xFF) shl (8 * i)) }
+        if (head.size < 12) return null
+        if (head.decodeToString(0, 4) != "RIFF" || head.decodeToString(8, 12) != "WAVE") return 0.also { rate = 0 }
+        var at = 12
+        while (at + 8 <= head.size) {
+            val id = head.decodeToString(at, at + 4)
+            val length = int(at + 4, 4)
+            if (id == "data") return at + 8
+            if (id == "fmt ") {
+                if (at + 24 > head.size) return null
+                val mono16 = int(at + 8, 2) == 1 && int(at + 10, 2) == 1 && int(at + 22, 2) == 16
+                rate = if (mono16) int(at + 12, 4) else 0
+            }
+            at += 8 + length + (length and 1)
+        }
+        return null
+    }
+
+    private fun sample(low: Byte, high: Byte) = ((low.toInt() and 0xFF) or (high.toInt() shl 8)).toShort()
+
+    private companion object {
+        val EMPTY = ShortArray(0)
+    }
 }
 
-/** Shorter pauses than VieNeu's, in a spoken answer: see [tightPauses]. */
+/** A growing list of samples with no boxing. */
+private class ShortArrayBuilder {
+    private var items = ShortArray(4096)
+    var size = 0
+        private set
+
+    fun add(s: Short) {
+        if (size == items.size) items = items.copyOf(size * 2)
+        items[size++] = s
+    }
+
+    fun addAll(other: ShortArrayBuilder) = addRange(other, 0, other.size)
+
+    fun addRange(other: ShortArrayBuilder, from: Int, to: Int) {
+        for (i in from until to) add(other.items[i])
+    }
+
+    fun all(test: (Short) -> Boolean): Boolean {
+        for (i in 0 until size) if (!test(items[i])) return false
+        return true
+    }
+
+    fun clear() {
+        size = 0
+    }
+
+    fun build(): ShortArray = items.copyOf(size)
+}
+
+/** Shorter pauses than VieNeu's, in a spoken answer: see [TightSpeech]. */
 const val TIGHT_LEAD_MILLIS = 40
 const val TIGHT_TAIL_MILLIS = 120
 const val TIGHT_PAUSE_MILLIS = 220
@@ -176,6 +259,7 @@ const val TIGHT_PAUSE_MILLIS = 220
 /** Below this a 10 ms window is a pause: a voice's quietest syllable peaks well above. */
 private const val QUIET_LEVEL = 300
 
+/** 16-bit mono PCM as a wav file. */
 fun wavOf(pcm: ShortArray, samples: Int, rate: Int): ByteArray {
     val data = samples * 2
     val out = ByteArray(44 + data)

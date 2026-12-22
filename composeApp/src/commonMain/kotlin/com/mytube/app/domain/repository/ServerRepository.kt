@@ -22,6 +22,7 @@ import com.mytube.app.domain.model.VoiceCatalogue
  * than two.
  */
 import com.mytube.app.domain.model.Profile
+import kotlinx.coroutines.flow.Flow
 
 interface ServerRepository {
 
@@ -85,8 +86,12 @@ interface ServerRepository {
     /** One voice saying the sample sentence, as a wav. Throws when it cannot be had. */
     suspend fun voiceSample(voice: String): ByteArray
 
-    /** [text] said in [voice] (empty: the household's default), as a wav. Throws when it cannot be had. */
-    suspend fun speak(text: String, voice: String): ByteArray
+    /**
+     * [text] said in [voice] (empty: the household's default): a wav's bytes
+     * as they are made, the first in about a tenth of a second. Throws when
+     * it cannot be had.
+     */
+    fun speech(text: String, voice: String): Flow<ByteArray>
 }
 
 /**

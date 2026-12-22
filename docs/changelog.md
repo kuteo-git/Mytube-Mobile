@@ -9748,3 +9748,77 @@ Back out of the overlay the same.
 MV]" in a title was taken for a sound cue. Only [cười], [thở dài] and
 [hắng giọng] are cues; the voice still says no bracket.
 
+
+## The television, measured again: the box is slower, not the app (2026-12-22)
+
+Asked to measure the app's performance, the television above all. Measured
+on the household's Chromecast (release v0.3.20 compiled `speed`, screen kept
+on, the video held paused) with `dumpsys gfxinfo` over the 2026-10-25 script
+(six down, six right on Home), `framestats`, two Perfetto traces and the
+overdraw view.
+
+- **Every scroll is about a third janky.** Home 28-38% janky frames, p50
+  38-53ms; Films' shelves, a film's page opening and its scroll the same
+  (29-39%, p50 46-53ms). In November Home was 6.5-14%, p50 20-28ms.
+- **The app did not get slower.** v0.1.21, the build measured at p50 22ms on
+  2026-11-04, was rebuilt with versionCode 58 and alternated with v0.3.20,
+  two installs of each, two runs per install: v0.1.21 31-36% janky, p50
+  42-48ms; v0.3.20 32-38%, p50 44-53ms. The same box, the same numbers.
+- **The frame waits on the GPU.** framestats per frame, p50: composition
+  and input 6ms on the UI thread, layout and recording under 1ms, the
+  render thread 11-14ms (6-9ms of it in `dequeueBuffer`), the GPU after the
+  swap 13-20ms; 2026-11-03 measured Home's GPU at 8ms. Only Mytube and
+  SurfaceFlinger drew on the GPU. SurfaceFlinger composed on the GPU on
+  about every third frame of the scroll (69 of 208, ~9ms of GPU each): two
+  full-screen layers of Switch Access (TalkBack, enabled on this TV, not
+  updated since 2026-09-19) were `CLIENT` composition. The GPU sat mostly
+  at 500 MHz, at 666 MHz for a third of the busy time; the board at
+  50-55°C.
+- **Switch Access had been left in a state that cost every frame.** With the
+  household's word it was switched off and on by `adb` around the same
+  script, twice each: the first runs with it on as found 19-28% janky, p50
+  32-36ms; off 9-10%, p50 23-32ms, its layers gone; on again 10-12%, p50
+  21-23ms, three runs more 9-11%, the full script's Home again 6%, the
+  paused player 5.6% (it was 65%). Restarting the service was the fix, its
+  overlays still `CLIENT` but no longer redrawn with every move; the box had
+  been up 2 days 14 hours. Nobody uses it on a TV with a remote: at the
+  household's word it is now off for good (the launcher's key service
+  stays), measured off 9-11%, p50 30-34ms.
+- **Not the sharper thumbnails.** A build decoding every TV picture at the
+  small card's 528px instead of 778px (`thumbnailDecodeWidth`), alternated
+  with the release: GPU p50 13.5-20.5ms against 14.7-18.1ms. Kept.
+- **Nothing is drawn while nothing changes**: 0 frames in 10s on Home and in
+  the paused player, controls up or hidden. Overdraw as on 2026-10-25: the
+  page once, every thumbnail once. Cold start 403-626ms (`am start -W`).
+
+## The spoken answer is heard as it is made (2026-12-22)
+
+"TTS is slow, I want it real time." Every consumer waited for a whole
+utterance before its first sound. Measured on the live VieNeu (Đức Trí):
+0.55-0.64 s for 33 characters, 1.35-1.62 s for 113.
+
+- **VieNeu streams** (vieneu-server feat/stream-audio): OpenAI's
+  `stream_format: "audio"` answers a WAV header naming no length, then the
+  audio block by block. First audio 0.08-0.11 s; the total is unchanged.
+  The trim, shelf and boost run block by block (`shaping.py`) and give the
+  same samples whole or streamed; level -0.33 dB against the old chain at
+  the median, no more limited samples than before.
+- **The gateway passes a line through as it is made** (`POST /api/tts`
+  with `"stream": true`, only for a line of no video: narration is fitted
+  to its slot with ffmpeg and needs the whole clip). Through the gateway:
+  first sound 0.09-0.11 s against 0.52-1.53 s whole.
+- **The TV hears it as it arrives**: each piece's bytes go through
+  `TightSpeech` (the old `tightPauses`, on a stream: on 40 random pieces
+  the same samples exactly, and the same however the bytes are cut) into
+  one AudioTrack (`SpeechOut`), the next piece queued behind it, so the
+  answer has no break between pieces where a MediaPlayer was prepared from
+  a file for each. All pieces are read from the gateway at once into a
+  queue: a voice still being heard never holds the gateway's TTS gate.
+  Installed on the Chromecast (09:17), not yet heard there.
+- **The R1 assistant streams too** (robot-esp32 perf/tts-stream, `stream:
+  true` on its VieNeu provider): first opus frame 0.07-0.09 s against
+  0.52-1.22 s, through its real provider against the live server.
+- **Not changed, on purpose**: Home Assistant casts a file's URL to the
+  Nest speakers, which would have to play a WAV of unknown length (to be
+  tried on the speakers, for 0.5-1 s of 2-3 s of cast start); narration
+  clips are fitted to their subtitle slot and need the whole clip.

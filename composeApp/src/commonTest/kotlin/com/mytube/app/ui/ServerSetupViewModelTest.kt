@@ -108,6 +108,6 @@ class ServerSetupViewModelTest {
 
         override suspend fun voices() = com.mytube.app.domain.model.VoiceCatalogue.Unknown
         override suspend fun voiceSample(voice: String) = ByteArray(0)
-        override suspend fun speak(text: String, voice: String) = ByteArray(0)
+        override fun speech(text: String, voice: String) = kotlinx.coroutines.flow.emptyFlow<ByteArray>()
     }
 }
