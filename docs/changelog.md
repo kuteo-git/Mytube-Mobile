@@ -9892,3 +9892,23 @@ be neither reordered nor trimmed, though the speaker's queue could.
   went red on that drop first. The speaker's queue had the same fault.
 - Not added: a held up-next row opens no menu. Up next never had one.
 - The TV is unchanged. The web has the same rules (server v0.1.54).
+
+## The video already playing, opened again, plays on (2026-12-22)
+
+Reported on the web first: the agent's card for the video already playing
+did nothing there. On the phone it did something worse than nothing:
+`openVideo` always built a new `WatchSession`, a new sitting, so the same
+video was loaded again and went back to the second the server last kept.
+
+- **Opened again, it is the same sitting** (`WatchViewModel.openAgain`,
+  `playOnIfOpen` in `App`): expanded, playing on where it is, or from the
+  second a passage card names. Measured on the emulator with the agent's
+  card: 55.5 s before the press, 58.5 s and 61.5 s after, PLAYING
+  throughout, no load.
+- **Up next becomes the list it was pressed in**, as a fresh opening would
+  make it, and keeps its arrangement when that is the list it already holds
+  (`WatchOpenAgainTest`).
+- A video not playing yet, a failed one included, is opened afresh: that is
+  the retry a press on it means. A speaker playing keeps its own path.
+- Every way of opening a video goes through `openVideo`, so a feed row or a
+  search result for the video playing plays on too, on the TV as well.

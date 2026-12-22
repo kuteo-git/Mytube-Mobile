@@ -108,11 +108,14 @@ internal class SilentPlayers : VideoPlayerFactory {
 internal class SilentPlayer : VideoPlayer {
     override val state = MutableStateFlow(PlaybackState())
     override val rendersSubtitles = false
+    var loads = 0
+    var plays = 0
+    val seeks = mutableListOf<Double>()
     override fun shapeSound(effects: com.mytube.app.domain.model.AudioEffects) {}
-    override fun load(media: PlayingMedia, startAtSeconds: Double) {}
-    override fun play() {}
+    override fun load(media: PlayingMedia, startAtSeconds: Double) { loads++ }
+    override fun play() { plays++ }
     override fun pause() {}
-    override fun seekTo(seconds: Double) {}
+    override fun seekTo(seconds: Double) { seeks += seconds }
     override fun narrate(clips: List<NarrationClip>) {}
     override fun setNarrationLevels(voice: Float, duck: Float) {}
     override fun showSubtitles(language: String) {}
