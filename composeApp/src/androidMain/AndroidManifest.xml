@@ -75,6 +75,13 @@
                      launcher ignores it. -->
                 <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
             </intent-filter>
+            <!-- The assistant's press on a low-RAM television, which ignores
+                 voice interaction services and qualifies an assistant only by
+                 this (measured on a Xiaomi TV, Android 11). -->
+            <intent-filter>
+                <action android:name="android.intent.action.ASSIST" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
         </activity>
 
         <!--
@@ -93,6 +100,17 @@
             <intent-filter>
                 <action android:name="android.service.voice.VoiceInteractionService" />
             </intent-filter>
+        </service>
+        <!-- The remote's microphone from anywhere on a TV whose remote sends
+             it as MENU (RemoteMicrophoneKeys). -->
+        <service
+            android:name=".voice.RemoteMicrophoneKeys"
+            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.accessibilityservice.AccessibilityService" />
+            </intent-filter>
+            <meta-data android:name="android.accessibilityservice" android:resource="@xml/remote_microphone" />
         </service>
         <service
             android:name=".voice.AssistantSessionService"

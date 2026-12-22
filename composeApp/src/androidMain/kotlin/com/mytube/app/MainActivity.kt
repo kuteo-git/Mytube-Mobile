@@ -45,6 +45,8 @@ class MainActivity : ComponentActivity() {
      * TV — not the window's size, which a tablet beats. One APK serves both, so
      * this is the only line that knows which one it is running on.
      */
+    private var television = false
+
     private fun isTelevision(): Boolean =
         getSystemService(UiModeManager::class.java)?.currentModeType ==
             Configuration.UI_MODE_TYPE_TELEVISION
@@ -88,7 +90,7 @@ class MainActivity : ComponentActivity() {
         }
         askForNotifications()
         val container = MytubeApp.container(applicationContext)
-        val television = isTelevision()
+        television = isTelevision()
         // On a television the shell paints `Tokens.bg` over the whole screen,
         // so the window's own background under it was a second full-screen
         // fill on every frame — measured with HWUI's overdraw view, the whole
@@ -106,9 +108,31 @@ class MainActivity : ComponentActivity() {
         heardTheMicrophone(intent)
     }
 
-    /** The remote's microphone, sent here by [com.mytube.app.voice.AssistantSession]. */
+    /**
+     * The Xiaomi TV's remote sends its microphone button as MENU, and with an
+     * assistant other than Google's the TV does nothing else with it (measured
+     * 2026-12-22: each press was one KEY_MENU, and the remote has no menu
+     * button). So on a television MENU is the microphone, heard before
+     * Compose's focus handlers see it.
+     */
+    override fun dispatchKeyEvent(event: android.view.KeyEvent): Boolean {
+        if (television && event.keyCode == android.view.KeyEvent.KEYCODE_MENU) {
+            if (event.action == android.view.KeyEvent.ACTION_DOWN && event.repeatCount == 0) {
+                MytubeApp.container(applicationContext).remoteMicrophone.pressed()
+            }
+            return true
+        }
+        return super.dispatchKeyEvent(event)
+    }
+
+    /**
+     * The remote's microphone: sent here by [com.mytube.app.voice.AssistantSession],
+     * or by the system as `ACTION_ASSIST` on a low-RAM television, where no
+     * voice interaction service runs.
+     */
     private fun heardTheMicrophone(intent: android.content.Intent?) {
-        if (intent?.action == AssistantSession.ACTION_LISTEN) {
+        val action = intent?.action
+        if (action == AssistantSession.ACTION_LISTEN || action == android.content.Intent.ACTION_ASSIST) {
             MytubeApp.container(applicationContext).remoteMicrophone.pressed()
         }
     }

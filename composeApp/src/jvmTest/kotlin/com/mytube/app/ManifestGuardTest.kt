@@ -34,6 +34,27 @@ class ManifestGuardTest {
         )
     }
     /**
+     * Measured on the household's Xiaomi TV (Android 11, `ro.config.low_ram`,
+     * 2026-12-22): a low-RAM device ignores voice interaction services, so
+     * `add-role-holder ASSISTANT` refused Mytube ("missing service and missing
+     * activity") and the remote's microphone stayed Google's. There, only an
+     * activity answering `ACTION_ASSIST` qualifies, and it must be the one
+     * activity, or the press would open a second player.
+     */
+    @Test
+    fun theOneActivityAnswersTheAssistIntent() {
+        val manifest = File("src/androidMain/AndroidManifest.xml").readText()
+        val activity = Regex("""<activity\b[^>]*android:name="\.MainActivity".*?</activity>""", RegexOption.DOT_MATCHES_ALL)
+            .find(manifest)?.value.orEmpty()
+        assertTrue(
+            """<action android:name="android.intent.action.ASSIST" />""" in activity &&
+                """<category android:name="android.intent.category.DEFAULT" />""" in activity,
+            "MainActivity must answer android.intent.action.ASSIST (category DEFAULT): a low-RAM " +
+                "television qualifies an assistant only by that activity:\n$activity",
+        )
+    }
+
+    /**
      * Measured on the Chromecast (2026-12-21): `startAssistantActivity` puts
      * the activity in the assistant's own kind of task, where singleTask finds
      * no Mytube, and the remote's microphone pressed from the TV's home screen

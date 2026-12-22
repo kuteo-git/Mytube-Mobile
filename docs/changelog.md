@@ -9,6 +9,43 @@
 > that should hold for every future change, add one line for it to
 > "Rules learned" in `CLAUDE.md`, pointing back here.
 
+## A Xiaomi TV's remote sends its microphone as MENU (2026-12-22)
+
+The household's second television, a Xiaomi (MiTV-MOOR2, Android 11,
+armeabi-v7a, `ro.config.low_ram=true`, 1.8 GB), got v0.3.21 and its remote's
+microphone did nothing in Mytube.
+
+- `cmd role add-role-holder ASSISTANT com.mytube.app` failed: "not qualified
+  … missing service and missing activity". A low-RAM device ignores voice
+  interaction services; only an activity answering `ACTION_ASSIST` qualifies.
+  `MainActivity` now answers it (`ManifestGuardTest`, red first).
+- With the role held, Google's remote service logged "Package com.mytube.app
+  is not found" (Android 11 package visibility: it queries only
+  `FIND_MY_REMOTE`) and "Non-legacy assistant mode is suppressed due to
+  missing Google Assistant": each press was only counted. Reading its
+  exported provider made Mytube visible, and changed nothing else, so it was
+  taken out.
+- `getevent -lt` beside the `AtvRemote` lines: each of ten presses was one
+  `KEY_MENU` on "Xiaomi RC Keyboard", at the same millisecond as "Assistant
+  has been requested". The remote has no menu button. So on a television
+  MENU is the microphone (`MainActivity.dispatchKeyEvent`), and from the TV's
+  home an accessibility key filter hears it (`RemoteMicrophoneKeys`), which
+  `tools/tv-install.sh` switches on for a Xiaomi beside the launcher's own two.
+- Measured: the real remote from the TV's home started
+  `act=com.mytube.app.LISTEN`; an adb-injected MENU did not (injected keys
+  skip accessibility filters). Inside the app MENU opened "Đang nghe…", and
+  the remote service bridged the remote's audio (`AudioBridgeX`) as the app
+  recorded.
+- The trade: Google Assistant no longer answers that remote, because the
+  role is Mytube's.
+
+Also measured on that TV the same day: Home navigation p50 15 ms, p90 36 ms
+(44% janky by gfxinfo, GPU p90 11 ms); Home's cards 5.5 s after a cold start;
+a 4K Dolby Vision HEVC film and 1080p H.264 streams decoded in hardware
+(`OMX.MS.HEVC.Decoder`) with picture. The "sound only" reported between
+11:48 and 11:53 was not reproduced in a dozen tries; scripted presses and
+force-stops from this session ran on the same TV in that window.
+
 ## The watch screen is a layer, and dragging it down reveals the tab (2026-08-29)
 
 The server charter says it plainly — *"On phones, the watch screen is a layer
