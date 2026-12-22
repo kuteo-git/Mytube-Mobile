@@ -153,11 +153,12 @@ to reach for ExoPlayer directly.
   (`AssistantCues`, the speaker's own files in `res/raw`). The answer to a spoken question is said in this
   device's narration voice as it is written, cut as the R1 speaker cuts
   (`SpeechCutter`; a long sentence only at a comma, never inside a phrase),
-  each piece's pauses shortened (`tightPauses`),
+  each piece's pauses shortened as it arrives (`TightSpeech`),
   laughing, sighing and clearing its throat as the R1 does (`[cười]`,
   `[thở dài]`, `[hắng giọng]`, written by the gateway's answer; a sound cue is
-  `AnswerPart.Cue`, heard and never shown, on the TV or the phone), the next piece made while one plays (`says`,
-  `spokenWords`, `spokenAnswer`). The answer is one line over the cards that
+  `AnswerPart.Cue`, heard and never shown, on the TV or the phone), each piece heard
+  as the gateway makes it, on one AudioTrack with the next queued behind it (`says`,
+  `SpeechOut`, `spokenWords`, `spokenAnswer`). The answer is one line over the cards that
   travels when it is longer than the screen (`basicMarquee`, as the phone's
   miniplayer title); with no cards under it (the weather, a light at home)
   it is shown whole (`answerTravels`). Search on the rail opens
@@ -514,7 +515,7 @@ press bloom is not clipped). They read source at run time, so `jvmTest` declares
   `leaveCommits`, `leaveReveal`, `turningLayout`, `thumbnailDecodeWidth`,
   `sharperYouTubeThumbnail`, `openingSecond`, `startOf`, `answerParts`,
   `SpeechEnd`, `loudness`, `wavOf`, `AssistantCues`, `spokenAnswer`, `spokenWords`,
-  `SpeechCutter`, `tvAgentStatus`, `answerTravels`, `tightPauses`.
+  `SpeechCutter`, `tvAgentStatus`, `answerTravels`, `TightSpeech`.
 - **Regression tests go red on the reported symptom first.** Test bodies for wire
   mapping are copied from the running gateway, not invented.
 - **A `jvm` target exists only to run tests.** It does not contradict "no desktop".
@@ -1234,6 +1235,10 @@ the measurement. Search `docs/changelog.md` for it before arguing with the rule.
 - **Every pointer gesture has a key, or `focus-guard:` says why not.**
 - **A rim must read on a white surface** — white rim, dark hairline inside;
   anything 480dp or wider keeps its size and wears the rim only.
+- **A TV that got slower is measured against an old build on the same box**
+  before the app is blamed: rebuilt with today's versionCode, alternated with
+  the release. v0.1.21 was as janky as v0.3.20. [The television, measured
+  again: the box is slower, not the app]
 - **Measure against YouTube's TV app on the same set**, by the height of a
   capital in a screenshot, before choosing a size.
 - **Nothing is painted twice on the TV's GPU**: no window background under the
