@@ -694,6 +694,30 @@ class WatchViewModel(
     }
 
     /**
+     * This video pressed again (the agent's card for it): it plays on where it
+     * is, or from the second the card names, and never loads again. Up next
+     * becomes the list it was pressed in, as a fresh opening would make it,
+     * and keeps its arrangement when that is the list it already holds.
+     *
+     * False before the video plays, a failed one included: opened afresh,
+     * which is the retry a press on it means.
+     */
+    fun openAgain(list: List<QueueItem>, start: StartAt): Boolean {
+        val current = _state.value as? WatchState.Playing ?: return false
+        if (list.map { it.id } != queue.map { it.id }) {
+            queue = list
+            edits = emptyMap()
+            showRail(loading = current.loadingUpNext)
+        }
+        when (start) {
+            StartAt.Resume -> play()
+            StartAt.Beginning -> playFrom(0.0)
+            is StartAt.At -> playFrom(start.seconds.toDouble())
+        }
+        return true
+    }
+
+    /**
      * Tell a running pass where the viewer went.
      *
      * The server works from one end of the video to the other, and a seek makes

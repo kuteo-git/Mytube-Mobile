@@ -942,6 +942,8 @@ fun App(
             // The voice picker's two reaches into the playing video, set the
             // same way: a sample pauses it, and a chosen voice reads it again.
             var pauseWatch: () -> Unit by remember { mutableStateOf({}) }
+            // The playing sitting's `openAgain`, false when nothing plays here.
+            var openWatchAgain: (List<QueueItem>, StartAt) -> Boolean by remember { mutableStateOf({ _, _ -> false }) }
             // The video playing on the television, for its agent; null with none.
             var playingOnTv: TvPlaying? by remember { mutableStateOf(null) }
             var voiceToWatch: (String) -> Unit by remember { mutableStateOf({}) }
@@ -1006,13 +1008,22 @@ fun App(
             // Every "open this video" in the app. While a speaker plays, the
             // video goes to the speaker and the watch screen opens on it — the
             // remote; otherwise it plays here.
+            // The video already playing, opened again: the same sitting,
+            // expanded, playing on where it is. A new one loaded it again
+            // and went back to the second the server last kept.
+            fun playOnIfOpen(id: String, queue: List<QueueItem>, start: StartAt): Boolean {
+                val open = watching?.takeIf { it.videoId == id } ?: return false
+                if (!openWatchAgain(queue, start)) return false
+                watching = open.copy(minimised = false, queue = queue, resumesWhenOpened = false)
+                return true
+            }
             fun openVideo(id: String, queue: List<QueueItem> = emptyList(), start: StartAt) {
                 // A film plays here, and only here: the speakers are for music,
                 // and the server casts nothing of Plex's. Opening one ends the
                 // phone's casts (`filmOpened`); a television casts nothing.
                 if (isFilmId(id)) {
                     if (!television) cast.filmOpened()
-                    watching = WatchSession(id, queue = queue, start = start)
+                    if (!playOnIfOpen(id, queue, start)) watching = WatchSession(id, queue = queue, start = start)
                     return
                 }
                 if (!television && !playingHere && cast.pick(castQueueOf(id, queue))) {
@@ -1020,7 +1031,7 @@ fun App(
                         ?: WatchSession(id, queue = queue, autoPlay = false, start = StartAt.Resume)
                     return
                 }
-                watching = WatchSession(id, queue = queue, start = start)
+                if (!playOnIfOpen(id, queue, start)) watching = WatchSession(id, queue = queue, start = start)
             }
             var resumeFromSpeaker: (CastHandback) -> Unit by remember {
                 mutableStateOf({ back: CastHandback -> watching = WatchSession(back.videoId, start = StartAt.Resume) })
@@ -2592,6 +2603,7 @@ fun App(
                 // ViewModel that is actually playing.
                 stopWatch = { watch.stop() }
                 pauseWatch = { watch.pause() }
+                openWatchAgain = { list, start -> watch.openAgain(list, start) }
                 voiceToWatch = { chosen -> watch.chooseTtsVoice(chosen) }
                 if (television) {
                     val tvPlaying = remember(watch) {
@@ -2618,6 +2630,7 @@ fun App(
                 DisposableEffect(watch) {
                     onDispose {
                         pauseWatch = {}
+                        openWatchAgain = { _, _ -> false }
                         voiceToWatch = {}
                     }
                 }
