@@ -163,6 +163,12 @@ to reach for ExoPlayer directly.
   miniplayer title); with no cards under it (the weather, a light at home)
   it is shown whole (`answerTravels`). Search on the rail opens
   the same; its Type instead opens the keyboard search.
+  **A Xiaomi TV's remote sends the button as MENU** (Android 11, low-RAM,
+  2026-12-22): there Mytube holds the role through an `ACTION_ASSIST`
+  filter on `MainActivity` (a low-RAM device ignores voice interaction
+  services), MENU on a television is the microphone (`dispatchKeyEvent`),
+  and from the TV's home an accessibility key filter hears it
+  (`RemoteMicrophoneKeys`, switched on by `tools/tv-install.sh` on a Xiaomi).
 
 ## 4. Versions — read `gradle/libs.versions.toml` before changing anything
 
@@ -1227,6 +1233,13 @@ the measurement. Search `docs/changelog.md` for it before arguing with the rule.
   nothing, yet the phone's song on the R1 under the same profile left every
   video it opened paused at 0:00. [The R1's sounds cost the first word, a
   cast held the TV's videos]
+- **A remote's microphone is read on the TV it is pressed on**: the
+  Chromecast hands it to the assistant's session, the Xiaomi TV sends MENU
+  and only counts the assistant request when the assistant is not Google's.
+  Find out with `getevent -lt` and the `AtvRemote` log lines before writing
+  a path for a new TV; adb's injected keys skip accessibility filters, so
+  only the real remote proves one. [A Xiaomi TV's remote sends its
+  microphone as MENU]
 - **The remote's microphone belongs to the television's assistant**: no key
   reaches the app and no `SEARCH` intent arrives (measured). An app that
   wants it is the assistant, and hears the remote through `AudioRecord`;

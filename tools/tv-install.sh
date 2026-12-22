@@ -28,6 +28,13 @@
 # give the button back to Google:
 #   adb -P 5038 shell cmd role add-role-holder android.app.role.ASSISTANT com.google.android.katniss
 #
+# A Xiaomi TV's remote sends that button as MENU instead, which the TV hands
+# to whatever is in front (measured 2026-12-22, Android 11, low-RAM). There
+# the script also switches on Mytube's key filter (RemoteMicrophoneKeys, an
+# accessibility service), beside any the TV already runs, so the button opens
+# the agent from the TV's home too. Being the assistant still matters there:
+# with Google's, the TV takes the button for Google Assistant.
+#
 # # Why its own adb server
 #
 # The Mac's long-running adb server on 5037 (not started from here) answered
@@ -104,6 +111,16 @@ echo "==> installing $(basename "$apk")"
 echo "==> the remote's microphone: Mytube listens, as the TV's assistant"
 "$adb" -s "$serial" shell pm grant com.mytube.app android.permission.RECORD_AUDIO
 "$adb" -s "$serial" shell cmd role add-role-holder android.app.role.ASSISTANT com.mytube.app
+if [ "$("$adb" -s "$serial" shell getprop ro.product.manufacturer | tr -d '\r')" = "Xiaomi" ]; then
+  keys=com.mytube.app/com.mytube.app.voice.RemoteMicrophoneKeys
+  on=$("$adb" -s "$serial" shell settings get secure enabled_accessibility_services | tr -d '\r')
+  case "$on" in
+    *"$keys"*) ;;
+    null|"") "$adb" -s "$serial" shell settings put secure enabled_accessibility_services "$keys" ;;
+    *) "$adb" -s "$serial" shell settings put secure enabled_accessibility_services "$keys:$on" ;;
+  esac
+  "$adb" -s "$serial" shell settings put secure accessibility_enabled 1
+fi
 
 echo "==> compiling ahead of time (about a minute on a Chromecast)"
 "$adb" -s "$serial" shell cmd package compile -m speed -f com.mytube.app
