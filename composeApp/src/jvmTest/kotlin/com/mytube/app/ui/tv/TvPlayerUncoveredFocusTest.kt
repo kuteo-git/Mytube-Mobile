@@ -69,7 +69,7 @@ class TvPlayerUncoveredFocusTest {
                             player = null, mediaBaseUrl = "", hasPrevious = false,
                             onPlayPause = {}, onSeek = {}, onRetry = {}, onReact = {}, onToggleSaved = {},
                             onToggleNarration = {}, onToggleAutoplay = {}, onSelectSubtitles = {},
-                            onPlayNext = {}, onPlayPrevious = {}, onLoadComments = {}, onOpenVideo = {},
+                            onPlayNext = {}, onPlayPrevious = {}, onLoadComments = {}, onMoreComments = {}, onOpenVideo = {},
                             onOpenChannel = {}, onSaveVideo = {}, onMoreUpNext = {},
                             onBackStep = { backStep = it },
                             onPickFilmQuality = {}, onPickFilmAudio = {},

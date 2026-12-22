@@ -590,7 +590,7 @@ Everything on the external volume; `source env.sh` before working.
   tap, not by remembered coordinates.
 - **When Data2 is not mounted, this project cannot be built.**
 
-## 10. Status (v0.3.23, 2026-12-22)
+## 10. Status (v0.3.24, 2026-12-22)
 
 - **Films** (v0.3.0, server v0.1.22; second round v0.3.1, server v0.1.23):
   the household's Plex as a tab on the phone. Three shelves (Continue
@@ -714,6 +714,11 @@ Everything on the external volume; `source env.sh` before working.
   autoplay, a row pressed and a speaker follow the arranged list. The
   speaker's queue wears the same row, with its length, views and age. Web
   the same; the TV unchanged.
+- **Comments a page at a time** (v0.3.24, server v0.1.60): the first
+  twenty read from YouTube when the section is opened, the next as the
+  list reaches its end (the gateway reads ahead), the heading counting
+  once all are in, Try again after a refusal; phone and TV. A
+  60,000-comment video used to show none.
 - **The video already playing, opened again, plays on** (v0.3.23, server
   v0.1.59): the agent's card for it, or any row for it, expands the same
   sitting and plays on where it is (`WatchViewModel.openAgain`), up next
@@ -1159,6 +1164,10 @@ the measurement. Search `docs/changelog.md` for it before arguing with the rule.
   every swap): a lazy list keeps its first row by key, so a swap with it
   scrolled the held row off the screen and ended its drag. [Up next is
   arranged by hand]
+- **Comments are paged, never asked for whole** (`loadMoreComments`): the
+  gateway reads YouTube's as they are asked for, and a whole read of a
+  popular video outlasted every client. A refusal is not the end of the
+  list (`moreCommentsRefused`). [Comments a page at a time]
 - **Opening the video already playing keeps its sitting** (`openAgain`):
   a new `WatchSession` loads it again and goes back to the server's last
   kept second. [The video already playing, opened again, plays on]

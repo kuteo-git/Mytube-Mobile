@@ -149,7 +149,12 @@ interface VideoRepository {
      */
     suspend fun subtitleCues(url: String): List<SubtitleCue>
 
-    suspend fun comments(videoId: String): List<Comment>
+    /**
+     * One page of a video's top-level comments, each with its replies; an
+     * empty token asks for the first. Past what the catalogue holds, the
+     * gateway reads the next ones from YouTube as they are asked for.
+     */
+    suspend fun comments(videoId: String, pageToken: String): CommentPage
 
     /**
      * Bring this video's comments in from YouTube.
@@ -294,6 +299,19 @@ data class PlaylistPage(
     val playlist: Playlist,
     val videos: List<Video>,
     val nextPageToken: String,
+) {
+    val hasMore: Boolean get() = nextPageToken.isNotEmpty()
+}
+
+data class CommentPage(
+    val comments: List<Comment>,
+    /** Empty when there are no more, or none for now (`moreRefused`). */
+    val nextPageToken: String,
+    /**
+     * YouTube refused the rest for now: the list stops here without being
+     * over, and asking again may read on.
+     */
+    val moreRefused: Boolean,
 ) {
     val hasMore: Boolean get() = nextPageToken.isNotEmpty()
 }

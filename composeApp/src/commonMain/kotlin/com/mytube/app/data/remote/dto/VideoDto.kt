@@ -15,6 +15,7 @@ import com.mytube.app.domain.model.Playlist
 import com.mytube.app.domain.model.Reaction
 import com.mytube.app.domain.model.Topic
 import com.mytube.app.domain.model.Video
+import com.mytube.app.domain.repository.CommentPage
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
@@ -337,6 +338,7 @@ fun NarrationDto.toDomain(baseUrl: String): Narration = Narration(
 data class CommentsDto(
     val comments: List<CommentDto> = emptyList(),
     val nextPageToken: String = "",
+    val unavailable: Boolean = false,
 )
 
 @Serializable
@@ -348,6 +350,12 @@ data class CommentDto(
     val publishedAt: String = "",
     val likeCount: Long = 0,
     val replies: List<CommentDto> = emptyList(),
+)
+
+fun CommentsDto.toDomain(): CommentPage = CommentPage(
+    comments = comments.map { it.toDomain() },
+    nextPageToken = nextPageToken,
+    moreRefused = unavailable,
 )
 
 fun CommentDto.toDomain(): Comment = Comment(

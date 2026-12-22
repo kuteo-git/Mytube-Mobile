@@ -9912,3 +9912,32 @@ video was loaded again and went back to the second the server last kept.
   the retry a press on it means. A speaker playing keeps its own path.
 - Every way of opening a video goes through `openVideo`, so a feed row or a
   search result for the video playing plays on too, on the TV as well.
+
+## Comments a page at a time (2026-12-22)
+
+Asked whether the proxy's comments switch would bring comments back: it was
+not the proxy. Opening the comments asked the gateway to read every comment
+from YouTube first, and a video with about 60,000 (IuO64sifh9o) took minutes;
+the phone gave up before any arrived, the gateway logged `context canceled`,
+and the section stayed empty, proxy or not. Fetching 50 directly took 2.9 s.
+
+- **Twenty at a time, as they are scrolled to** (server v0.1.60). Opening
+  reads the first twenty from YouTube; the `comments-more` item at the end of
+  the list is composed only once it is scrolled to, and composing it asks for
+  the next page (`WatchViewModel.loadMoreComments`, `CommentPage`). The
+  gateway reads up to four pages ahead: through the proxy a read took
+  15-40 s (direct, 3 s), about the same for 20 comments or 80. Measured
+  through the gateway on a 60,000-comment video, eight pages scrolled slowly:
+  two waits (1.8 s and 5.8 s), no comment twice.
+- **The heading counts only once every comment is in** (`CommentsMore.None`):
+  twenty read so far is not how many the video has. On the emulator a video
+  with 31 top-level comments read 20, then 11 at the list's end, and the
+  heading said "31 Comments".
+- **A refusal while scrolling offers Try again** (`moreCommentsRefused`),
+  under the list on the phone, a row in the TV's panel; it used to read as
+  the end. The token asked for is kept to ask again.
+- Replies are not read for comments read this way; the videos read whole
+  before keep theirs.
+- On the gateway, a bot check on the proxy's address had stopped every
+  yt-dlp call for two minutes, opening videos included; the cooldown is now
+  per address.

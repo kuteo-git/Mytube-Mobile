@@ -569,9 +569,11 @@ class GatewayDataSource(private val client: HttpClient) {
         // and the caller was swallowing that failure as "no captures found".
         client.get(url).orThrow().bodyAsText()
 
-    suspend fun comments(baseUrl: String, userId: String, videoId: String): CommentsDto =
+    suspend fun comments(baseUrl: String, userId: String, videoId: String, pageToken: String): CommentsDto =
         client.get("${baseUrl.trimEnd('/')}/api/videos/$videoId/comments") {
             identify(userId)
+            parameter("pageSize", COMMENT_PAGE)
+            if (pageToken.isNotEmpty()) parameter("pageToken", pageToken)
         }.orThrow().body()
 
     /**
@@ -950,3 +952,9 @@ data class CastQueueBody(
  * on the same wifi.
  */
 private const val FILM_SYNC_TIMEOUT_MILLIS = 120_000L
+
+/**
+ * Top-level comments in a page: what the gateway reads from YouTube at a time,
+ * as they are scrolled to.
+ */
+private const val COMMENT_PAGE = 20

@@ -28,6 +28,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -44,6 +45,8 @@ import androidx.compose.ui.unit.sp
 import com.mytube.app.domain.model.Comment
 import com.mytube.app.ui.home.Space
 import com.mytube.app.ui.shell.SkeletonLine
+import com.mytube.app.ui.shell.GlassButton
+import com.mohamedrejeb.calf.ui.progress.AdaptiveCircularProgressIndicator
 import com.mytube.app.ui.home.avatarColourFor
 import com.mytube.app.ui.home.formatRelative
 import com.mytube.app.ui.i18n.LocalStrings
@@ -64,12 +67,11 @@ private val REPLY_INDENT = 24.dp + Space.md
  * ## Why the whole section is one item, after being one item per comment
  *
  * It was split so that "a `Column` of two thousand comments" would not compose
- * at once. **There is no such column.** The gateway's handler reads
- * `intParam(r, "pageSize", 20)` and this app sends no page size and no page
- * token, so what arrives is twenty top-level comments and their replies — every
- * time, for every video.
+ * at once. **There is no such column.** Comments come twenty top-level ones to
+ * a page, and the next page only when the list is scrolled to its end (the
+ * `comments-more` item), so what is composed is what somebody scrolled to.
  *
- * That number is what decides the shape here, because one item is the only way
+ * That shape is decided here because one item is the only way
  * the section can open and close the way the replies inside it do:
  * `AnimatedVisibility` animates a node, and there is no node spanning several
  * items of a `LazyColumn`. Split across items, the rows simply cease to exist
@@ -106,14 +108,16 @@ fun LazyListScope.commentSection(
     onToggleOpen: () -> Unit,
     expanded: Set<String>,
     onToggleReplies: (String) -> Unit,
+    more: CommentsMore,
+    onMore: () -> Unit,
 ) {
     item(key = "comments-heading") {
         CommentsHeading(
             // The number is what has been counted, and nothing has been counted
             // until the section has been opened once: the gateway sends no
             // comment count with a video, so there is no figure to print before
-            // the list itself arrives.
-            count = if (loaded) comments.size else -1,
+            // the list itself arrives — nor while more are still to be read.
+            count = if (loaded && more == CommentsMore.None) comments.size else -1,
             open = open,
             onClick = onToggleOpen,
         )
@@ -150,6 +154,57 @@ fun LazyListScope.commentSection(
                 }
             }
         }
+    }
+
+    // Composed only once the list is scrolled to it, so composing it is what
+    // asks for the next page.
+    if (open && loaded && comments.isNotEmpty() && more != CommentsMore.None) {
+        item(key = "comments-more") {
+            when (more) {
+                CommentsMore.Refused -> CommentsRefused(onRetry = onMore)
+                else -> {
+                    LaunchedEffect(comments.size) { onMore() }
+                    Box(Modifier.fillMaxWidth().padding(Space.md), contentAlignment = Alignment.Center) {
+                        AdaptiveCircularProgressIndicator(
+                            color = Tokens.text2,
+                            strokeWidth = 2.dp,
+                            modifier = Modifier.size(20.dp),
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** What follows the comments read so far. */
+enum class CommentsMore {
+    /** Nothing: they are all here. */
+    None,
+
+    /** The next page, read once the list reaches its end. */
+    Next,
+
+    /** YouTube refused the next page for now: offered again. */
+    Refused,
+}
+
+fun commentsMore(hasMore: Boolean, refused: Boolean): CommentsMore = when {
+    refused -> CommentsMore.Refused
+    hasMore -> CommentsMore.Next
+    else -> CommentsMore.None
+}
+
+@Composable
+private fun CommentsRefused(onRetry: () -> Unit) {
+    val strings = LocalStrings.current
+    Column(
+        Modifier.fillMaxWidth().padding(horizontal = Space.lg, vertical = Space.md),
+        horizontalAlignment = Alignment.Start,
+    ) {
+        Text(strings.moreCommentsRefused, color = Tokens.text2, fontSize = 14.sp, lineHeight = 20.sp)
+        Spacer(Modifier.height(Space.sm))
+        GlassButton(label = strings.tryAgain, onClick = onRetry)
     }
 }
 
@@ -424,6 +479,7 @@ private fun previewSection(
     loaded: Boolean = false,
     open: Boolean = true,
     expanded: Set<String> = emptySet(),
+    more: CommentsMore = CommentsMore.None,
 ) {
     MytubeTheme {
         Box(Modifier.background(Tokens.bg)) {
@@ -436,6 +492,8 @@ private fun previewSection(
                     onToggleOpen = {},
                     expanded = expanded,
                     onToggleReplies = {},
+                    more = more,
+                    onMore = {},
                 )
             }
         }
@@ -462,6 +520,18 @@ private fun CommentsPreview() = previewSection(comments = previewComments, loade
 @Composable
 private fun CommentsExpandedPreview() =
     previewSection(comments = previewComments, loaded = true, expanded = setOf("1"))
+
+/** More to read: the spinner at the list's end asks for them. */
+@Preview
+@Composable
+private fun CommentsMorePreview() =
+    previewSection(comments = previewComments, loaded = true, more = CommentsMore.Next)
+
+/** YouTube refused the next page for now. */
+@Preview
+@Composable
+private fun CommentsRefusedPreview() =
+    previewSection(comments = previewComments, loaded = true, more = CommentsMore.Refused)
 
 /** Answered with nothing, which is not the same as never asked. */
 @Preview
