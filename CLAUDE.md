@@ -583,7 +583,7 @@ Everything on the external volume; `source env.sh` before working.
   tap, not by remembered coordinates.
 - **When Data2 is not mounted, this project cannot be built.**
 
-## 10. Status (v0.3.20, 2026-12-21)
+## 10. Status (v0.3.21, 2026-12-22)
 
 - **Films** (v0.3.0, server v0.1.22; second round v0.3.1, server v0.1.23):
   the household's Plex as a tab on the phone. Three shelves (Continue
@@ -697,6 +697,11 @@ Everything on the external volume; `source env.sh` before working.
   cue the model varies ("[cười nhẹ]") is hidden too; an answer still being
   written is not written in again when its row scrolls back; a pointer
   keeps its colour as it fades in.
+- **The TV's spoken answer is heard as it is made** (v0.3.21, server
+  v0.1.53, VieNeu `stream_format`): its first sound in about a tenth of a
+  second instead of 0.5-1.5 s, each piece on one AudioTrack with the next
+  behind it; the R1 assistant streams the same way. See changelog, "The
+  spoken answer is heard as it is made".
 - **A video that speaks Vietnamese opens with narration off** (v0.1.19): the
   language from the gateway, on the phone, the TV and the speakers.
 - **The band under the picture reflects only the storyboard still while
