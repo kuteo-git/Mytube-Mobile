@@ -198,7 +198,8 @@ import com.mytube.app.ui.settings.rememberClipPlayer
 import kotlinx.coroutines.flow.collectLatest
 import com.mytube.app.ui.tv.AssistantCues
 import com.mytube.app.ui.tv.rememberAssistantSounds
-import com.mytube.app.ui.tv.tightPauses
+import com.mytube.app.ui.tv.TightSpeech
+import com.mytube.app.ui.tv.rememberSpeechOut
 import com.mytube.app.ui.tv.rememberRemoteListener
 import com.mytube.app.ui.tv.TvAgentOverlay
 import com.mytube.app.ui.watch.MomentStill
@@ -1280,7 +1281,10 @@ fun App(
             // in this device's narration voice.
             val remoteListener = if (television) rememberRemoteListener() else null
             val assistantSounds = if (television) rememberAssistantSounds() else null
-            val cues = remember(clipPlayer, assistantSounds) { assistantSounds?.let { AssistantCues(clipPlayer, it) } }
+            val speechOut = if (television) rememberSpeechOut() else null
+            val cues = remember(clipPlayer, speechOut, assistantSounds) {
+                if (speechOut == null || assistantSounds == null) null else AssistantCues(clipPlayer, speechOut, assistantSounds)
+            }
             // Opened over a playing video, the overlay asks about it (the
             // gateway still finds anything else asked), the video paused
             // while it listens and speaks and played on as it closes.
@@ -1329,28 +1333,36 @@ fun App(
             }
             LaunchedEffect(agent) {
                 agent.says.collectLatest { pieces ->
+                    val cue = cues ?: return@collectLatest
                     val voice = container.preferencesRepository.ttsVoice()
-                    suspend fun made(piece: String): ByteArray? = try {
-                        tightPauses(container.serverRepository.speak(piece, voice))
-                    } catch (e: CancellationException) {
-                        throw e
-                    } catch (_: Throwable) {
-                        null
-                    }
-                    // Each piece is made while the one before it plays.
+                    // Every piece is read as fast as the gateway makes it, in
+                    // turn, into one queue the voice plays from: heard as it
+                    // arrives, the next piece straight after, the gateway never
+                    // held by a voice still being heard.
                     coroutineScope {
-                        val wavs = Channel<ByteArray?>(capacity = 1)
+                        val heard = Channel<Pair<ShortArray, Int>>(Channel.UNLIMITED)
                         val making = launch {
-                            pieces.collect { wavs.send(made(it)) }
-                            wavs.close()
+                            pieces.collect { piece ->
+                                val speech = TightSpeech()
+                                try {
+                                    container.serverRepository.speech(piece, voice).collect { bytes ->
+                                        heard.send(speech.push(bytes) to speech.rate)
+                                    }
+                                    heard.send(speech.finish() to speech.rate)
+                                } catch (e: CancellationException) {
+                                    throw e
+                                } catch (_: Throwable) {
+                                }
+                            }
+                            heard.close()
                         }
-                        for (wav in wavs) {
+                        for ((samples, rate) in heard) {
                             val asking = agent.state.value.let { it.listening || it.hearing }
                             if (!agentOpen || asking) break
-                            if (wav != null) cues?.say(wav)
+                            if (samples.isNotEmpty()) cue.say(samples, rate)
                         }
                         making.cancel()
-                        cues?.answered()
+                        cue.answered()
                     }
                 }
             }

@@ -2,8 +2,7 @@ package com.mytube.app.ui.tv
 
 import androidx.compose.runtime.Composable
 import com.mytube.app.ui.settings.ClipPlayer
-import kotlin.coroutines.resume
-import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlin.coroutines.cancellation.CancellationException
 
 /**
  * The R1 speaker's own sounds, so a question asked at the television sounds
@@ -17,15 +16,16 @@ class AssistantSounds(val start: ByteArray, val end: ByteArray, val thinking: By
 expect fun rememberAssistantSounds(): AssistantSounds?
 
 /**
- * The assistant's sounds and its spoken answer, on one [ClipPlayer], so each
- * ends the one before it: the answer's first piece ends the thinking loop, a
- * press of the microphone ends anything.
+ * The assistant's sounds on a [ClipPlayer] and its spoken answer on a
+ * [SpeechOut]: the answer's first sound ends the thinking loop, a press of
+ * the microphone ends anything.
  */
-class AssistantCues(private val player: ClipPlayer, private val sounds: AssistantSounds) {
+class AssistantCues(
+    private val player: ClipPlayer,
+    private val speech: SpeechOut,
+    private val sounds: AssistantSounds,
+) {
     private var thinking = false
-
-    /** Which sound the player holds now: a piece cut off stops nothing after it. */
-    private var clip = 0
 
     /**
      * The start sound. The remote is heard from the same moment, not once the
@@ -33,7 +33,7 @@ class AssistantCues(private val player: ClipPlayer, private val sounds: Assistan
      */
     fun listening() {
         thinking = false
-        clip++
+        speech.stop()
         player.play(sounds.start) {}
     }
 
@@ -41,40 +41,55 @@ class AssistantCues(private val player: ClipPlayer, private val sounds: Assistan
     fun recorded(heldSomething: Boolean) {
         if (!heldSomething) return
         thinking = true
-        clip++
         player.loop(sounds.thinking)
     }
 
     /** Nothing was made out of the question, so nothing is looked for. */
     fun notHeard() {
         thinking = false
-        clip++
+        speech.stop()
         player.play(sounds.end) {}
     }
 
     /**
-     * Says one piece of the answer and returns at its end. Cancelled, it stops
-     * the player only while the piece is still what it plays: a piece cut off
-     * by the microphone, cancelled once the next answer began, stopped that
+     * Queues a stretch of the answer behind what was said before it. Only the
+     * voice stops when it is cancelled, never the player: a piece cut off by
+     * the microphone, cancelled once the next answer began, once stopped that
      * answer's thinking sound.
      */
-    suspend fun say(wav: ByteArray) {
-        thinking = false
-        val mine = ++clip
-        suspendCancellableCoroutine { done ->
-            player.play(wav) { done.resume(Unit) }
-            done.invokeOnCancellation { if (clip == mine) stop() }
+    suspend fun say(samples: ShortArray, rate: Int) {
+        if (thinking) {
+            thinking = false
+            player.stop()
+        }
+        try {
+            speech.write(samples, rate)
+        } catch (e: CancellationException) {
+            speech.stop()
+            throw e
         }
     }
 
-    /** The answer said all it had, perhaps nothing: the loop stops, never a listening chime. */
-    fun answered() {
-        if (thinking) stop()
+    /**
+     * The answer said all it had, perhaps nothing: returns once it has been
+     * heard. The loop stops, never a listening chime.
+     */
+    suspend fun answered() {
+        if (thinking) {
+            thinking = false
+            player.stop()
+        }
+        try {
+            speech.drained()
+        } catch (e: CancellationException) {
+            speech.stop()
+            throw e
+        }
     }
 
     fun stop() {
         thinking = false
-        clip++
         player.stop()
+        speech.stop()
     }
 }

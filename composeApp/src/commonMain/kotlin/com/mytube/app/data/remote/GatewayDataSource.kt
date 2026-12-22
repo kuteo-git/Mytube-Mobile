@@ -48,6 +48,7 @@ import com.mytube.app.data.remote.dto.AgentSuggestionsDto
 import io.ktor.client.HttpClient
 import io.ktor.client.request.preparePost
 import io.ktor.client.statement.bodyAsChannel
+import io.ktor.utils.io.readAvailable
 import io.ktor.utils.io.readUTF8Line
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.channelFlow
@@ -462,13 +463,27 @@ class GatewayDataSource(private val client: HttpClient) {
             identify(userId)
         }.orThrow().body()
 
-    /** [text] said in [voice] (empty: the household's), as a wav; kept nowhere. */
-    suspend fun speak(baseUrl: String, userId: String, text: String, voice: String): ByteArray =
-        client.post("${baseUrl.trimEnd('/')}/api/tts") {
+    /**
+     * [text] said in [voice] (empty: the household's), the wav's bytes as the
+     * synthesiser makes them; kept nowhere. A channelFlow for the iPhone's
+     * engine, as [agentSearch].
+     */
+    fun speech(baseUrl: String, userId: String, text: String, voice: String): Flow<ByteArray> = channelFlow {
+        client.preparePost("${baseUrl.trimEnd('/')}/api/tts") {
             identify(userId)
             contentType(ContentType.Application.Json)
-            setBody(SpeakRequestDto(text = text, voice = voice))
-        }.orThrow().body()
+            setBody(SpeakRequestDto(text = text, voice = voice, stream = true))
+        }.execute { response ->
+            response.orThrow()
+            val body = response.bodyAsChannel()
+            val buffer = ByteArray(SPEECH_READ_BYTES)
+            while (true) {
+                val read = body.readAvailable(buffer, 0, buffer.size)
+                if (read < 0) break
+                if (read > 0) send(buffer.copyOf(read))
+            }
+        }
+    }
 
     suspend fun voiceSample(baseUrl: String, userId: String, voice: String): ByteArray =
         client.get("${baseUrl.trimEnd('/')}/api/tts/voices/sample") {
@@ -843,6 +858,9 @@ class GatewayDataSource(private val client: HttpClient) {
  * passing it through left no trace anywhere. A day was spent looking at the
  * player for a fault that never logged a line."
  */
+/** A tenth of a second of 48 kHz speech: heard as soon as it arrives, never a byte at a time. */
+private const val SPEECH_READ_BYTES = 9_600
+
 private fun HttpResponse.orThrow(): HttpResponse {
     if (!status.isSuccess()) throw GatewayException(status.value, call.request.url.toString())
     return this
