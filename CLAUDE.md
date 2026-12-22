@@ -590,7 +590,7 @@ Everything on the external volume; `source env.sh` before working.
   tap, not by remembered coordinates.
 - **When Data2 is not mounted, this project cannot be built.**
 
-## 10. Status (v0.3.21, 2026-12-22)
+## 10. Status (v0.3.22, 2026-12-22)
 
 - **Films** (v0.3.0, server v0.1.22; second round v0.3.1, server v0.1.23):
   the household's Plex as a tab on the phone. Three shelves (Continue
@@ -709,11 +709,17 @@ Everything on the external volume; `source env.sh` before working.
   second instead of 0.5-1.5 s, each piece on one AudioTrack with the next
   behind it; the R1 assistant streams the same way. See changelog, "The
   spoken answer is heard as it is made".
-- **Up next is arranged by hand** (unreleased, server v0.1.54): drag a row
+- **Up next is arranged by hand** (v0.3.22, server v0.1.54): drag a row
   by its handle, take one away by its X, per chip, for this viewing;
   autoplay, a row pressed and a speaker follow the arranged list. The
   speaker's queue wears the same row, with its length, views and age. Web
   the same; the TV unchanged.
+- **The Xiaomi TV's remote microphone opens the agent** (v0.3.22): its
+  remote sends the button as MENU; Mytube holds the assistant role there
+  through `ACTION_ASSIST` and hears MENU from the TV's home through an
+  accessibility key filter, switched on by `tools/tv-install.sh` on a
+  Xiaomi. Installed on the Xiaomi and the Chromecast; the real remote
+  opened it from the Xiaomi's home.
 - **A video that speaks Vietnamese opens with narration off** (v0.1.19): the
   language from the gateway, on the phone, the TV and the speakers.
 - **The band under the picture reflects only the storyboard still while
