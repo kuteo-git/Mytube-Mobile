@@ -24,7 +24,7 @@ private val speaker = CastDevice("r1", "Loa R1", CastDeviceKind.R1)
 
 private fun running(state: CastState = CastState.Playing) = CastSession(
     id = "s1", device = speaker, state = state, end = CastEnd.Running,
-    queue = listOf("a", "b").map { CastItem(it, "Song $it", "Chan", "", 200) },
+    queue = listOf("a", "b").map { CastItem(it, "Song $it", "Chan", "", 200, 0, "") },
     currentIndex = 0, positionSeconds = 30, durationSeconds = 200, volume = 10, version = 1,
     narration = CastNarration.Off,
 )

@@ -418,8 +418,8 @@ interface Strings {
     val castHandoff: String
     val castQueue: String
     val castNowPlaying: String
-    fun castReorder(title: String): String
-    fun castRemove(title: String): String
+    fun queueReorder(title: String): String
+    fun queueRemove(title: String): String
     val castClose: String
     val castOpenRemote: String
     val castQueueReloaded: String
@@ -804,8 +804,8 @@ object EnglishStrings : Strings {
     override val castHandoff = "Stop casting"
     override val castQueue = "Up next on the speaker"
     override val castNowPlaying = "Now playing"
-    override fun castReorder(title: String) = "Drag $title to another place"
-    override fun castRemove(title: String) = "Remove $title"
+    override fun queueReorder(title: String) = "Drag $title to another place"
+    override fun queueRemove(title: String) = "Remove $title"
     override val castClose = "Close"
     override val castOpenRemote = "Open the remote"
     override val castQueueReloaded = "Someone else changed the queue. It has been reloaded."
@@ -1169,8 +1169,8 @@ object VietnameseStrings : Strings {
     override val castHandoff = "Ngắt cast"
     override val castQueue = "Sắp phát trên loa"
     override val castNowPlaying = "Đang phát"
-    override fun castReorder(title: String) = "Kéo $title sang chỗ khác"
-    override fun castRemove(title: String) = "Xoá $title"
+    override fun queueReorder(title: String) = "Kéo $title sang chỗ khác"
+    override fun queueRemove(title: String) = "Xoá $title"
     override val castClose = "Đóng"
     override val castOpenRemote = "Mở điều khiển"
     override val castQueueReloaded = "Hàng đợi vừa bị người khác sửa, đã tải lại."

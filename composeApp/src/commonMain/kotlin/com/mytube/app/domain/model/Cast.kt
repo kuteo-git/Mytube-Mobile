@@ -49,7 +49,13 @@ data class CastItem(
     val channel: String,
     val thumbnailUrl: String,
     val durationSeconds: Int,
-)
+    /** Zero when the catalog did not know, as on a queue saved before the gateway sent it. */
+    val viewCount: Long,
+    /** ISO 8601, empty when not known: read through [hasPublishedDate]. */
+    val publishedAt: String,
+) {
+    val hasPublishedDate: Boolean get() = publishedAt.isNotEmpty()
+}
 
 data class CastSession(
     val id: String,

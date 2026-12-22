@@ -395,6 +395,9 @@ class WatchViewModel(
      */
     private var rail: List<Video> = emptyList()
     private var railToken: String = ""
+
+    /** Up next as dragged and pruned by hand, per chip (true: From X), for this video only. */
+    private var edits: Map<Boolean, UpNextEdit> = emptyMap()
     private var railMore: Job? = null
 
     /**
@@ -583,6 +586,14 @@ class WatchViewModel(
         // last video at the last video's times, spoken over this one and ducking
         // it until its own pass is asked for — which waits on its captions.
         player.narrate(emptyList())
+        // Opened from up next as somebody arranged it: that list is what plays
+        // on, after this video, before the next video's own suggestions.
+        val left = _state.value as? WatchState.Playing
+        val edit = left?.let { edits[it.railChannelOnly] }
+        if (left != null && edit != null && left.upNext.any { it.id == next }) {
+            queue = editedQueue(left.video, left.upNext, queue, edit.removed)
+        }
+        edits = emptyMap()
         videoId = next
         // Advancing means "play me the next thing", so it starts at zero;
         // *choosing* one means "play me this", which resumes where the server
@@ -628,6 +639,12 @@ class WatchViewModel(
      * the cast service could not describe them, and would drop them anyway.
      */
     fun castQueue(): List<String> {
+        val playing = _state.value as? WatchState.Playing
+        if (playing != null && edits[playing.railChannelOnly] != null) {
+            // Up next as it was arranged, all of it, as autoplay would play it.
+            val unwritten = queue.filter { !it.inLibrary }.mapTo(HashSet()) { it.id }
+            return (listOf(videoId) + playing.upNext.map { it.id }.filter { it !in unwritten }).distinct()
+        }
         val listed = castQueueOf(videoId, queue)
         if (listed.size > 1) return listed
         // Opened on its own: the rail is what autoplay would have played next,
@@ -847,6 +864,21 @@ class WatchViewModel(
         viewModelScope.launch { runCatching { preferences.setAutoplay(next) } }
     }
 
+    /** A row of up next dragged to another place; autoplay follows the new order. */
+    fun moveUpNext(from: Int, to: Int) = editUpNext { shown, edit -> edit.moving(shown, from, to) }
+
+    /** A row of up next taken away, for this video. */
+    fun removeUpNext(index: Int) = editUpNext { shown, edit -> edit.removing(shown, index) }
+
+    private fun editUpNext(change: (List<Video>, UpNextEdit?) -> UpNextEdit) {
+        val current = _state.value as? WatchState.Playing ?: return
+        val chip = current.railChannelOnly
+        val edit = change(current.upNext, edits[chip])
+        edits = edits + (chip to edit)
+        val shown = arranged(current.upNext, edit)
+        _state.value = current.copy(upNext = shown, nextId = nextId(shown))
+    }
+
     fun toggleRail() = _state.update {
         if (it is WatchState.Playing) it.copy(railCollapsed = !it.railCollapsed) else it
     }
@@ -865,7 +897,7 @@ class WatchViewModel(
         // nextId goes with the rail it came from. Left behind, "next" would
         // point into a list this screen is no longer showing. The queue's rest
         // stays up while the narrowed rail is asked for.
-        val listed = upNextFrom(emptyList(), channelOnly, current.video.channel.id)
+        val listed = arranged(upNextFrom(emptyList(), channelOnly, current.video.channel.id), edits[channelOnly])
         _state.value = current.copy(
             railChannelOnly = channelOnly,
             upNext = listed,
@@ -1593,7 +1625,7 @@ class WatchViewModel(
                         player.setNarrationLevels(voiceLevel, duckLevel)
                         // The list is known before the rail is asked for: next
                         // and up next do not wait on a second round trip.
-                        val listed = upNextFrom(emptyList())
+                        val listed = arranged(upNextFrom(emptyList()), edits[false])
 
                         WatchState.Playing(
                             video = playable,
@@ -1868,7 +1900,10 @@ class WatchViewModel(
     private fun showRail(loading: Boolean) {
         _state.update { current ->
             if (current is WatchState.Playing) {
-                val shown = upNextFrom(rail, current.railChannelOnly, current.video.channel.id)
+                val shown = arranged(
+                    upNextFrom(rail, current.railChannelOnly, current.video.channel.id),
+                    edits[current.railChannelOnly],
+                )
                 current.copy(upNext = shown, nextId = nextId(shown), loadingUpNext = loading, loadingMoreUpNext = false)
             } else {
                 current

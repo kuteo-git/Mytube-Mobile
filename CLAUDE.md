@@ -490,7 +490,7 @@ press bloom is not clipped). They read source at run time, so `jvmTest` declares
   tests cover what it does. Each screen is split `XScreen(viewModel)` →
   `XContent(state, callbacks…)`. The one exception is a jvm
   `ImageComposeScene` render (`CastRemoteRenderTest`, `QueueDragGestureTest`,
-  `SeekBarRenderTest`): for a crash only measuring shows, a size only pixels
+  `SeekBarRenderTest`, `UpNextDragRenderTest`): for a crash only measuring shows, a size only pixels
   show, or a gesture only a pointer reaches.
 - **Every screen has previews, more than one**: loading, empty, failed, and a
   Vietnamese one.
@@ -515,7 +515,8 @@ press bloom is not clipped). They read source at run time, so `jvmTest` declares
   `leaveCommits`, `leaveReveal`, `turningLayout`, `thumbnailDecodeWidth`,
   `sharperYouTubeThumbnail`, `openingSecond`, `startOf`, `answerParts`,
   `SpeechEnd`, `loudness`, `wavOf`, `AssistantCues`, `spokenAnswer`, `spokenWords`,
-  `SpeechCutter`, `tvAgentStatus`, `answerTravels`, `TightSpeech`.
+  `SpeechCutter`, `tvAgentStatus`, `answerTravels`, `TightSpeech`, `arranged`,
+  `editedQueue`, `queueMeta`.
 - **Regression tests go red on the reported symptom first.** Test bodies for wire
   mapping are copied from the running gateway, not invented.
 - **A `jvm` target exists only to run tests.** It does not contradict "no desktop".
@@ -702,6 +703,11 @@ Everything on the external volume; `source env.sh` before working.
   second instead of 0.5-1.5 s, each piece on one AudioTrack with the next
   behind it; the R1 assistant streams the same way. See changelog, "The
   spoken answer is heard as it is made".
+- **Up next is arranged by hand** (unreleased, server v0.1.54): drag a row
+  by its handle, take one away by its X, per chip, for this viewing;
+  autoplay, a row pressed and a speaker follow the arranged list. The
+  speaker's queue wears the same row, with its length, views and age. Web
+  the same; the TV unchanged.
 - **A video that speaks Vietnamese opens with narration off** (v0.1.19): the
   language from the gateway, on the phone, the TV and the speakers.
 - **The band under the picture reflects only the storyboard still while
@@ -1127,6 +1133,15 @@ the measurement. Search `docs/changelog.md` for it before arguing with the rule.
   [The profile question once, the spinner until the picture…]
 - **A video that has ended is not stalled** (`shouldRecoverStall`); a broadcast has
   no end, no zero and no progress to report; draw LIVE, not a bar.
+- **Up next is arranged by hand, for this viewing**: a row dragged by its
+  handle or taken away by its X, one edit per chip, kept through switching.
+  Once touched, the rows shown are the list played through, by autoplay, a
+  row pressed and a speaker (`arranged`, `editedQueue`); the speaker's queue
+  and up next are one row (`QueueVideoRow`). [Up next is arranged by hand]
+- **A held row keeps the list's place by index** (`requestScrollToItem` on
+  every swap): a lazy list keeps its first row by key, so a swap with it
+  scrolled the held row off the screen and ended its drag. [Up next is
+  arranged by hand]
 - **Up next is the rest of the list a video was opened from, then the rail**
   (`upNextFrom`), and next is its first card. A queue used only for autoplay
   is a list nobody sees. [Up next is the channel's list]

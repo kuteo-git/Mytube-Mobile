@@ -34,7 +34,7 @@ private fun session(
     narration: CastNarration = CastNarration.Off,
 ) = CastSession(
     id = "s1", device = r1, state = state, end = end,
-    queue = listOf("a", "b", "c").map { CastItem(it, "Song ${it.uppercase()}", "Chan", "", 200) },
+    queue = listOf("a", "b", "c").map { CastItem(it, "Song ${it.uppercase()}", "Chan", "", 200, 0, "") },
     currentIndex = index, positionSeconds = 30, durationSeconds = 200, volume = 0, version = 4,
     narration = narration,
 )
