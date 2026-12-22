@@ -120,6 +120,8 @@ import com.mytube.app.ui.watch.CaptionsIcon
 import com.mytube.app.ui.watch.FilmPlaying
 import com.mytube.app.ui.watch.qualityLabel
 import com.mytube.app.ui.watch.CommentsIcon
+import com.mytube.app.ui.watch.CommentsMore
+import com.mytube.app.ui.watch.commentsMore
 import com.mytube.app.ui.watch.DescriptionIcon
 import com.mytube.app.ui.watch.KeepScreenOn
 import com.mytube.app.ui.watch.NextIcon
@@ -221,6 +223,7 @@ fun TvWatchScreen(
         },
         onPlayPrevious = onPlayPrevious,
         onLoadComments = viewModel::loadComments,
+        onMoreComments = viewModel::loadMoreComments,
         onMoreUpNext = viewModel::loadMoreUpNext,
         onOpenVideo = onOpenVideo,
         onOpenChannel = onOpenChannel,
@@ -255,6 +258,7 @@ fun TvWatchContent(
     onPlayNext: () -> Unit,
     onPlayPrevious: () -> Unit,
     onLoadComments: () -> Unit,
+    onMoreComments: () -> Unit,
     onOpenVideo: (String) -> Unit,
     onOpenChannel: (String) -> Unit,
     onSaveVideo: (Video) -> Unit,
@@ -338,6 +342,7 @@ fun TvWatchContent(
                 onPlayNext = onPlayNext,
                 onPlayPrevious = onPlayPrevious,
                 onLoadComments = onLoadComments,
+                onMoreComments = onMoreComments,
                 onOpenVideo = onOpenVideo,
                 onOpenChannel = onOpenChannel,
                 onSaveVideo = onSaveVideo,
@@ -369,6 +374,7 @@ private fun Playing(
     onPlayNext: () -> Unit,
     onPlayPrevious: () -> Unit,
     onLoadComments: () -> Unit,
+    onMoreComments: () -> Unit,
     onOpenVideo: (String) -> Unit,
     onOpenChannel: (String) -> Unit,
     onSaveVideo: (Video) -> Unit,
@@ -690,6 +696,8 @@ private fun Playing(
                 comments = state.comments,
                 loadingComments = state.loadingComments,
                 commentsLoaded = state.commentsLoaded,
+                moreComments = commentsMore(state.hasMoreComments, state.moreCommentsRefused),
+                onMoreComments = onMoreComments,
                 strings = strings,
                 focus = panelFocus,
                 onSelectSubtitles = onSelectSubtitles,
@@ -1222,6 +1230,8 @@ private fun SidePanel(
     comments: List<Comment>,
     loadingComments: Boolean,
     commentsLoaded: Boolean,
+    moreComments: CommentsMore,
+    onMoreComments: () -> Unit,
     strings: Strings,
     focus: FocusRequester,
     onSelectSubtitles: (String) -> Unit,
@@ -1268,7 +1278,9 @@ private fun SidePanel(
                     strings, focus, onSelectSubtitles, onToggleNarration, onToggleAutoplay,
                     onPickFilmQuality, onPickFilmAudio,
                 )
-                TvPanel.Comments -> commentRows(comments, loadingComments, commentsLoaded, strings, focus)
+                TvPanel.Comments -> commentRows(
+                    comments, loadingComments, commentsLoaded, moreComments, onMoreComments, strings, focus,
+                )
                 TvPanel.Description -> descriptionRows(video, paragraphs, strings, focus)
             }
         }
@@ -1364,6 +1376,8 @@ private fun androidx.compose.foundation.lazy.LazyListScope.commentRows(
     comments: List<Comment>,
     loadingComments: Boolean,
     commentsLoaded: Boolean,
+    more: CommentsMore,
+    onMore: () -> Unit,
     strings: Strings,
     focus: FocusRequester,
 ) {
@@ -1399,6 +1413,32 @@ private fun androidx.compose.foundation.lazy.LazyListScope.commentRows(
             }
             items(comment.replies, key = { it.id }) { reply ->
                 CommentBlock(comment = reply, modifier = Modifier.padding(start = Space.xl))
+            }
+        }
+    }
+    // Composed once the remote walks down to it, which asks for the next page.
+    if (commentsLoaded && comments.isNotEmpty()) {
+        when (more) {
+            CommentsMore.None -> Unit
+            CommentsMore.Next -> item(key = "comments-more") {
+                LaunchedEffect(comments.size) { onMore() }
+                Box(Modifier.fillMaxWidth().padding(Space.md), contentAlignment = Alignment.Center) {
+                    CircularProgressIndicator(color = Tokens.text2, modifier = Modifier.size(24.dp))
+                }
+            }
+            CommentsMore.Refused -> {
+                item(key = "comments-refused") {
+                    Text(
+                        text = strings.moreCommentsRefused,
+                        color = Tokens.text2,
+                        fontSize = 15.sp,
+                        lineHeight = 22.sp,
+                        modifier = Modifier.padding(Space.sm),
+                    )
+                }
+                item(key = "comments-retry") {
+                    PanelRow(label = strings.tryAgain, selected = false, onClick = onMore)
+                }
             }
         }
     }
@@ -1557,7 +1597,7 @@ private fun preview(state: WatchState, vietnamese: Boolean = false) = MytubeThem
         LocalTelevision provides true,
         LocalStrings provides if (vietnamese) VietnameseStrings else LocalStrings.current,
     ) {
-        TvWatchContent(state, null, "", false, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, covered = false)
+        TvWatchContent(state, null, "", false, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, covered = false)
     }
 }
 

@@ -268,6 +268,7 @@ fun WatchScreen(
         onMoveUpNext = viewModel::moveUpNext,
         onRemoveUpNext = viewModel::removeUpNext,
         onLoadComments = viewModel::loadComments,
+        onMoreComments = viewModel::loadMoreComments,
         onOpenVideo = onOpenVideo,
         onOpenChannel = onOpenChannel,
     )
@@ -313,6 +314,7 @@ fun WatchContent(
     onRemoveUpNext: (Int) -> Unit,
     /** Asked once, when the comments section is opened for the first time. */
     onLoadComments: () -> Unit,
+    onMoreComments: () -> Unit,
     onOpenVideo: (String) -> Unit,
     onOpenChannel: (String) -> Unit,
     /** Plays on a speaker; null draws no button. */
@@ -1028,6 +1030,7 @@ fun WatchContent(
                 val comments = state.comments
                 val loadingComments = state.loadingComments
                 val commentsLoaded = state.commentsLoaded
+                val moreComments = commentsMore(state.hasMoreComments, state.moreCommentsRefused)
                 val upNext = state.upNext
                 val railCollapsed = state.railCollapsed
                 val loadingUpNext = state.loadingUpNext
@@ -1160,6 +1163,8 @@ fun WatchContent(
                                 expandedReplies + id
                             }
                         },
+                        more = moreComments,
+                        onMore = onMoreComments,
                     )
                     }
 
@@ -1512,6 +1517,7 @@ private fun preview(state: WatchState) {
             onMoveUpNext = { _, _ -> },
             onRemoveUpNext = {},
             onLoadComments = {},
+            onMoreComments = {},
             onOpenVideo = {},
             onOpenChannel = {},
         )

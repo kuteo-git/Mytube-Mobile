@@ -4,6 +4,8 @@ import com.mytube.app.domain.model.StartAt
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.mytube.app.domain.repository.ServerNotConfigured
+import com.mytube.app.domain.repository.CommentPage
+import com.mytube.app.ui.appendNewBy
 import com.mytube.app.domain.model.AudioEffects
 import com.mytube.app.domain.model.Comment
 import com.mytube.app.domain.model.DEFAULT_DUCK_LEVEL
@@ -212,6 +214,15 @@ sealed interface WatchState {
          * away and opened again.
          */
         val commentsLoaded: Boolean = false,
+        /** There are more comments than are on the list: the next page is read at its end. */
+        val hasMoreComments: Boolean = false,
+        /** The next page of comments is on its way. */
+        val loadingMoreComments: Boolean = false,
+        /**
+         * YouTube refused the next page for now: the list stops without being
+         * over, and [WatchViewModel.loadMoreComments] asks for it again.
+         */
+        val moreCommentsRefused: Boolean = false,
         /** The rail's request is still out. It is fetched after the picture. */
         val loadingUpNext: Boolean = false,
         /** A further page of the rail is on its way, asked for by scrolling to its end. */
@@ -1847,27 +1858,70 @@ class WatchViewModel(
             if (c is WatchState.Playing) c.copy(loadingComments = true) else c
         }
         viewModelScope.launch {
-            var found = runCatching { videos.comments(videoId) }.getOrDefault(emptyList())
+            val none = CommentPage(emptyList(), "", moreRefused = false)
+            var page = runCatching { videos.comments(videoId, "") }.getOrDefault(none)
 
-            if (found.isEmpty()) {
+            if (page.comments.isEmpty()) {
                 // The catalogue holds none for a video nobody has opened, so
                 // without this every video shows an empty section for ever.
                 // Once, and never on a retry loop: upstream declining is a real
                 // answer, and asking again on every visit is a request per view
-                // to an endpoint that can only say no.
+                // to an endpoint that can only say no. The gateway reads the
+                // first page only; the rest as the list is scrolled.
                 runCatching { videos.importComments(videoId) }
-                found = runCatching { videos.comments(videoId) }.getOrDefault(emptyList())
+                page = runCatching { videos.comments(videoId, "") }.getOrDefault(none)
             }
+            commentsNext = page.nextPageToken
 
             _state.update { current ->
                 if (current is WatchState.Playing) {
                     current.copy(
-                        comments = found,
+                        comments = page.comments,
                         loadingComments = false,
                         commentsLoaded = true,
+                        hasMoreComments = page.hasMore,
                     )
                 } else {
                     current
+                }
+            }
+        }
+    }
+
+    /** The token of the next page of comments; empty when the list is whole. */
+    private var commentsNext = ""
+
+    /**
+     * The next page of comments, asked for when the list is scrolled to its
+     * end, and again after YouTube refused it.
+     */
+    fun loadMoreComments() {
+        val current = _state.value as? WatchState.Playing ?: return
+        if (commentsNext.isEmpty() || current.loadingMoreComments) return
+        val token = commentsNext
+        _state.update { c ->
+            if (c is WatchState.Playing) c.copy(loadingMoreComments = true, moreCommentsRefused = false) else c
+        }
+        viewModelScope.launch {
+            val page = try {
+                videos.comments(videoId, token)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                CommentPage(emptyList(), "", moreRefused = true)
+            }
+            // Refused, the token is kept to ask again.
+            if (!page.moreRefused) commentsNext = page.nextPageToken
+            _state.update { c ->
+                if (c is WatchState.Playing) {
+                    c.copy(
+                        comments = c.comments.appendNewBy(page.comments) { it.id },
+                        loadingMoreComments = false,
+                        hasMoreComments = page.hasMore,
+                        moreCommentsRefused = page.moreRefused,
+                    )
+                } else {
+                    c
                 }
             }
         }

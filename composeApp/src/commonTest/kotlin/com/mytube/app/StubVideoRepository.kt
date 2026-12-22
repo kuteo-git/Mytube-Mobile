@@ -1,7 +1,6 @@
 package com.mytube.app
 
 import com.mytube.app.domain.model.Channel
-import com.mytube.app.domain.model.Comment
 import com.mytube.app.domain.model.Playlist
 import com.mytube.app.domain.model.Reaction
 import com.mytube.app.domain.model.SpokenLanguage
@@ -10,6 +9,7 @@ import com.mytube.app.domain.model.Topic
 import com.mytube.app.domain.model.Video
 import com.mytube.app.domain.repository.ChannelPage
 import com.mytube.app.domain.repository.ChannelPlaylistsPage
+import com.mytube.app.domain.repository.CommentPage
 import com.mytube.app.domain.repository.FeedPage
 import com.mytube.app.domain.repository.PlaylistPage
 import com.mytube.app.domain.repository.PlaylistVideosPage
@@ -41,7 +41,7 @@ open class StubVideoRepository : VideoRepository {
     override suspend fun saved() = emptyList<Video>()
     override suspend fun subscriptions() = emptyList<Channel>()
     override suspend fun subtitleCues(url: String) = emptyList<SubtitleCue>()
-    override suspend fun comments(videoId: String) = emptyList<Comment>()
+    override suspend fun comments(videoId: String, pageToken: String) = CommentPage(emptyList(), "", moreRefused = false)
     override suspend fun importComments(videoId: String) {}
     override suspend fun refreshMetadata(videoId: String) {}
     override suspend fun spokenLanguage(videoId: String) = SpokenLanguage.Unknown

@@ -15,6 +15,7 @@ import com.mytube.app.domain.model.Reaction
 import com.mytube.app.domain.model.SpokenLanguage
 import com.mytube.app.domain.model.Video
 import com.mytube.app.domain.repository.FeedPage
+import com.mytube.app.domain.repository.CommentPage
 import com.mytube.app.domain.model.Narration
 import com.mytube.app.domain.repository.ChannelPage
 import com.mytube.app.domain.repository.ChannelPlaylistsPage
@@ -142,9 +143,8 @@ class VideoRepositoryImpl(
         return withContext(Dispatchers.Default) { parseWebVtt(file) }
     }
 
-    override suspend fun comments(videoId: String): List<Comment> =
-        gateway.comments(server.requireBaseUrl(), server.profileId(), videoId)
-            .comments.map { it.toDomain() }
+    override suspend fun comments(videoId: String, pageToken: String): CommentPage =
+        gateway.comments(server.requireBaseUrl(), server.profileId(), videoId, pageToken).toDomain()
 
     override suspend fun importComments(videoId: String) =
         gateway.importComments(server.requireBaseUrl(), server.profileId(), videoId)
