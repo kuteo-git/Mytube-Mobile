@@ -1,19 +1,18 @@
-package com.mytube.app.ui.cast
+package com.mytube.app.ui.queue
 
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import com.mytube.app.domain.model.CastItem
 import com.mytube.app.domain.model.moved
 import kotlin.math.roundToInt
 
 /**
- * Where a row of the speaker's queue belongs when it is [offsetPx] from its
- * place: a row further for every row's height, rounded, so more than half a row
- * is the next place. Rows are all one height (one line of title, one of
- * channel), so a height is enough and no list state is needed.
+ * Where a row of a queue belongs when it is [offsetPx] from its place: a row
+ * further for every row's height, rounded, so more than half a row is the next
+ * place. Rows are all one height (`QueueVideoRow`), so a height is enough and
+ * no list state is needed.
  */
 fun queueDropIndex(from: Int, offsetPx: Float, rowPx: Float, size: Int): Int {
     if (rowPx <= 0f || size <= 0) return from
@@ -43,22 +42,23 @@ fun edgeScrollStep(
 }
 
 /**
- * Keys that stay with a song as it moves. The index cannot be in the key: the
+ * Keys that stay with a row as it moves. The index cannot be in the key: the
  * held row changes index as it is dragged, and a new key is a new row — its
- * gesture gone mid-drag. The same song queued twice is told apart by which time
+ * gesture gone mid-drag. The same video queued twice is told apart by which time
  * it is.
  */
-fun queueKeys(queue: List<CastItem>): List<String> {
+fun <T> queueKeys(queue: List<T>, id: (T) -> String): List<String> {
     val seen = HashMap<String, Int>()
     return queue.map { item ->
-        val n = seen[item.videoId] ?: 0
-        seen[item.videoId] = n + 1
-        "${item.videoId}#$n"
+        val video = id(item)
+        val n = seen[video] ?: 0
+        seen[video] = n + 1
+        "$video#$n"
     }
 }
 
 /**
- * A row of the speaker's queue held by its handle.
+ * A row of a queue (the speaker's, or up next) held by its handle.
  *
  * The row takes its new place as it goes, so it is always the row under the
  * finger and the list can scroll under it without it leaving the screen —
@@ -66,8 +66,8 @@ fun queueKeys(queue: List<CastItem>): List<String> {
  * the queue as it is being rearranged; [offsetPx] how far the finger is from
  * the held row's place in it. Held above the list so every row reads it.
  */
-class QueueDrag {
-    var order by mutableStateOf<List<CastItem>?>(null)
+class QueueDrag<T> {
+    var order by mutableStateOf<List<T>?>(null)
         private set
     var heldIndex by mutableIntStateOf(-1)
         private set
@@ -78,7 +78,7 @@ class QueueDrag {
 
     val holding: Boolean get() = order != null
 
-    fun start(index: Int, queue: List<CastItem>) {
+    fun start(index: Int, queue: List<T>) {
         order = queue
         startIndex = index
         heldIndex = index

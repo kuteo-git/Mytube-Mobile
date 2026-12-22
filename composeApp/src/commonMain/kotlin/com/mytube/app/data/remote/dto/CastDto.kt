@@ -26,6 +26,8 @@ data class CastItemDto(
     val channel: String? = null,
     @SerialName("thumbnail_url") val thumbnailUrl: String? = null,
     @SerialName("duration_s") val durationSeconds: Int? = null,
+    @SerialName("view_count") val viewCount: Long? = null,
+    @SerialName("published_at") val publishedAt: String? = null,
 )
 
 @Serializable
@@ -61,6 +63,8 @@ fun CastItemDto.toDomain(): CastItem = CastItem(
     channel = channel.orEmpty(),
     thumbnailUrl = thumbnailUrl.orEmpty(),
     durationSeconds = durationSeconds ?: 0,
+    viewCount = viewCount ?: 0,
+    publishedAt = publishedAt.orEmpty(),
 )
 
 private val states = mapOf(

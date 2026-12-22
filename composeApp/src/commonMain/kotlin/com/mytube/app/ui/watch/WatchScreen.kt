@@ -1,5 +1,6 @@
 package com.mytube.app.ui.watch
 
+import com.mytube.app.ui.queue.QueueDrag
 import com.mytube.app.domain.model.FilmQuality
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -264,6 +265,8 @@ fun WatchScreen(
         onToggleRail = viewModel::toggleRail,
         onFilterRail = viewModel::filterRail,
         onMoreUpNext = viewModel::loadMoreUpNext,
+        onMoveUpNext = viewModel::moveUpNext,
+        onRemoveUpNext = viewModel::removeUpNext,
         onLoadComments = viewModel::loadComments,
         onOpenVideo = onOpenVideo,
         onOpenChannel = onOpenChannel,
@@ -304,6 +307,10 @@ fun WatchContent(
     onFilterRail: (Boolean) -> Unit,
     /** The rail has been scrolled to its end: its next page, if it has one. */
     onMoreUpNext: () -> Unit,
+    /** A row of up next dragged to another place; autoplay follows. */
+    onMoveUpNext: (from: Int, to: Int) -> Unit,
+    /** A row of up next taken away, for this video. */
+    onRemoveUpNext: (Int) -> Unit,
     /** Asked once, when the comments section is opened for the first time. */
     onLoadComments: () -> Unit,
     onOpenVideo: (String) -> Unit,
@@ -1031,6 +1038,7 @@ fun WatchContent(
                 // column keeps going. Read from the list state live, not from a
                 // value captured when this was composed.
                 val atEnd by remember(listState) { derivedStateOf { !listState.canScrollForward } }
+                val railDrag = remember(video.id) { QueueDrag<Video>() }
                 LaunchedEffect(atEnd, upNext.size, railCollapsed, cast == null) {
                     if (atEnd && upNext.isNotEmpty() && !railCollapsed && cast == null) onMoreUpNext()
                 }
@@ -1155,9 +1163,11 @@ fun WatchContent(
                     )
                     }
 
-                    if (cast != null) cast.queue(this, listState) else item(key = UP_NEXT) {
-                        Spacer(Modifier.height(Space.lg))
-                        UpNextRail(
+                    if (cast != null) {
+                        cast.queue(this, listState)
+                    } else {
+                        upNextItems(
+                            key = UP_NEXT,
                             current = video,
                             videos = upNext,
                             collapsed = railCollapsed,
@@ -1171,6 +1181,10 @@ fun WatchContent(
                                 onFilterRail(it)
                             },
                             onOpenVideo = onOpenVideo,
+                            drag = railDrag,
+                            list = listState,
+                            onMove = onMoveUpNext,
+                            onRemove = onRemoveUpNext,
                             today = today,
                         )
                     }
@@ -1495,6 +1509,8 @@ private fun preview(state: WatchState) {
             onToggleRail = {},
             onFilterRail = {},
             onMoreUpNext = {},
+            onMoveUpNext = { _, _ -> },
+            onRemoveUpNext = {},
             onLoadComments = {},
             onOpenVideo = {},
             onOpenChannel = {},

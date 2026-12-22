@@ -1,5 +1,6 @@
 package com.mytube.app.ui.cast
 
+import com.mytube.app.ui.queue.QueueDrag
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
@@ -34,7 +35,7 @@ class QueueDragGestureTest {
     private val session = CastSession(
         id = "s1", device = CastDevice("r1-living", "Loa R1", CastDeviceKind.R1),
         state = CastState.Playing, end = CastEnd.Running,
-        queue = List(30) { CastItem("v$it", "Song $it", "Channel", "", 200) },
+        queue = List(30) { CastItem("v$it", "Song $it", "Channel", "", 200, 0, "") },
         currentIndex = 0, positionSeconds = 30, durationSeconds = 200, volume = 0, version = 1,
         narration = CastNarration.Off,
     )
@@ -43,7 +44,7 @@ class QueueDragGestureTest {
     fun aRowHeldAtTheBottomEdgeScrollsTheListAndLandsFurtherDown() {
         coilReady
         val list = LazyListState()
-        val drag = QueueDrag()
+        val drag = QueueDrag<CastItem>()
         var moved: Pair<Int, Int>? = null
         val density = 3f
         val scene = ImageComposeScene(width = 390 * 3, height = 600 * 3, density = Density(density)) {

@@ -39,6 +39,26 @@ class CastMappingTest {
         assertEquals(185, s.queue.single().durationSeconds)
     }
 
+    /**
+     * A queued song's views and upload date, as TestStartingACastSendsTheProfileAndTheItems
+     * in cast_test.go asserts them. A session from a gateway before them, or an
+     * item the catalog knew nothing about, has neither and says so.
+     */
+    @Test
+    fun aQueuedSongCarriesItsViewsAndUploadDate() {
+        val withFacts = running.replace("\"duration_s\":185}", "\"duration_s\":185,\"view_count\":66000,\"published_at\":\"2026-12-20T09:00:00Z\"}")
+        val item = json.decodeFromString<CastSessionDto>(withFacts).toDomain().queue.single()
+        assertEquals(66_000L, item.viewCount)
+        assertEquals("2026-12-20T09:00:00Z", item.publishedAt)
+        assertEquals(true, item.hasPublishedDate)
+
+        val before = json.decodeFromString<CastSessionDto>(running).toDomain().queue.single()
+        assertEquals(0L, before.viewCount)
+        assertEquals(false, before.hasPublishedDate)
+        val unknown = json.decodeFromString<CastSessionDto>(withFacts.replace("2026-12-20T09:00:00Z", "")).toDomain().queue.single()
+        assertEquals(false, unknown.hasPublishedDate, "the gateway writes an unknown date as empty")
+    }
+
     @Test
     fun narrationOnTheSpeakerIsRead() {
         fun status(wire: String) = json.decodeFromString<CastSessionDto>(

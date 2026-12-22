@@ -1,5 +1,11 @@
 package com.mytube.app.ui.cast
 
+import com.mytube.app.ui.queue.QueueDrag
+import com.mytube.app.ui.queue.QueueRowFacts
+import com.mytube.app.ui.queue.QueueVideoRow
+import com.mytube.app.ui.queue.editableQueueItems
+import com.mytube.app.ui.queue.queueKeys
+import com.mytube.app.ui.queue.queueMeta
 import androidx.compose.foundation.background
 import com.mytube.app.ui.shell.rememberSelectionTick
 import com.mytube.app.ui.shell.rememberLandingKnock
@@ -147,14 +153,6 @@ internal val StopIcon: ImageVector by lazy {
     filled("Stop") { moveTo(6f, 6f); lineTo(18f, 6f); lineTo(18f, 18f); lineTo(6f, 18f); close() }
 }
 
-/** Three bars: the handle a row is dragged by. */
-private val HandleIcon: ImageVector by lazy {
-    stroke("Handle") {
-        moveTo(5f, 8f); lineTo(19f, 8f)
-        moveTo(5f, 12f); lineTo(19f, 12f)
-        moveTo(5f, 16f); lineTo(19f, 16f)
-    }
-}
 
 
 /**
@@ -412,7 +410,7 @@ fun CastVolume(session: CastSession, onVolume: (Int) -> Unit, modifier: Modifier
 fun LazyListScope.castQueueItems(
     session: CastSession,
     mediaBaseUrl: String,
-    drag: QueueDrag,
+    drag: QueueDrag<CastItem>,
     /** The list this is in, scrolled while a row is held near its edge. */
     list: LazyListState,
     onJump: (Int) -> Unit,
@@ -425,138 +423,30 @@ fun LazyListScope.castQueueItems(
             modifier = Modifier.padding(start = Space.lg, end = Space.lg, top = Space.lg, bottom = Space.sm),
         )
     }
-    val shown = drag.order ?: session.queue
-    val keys = queueKeys(shown)
-    val playing = queueKeys(session.queue).getOrNull(session.currentIndex)
-    items(shown.size, key = { keys[it] }) { i ->
-        val key = keys[i]
-        val held = drag.holding && drag.heldIndex == i
-        val index by rememberUpdatedState(i)
-        val queue by rememberUpdatedState(session.queue)
-        // Lifted and set down are a knock each; every new place on the way is a
-        // tick, as a picker's notches are.
-        val knock = rememberLandingKnock()
-        val tick = rememberSelectionTick()
-        val density = LocalDensity.current
-        if (held) {
-            LaunchedEffect(Unit) {
-                val edge = with(density) { QUEUE_SCROLL_EDGE.toPx() }
-                val most = with(density) { QUEUE_SCROLL_STEP.toPx() }
-                while (true) {
-                    withFrameNanos {}
-                    val info = list.layoutInfo
-                    val row = info.visibleItemsInfo.firstOrNull { it.key == key } ?: continue
-                    val top = row.offset + drag.offsetPx
-                    val step = edgeScrollStep(
-                        top, top + row.size,
-                        viewportStart = 0f,
-                        viewportEnd = (info.viewportEndOffset - info.afterContentPadding).toFloat(),
-                        edgePx = edge, maxStepPx = most,
-                    )
-                    // The list moves under a finger that has not: the row
-                    // keeps up by the distance actually scrolled.
-                    if (step != 0f && drag.dragBy(list.scrollBy(step))) tick()
-                }
-            }
-        }
-        Box(
-            // The held row is placed by the finger, not animated to its slot;
-            // the rest slide into theirs.
-            (if (held) Modifier.zIndex(1f) else Modifier.animateItem())
-                .onSizeChanged { drag.rowPx = it.height.toFloat() }
-                // Read while drawing, so the row follows the finger without
-                // recomposing the list on every move.
-                .graphicsLayer { translationY = if (drag.holding && drag.heldIndex == index) drag.offsetPx else 0f }
-                .padding(horizontal = Space.lg)
-                .background(if (held) Tokens.surface else Color.Transparent, RoundedCornerShape(12.dp)),
+    val playing = queueKeys(session.queue) { it.videoId }.getOrNull(session.currentIndex)
+    val single = session.queue.size == 1
+    editableQueueItems(session.queue, { it.videoId }, drag, list, onMove) { item, index, key, handle ->
+        val strings = LocalStrings.current
+        val current = key == playing
+        QueueVideoRow(
+            facts = QueueRowFacts(
+                title = item.title,
+                subtitle = if (current) strings.castNowPlaying else item.channel,
+                meta = queueMeta(item.viewCount, item.publishedAt, item.hasPublishedDate, strings),
+                durationSeconds = item.durationSeconds,
+                current = current,
+                isNew = false,
+            ),
+            handle = handle,
+            onOpen = { onJump(index) }.takeUnless { current },
+            onRemove = { onRemove(index) }.takeUnless { single },
         ) {
-            QueueRow(
-                item = shown[i], index = i, current = key == playing,
-                single = shown.size == 1, mediaBaseUrl = mediaBaseUrl, onJump = onJump, onRemove = onRemove,
-                handle = Modifier.pointerInput(key) {
-                    // focus-guard: the speaker's queue is the phone's; a television never casts.
-                    detectDragGestures(
-                        onDragStart = {
-                            knock()
-                            drag.start(index, queue)
-                        },
-                        onDragEnd = {
-                            knock()
-                            drag.end()?.let { (from, to) -> onMove(from, to) }
-                        },
-                        onDragCancel = { drag.cancel() },
-                    ) { change, amount ->
-                        change.consume()
-                        if (drag.dragBy(amount.y)) tick()
-                    }
-                },
-            )
+            val art = castImage(mediaBaseUrl, item.thumbnailUrl)
+            if (art.isNotEmpty()) {
+                CastCover(art)
+            }
         }
     }
-}
-
-/** How near an edge a held row starts the list scrolling, and how fast at most per frame. */
-private val QUEUE_SCROLL_EDGE = 72.dp
-private val QUEUE_SCROLL_STEP = 18.dp
-
-@Composable
-private fun QueueRow(
-    item: CastItem,
-    index: Int,
-    current: Boolean,
-    single: Boolean,
-    mediaBaseUrl: String,
-    onJump: (Int) -> Unit,
-    onRemove: (Int) -> Unit,
-    /** The drag gesture, on the handle only: anywhere else on the row the list scrolls. */
-    handle: Modifier,
-) {
-    val strings = LocalStrings.current
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Icon(
-            HandleIcon, contentDescription = strings.castReorder(item.title), tint = Tokens.text2,
-            modifier = Modifier.size(width = 40.dp, height = 48.dp).then(handle).padding(horizontal = 8.dp, vertical = 12.dp),
-        )
-        Row(
-            Modifier
-                .weight(1f)
-                .heightIn(min = 56.dp)
-                .clip(RoundedCornerShape(12.dp))
-                .pressable(enabled = !current) { onJump(index) },
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Box(Modifier.width(80.dp).aspectRatio(16f / 9f).clip(RoundedCornerShape(8.dp)).background(Tokens.surface)) {
-                val art = castImage(mediaBaseUrl, item.thumbnailUrl)
-                if (art.isNotEmpty()) {
-                    CastCover(art)
-                }
-            }
-            Spacer(Modifier.width(Space.md))
-            Column(Modifier.weight(1f)) {
-                Text(
-                    item.title, color = Tokens.text, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                    fontWeight = if (current) FontWeight.SemiBold else FontWeight.Normal,
-                )
-                Text(
-                    if (current) strings.castNowPlaying else item.channel,
-                    color = Tokens.text2, fontSize = 12.sp, lineHeight = 16.sp, maxLines = 1,
-                )
-            }
-        }
-        SmallControl(CloseIcon, strings.castRemove(item.title), { onRemove(index) }, enabled = !single)
-    }
-}
-
-@Composable
-private fun SmallControl(icon: ImageVector, label: String, onClick: () -> Unit, enabled: Boolean) {
-    Icon(
-        icon, contentDescription = label, tint = if (enabled) Tokens.text2 else Tokens.text2.copy(alpha = 0.3f),
-        modifier = Modifier
-            .size(48.dp)
-            .clip(CircleShape)
-            .pressable(enabled = enabled, onClick = onClick)
-            .padding(14.dp),
-    )
 }
 
 /**
@@ -612,9 +502,9 @@ private fun previewSession(
 ) = CastSession(
     id = "s1", device = previewR1, state = state, end = CastEnd.Running,
     queue = listOf(
-        CastItem("a", "Motley Crew", "Post Malone", "", 185),
-        CastItem("b", "Ta Nghe Gió Về", "Kênh", "", 229),
-        CastItem("c", "Cay", "Khắc Hưng", "", 255),
+        CastItem("a", "Motley Crew", "Post Malone", "", 185, 1_200_000, "2026-12-01T08:00:00Z"),
+        CastItem("b", "Ta Nghe Gió Về", "Kênh", "", 229, 66_000, "2026-12-20T09:00:00Z"),
+        CastItem("c", "Cay", "Khắc Hưng", "", 255, 0, ""),
     ),
     currentIndex = 0, positionSeconds = 90, durationSeconds = 185, volume = 40, version = 2,
     narration = narration,
@@ -679,7 +569,7 @@ private fun CastStageLoadingPreview() = PreviewFrame {
 @Composable
 private fun CastBelowVietnamesePreview() = PreviewFrame(vietnamese = true) {
     LazyColumn {
-        castQueueItems(previewSession(), "", QueueDrag(), LazyListState(), {}, { _, _ -> }, {})
+        castQueueItems(previewSession(), "", QueueDrag<CastItem>(), LazyListState(), {}, { _, _ -> }, {})
     }
 }
 

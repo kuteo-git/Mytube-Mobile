@@ -143,7 +143,8 @@ import com.mytube.app.domain.model.CastHandback
 import com.mytube.app.domain.model.CastState
 import com.mytube.app.ui.cast.CastArtwork
 import com.mytube.app.ui.cast.FollowVolume
-import com.mytube.app.ui.cast.QueueDrag
+import com.mytube.app.ui.queue.QueueDrag
+import com.mytube.app.domain.model.CastItem
 import com.mytube.app.ui.cast.CastMiniPlayer
 import com.mytube.app.ui.cast.CastStage
 import com.mytube.app.ui.cast.CastVolume
@@ -972,7 +973,7 @@ fun App(
             // speaker found playing, as any video does.
             val castSpeaker = castState.speaker.takeIf { !television && !playingHere }
             // The queue row held by its handle, above the list so every row reads it.
-            val queueDrag = remember { QueueDrag() }
+            val queueDrag = remember { QueueDrag<CastItem>() }
             // The song the screen should be on: the one just sent, until the
             // speaker answers, and then the speaker's own.
             val castVideo = castState.pending.ifEmpty { castSpeaker?.current?.videoId.orEmpty() }

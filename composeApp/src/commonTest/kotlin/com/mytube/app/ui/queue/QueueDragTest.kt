@@ -1,15 +1,15 @@
-package com.mytube.app.ui.cast
+package com.mytube.app.ui.queue
 
 import com.mytube.app.domain.model.CastItem
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 
-/** Dragging a song in the speaker's queue by its handle. */
+/** Dragging a row of a queue by its handle. */
 class QueueDragTest {
 
-    private val queue = listOf("a", "b", "c", "d", "e").map { CastItem(it, it, "", "", 100) }
-    private fun QueueDrag.ids() = order?.map { it.videoId }
+    private val queue = listOf("a", "b", "c", "d", "e").map { CastItem(it, it, "", "", 100, 0, "") }
+    private fun QueueDrag<CastItem>.ids() = order?.map { it.videoId }
 
     @Test
     fun aRowDraggedMoreThanHalfARowLandsInTheNextPlace() {
@@ -36,7 +36,7 @@ class QueueDragTest {
      */
     @Test
     fun theHeldRowTakesItsNewPlaceAsItIsDragged() {
-        val drag = QueueDrag().apply { rowPx = 100f }
+        val drag = QueueDrag<CastItem>().apply { rowPx = 100f }
         drag.start(1, queue)
         drag.dragBy(160f)
         assertEquals(listOf("a", "c", "d", "b", "e"), drag.ids())
@@ -48,7 +48,7 @@ class QueueDragTest {
 
     @Test
     fun aRowLetGoWhereItStartedMovesNothing() {
-        val drag = QueueDrag().apply { rowPx = 100f }
+        val drag = QueueDrag<CastItem>().apply { rowPx = 100f }
         drag.start(2, queue)
         drag.dragBy(140f)
         drag.dragBy(-150f)
@@ -68,14 +68,14 @@ class QueueDragTest {
 
     @Test
     fun theSameSongTwiceHasTwoKeys() {
-        val twice = listOf("a", "b", "a").map { CastItem(it, it, "", "", 100) }
-        assertEquals(listOf("a#0", "b#0", "a#1"), queueKeys(twice))
+        val twice = listOf("a", "b", "a").map { CastItem(it, it, "", "", 100, 0, "") }
+        assertEquals(listOf("a#0", "b#0", "a#1"), queueKeys(twice) { it.videoId })
     }
 
     /** Each new place is one tick under the finger, as a picker's notches are. */
     @Test
     fun aDragSaysWhenTheRowHasTakenANewPlace() {
-        val drag = QueueDrag().apply { rowPx = 100f }
+        val drag = QueueDrag<CastItem>().apply { rowPx = 100f }
         drag.start(0, queue)
         assertEquals(false, drag.dragBy(30f))
         assertEquals(true, drag.dragBy(30f))

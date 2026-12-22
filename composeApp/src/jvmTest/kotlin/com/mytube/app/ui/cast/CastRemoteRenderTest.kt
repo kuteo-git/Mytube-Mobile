@@ -1,5 +1,6 @@
 package com.mytube.app.ui.cast
 
+import com.mytube.app.ui.queue.QueueDrag
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.ui.ImageComposeScene
@@ -36,7 +37,7 @@ class CastRemoteRenderTest {
     private val session = CastSession(
         id = "s1", device = CastDevice("r1-living", "Loa R1", CastDeviceKind.R1),
         state = CastState.Playing, end = CastEnd.Running,
-        queue = List(12) { CastItem("v$it", "Song $it", "Channel", "", 200) },
+        queue = List(12) { CastItem("v$it", "Song $it", "Channel", "", 200, 0, "") },
         currentIndex = 0, positionSeconds = 30, durationSeconds = 200, volume = 0, version = 1,
         narration = CastNarration.Off,
     )
@@ -78,14 +79,14 @@ class CastRemoteRenderTest {
         val cast = WatchCast(
             artwork = { CastArtwork(session, "") },
             stage = { CastStage(session, {}, {}, {}, {}, {}, {}, onNarration = null) },
-            queue = { list -> castQueueItems(session, "", QueueDrag(), list, {}, { _, _ -> }, {}) },
+            queue = { list -> castQueueItems(session, "", QueueDrag<CastItem>(), list, {}, { _, _ -> }, {}) },
         )
         renders {
             WatchContent(
                 state = WatchState.Loading, videoAgent = null, equalizer = false, onToggleEqualizer = null, player = null, mediaBaseUrl = "", onBack = {}, onPlayPause = {},
                 onSeek = {}, onSkip = {}, onRetry = {}, onReact = {}, onToggleSaved = {}, onToggleSubscribed = {}, onPickFilmQuality = {}, onPickFilmAudio = {}, onSetFilmWatched = {},
                 onToggleNarration = {}, onChooseTranslationStyle = {}, onTranslationMenu = {}, onToggleAutoplay = {}, onSelectSubtitles = {}, onPlayNext = {},
-                onPlayPrevious = {}, hasPrevious = false, onToggleRail = {}, onFilterRail = {}, onMoreUpNext = {}, onLoadComments = {},
+                onPlayPrevious = {}, hasPrevious = false, onToggleRail = {}, onFilterRail = {}, onMoreUpNext = {}, onMoveUpNext = { _, _ -> }, onRemoveUpNext = {}, onLoadComments = {},
                 onOpenVideo = {}, onOpenChannel = {}, onCast = {}, casting = true, cast = cast,
             )
         }

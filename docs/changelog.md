@@ -9822,3 +9822,36 @@ utterance before its first sound. Measured on the live VieNeu (Đức Trí):
   Nest speakers, which would have to play a WAV of unknown length (to be
   tried on the speakers, for 0.5-1 s of 2-3 s of cast start); narration
   clips are fitted to their subtitle slot and need the whole clip.
+
+## Up next is arranged by hand, and a queue row says what it is (2026-12-22)
+
+Two reports in one. While casting, the speaker's queue showed a title and a
+channel, never the length, the views or the age; up next (All | From X) could
+be neither reordered nor trimmed, though the speaker's queue could.
+
+- **One row for both queues** (`QueueVideoRow`, `editableQueueItems`):
+  handle on the left, a 120dp picture with its length, two lines of title,
+  the channel, views • age (`queueMeta`), and an X. Smaller than the old
+  suggestion row, so a drag covers less ground, by the household's word.
+  Every row is the picture's height; `UpNextDragRenderTest` measures eight
+  rows of every shape and drags one.
+- **A queued song carries its views and upload date** from the server
+  (`QueueItem.view_count`, `published_at`, server v0.1.54). A gateway from
+  before says neither, and the row says nothing of them rather than "0 views"
+  (`CastMappingTest`).
+- **Up next's edits are this viewing's**: one per chip, kept through
+  switching, gone with the next video, never sent to the server (`arranged`,
+  `UpNextEdit`). Once a chip's list is touched, every row it shows is the
+  list played through: autoplay plays it in order and then the last video's
+  own suggestions, a row pressed continues the list after it, and a speaker
+  is sent it (`editedQueue`, `WatchViewModel.castQueue`).
+- **A held row keeps the list's place by index**: measured on the emulator,
+  a row dragged up past the first row on screen was dropped and went back
+  where it was. A lazy list keeps its first row on screen *by key*, so the
+  swap scrolled the list after the other row, the held one left the screen,
+  was disposed, and its gesture with it. Every swap now asks
+  `requestScrollToItem` for the same first index and offset; rows are one
+  height, so nothing on screen moves. `aRowCarriedPastTheFirstRowOnScreenIsStillHeld`
+  went red on that drop first. The speaker's queue had the same fault.
+- Not added: a held up-next row opens no menu. Up next never had one.
+- The TV is unchanged. The web has the same rules (server v0.1.54).
