@@ -96,6 +96,10 @@ class VlcAndroidEngine(context: Context) : CoarseEngine {
     private var playing = false
     private var ended = false
     private var failed = false
+
+    /** A frame of the media opened last has been displayed; [opened] counts opens so a late answer for the last one is dropped. */
+    private var framed = false
+    private var opened = 0
     private var accepting = false
     private var seeking = 0
 
@@ -144,7 +148,10 @@ class VlcAndroidEngine(context: Context) : CoarseEngine {
                 failed = true
                 playing = false
             }
-            MediaPlayer.Event.TimeChanged -> if (accepting && seeking == 0) timeMs = event.timeChanged
+            MediaPlayer.Event.TimeChanged -> if (accepting) {
+                if (seeking == 0) timeMs = event.timeChanged
+                if (!framed) learnFrame()
+            }
             MediaPlayer.Event.LengthChanged -> if (accepting) lengthMs = event.lengthChanged
             MediaPlayer.Event.Vout -> if (event.voutCount > 0) onVlc { learnAspect(it) }
         }
@@ -168,8 +175,26 @@ class VlcAndroidEngine(context: Context) : CoarseEngine {
 
     private fun onVlc(call: (MediaPlayer) -> Unit) = Vlc.thread.execute { player?.let(call) }
 
+    /**
+     * Asks VLC whether it has displayed a picture yet. The clock moves with
+     * the sound before the first frame, and the surface, kept from video to
+     * video, still shows the last one's frame until then.
+     */
+    private fun learnFrame() {
+        val asked = opened
+        onVlc {
+            // getMedia() retains: the hold is handed back once read.
+            val media = it.media
+            val shown = media?.stats?.displayedPictures ?: 0
+            media?.release()
+            if (shown > 0) main.post { if (asked == opened) framed = true }
+        }
+    }
+
     override fun open(url: String, audioTrack: Int) {
         accepting = false
+        framed = false
+        opened++
         timeMs = 0
         lengthMs = 0
         playing = false
@@ -227,6 +252,8 @@ class VlcAndroidEngine(context: Context) : CoarseEngine {
     override val hasEnded: Boolean get() = ended
 
     override val hasFailed: Boolean get() = failed
+
+    override val hasFrame: Boolean get() = framed
 
     override fun setMuted(muted: Boolean) {
         this.muted = muted

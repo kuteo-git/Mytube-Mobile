@@ -198,7 +198,7 @@ class SearchViewModelTest {
         val model = SearchViewModel(repo, NoFilms)
         var opened = ""
 
-        model.open(external("b"), onOpened = { opened = it })
+        model.open(external("b"), onOpened = { id, _ -> opened = id })
         // While the gateway is asking YouTube, the card says so and nothing has
         // navigated: the watch screen would have nothing to load.
         assertEquals("https://www.youtube.com/watch?v=b", model.opening.value)
@@ -210,12 +210,25 @@ class SearchViewModelTest {
     }
 
     @Test
+    fun theOpenedRowIsQueuedAloneUnderTheIdItWasWrittenAs() = runTest(dispatcher) {
+        val model = SearchViewModel(FakeVideos(ensured = "written-id"), NoFilms)
+        var queued: List<Pair<String, String>> = emptyList()
+
+        // The queue is where the player finds the picture and title it shows
+        // while the video loads; an empty one left the TV black until then.
+        model.open(external("b"), onOpened = { _, queue -> queued = queue.map { it.id to it.video.title } })
+        advanceUntilIdle()
+
+        assertEquals(listOf("written-id" to external("b").title), queued)
+    }
+
+    @Test
     fun aVideoAlreadyInTheLibraryIsOpenedWithoutARoundTrip() = runTest(dispatcher) {
         val repo = FakeVideos()
         val model = SearchViewModel(repo, NoFilms)
         var opened = ""
 
-        model.open(external("b").copy(inLibrary = true), onOpened = { opened = it })
+        model.open(external("b").copy(inLibrary = true), onOpened = { id, _ -> opened = id })
         advanceUntilIdle()
 
         assertEquals("b", opened)
@@ -227,8 +240,8 @@ class SearchViewModelTest {
         val repo = FakeVideos(ensured = "written-id")
         val model = SearchViewModel(repo, NoFilms)
 
-        model.open(external("b"), onOpened = {})
-        model.open(external("c"), onOpened = {})
+        model.open(external("b"), onOpened = { _, _ -> })
+        model.open(external("c"), onOpened = { _, _ -> })
         advanceUntilIdle()
 
         assertEquals(1, repo.ensureCalls)
@@ -239,7 +252,7 @@ class SearchViewModelTest {
         val model = SearchViewModel(FakeVideos(ensureFails = true), NoFilms)
         var opened = ""
 
-        model.open(external("b"), onOpened = { opened = it })
+        model.open(external("b"), onOpened = { id, _ -> opened = id })
         advanceUntilIdle()
 
         assertEquals("", opened)
@@ -259,7 +272,7 @@ class SearchViewModelTest {
         val model = SearchViewModel(FakeVideos(ensured = ""), NoFilms)
         var opened = "untouched"
 
-        model.open(external("b"), onOpened = { opened = it })
+        model.open(external("b"), onOpened = { id, _ -> opened = id })
         advanceUntilIdle()
 
         assertEquals("untouched", opened)
@@ -476,13 +489,13 @@ class SearchViewModelTest {
 
         model.type("nothing")
         advanceUntilIdle()
-        model.open(external("b"), onOpened = {})
+        model.open(external("b"), onOpened = { _, _ -> })
         advanceUntilIdle()
         assertTrue(model.openFailed.value)
 
         model.type("phuong")
         assertFalse(model.openFailed.value, "typing again")
-        model.open(external("b"), onOpened = {})
+        model.open(external("b"), onOpened = { _, _ -> })
         advanceUntilIdle()
         model.clear()
         assertFalse(model.openFailed.value, "clearing")

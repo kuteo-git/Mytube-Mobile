@@ -30,14 +30,12 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -80,7 +78,6 @@ import com.mytube.app.ui.shell.skeletonShade
 import com.mytube.app.ui.theme.MytubeTheme
 import com.mytube.app.ui.theme.Tokens
 import com.mytube.app.ui.watch.QueueItem
-import kotlinx.coroutines.flow.distinctUntilChanged
 import org.jetbrains.compose.ui.tooling.preview.Preview
 
 @Composable
@@ -378,95 +375,35 @@ private fun ShelfRow(
     onEnd: () -> Unit,
     modifier: Modifier,
 ) {
-    val rowState = memory.scroll
-    Column(Modifier.fillMaxWidth().onFocusChanged { if (it.hasFocus) onCurrent() }) {
-        ShelfHeading(title)
-        if (openFailed) {
-            Box(Modifier.padding(start = FOCUS_MAX_OUTSET, bottom = Space.sm)) { TvMetaText(strings.youtubeUnreachable) }
-        }
-        // The next page is asked for a few cards before the end, read from the
-        // row's own layout rather than from the index focus is on: the two are
-        // the same thing on a remote, and this one is already snapshot state.
-        val count by rememberUpdatedState(shelf.videos.size)
-        val end by rememberUpdatedState(onEnd)
-        LaunchedEffect(rowState) {
-            snapshotFlow { rowState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0 }
-                .distinctUntilChanged()
-                .collect { last -> if (last >= count - LOAD_AHEAD) end() }
-        }
-        // The video focus is on, held above the lazy row's items so it
-        // outlives a new answer that has dropped it — see [keptInPlace].
-        val videos = keptInPlace(
-            items = shelf.videos,
-            focused = memory.lastVideo?.takeIf { memory.holding },
-            at = memory.lastIndex,
-            id = { it.id },
+    val save by rememberUpdatedState(onSaveToPlaylist)
+    TvShelfRow(
+        title = title,
+        items = shelf.videos,
+        id = { it.id },
+        onCurrent = onCurrent,
+        memory = memory,
+        onEnd = onEnd,
+        modifier = modifier,
+        notice = if (openFailed) strings.youtubeUnreachable else "",
+    ) { video, cardModifier ->
+        // Remembered per video: a new list on every recomposition was a card
+        // that could never skip.
+        val menu = remember(video, strings) { videoMenu(strings, onSave = { save(video) }) }
+        TvVideoCard(
+            video = video,
+            mediaBaseUrl = mediaBaseUrl,
+            strings = strings,
+            onClick = { onOpenVideo(video) },
+            withMeta = true,
+            opening = opening == video.id,
+            menu = menu,
+            // A mixed shelf is not in rank order, so the chart wears none
+            // (the household's word, 2026-12-23).
+            rank = NO_RANK,
+            width = cardWidth,
+            modifier = cardModifier,
         )
-        val current by rememberUpdatedState(videos)
-        val save by rememberUpdatedState(onSaveToPlaylist)
-        // A new answer that moves the card focus is on — Continue watching
-        // puts the video just watched first — takes the row with it. Focus
-        // follows the card by its key, but nothing scrolled: measured, the
-        // focused card sat cut off at the screen's left edge.
-        LaunchedEffect(videos) {
-            if (!memory.holding) return@LaunchedEffect
-            val moved = videos.indexOfFirst { it.id == memory.lastId }
-            if (moved < 0 || moved == memory.lastIndex) return@LaunchedEffect
-            memory.focused(moved, memory.lastId)
-            rowState.animateScrollToItem(moved)
-        }
-        LazyRow(
-            state = rowState,
-            contentPadding = PaddingValues(horizontal = FOCUS_MAX_OUTSET, vertical = ROW_PADDING),
-            horizontalArrangement = Arrangement.spacedBy(TV_CARD_GAP),
-            modifier = modifier
-                .onFocusChanged { memory.holding = it.hasFocus }
-                .entersAt(
-                    state = rowState,
-                    index = { rowEntryIndex(current.map { it.id }, memory.lastId, memory.lastIndex) },
-                    requester = { memory.cards[current.getOrNull(it)?.id] },
-                ),
-        ) {
-            itemsIndexed(videos, key = { _, video -> video.id }) { index, video ->
-                val requester = rememberCard(memory, video.id)
-                // Remembered per video: a new list on every recomposition was
-                // a card that could never skip.
-                val menu = remember(video, strings) { videoMenu(strings, onSave = { save(video) }) }
-                TvVideoCard(
-                    video = video,
-                    mediaBaseUrl = mediaBaseUrl,
-                    strings = strings,
-                    onClick = { onOpenVideo(video) },
-                    withMeta = true,
-                    opening = opening == video.id,
-                    menu = menu,
-                    // A mixed shelf is not in rank order, so the chart wears
-                    // none (the household's word, 2026-12-23).
-                    rank = NO_RANK,
-                    width = cardWidth,
-                    modifier = Modifier
-                        .focusRequester(requester)
-                        .onFocusChanged {
-                            if (it.hasFocus) {
-                                memory.focused(index, video.id)
-                                memory.lastVideo = video
-                            }
-                        },
-                )
-            }
-        }
     }
-}
-
-/** A focus requester for one item of a row, written into [memory] for [entersAt] while it is composed. */
-@Composable
-private fun rememberCard(memory: RowMemory, id: String): FocusRequester {
-    val requester = remember { FocusRequester() }
-    DisposableEffect(id) {
-        memory.cards[id] = requester
-        onDispose { if (memory.cards[id] === requester) memory.cards.remove(id) }
-    }
-    return requester
 }
 
 /**
@@ -637,11 +574,6 @@ private fun RefreshCard(label: String, onClick: () -> Unit, modifier: Modifier) 
 }
 
 /** A shelf's heading on Home, with the room above it that puts it under the header where YouTube's sits. */
-@Composable
-private fun ShelfHeading(title: String) {
-    Box(Modifier.padding(top = Space.sm)) { TvSectionTitle(title) }
-}
-
 /**
  * A heading over a row of cards on a television: a shelf's, a search half's.
  *
@@ -743,9 +675,6 @@ private fun ShelvesSkeleton() {
 /** Between one shelf's last line and the next shelf's heading, with the heading's own 8dp: YouTube's 47dp from views to heading, measured on the emulator against its screenshot. */
 internal val SHELF_GAP = 16.dp
 
-/** Above and below a row's cards: nothing grows on focus, so only a hair. */
-private val ROW_PADDING = 4.dp
-
 /** A channel's circle on the channels shelf, and the column its name is laid out in. */
 private val CHANNEL_AVATAR = 128.dp
 private val CHANNEL_CELL = 168.dp
@@ -755,9 +684,6 @@ private val REFRESH_ITEM_HEIGHT = 160.dp
 
 /** The Refresh card's key and `currentKey`: no shelf's key starts with a double underscore and an R. */
 private const val REFRESH_KEY = "__refresh"
-
-/** How many cards before a shelf's end its next page is asked for. */
-private const val LOAD_AHEAD = 4
 
 /** Enough to run off the right of the screen, which is what a shelf does. */
 private const val SKELETON_CARDS = 5

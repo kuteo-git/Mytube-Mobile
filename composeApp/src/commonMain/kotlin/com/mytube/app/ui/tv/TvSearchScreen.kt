@@ -1,5 +1,6 @@
 package com.mytube.app.ui.tv
 
+import com.mytube.app.ui.watch.QueueItem
 import com.mytube.app.ui.shell.LocalPageEntry
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.getValue
@@ -89,7 +90,8 @@ fun TvSearchScreen(
     mediaBaseUrl: String,
     /** The app's language, which the recogniser listens in — see [rememberVoiceSearch]. */
     languageCode: String,
-    onOpenVideo: (String) -> Unit,
+    /** A video, queued as it was written: see [SearchViewModel.open]. */
+    onOpenVideo: (String, List<QueueItem>) -> Unit,
     onOpenChannel: (String) -> Unit,
     onSaveToPlaylist: (SaveTarget) -> Unit,
     /** A poster from the library's rows, and the row it was in, for its up next. */

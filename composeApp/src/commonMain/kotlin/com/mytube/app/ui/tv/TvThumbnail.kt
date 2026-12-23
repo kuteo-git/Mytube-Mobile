@@ -87,6 +87,7 @@ fun TvThumbnail(
         ImageRequest.Builder(context)
             .data(sharper ?: thumbnail)
             .size(CoilSize(Dimension(decodeWidth), Dimension.Undefined))
+            .memoryCacheKey(cardCacheKey(thumbnail))
             .build()
     }
     Box(
@@ -196,6 +197,13 @@ internal fun sharperYouTubeThumbnail(url: String): String? {
 
 private val YOUTUBE_SMALL_THUMBNAIL =
     Regex("""https://i\.ytimg\.com/vi/([A-Za-z0-9_-]+)/(?:default|mqdefault|hqdefault|sddefault)\.jpg(?:\?.*)?""")
+
+/**
+ * The memory cache's name for a card's picture, by the URL the card was
+ * given: the player's loading cover shows it while its own, decoded at the
+ * screen's width, is on its way. Without it the first 0.3 s were black.
+ */
+internal fun cardCacheKey(thumbnail: String): String = "tv-card:$thumbnail"
 
 /** A card with no place on a chart. */
 const val NO_RANK = 0

@@ -23,7 +23,8 @@ class CoarsePlayerTest {
         override var isPlaying = false
         override var hasEnded = false
         override var hasFailed = false
-        override fun open(url: String, audioTrack: Int) { opened = url; openedAudio = audioTrack }
+        override var hasFrame = false
+        override fun open(url: String, audioTrack: Int) { opened = url; openedAudio = audioTrack; hasFrame = false }
         override fun play() { isPlaying = true }
 
         // VLC pauses on its own thread: still playing when read straight after.
@@ -179,6 +180,28 @@ class CoarsePlayerTest {
 
         assertTrue(player.state.value.hasEnded)
         assertFalse(player.state.value.isBuffering, "an ended video says it has ended, not that it loads")
+    }
+
+    @Test
+    fun aFrameIsReportedOnlyOnceTheEngineHasDrawnOneOfThisVideo() {
+        val engine = FakeEngine()
+        val host = FakeHost()
+        val player = CoarsePlayer(engine, host)
+        player.load(media, 0.0)
+        player.play()
+        host.clock += 1.0
+        engine.reportedSeconds = 1.0
+        host.tick!!()
+        assertFalse(player.state.value.hasFrame, "the clock runs with the sound before the first frame")
+
+        engine.hasFrame = true
+        host.clock += 1.0
+        engine.reportedSeconds = 2.0
+        host.tick!!()
+        assertTrue(player.state.value.hasFrame)
+
+        player.load(media.copy(url = "http://x/next.m3u8"), 0.0)
+        assertFalse(player.state.value.hasFrame, "the last video's frame is not the next one's")
     }
 
     @Test

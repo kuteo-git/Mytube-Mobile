@@ -3,7 +3,6 @@ package com.mytube.app.ui.tv
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.getValue
 import androidx.compose.foundation.focusGroup
-import com.mytube.app.domain.model.Video
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
@@ -52,8 +51,8 @@ class RowMemory {
     var lastIndex = 0
         private set
 
-    /** The video focus is on — see [keptInPlace]. */
-    var lastVideo: Video? = null
+    /** The card focus is on — see [keptInPlace]. */
+    var lastItem: Any? = null
 
     /** Whether focus is in this row now — see [keptInPlace]. */
     var holding by mutableStateOf(false)

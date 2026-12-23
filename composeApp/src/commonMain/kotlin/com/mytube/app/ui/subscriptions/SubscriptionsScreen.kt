@@ -1,5 +1,10 @@
 package com.mytube.app.ui.subscriptions
 
+import com.mytube.app.ui.watch.asQueueItem
+import com.mytube.app.ui.watch.QueueItem
+import com.mytube.app.domain.model.Video
+import com.mytube.app.ui.shell.LocalTelevision
+import com.mytube.app.ui.tv.TvSubscriptions
 import com.mytube.app.ui.home.ChannelAvatar
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -68,9 +73,14 @@ fun SubscriptionsScreen(
     mediaBaseUrl: String,
     onOpenSettings: () -> Unit,
     onOpenChannel: (String) -> Unit,
+    /** The television's preview: a video opened, with the rest of the channel's as up next. */
+    onOpenVideo: (String, List<QueueItem>) -> Unit,
+    onSaveToPlaylist: (Video) -> Unit,
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val query by viewModel.query.collectAsStateWithLifecycle()
+    val preview by viewModel.preview.collectAsStateWithLifecycle()
+    val opening by viewModel.opening.collectAsStateWithLifecycle()
 
     SubscriptionsContent(
         listState = listState,
@@ -81,6 +91,13 @@ fun SubscriptionsScreen(
         onOpenSettings = onOpenSettings,
         onOpenChannel = onOpenChannel,
         onRefresh = viewModel::refresh,
+        preview = preview,
+        opening = opening,
+        onPreview = viewModel::preview,
+        onOpenVideo = { video, rest ->
+            viewModel.openVideo(video, rest.map { it.asQueueItem() }, onOpenVideo)
+        },
+        onSaveToPlaylist = onSaveToPlaylist,
     )
 }
 
@@ -95,6 +112,12 @@ fun SubscriptionsContent(
     onOpenSettings: () -> Unit,
     onOpenChannel: (String) -> Unit,
     onRefresh: () -> Unit,
+    /** The television's right column — see [TvSubscriptions]. */
+    preview: ChannelPreview = ChannelPreview.None,
+    opening: String = "",
+    onPreview: (String) -> Unit = {},
+    onOpenVideo: (Video, List<Video>) -> Unit = { _, _ -> },
+    onSaveToPlaylist: (Video) -> Unit = {},
 ) {
     val strings = LocalStrings.current
 
@@ -117,6 +140,26 @@ fun SubscriptionsContent(
     ) {
         val ready = state as? SubscriptionsState.Ready ?: return@TabScaffold
         val shown = remember(ready.channels, query) { channelsForList(ready.channels, query) }
+        if (LocalTelevision.current) {
+            if (shown.isEmpty()) {
+                Column {
+                    ScreenTitle(strings.subscriptionsTitle)
+                    EmptyState(strings.noSubscriptions, strings.noSubscriptionsDetail)
+                }
+            } else {
+                TvSubscriptions(
+                    channels = shown,
+                    preview = preview,
+                    opening = opening,
+                    mediaBaseUrl = mediaBaseUrl,
+                    onPreview = onPreview,
+                    onOpenChannel = onOpenChannel,
+                    onOpenVideo = onOpenVideo,
+                    onSaveToPlaylist = onSaveToPlaylist,
+                )
+            }
+            return@TabScaffold
+        }
         val focus = LocalFocusManager.current
 
         val refreshState = rememberPullToRefreshState()

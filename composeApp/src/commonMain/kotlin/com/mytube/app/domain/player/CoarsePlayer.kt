@@ -47,6 +47,12 @@ interface CoarseEngine {
     /** The engine gave up on the media. */
     val hasFailed: Boolean
 
+    /**
+     * A frame of the media opened last has been displayed. The clock and the
+     * sound run before it, and the surface shows what it held until then.
+     */
+    val hasFrame: Boolean
+
     /** Silences the engine without touching [setVolume]'s level: used on the way to a resume position. */
     fun setMuted(muted: Boolean)
 
@@ -426,6 +432,7 @@ class CoarsePlayer(
                 durationSeconds = if (duration > 0) duration else it.durationSeconds,
                 isPlaying = playing,
                 isBuffering = buffering(),
+                hasFrame = engine.hasFrame,
             )
         }
         val now = _state.value

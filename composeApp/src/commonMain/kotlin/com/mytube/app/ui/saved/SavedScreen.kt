@@ -44,7 +44,8 @@ fun SavedScreen(
     viewModel: SavedViewModel,
     mediaBaseUrl: String,
     onOpenSettings: () -> Unit,
-    onOpenVideo: (String) -> Unit,
+    /** The row pressed, which the player shows while it loads. */
+    onOpenVideo: (Video) -> Unit,
     onOpenChannel: (String) -> Unit,
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -65,7 +66,8 @@ fun SavedContent(
     state: SavedState,
     mediaBaseUrl: String,
     onOpenSettings: () -> Unit,
-    onOpenVideo: (String) -> Unit,
+    /** The row pressed, which the player shows while it loads. */
+    onOpenVideo: (Video) -> Unit,
     onOpenChannel: (String) -> Unit,
     onRetry: () -> Unit,
     onUnsave: (Video) -> Unit,
@@ -101,7 +103,7 @@ fun SavedContent(
                         video = video,
                         mediaBaseUrl = mediaBaseUrl,
                         strings = strings,
-                        onClick = { onOpenVideo(video.id) },
+                        onClick = { onOpenVideo(video) },
                         opening = false,
                         menu = remember(video, strings) {
                             videoMenu(
@@ -130,7 +132,7 @@ fun SavedContent(
                     video = video,
                     mediaBaseUrl = mediaBaseUrl,
                     strings = strings,
-                    onClick = { onOpenVideo(video.id) },
+                    onClick = { onOpenVideo(video) },
                     // The menu's only action here is taking it off the shelf.
                     // "Not interested" belongs to a feed, and this list is not
                     // one — every video on it was put here deliberately.

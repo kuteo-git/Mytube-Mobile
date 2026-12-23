@@ -42,12 +42,14 @@ data class Cover(val title: String, val thumbnailPath: String) {
  * Neither VLC draws a frame until it is told to play: the video put back as
  * the miniplayer when the app starts is loaded and never played, and its
  * window was black, in the bar and opened (reported with a recording from the
- * iPhone). Playing without waiting is the first frame on both engines; on iOS
- * VLC's buffering lasts until its clock has moved. Once drawn it stays drawn:
- * a pause holds the last frame.
+ * iPhone). Playing is not a frame either: the clock runs with the sound while
+ * the decoder waits for a keyframe, and the surface, moved from video to
+ * video, still shows the last one's frame (a second or two on the
+ * Chromecast). So the cover goes when the engine has displayed a frame of
+ * this video. Once drawn it stays drawn: a pause holds the last frame.
  */
 internal fun hasPicture(drawn: Boolean, playback: PlaybackState): Boolean =
-    drawn || (playback.isPlaying && !playback.isBuffering)
+    drawn || (playback.hasFrame && playback.isPlaying && !playback.isBuffering)
 
 /**
  * The video's own thumbnail, over its window until the first frame, then

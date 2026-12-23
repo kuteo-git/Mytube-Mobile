@@ -266,10 +266,13 @@ class TvHomeViewModel(
     /**
      * Open a card. A chart's is YouTube's, written to the catalogue first, and
      * plays with the rest of its chart as up next, as on the phone's Charts
-     * page; any other shelf's is the catalogue's own, opened as itself.
+     * page; any other shelf's is the catalogue's own, opened as itself,
+     * queued alone: the queue is where the player finds the picture and the
+     * title it shows while the video loads, and an empty one left it black
+     * until the gateway had answered.
      */
     fun openVideo(video: Video, from: ShelfKind, onOpened: (String, List<QueueItem>) -> Unit) {
-        if (from != ShelfKind.DailyChart) return onOpened(video.id, emptyList())
+        if (from != ShelfKind.DailyChart) return onOpened(video.id, listOf(QueueItem(video)))
         val shelf = shelf(from) ?: return
         openedFrom.value = from.key
         opener.open(video, shelf.videos.map { QueueItem(it) }, onOpened)

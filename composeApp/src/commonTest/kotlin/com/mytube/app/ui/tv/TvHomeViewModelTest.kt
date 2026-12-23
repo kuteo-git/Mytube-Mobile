@@ -512,7 +512,7 @@ class TvHomeViewModelTest {
     }
 
     @Test
-    fun `a library card opens as itself, with nothing queued`() = runTest(dispatcher) {
+    fun `a library card opens as itself, queued alone so the player has its picture at once`() = runTest(dispatcher) {
         val videos = FakeVideos(feed = mapOf(("" to "") to page("r1", next = "")))
         val model = home(videos)
         advance()
@@ -524,7 +524,7 @@ class TvHomeViewModelTest {
         advance()
 
         assertEquals(emptyList(), videos.written)
-        assertEquals("r1" to emptyList<String>(), opened)
+        assertEquals("r1" to listOf("r1"), opened)
     }
 
     @Test
