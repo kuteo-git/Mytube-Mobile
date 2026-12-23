@@ -15,7 +15,28 @@ internal fun tabIcon(tab: Tab): ImageVector = when (tab) {
     Tab.Home -> HomeIcon
     Tab.Films -> FilmsTabIcon
     Tab.History -> HistoryTabIcon
+    Tab.Subscriptions -> SubscriptionsTabIcon
+    Tab.Library -> LibraryTabIcon
     Tab.Settings -> SettingsIcon
+}
+
+/** A play button on a stack of cards, as `play.square.stack` draws Subscriptions. */
+private val SubscriptionsTabIcon: ImageVector by lazy {
+    stroke("Subscriptions") {
+        moveTo(5f, 9f); lineTo(19f, 9f); lineTo(19f, 20f); lineTo(5f, 20f); close()
+        moveTo(7f, 6.5f); lineTo(17f, 6.5f)
+        moveTo(9f, 4f); lineTo(15f, 4f)
+        moveTo(10.5f, 12f); lineTo(14.5f, 14.5f); lineTo(10.5f, 17f); close()
+    }
+}
+
+/** Books standing on a shelf, as `books.vertical` draws Library. */
+private val LibraryTabIcon: ImageVector by lazy {
+    stroke("Library") {
+        moveTo(4f, 5f); lineTo(8f, 5f); lineTo(8f, 20f); lineTo(4f, 20f); close()
+        moveTo(10f, 7f); lineTo(14f, 7f); lineTo(14f, 20f); lineTo(10f, 20f); close()
+        moveTo(15.5f, 6f); lineTo(19.5f, 5f); lineTo(21f, 19f); lineTo(17f, 20f); close()
+    }
 }
 
 /** A strip of film: a frame between two rows of sprocket holes, as `film` draws it. */
@@ -95,6 +116,8 @@ fun tabLabel(tab: Tab, strings: Strings): String = when (tab) {
     Tab.Home -> strings.navHome
     Tab.Films -> strings.navFilms
     Tab.History -> strings.historyTitle
+    Tab.Subscriptions -> strings.subscriptionsTitle
+    Tab.Library -> strings.libraryTitle
     Tab.Settings -> strings.navSettings
 }
 

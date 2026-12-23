@@ -1,5 +1,8 @@
 package com.mytube.app.ui.history
 
+import com.mytube.app.ui.tv.TvLibraryHeading
+import com.mytube.app.ui.tv.TvLibraryLinks
+
 import androidx.compose.runtime.remember
 import com.mytube.app.ui.home.videoMenu
 import androidx.compose.foundation.layout.fillMaxSize
@@ -80,11 +83,14 @@ fun HistoryScreen(
     onSaveToPlaylist: (Video) -> Unit,
     /** Non-null makes it a page with a back arrow; null (a tab) draws neither. */
     onBack: (() -> Unit)? = null,
+    /** The television's Library: its tiles over the history. Null draws the history alone. */
+    library: TvLibraryLinks? = null,
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
 
     HistoryContent(
         state = state,
+        library = library,
         onBack = onBack,
         onOpenChannel = onOpenChannel,
         mediaBaseUrl = mediaBaseUrl,
@@ -118,6 +124,7 @@ fun HistoryContent(
      */
     onOpenChannel: (String) -> Unit = {},
     onSaveVideo: (Video) -> Unit = {},
+    library: TvLibraryLinks? = null,
 ) {
     val strings = LocalStrings.current
 
@@ -148,7 +155,13 @@ fun HistoryContent(
             // are — see `TvGrid`.
             if (LocalTelevision.current) {
                 TvGrid(Modifier.fillMaxSize()) {
-                    headingItem(key = "title") { ScreenTitle(strings.historyTitle) }
+                    headingItem(key = "title") {
+                        if (library == null) {
+                            ScreenTitle(strings.historyTitle)
+                        } else {
+                            TvLibraryHeading(library)
+                        }
+                    }
                     if (ready.videos.isEmpty()) {
                         fullWidthItem(key = "empty") {
                             EmptyState(strings.noHistory, strings.noHistoryDetail)

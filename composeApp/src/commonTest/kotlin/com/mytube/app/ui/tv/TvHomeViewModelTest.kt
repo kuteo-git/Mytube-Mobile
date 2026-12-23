@@ -1,17 +1,20 @@
 package com.mytube.app.ui.tv
 
 import com.mytube.app.StubVideoRepository
-import com.mytube.app.domain.repository.ServerNotConfigured
+import com.mytube.app.domain.model.Channel
 import com.mytube.app.domain.model.Chart
 import com.mytube.app.domain.model.ChartEntry
 import com.mytube.app.domain.model.ChartKind
 import com.mytube.app.domain.model.ChartRegion
 import com.mytube.app.domain.model.RankMove
-import com.mytube.app.domain.repository.ChartRepository
-import com.mytube.app.domain.model.Channel
+import com.mytube.app.domain.model.SeenCards
 import com.mytube.app.domain.model.Topic
 import com.mytube.app.domain.model.Video
+import com.mytube.app.domain.model.WatchedChannel
+import com.mytube.app.domain.repository.ChartRepository
 import com.mytube.app.domain.repository.FeedPage
+import com.mytube.app.domain.repository.SeenCardsRepository
+import com.mytube.app.domain.repository.ServerNotConfigured
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
@@ -21,6 +24,7 @@ import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
+import kotlin.random.Random
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
@@ -30,17 +34,16 @@ import kotlin.test.assertIs
 import kotlin.test.assertTrue
 
 /**
- * The television's Home: many shelves, each with its own page and its own request.
- *
- * The phone's Home holds one list; this holds one per chip, and every way the
- * phone's tests found for one list to go wrong — a slow answer landing late, a
- * page repeating a row, a decoration taking the screen down — now has a shelf's
- * worth of places to happen in.
+ * The television's Home: every shelf asked for together, mixed when
+ * somebody asks for a fresh Home, and only Continue watching asked again as
+ * the player closes. The rules of the mix itself are TvHomeMixTest's.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 class TvHomeViewModelTest {
 
     private val dispatcher = StandardTestDispatcher()
+    private val now = 1_800_000_000_000L
+    private val day = 24 * 60 * 60 * 1000L
 
     @BeforeTest
     fun setUp() {
@@ -54,296 +57,290 @@ class TvHomeViewModelTest {
     // --- the first load ------------------------------------------------------
 
     @Test
-    fun `the first load lays the shelves out in the chip row's order`() = runTest(dispatcher) {
+    fun `the first load lays every shelf out in the agreed order`() = runTest(dispatcher) {
         val model = home(
             FakeVideos(
                 history = listOf(video("half", watched = 0.5)),
                 missed = mapOf("" to page("new1", next = "")),
                 live = listOf(video("onAir")),
-                feed = mapOf(("" to "") to page("a", next = "")),
-                topics = listOf(Topic("Music", 4), Topic("News", 2)),
+                feed = mapOf(
+                    ("" to "") to page("rec", next = ""),
+                    ("Music" to "") to page("m1", next = ""),
+                    ("News" to "") to page("n1", next = ""),
+                    ("Pets" to "") to page("p1", next = ""),
+                ),
+                topics = listOf(Topic("Music", 4), Topic("News", 2), Topic("Pets", 1)),
+                channels = listOf(watched("c1")),
             ),
         )
         advance()
 
+        val kinds = ready(model).shelves.map { it.kind }
         assertEquals(
-            listOf(
-                ShelfKind.ContinueWatching,
-                ShelfKind.Missed,
-                ShelfKind.OfChart(ChartKind.TopVideos),
-                ShelfKind.OfChart(ChartKind.TopSongs),
-                ShelfKind.OfChart(ChartKind.DailyVideos),
-                ShelfKind.Live,
-                ShelfKind.Recommended,
-                ShelfKind.OfTopic(Topic("Music", 4)),
-                ShelfKind.OfTopic(Topic("News", 2)),
+            listOf(ShelfKind.ContinueWatching, ShelfKind.Missed),
+            kinds.take(2),
+        )
+        assertIs<ShelfKind.OfTopic>(kinds[2])
+        assertEquals(listOf(ShelfKind.MostWatchedChannels, ShelfKind.DailyChart, ShelfKind.Recommended), kinds.subList(3, 6))
+        assertIs<ShelfKind.OfTopic>(kinds[6])
+        assertEquals(ShelfKind.Live, kinds[7])
+        assertIs<ShelfKind.OfTopic>(kinds[8])
+        assertEquals(9, kinds.size)
+    }
+
+    @Test
+    fun `the topic shelves are the topics the profile watched most in fifteen days`() = runTest(dispatcher) {
+        val model = home(
+            FakeVideos(
+                history = listOf(
+                    video("a", topics = listOf("News"), watchedDaysAgo = 1),
+                    video("b", topics = listOf("News"), watchedDaysAgo = 2),
+                    video("c", topics = listOf("Pets"), watchedDaysAgo = 3),
+                    video("old", topics = listOf("Music"), watchedDaysAgo = 20),
+                ),
+                feed = listOf("Music", "News", "Pets", "Travel").associate { (it to "") to page("$it-1", next = "") },
+                topics = listOf(Topic("Music", 9), Topic("News", 9), Topic("Pets", 9), Topic("Travel", 9)),
             ),
-            ready(model).shelves.map { it.kind },
-        )
-    }
-
-    /**
-     * Only what somebody is in the middle of, and no more than a row's worth.
-     *
-     * History is everything watched — finished, barely started and half-way —
-     * and offering to "continue" a video that was watched to the end is
-     * offering to resume something nobody is in the middle of.
-     */
-    @Test
-    fun `continue watching keeps only videos in progress, at most twelve`() = runTest(dispatcher) {
-        val history = buildList {
-            add(video("finished", watched = 1.0))
-            add(video("untouched", watched = 0.0))
-            repeat(15) { add(video("p$it", watched = 0.5)) }
-        }
-        val model = home(FakeVideos(history = history))
-        advance()
-
-        val shelf = shelf(model, ShelfKind.ContinueWatching)
-        assertEquals((0 until 12).map { "p$it" }, shelf.videos.map { it.id })
-    }
-
-    /**
-     * A titled row with nothing under it is the empty grid a chip with no
-     * videos would have led to. The rows still exist in the list — `shows` is
-     * what the screen asks — so the order of everything after them is stable.
-     */
-    @Test
-    fun `empty missed, live and continue watching shelves are not shown`() = runTest(dispatcher) {
-        val model = home(
-            FakeVideos(feed = mapOf(("" to "") to page("a", next = ""))),
-        )
-        advance()
-
-        assertFalse(shelf(model, ShelfKind.ContinueWatching).shows)
-        assertFalse(shelf(model, ShelfKind.Missed).shows)
-        assertFalse(shelf(model, ShelfKind.Live).shows)
-        assertTrue(shelf(model, ShelfKind.Recommended).shows)
-    }
-
-    @Test
-    fun `a topic with no videos is not a shelf`() = runTest(dispatcher) {
-        val model = home(
-            FakeVideos(topics = listOf(Topic("Music", 3), Topic("Empty", 0))),
         )
         advance()
 
         val topics = ready(model).shelves.mapNotNull { (it.kind as? ShelfKind.OfTopic)?.topic?.name }
-        assertEquals(listOf("Music"), topics)
+        assertEquals(listOf("News", "Pets"), topics.take(2))
+        assertEquals(3, topics.size)
+    }
+
+    /**
+     * Only what somebody is in the middle of, and no more than a row's worth.
+     * Offering to "continue" a video watched to the end is offering to resume
+     * something nobody is in the middle of.
+     */
+    @Test
+    fun `continue watching keeps only videos in progress, at most twelve`() = runTest(dispatcher) {
+        val history = listOf(video("done", watched = 1.0), video("barely", watched = 0.01)) +
+            (1..14).map { video("half$it", watched = 0.5) }
+        val model = home(FakeVideos(history = history))
+        advance()
+
+        val ids = shelf(model, ShelfKind.ContinueWatching).videos.map { it.id }
+        assertEquals((1..12).map { "half$it" }, ids)
+    }
+
+    @Test
+    fun `history is asked for a whole page, which the taste reads`() = runTest(dispatcher) {
+        val videos = FakeVideos()
+        home(videos)
+        advance()
+        assertEquals(listOf(100), videos.historyLimits)
+    }
+
+    @Test
+    fun `empty shelves are not shown`() = runTest(dispatcher) {
+        val model = home(FakeVideos(feed = mapOf(("" to "") to page("a", next = ""))))
+        advance()
+
+        assertEquals(listOf(ShelfKind.DailyChart, ShelfKind.Recommended), ready(model).shelves.filter { it.shows }.map { it.kind })
     }
 
     @Test
     fun `an unconfigured server asks for one rather than failing`() = runTest(dispatcher) {
         val model = home(FakeVideos(failWith = ServerNotConfigured()))
         advance()
-
-        assertIs<TvHomeState.NeedsServer>(model.state.value)
+        assertEquals(TvHomeState.NeedsServer, model.state.value)
     }
 
     @Test
     fun `any other failure says what went wrong`() = runTest(dispatcher) {
-        val model = home(FakeVideos(failWith = IllegalStateException("no route to host")))
+        val model = home(FakeVideos(failWith = IllegalStateException("gateway answered 502")))
         advance()
-
-        assertEquals("no route to host", assertIs<TvHomeState.Failed>(model.state.value).message)
+        assertEquals(TvHomeState.Failed("gateway answered 502"), model.state.value)
     }
 
-    /**
-     * Missed is asked on every load only to decide whether its row exists. A
-     * Home that will not render because of that is a screen lost to a
-     * decoration — the phone's rule, and the same test.
-     */
+    /** Missed, the chart, the channels and a topic are shelves that may simply be absent. */
     @Test
-    fun `a failing missed call does not fail Home`() = runTest(dispatcher) {
+    fun `a shelf that may be absent fails without failing Home`() = runTest(dispatcher) {
         val model = home(
             FakeVideos(
                 missedFails = true,
+                channelsFail = true,
                 feed = mapOf(("" to "") to page("a", next = "")),
+                feedFails = mutableSetOf("Music" to ""),
+                topics = listOf(Topic("Music", 3)),
             ),
+            FakeCharts(fails = true),
         )
         advance()
 
-        val missed = shelf(model, ShelfKind.Missed)
-        assertEquals(emptyList(), missed.videos)
-        assertFalse(missed.shows)
-        assertEquals(listOf("a"), shelf(model, ShelfKind.Recommended).videos.map { it.id })
+        val shelves = ready(model).shelves
+        assertEquals(listOf(ShelfKind.Recommended), shelves.filter { it.shows }.map { it.kind })
+        assertTrue(shelves.none { it.kind is ShelfKind.OfTopic }, "a topic whose feed failed is no shelf")
     }
 
     @Test
     fun `refresh after a failure asks again`() = runTest(dispatcher) {
-        val videos = FakeVideos(failWith = IllegalStateException("down"))
+        val videos = FakeVideos(failWith = IllegalStateException("down"), feed = mapOf(("" to "") to page("a", next = "")))
         val model = home(videos)
         advance()
         assertIs<TvHomeState.Failed>(model.state.value)
 
         videos.failWith = null
         model.refresh()
+        assertEquals(TvHomeState.Loading, model.state.value)
         advance()
 
+        assertEquals(listOf("a"), shelf(model, ShelfKind.Recommended).videos.map { it.id })
+    }
+
+    @Test
+    fun `the chart is Vietnam's day, and the channels are the last month's dozen`() = runTest(dispatcher) {
+        val videos = FakeVideos(channels = listOf(watched("c1"), watched("c2")))
+        val charts = FakeCharts()
+        val model = home(videos, charts)
+        advance()
+
+        assertEquals(listOf(ChartKind.DailyVideos to ChartRegion.Vietnam), charts.asked)
+        assertEquals(listOf(30 to 12), videos.channelAsks)
+        assertEquals(listOf("c1", "c2"), shelf(model, ShelfKind.MostWatchedChannels).channels.map { it.channel.id })
+        assertEquals(chartIds, shelf(model, ShelfKind.DailyChart).videos.map { it.id }.toSet())
+    }
+
+    @Test
+    fun `no video is on two shelves`() = runTest(dispatcher) {
+        val model = home(
+            FakeVideos(
+                missed = mapOf("" to page("x", "y", next = "")),
+                feed = mapOf(("" to "") to page("x", "z", next = "")),
+            ),
+        )
+        advance()
+
+        assertEquals(setOf("x", "y"), shelf(model, ShelfKind.Missed).videos.map { it.id }.toSet())
+        assertEquals(listOf("z"), shelf(model, ShelfKind.Recommended).videos.map { it.id })
+    }
+
+    // --- seen and mixed ---------------------------------------------------------
+
+    @Test
+    fun `what a Home showed at the head of its mixed shelves is remembered for the profile`() = runTest(dispatcher) {
+        val seen = FakeSeen()
+        home(FakeVideos(feed = mapOf(("" to "") to page("a", "b", next = ""))), seen = seen, profile = "u_lm")
+        advance()
+
+        val written = seen.stored.getValue("u_lm")
+        assertEquals(setOf("a", "b") + chartIds, written.shownAt.keys)
+        assertTrue(written.shownAt.values.all { it == now })
+    }
+
+    @Test
+    fun `cards shown on an earlier Home come after the ones not shown`() = runTest(dispatcher) {
+        val seen = FakeSeen(mutableMapOf("u_lm" to SeenCards.None.withShown(listOf("s1", "s2", "s3"), now - day)))
+        val model = home(
+            FakeVideos(feed = mapOf(("" to "") to page("s1", "s2", "s3", "n1", "n2", next = ""))),
+            seen = seen,
+            profile = "u_lm",
+        )
+        advance()
+
+        val ids = shelf(model, ShelfKind.Recommended).videos.map { it.id }
+        assertEquals(setOf("n1", "n2"), ids.take(2).toSet())
+    }
+
+    @Test
+    fun `mixing swaps a fresh Home in without the loading screen`() = runTest(dispatcher) {
+        val videos = FakeVideos(feed = mapOf(("" to "") to page("a", next = "")))
+        val model = home(videos)
+        advance()
+        assertEquals(0, ready(model).mix)
+
+        videos.feed["" to ""] = page("b", next = "")
+        model.mix()
+        runCurrent()
+        assertIs<TvHomeState.Ready>(model.state.value, "the shelves stay while it is asked")
+        advance()
+
+        assertEquals(1, ready(model).mix)
+        assertEquals(listOf("b"), shelf(model, ShelfKind.Recommended).videos.map { it.id })
+    }
+
+    @Test
+    fun `a mix that fails leaves the shelves as they were`() = runTest(dispatcher) {
+        val videos = FakeVideos(feed = mapOf(("" to "") to page("a", next = "")))
+        val model = home(videos)
+        advance()
+        val before = ready(model)
+
+        videos.failWith = IllegalStateException("down")
+        model.mix()
+        advance()
+
+        assertEquals(before, model.state.value)
+    }
+
+    @Test
+    fun `mixing from a failed Home goes through a full load`() = runTest(dispatcher) {
+        val videos = FakeVideos(failWith = IllegalStateException("down"))
+        val model = home(videos)
+        advance()
+
+        videos.failWith = null
+        model.mix()
+        assertEquals(TvHomeState.Loading, model.state.value)
+        advance()
         assertIs<TvHomeState.Ready>(model.state.value)
     }
 
-    // --- topic shelves, asked for when the remote reaches them ---------------
+    // --- catching up -------------------------------------------------------------
 
-    /**
-     * Waiting, not Loading, and nothing asked: a dozen topics cost a dozen
-     * requests only for somebody who scrolls through all of them.
-     */
+    /** Home is mixed only when somebody asks for a fresh one, never as the player closes. */
     @Test
-    fun `topic shelves wait until they are reached`() = runTest(dispatcher) {
-        val videos = FakeVideos(topics = listOf(Topic("Music", 3)))
-        val model = home(videos)
-        advance()
-
-        val music = shelf(model, ShelfKind.OfTopic(Topic("Music", 3)))
-        assertEquals(ShelfLoad.Waiting, music.load)
-        assertEquals(emptyList(), music.videos)
-        assertTrue(music.shows, "a shelf still to be asked for is drawn, with skeletons")
-        assertEquals(emptyList(), videos.feedCalls.filter { it.first == "Music" })
-    }
-
-    @Test
-    fun `reaching a topic shelf fetches its first page`() = runTest(dispatcher) {
-        val music = ShelfKind.OfTopic(Topic("Music", 3))
-        val model = home(
-            FakeVideos(
-                topics = listOf(music.topic),
-                feed = mapOf(("Music" to "") to page("m1", "m2", next = "mp2")),
-            ),
-        )
-        advance()
-
-        model.ensureLoaded(music)
-        // Before the request has had a chance to run: the shelf says it is
-        // asking the moment it is reached, not once the answer is on its way.
-        assertEquals(ShelfLoad.Loading, shelf(model, music).load)
-        advance()
-
-        val shelf = shelf(model, music)
-        assertEquals(ShelfLoad.Ready, shelf.load)
-        assertEquals(listOf("m1", "m2"), shelf.videos.map { it.id })
-        assertEquals("mp2", shelf.nextPageToken)
-    }
-
-    /**
-     * A topic is the library's own label, so nothing stops one being called
-     * what a fixed shelf's key happens to be. When a topic's key was its bare
-     * name, `__all` was the recommended shelf's key as well: reaching the topic
-     * found the recommended shelf first and fetched nothing, and the shelf list
-     * carried one lazy key twice — which is a crash, not a repetition.
-     */
-    @Test
-    fun `a topic named like a fixed shelf is still its own shelf`() = runTest(dispatcher) {
-        val clash = ShelfKind.OfTopic(Topic("__all", 3))
-        val model = home(
-            FakeVideos(
-                topics = listOf(clash.topic),
-                feed = mapOf(
-                    ("" to "") to page("r1", next = ""),
-                    ("__all" to "") to page("t1", next = ""),
-                ),
-            ),
-        )
-        advance()
-
-        model.ensureLoaded(clash)
-        advance()
-
-        val shelves = ready(model).shelves
-        assertEquals(shelves.size, shelves.map { it.kind.key }.toSet().size, "every shelf key is unique")
-        assertEquals(listOf("r1"), shelves.single { it.kind == ShelfKind.Recommended }.videos.map { it.id })
-        val topic = shelves.single { it.kind == clash }
-        assertEquals(ShelfLoad.Ready, topic.load)
-        assertEquals(listOf("t1"), topic.videos.map { it.id })
-    }
-
-    /**
-     * The row calls this as it is composed, and a row is composed again on
-     * every scroll past it. Without the guard each pass would be a request and
-     * a fresh first page dropped over whatever had been appended.
-     */
-    @Test
-    fun `a topic shelf is fetched once however often it is reached`() = runTest(dispatcher) {
-        val music = ShelfKind.OfTopic(Topic("Music", 3))
+    fun `catching up asks Continue watching again and leaves every other shelf as it was mixed`() = runTest(dispatcher) {
         val videos = FakeVideos(
-            topics = listOf(music.topic),
-            feed = mapOf(("Music" to "") to page("m1", next = "")),
+            history = listOf(video("old", watched = 0.5)),
+            missed = mapOf("" to page("m1", "m2", "m3", next = "")),
+            feed = mapOf(("" to "") to page("a", "b", "c", "d", next = "")),
         )
         val model = home(videos)
         advance()
+        val before = ready(model).shelves
+        val feedCalls = videos.feedCalls.size
 
-        // Twice while the first is in flight, and again once it has landed.
-        model.ensureLoaded(music)
-        model.ensureLoaded(music)
-        advance()
-        model.ensureLoaded(music)
+        videos.history = listOf(video("new", watched = 0.3), video("old", watched = 0.5))
+        model.catchUp()
         advance()
 
-        assertEquals(listOf("Music" to ""), videos.feedCalls.filter { it.first == "Music" })
+        val after = ready(model)
+        assertEquals(listOf("new", "old"), shelf(model, ShelfKind.ContinueWatching).videos.map { it.id })
+        assertEquals(before.filter { it.kind != ShelfKind.ContinueWatching }, after.shelves.filter { it.kind != ShelfKind.ContinueWatching })
+        assertEquals(0, after.mix)
+        assertEquals(feedCalls, videos.feedCalls.size, "the feed is not asked again")
     }
 
     @Test
-    fun `ensureLoaded on a shelf that came with the first load asks nothing`() = runTest(dispatcher) {
-        val videos = FakeVideos(feed = mapOf(("" to "") to page("a", next = "p2")))
+    fun `catching up that fails leaves the shelves as they were`() = runTest(dispatcher) {
+        val videos = FakeVideos(history = listOf(video("half", watched = 0.5)))
         val model = home(videos)
         advance()
-        val before = videos.feedCalls.size
+        val before = ready(model)
 
-        model.ensureLoaded(ShelfKind.Recommended)
-        model.ensureLoaded(ShelfKind.Missed)
+        videos.failWith = IllegalStateException("down")
+        model.catchUp()
         advance()
 
-        assertEquals(before, videos.feedCalls.size)
+        assertEquals(before, model.state.value)
     }
 
     @Test
-    fun `a topic shelf that fails says so, and retry asks again`() = runTest(dispatcher) {
-        val music = ShelfKind.OfTopic(Topic("Music", 3))
-        val videos = FakeVideos(
-            topics = listOf(music.topic),
-            feed = mapOf(("Music" to "") to page("m1", next = "")),
-            feedFails = mutableSetOf("Music" to ""),
-        )
+    fun `catching up from a failed Home goes through a full load`() = runTest(dispatcher) {
+        val videos = FakeVideos(failWith = IllegalStateException("down"))
         val model = home(videos)
         advance()
 
-        model.ensureLoaded(music)
+        videos.failWith = null
+        model.catchUp()
         advance()
-        assertEquals(ShelfLoad.Failed, shelf(model, music).load)
-        assertTrue(shelf(model, music).shows, "a failed shelf is drawn: it has the retry")
-
-        videos.feedFails.clear()
-        model.retry(music)
-        advance()
-
-        val shelf = shelf(model, music)
-        assertEquals(ShelfLoad.Ready, shelf.load)
-        assertEquals(listOf("m1"), shelf.videos.map { it.id })
-        assertEquals(2, videos.feedCalls.count { it == ("Music" to "") })
+        assertIs<TvHomeState.Ready>(model.state.value)
     }
 
-    /** Retry is for a shelf that failed; on one that worked it would throw away appended pages. */
-    @Test
-    fun `retry on a shelf that did not fail asks nothing`() = runTest(dispatcher) {
-        val music = ShelfKind.OfTopic(Topic("Music", 3))
-        val videos = FakeVideos(
-            topics = listOf(music.topic),
-            feed = mapOf(("Music" to "") to page("m1", next = "")),
-        )
-        val model = home(videos)
-        advance()
-        model.ensureLoaded(music)
-        advance()
-
-        model.retry(music)
-        model.retry(ShelfKind.Recommended)
-        advance()
-
-        assertEquals(1, videos.feedCalls.count { it.first == "Music" })
-        assertEquals(1, videos.feedCalls.count { it == ("" to "") })
-    }
-
-    // --- the next page of a shelf --------------------------------------------
+    // --- next pages --------------------------------------------------------------
 
     /**
      * Merged, never concatenated: a video ranked onto two pages is one repeated
@@ -364,10 +361,29 @@ class TvHomeViewModelTest {
         advance()
 
         val shelf = shelf(model, ShelfKind.Recommended)
-        assertEquals(listOf("a", "b", "c"), shelf.videos.map { it.id })
+        assertEquals(setOf("a", "b"), shelf.videos.take(2).map { it.id }.toSet())
+        assertEquals("c", shelf.videos.last().id)
+        assertEquals(3, shelf.videos.size)
         assertEquals("p3", shelf.nextPageToken)
         assertFalse(shelf.loadingMore)
-        assertEquals("" to "p2", videos.feedCalls.last())
+    }
+
+    @Test
+    fun `a next page leaves out what another shelf already shows`() = runTest(dispatcher) {
+        val videos = FakeVideos(
+            missed = mapOf("" to page("m", next = "")),
+            feed = mapOf(
+                ("" to "") to page("a", next = "p2"),
+                ("" to "p2") to page("m", "c", next = ""),
+            ),
+        )
+        val model = home(videos)
+        advance()
+
+        model.loadMore(ShelfKind.Recommended)
+        advance()
+
+        assertEquals(listOf("a", "c"), shelf(model, ShelfKind.Recommended).videos.map { it.id })
     }
 
     /** More of this list comes from this list: the feed is a different question. */
@@ -386,68 +402,30 @@ class TvHomeViewModelTest {
         model.loadMore(ShelfKind.Missed)
         advance()
 
-        val shelf = shelf(model, ShelfKind.Missed)
-        assertEquals(listOf("new1", "new2"), shelf.videos.map { it.id })
-        assertEquals("", shelf.nextPageToken)
+        assertEquals(listOf("new1", "new2"), shelf(model, ShelfKind.Missed).videos.map { it.id })
         assertEquals(listOf("", "cursor"), videos.missedCalls)
         assertEquals(feedBefore, videos.feedCalls)
     }
 
-    @Test
-    fun `more of a topic shelf comes from that topic's feed`() = runTest(dispatcher) {
-        val music = ShelfKind.OfTopic(Topic("Music", 3))
-        val videos = FakeVideos(
-            topics = listOf(music.topic),
-            feed = mapOf(
-                ("Music" to "") to page("m1", next = "mp2"),
-                ("Music" to "mp2") to page("m2", next = ""),
-            ),
-        )
-        val model = home(videos)
-        advance()
-        model.ensureLoaded(music)
-        advance()
-
-        model.loadMore(music)
-        advance()
-
-        assertEquals(listOf("m1", "m2"), shelf(model, music).videos.map { it.id })
-        assertEquals("Music" to "mp2", videos.feedCalls.last())
-    }
-
     /** Lists, not feeds: everything they have arrived in the first answer. */
     @Test
-    fun `live and continue watching never ask for more`() = runTest(dispatcher) {
+    fun `only missed and recommended ask for more`() = runTest(dispatcher) {
         val videos = FakeVideos(
             history = listOf(video("half", watched = 0.5)),
             live = listOf(video("onAir")),
+            feed = mapOf(("Music" to "") to page("m1", next = "mp2")),
+            topics = listOf(Topic("Music", 3)),
         )
         val model = home(videos)
         advance()
         val feedBefore = videos.feedCalls.size
-        val missedBefore = videos.missedCalls.size
+        val music = ready(model).shelves.first { it.kind is ShelfKind.OfTopic }.kind
 
-        model.loadMore(ShelfKind.Live)
-        model.loadMore(ShelfKind.ContinueWatching)
-        runCurrent()
-
-        assertFalse(shelf(model, ShelfKind.Live).loadingMore)
-        assertFalse(shelf(model, ShelfKind.ContinueWatching).loadingMore)
+        listOf(ShelfKind.Live, ShelfKind.ContinueWatching, ShelfKind.DailyChart, music).forEach { model.loadMore(it) }
         advance()
+
         assertEquals(feedBefore, videos.feedCalls.size)
-        assertEquals(missedBefore, videos.missedCalls.size)
-    }
-
-    @Test
-    fun `a shelf with no next page asks for none`() = runTest(dispatcher) {
-        val videos = FakeVideos(feed = mapOf(("" to "") to page("a", next = "")))
-        val model = home(videos)
-        advance()
-
-        model.loadMore(ShelfKind.Recommended)
-        advance()
-
-        assertEquals(listOf("" to ""), videos.feedCalls)
+        assertTrue(ready(model).shelves.none { it.loadingMore })
     }
 
     /**
@@ -492,55 +470,16 @@ class TvHomeViewModelTest {
 
         val after = shelf(model, ShelfKind.Recommended)
         assertEquals(before, after)
-        assertEquals(ShelfLoad.Ready, after.load)
-        assertFalse(after.loadingMore)
         assertTrue(after.canLoadMore, "the same page can be asked for again")
     }
 
-    /**
-     * Two shelves answering at once both land.
-     *
-     * Each answer is merged into the state as it is *now*. Written back from a
-     * copy read before the request, the second answer would erase the first.
-     */
+    /** The last question wins, not the last answer. */
     @Test
-    fun `two shelves fetching at once both keep their answers`() = runTest(dispatcher) {
-        val music = ShelfKind.OfTopic(Topic("Music", 3))
-        val news = ShelfKind.OfTopic(Topic("News", 3))
-        val model = home(
-            FakeVideos(
-                topics = listOf(music.topic, news.topic),
-                feed = mapOf(
-                    ("Music" to "") to page("m1", next = ""),
-                    ("News" to "") to page("n1", next = ""),
-                ),
-                feedDelays = mapOf(("Music" to "") to 500L, ("News" to "") to 100L),
-            ),
-        )
-        advance()
-
-        model.ensureLoaded(music)
-        model.ensureLoaded(news)
-        advance()
-
-        assertEquals(listOf("m1"), shelf(model, music).videos.map { it.id })
-        assertEquals(listOf("n1"), shelf(model, news).videos.map { it.id })
-    }
-
-    // --- the last question wins ----------------------------------------------
-
-    /**
-     * A shelf's page that was asked for before a refresh never lands after it.
-     *
-     * It would otherwise be appended to the *new* first page — rows from a
-     * ranking the server has since replaced, under a token it no longer means.
-     */
-    @Test
-    fun `a page in flight when Home refreshes never lands in the new state`() = runTest(dispatcher) {
+    fun `a page in flight when Home is mixed never lands in the new Home`() = runTest(dispatcher) {
         val videos = FakeVideos(
             feed = mapOf(
                 ("" to "") to page("a", next = "p2"),
-                ("" to "p2") to page("stale", next = "p3"),
+                ("" to "p2") to page("late", next = ""),
             ),
             feedDelays = mapOf(("" to "p2") to 1_000L),
         )
@@ -549,354 +488,27 @@ class TvHomeViewModelTest {
 
         model.loadMore(ShelfKind.Recommended)
         runCurrent()
-        videos.feed[("" to "")] = page("fresh", next = "q2")
-        model.refresh()
+        model.mix()
         advance()
 
-        val shelf = shelf(model, ShelfKind.Recommended)
-        assertEquals(listOf("fresh"), shelf.videos.map { it.id })
-        assertEquals("q2", shelf.nextPageToken)
-        assertFalse(shelf.loadingMore)
+        assertTrue(shelf(model, ShelfKind.Recommended).videos.none { it.id == "late" })
     }
 
-    @Test
-    fun `a topic's first page in flight when Home refreshes never lands in the new state`() = runTest(dispatcher) {
-        val music = ShelfKind.OfTopic(Topic("Music", 3))
-        val videos = FakeVideos(
-            topics = listOf(music.topic),
-            feed = mapOf(("Music" to "") to page("m1", next = "")),
-            feedDelays = mapOf(("Music" to "") to 1_000L),
-        )
-        val model = home(videos)
-        advance()
-
-        model.ensureLoaded(music)
-        runCurrent()
-        model.refresh()
-        advance()
-
-        // The new Home's shelf is waiting to be reached again, not holding the
-        // answer to a question the old Home asked.
-        val shelf = shelf(model, music)
-        assertEquals(ShelfLoad.Waiting, shelf.load)
-        assertEquals(emptyList(), shelf.videos)
-    }
-
-    // --- coming back to Home --------------------------------------------------
-
-    /**
-     * Reported from the sofa: a video watched from Home, put away, and Continue
-     * watching still did not have it. Home stays composed under the player, so
-     * nothing asked again; and asking again through `refresh` would put the
-     * skeleton up and take the shelves — and the card focus was on — away.
-     */
-    @Test
-    fun `catching up brings the shelves up to date without a loading screen`() = runTest(dispatcher) {
-        val videos = FakeVideos(
-            missed = mapOf("" to page("new1", "new2", next = "")),
-            feed = mapOf(("" to "") to page("a", next = "")),
-        )
-        val model = home(videos)
-        advance()
-
-        videos.history = listOf(video("new1", watched = 0.4))
-        videos.missed = mapOf("" to page("new2", next = ""))
-        model.catchUp()
-        runCurrent()
-        assertIs<TvHomeState.Ready>(model.state.value)
-        advance()
-
-        assertEquals(listOf("new1"), shelf(model, ShelfKind.ContinueWatching).videos.map { it.id })
-        assertEquals(listOf("new2"), shelf(model, ShelfKind.Missed).videos.map { it.id })
-    }
-
-    /**
-     * A topic shelf somebody has already scrolled through keeps its cards: it
-     * arriving `Waiting` again would draw its skeleton under the remote, and its
-     * second page would be gone with the row focus was in.
-     */
-    @Test
-    fun `catching up keeps a topic shelf that has already loaded`() = runTest(dispatcher) {
-        val music = ShelfKind.OfTopic(Topic("Music", 3))
-        val videos = FakeVideos(
-            feed = mapOf(("Music" to "") to page("m1", "m2", next = "")),
-            topics = listOf(Topic("Music", 3)),
-        )
-        val model = home(videos)
-        advance()
-        model.ensureLoaded(music)
-        advance()
-
-        model.catchUp()
-        advance()
-
-        val shelf = shelf(model, music)
-        assertEquals(ShelfLoad.Ready, shelf.load)
-        assertEquals(listOf("m1", "m2"), shelf.videos.map { it.id })
-    }
-
-    @Test
-    fun `catching up that fails leaves the shelves as they were`() = runTest(dispatcher) {
-        val videos = FakeVideos(feed = mapOf(("" to "") to page("a", next = "")))
-        val model = home(videos)
-        advance()
-
-        videos.failWith = IllegalStateException("gateway went away")
-        model.catchUp()
-        advance()
-
-        assertEquals(listOf("a"), shelf(model, ShelfKind.Recommended).videos.map { it.id })
-    }
-
-    /**
-     * Nothing on screen to keep, so nothing to be quiet about: a Home that
-     * failed, or never had a server, is asked again from the start — the
-     * loading screen included, since what it covers is an error, not shelves.
-     */
-    @Test
-    fun `catching up from a failed Home goes through a full load`() = runTest(dispatcher) {
-        val videos = FakeVideos(
-            feed = mapOf(("" to "") to page("a", next = "")),
-            failWith = IllegalStateException("down"),
-        )
-        val model = home(videos)
-        advance()
-        assertIs<TvHomeState.Failed>(model.state.value)
-
-        videos.failWith = null
-        model.catchUp()
-        assertIs<TvHomeState.Loading>(model.state.value)
-        advance()
-
-        assertEquals(listOf("a"), shelf(model, ShelfKind.Recommended).videos.map { it.id })
-    }
-
-    @Test
-    fun `catching up from a Home that needs a server goes through a full load`() = runTest(dispatcher) {
-        val videos = FakeVideos(
-            feed = mapOf(("" to "") to page("a", next = "")),
-            failWith = ServerNotConfigured(),
-        )
-        val model = home(videos)
-        advance()
-        assertIs<TvHomeState.NeedsServer>(model.state.value)
-
-        videos.failWith = null
-        model.catchUp()
-        advance()
-
-        assertEquals(listOf("a"), shelf(model, ShelfKind.Recommended).videos.map { it.id })
-    }
-
-    /**
-     * A fixed shelf's next page belongs to the answer being replaced. Landing
-     * after the catch-up it would be appended to the *fresh* first page, under
-     * a token the server no longer means.
-     */
-    @Test
-    fun `a next page in flight when Home catches up never lands on the fresh first page`() = runTest(dispatcher) {
-        val videos = FakeVideos(
-            feed = mapOf(
-                ("" to "") to page("a", next = "p2"),
-                ("" to "p2") to page("stale", next = "p3"),
-            ),
-            feedDelays = mapOf(("" to "p2") to 1_000L),
-        )
-        val model = home(videos)
-        advance()
-
-        model.loadMore(ShelfKind.Recommended)
-        runCurrent()
-        assertTrue(shelf(model, ShelfKind.Recommended).loadingMore)
-        videos.feed[("" to "")] = page("fresh", next = "q2")
-        model.catchUp()
-        advance()
-
-        val shelf = shelf(model, ShelfKind.Recommended)
-        assertEquals(listOf("fresh"), shelf.videos.map { it.id })
-        assertEquals("q2", shelf.nextPageToken)
-        assertFalse(shelf.loadingMore)
-        assertTrue(shelf.canLoadMore, "the fresh first page can be followed by its own next page")
-    }
-
-    /**
-     * The catch-up cancels the fixed shelves' next pages before it knows it
-     * will have anything to put in their place. When it then fails, the shelf
-     * it leaves behind must still be able to ask for its next page — otherwise
-     * `loadingMore` stays up with nothing in flight, and the row never grows
-     * again until Home is restarted.
-     */
-    @Test
-    fun `a catch-up that fails while a next page is in flight leaves the shelf able to ask again`() = runTest(dispatcher) {
-        val videos = FakeVideos(
-            feed = mapOf(
-                ("" to "") to page("a", next = "p2"),
-                ("" to "p2") to page("b", next = "p3"),
-            ),
-            feedDelays = mapOf(("" to "p2") to 1_000L),
-        )
-        val model = home(videos)
-        advance()
-
-        model.loadMore(ShelfKind.Recommended)
-        runCurrent()
-        videos.failWith = IllegalStateException("gateway went away")
-        model.catchUp()
-        advance()
-
-        val shelf = shelf(model, ShelfKind.Recommended)
-        assertFalse(shelf.loadingMore, "nothing is in flight any more")
-        assertTrue(shelf.canLoadMore)
-    }
-
-    /**
-     * Shelves stay on screen while Home catches up, so the remote can reach a
-     * row's end in the meantime — and that next page is asked with the old
-     * answer's token. Landing after the catch-up, it would put the old
-     * ranking's second page after the new first one.
-     */
-    @Test
-    fun `a next page asked for while Home is catching up does not land on the fresh first page`() = runTest(dispatcher) {
-        val videos = FakeVideos(
-            feed = mapOf(
-                ("" to "") to page("a", next = "p2"),
-                ("" to "p2") to page("stale", next = "p3"),
-            ),
-            feedDelays = mapOf(("" to "") to 1_000L, ("" to "p2") to 2_000L),
-        )
-        val model = home(videos)
-        advance()
-
-        videos.feed[("" to "")] = page("fresh", next = "q2")
-        model.catchUp()
-        runCurrent()
-        model.loadMore(ShelfKind.Recommended)
-        advance()
-
-        val shelf = shelf(model, ShelfKind.Recommended)
-        assertEquals(listOf("fresh"), shelf.videos.map { it.id })
-        assertEquals("q2", shelf.nextPageToken)
-    }
-
-    @Test
-    fun `a topic the server no longer has goes when Home catches up`() = runTest(dispatcher) {
-        val music = ShelfKind.OfTopic(Topic("Music", 3))
-        val videos = FakeVideos(
-            topics = listOf(music.topic, Topic("News", 2)),
-            feed = mapOf(("Music" to "") to page("m1", next = "")),
-        )
-        val model = home(videos)
-        advance()
-        model.ensureLoaded(music)
-        advance()
-
-        videos.topics = listOf(Topic("News", 2))
-        model.catchUp()
-        advance()
-
-        val keys = ready(model).shelves.map { it.kind.key }
-        assertEquals(listOf("__continue", "__missed", "chart:TopVideos", "chart:TopSongs", "chart:DailyVideos", "__live", "__all", "topic:News"), keys)
-    }
-
-    @Test
-    fun `a topic new since the first load arrives waiting when Home catches up`() = runTest(dispatcher) {
-        val videos = FakeVideos(topics = listOf(Topic("Music", 3)))
-        val model = home(videos)
-        advance()
-
-        videos.topics = listOf(Topic("Music", 3), Topic("Cooking", 5))
-        model.catchUp()
-        advance()
-
-        val cooking = shelf(model, ShelfKind.OfTopic(Topic("Cooking", 5)))
-        assertEquals(ShelfLoad.Waiting, cooking.load)
-        assertEquals(emptyList(), cooking.videos)
-        assertEquals(emptyList(), videos.feedCalls.filter { it.first == "Cooking" })
-    }
-
-    /**
-     * A topic's first page is that shelf's own question, not one the catch-up
-     * replaces: still on its way when the catch-up lands, it lands after it.
-     */
-    @Test
-    fun `a topic shelf still loading when Home catches up lands afterwards`() = runTest(dispatcher) {
-        val music = ShelfKind.OfTopic(Topic("Music", 3))
-        val videos = FakeVideos(
-            topics = listOf(music.topic),
-            feed = mapOf(("Music" to "") to page("m1", "m2", next = "mp2")),
-            feedDelays = mapOf(("Music" to "") to 1_000L),
-        )
-        val model = home(videos)
-        advance()
-
-        model.ensureLoaded(music)
-        runCurrent()
-        model.catchUp()
-        runCurrent()
-        assertEquals(ShelfLoad.Loading, shelf(model, music).load, "the catch-up has landed; the topic has not")
-        advance()
-
-        val shelf = shelf(model, music)
-        assertEquals(ShelfLoad.Ready, shelf.load)
-        assertEquals(listOf("m1", "m2"), shelf.videos.map { it.id })
-        assertEquals("mp2", shelf.nextPageToken)
-        assertEquals(1, videos.feedCalls.count { it == ("Music" to "") })
-    }
-
-    // --- helpers -------------------------------------------------------------
-
-    // --- the charts ----------------------------------------------------------
-
-    private val topSongs = ShelfKind.OfChart(ChartKind.TopSongs)
-
-    @Test
-    fun `a chart shelf asks for Vietnam's chart when the remote reaches it, ranked`() = runTest(dispatcher) {
-        val charts = FakeCharts()
-        val model = home(FakeVideos(), charts)
-        advance()
-        assertEquals(emptyList(), charts.asked, "not with the first load")
-
-        model.ensureLoaded(topSongs)
-        advance()
-
-        assertEquals(listOf(ChartKind.TopSongs to ChartRegion.Vietnam), charts.asked)
-        val shelf = shelf(model, topSongs)
-        assertEquals(ShelfLoad.Ready, shelf.load)
-        assertEquals(listOf("a", "b", "c"), shelf.videos.map { it.id })
-        assertEquals(mapOf("a" to 1, "b" to 2, "c" to 3), shelf.ranks)
-        assertFalse(shelf.canLoadMore)
-    }
-
-    @Test
-    fun `a chart that fails is retried by its shelf`() = runTest(dispatcher) {
-        val charts = FakeCharts(failing = mutableSetOf(ChartKind.TopSongs))
-        val model = home(FakeVideos(), charts)
-        advance()
-
-        model.ensureLoaded(topSongs)
-        advance()
-        assertEquals(ShelfLoad.Failed, shelf(model, topSongs).load)
-
-        charts.failing.clear()
-        model.retry(topSongs)
-        advance()
-        assertEquals(ShelfLoad.Ready, shelf(model, topSongs).load)
-    }
+    // --- opening a card ------------------------------------------------------------
 
     @Test
     fun `a chart card is written to the catalogue and opens with its chart as up next`() = runTest(dispatcher) {
         val videos = FakeVideos()
         val model = home(videos)
         advance()
-        model.ensureLoaded(topSongs)
-        advance()
+        val chart = shelf(model, ShelfKind.DailyChart).videos
         var opened: Pair<String, List<String>>? = null
 
-        model.openVideo(shelf(model, topSongs).videos[1], topSongs) { id, queue -> opened = id to queue.map { it.id } }
+        model.openVideo(chart.first { it.id == "ch2" }, ShelfKind.DailyChart) { id, queue -> opened = id to queue.map { it.id } }
         advance()
 
-        assertEquals(listOf("https://www.youtube.com/watch?v=b"), videos.written)
-        assertEquals("lib-b" to listOf("a", "lib-b", "c"), opened)
+        assertEquals(listOf("https://www.youtube.com/watch?v=ch2"), videos.written)
+        assertEquals("lib-ch2" to chart.map { if (it.id == "ch2") "lib-ch2" else it.id }, opened)
     }
 
     @Test
@@ -917,49 +529,66 @@ class TvHomeViewModelTest {
 
     @Test
     fun `a chart card YouTube will not hand over says so on its shelf`() = runTest(dispatcher) {
-        val videos = FakeVideos(refuse = true)
-        val model = home(videos)
-        advance()
-        model.ensureLoaded(topSongs)
+        val model = home(FakeVideos(refuse = true))
         advance()
 
-        model.openVideo(shelf(model, topSongs).videos[0], topSongs) { _, _ -> error("opened a refusal") }
+        model.openVideo(shelf(model, ShelfKind.DailyChart).videos[0], ShelfKind.DailyChart) { _, _ -> error("opened a refusal") }
         advance()
 
-        assertEquals(topSongs.key, model.openFailedOn.value)
+        assertEquals(ShelfKind.DailyChart.key, model.openFailedOn.value)
     }
 
-    @Test
-    fun `catching up leaves a chart shelf as it was, without asking again`() = runTest(dispatcher) {
-        val charts = FakeCharts()
-        val model = home(FakeVideos(), charts)
-        advance()
-        model.ensureLoaded(topSongs)
-        advance()
+    // --- helpers -------------------------------------------------------------
 
-        model.catchUp()
-        advance()
+    /** The chart's cards: three, all at the head of its shelf. */
+    private val chartIds = setOf("ch1", "ch2", "ch3")
 
-        assertEquals(1, charts.asked.size)
-        assertEquals(ShelfLoad.Ready, shelf(model, topSongs).load)
-    }
+    private fun home(
+        videos: FakeVideos,
+        charts: FakeCharts = FakeCharts(),
+        seen: FakeSeen = FakeSeen(),
+        profile: String = "u_test",
+    ) = TvHomeViewModel(videos, charts, seen, profile, nowMillis = { now }, random = Random(7))
 
-    /** Coming back from the player while a chart is on its way must not leave its shelf asking for ever. */
-    @Test
-    fun `a chart still on its way lands after Home catches up`() = runTest(dispatcher) {
-        val model = home(FakeVideos(), FakeCharts(delayMillis = 1_000))
-        advance()
-        model.ensureLoaded(topSongs)
-        runCurrent()
+    private fun TestScope.advance() = testScheduler.advanceUntilIdle()
 
-        model.catchUp()
-        advance()
+    private fun ready(model: TvHomeViewModel) = assertIs<TvHomeState.Ready>(model.state.value)
 
-        assertEquals(ShelfLoad.Ready, shelf(model, topSongs).load)
+    private fun shelf(model: TvHomeViewModel, kind: ShelfKind): Shelf =
+        ready(model).shelves.single { it.kind.key == kind.key }
+
+    private fun video(
+        id: String,
+        watched: Double = 0.0,
+        topics: List<String> = emptyList(),
+        watchedDaysAgo: Int? = null,
+    ) = Video(
+        id = id,
+        title = id,
+        channel = Channel(id = "c", name = "c", handle = "@c", avatarPath = ""),
+        durationSeconds = 100,
+        viewCount = 0,
+        publishedAt = "",
+        thumbnailPath = "",
+        watchedFraction = watched,
+        topics = topics,
+        lastWatchedAtMillis = watchedDaysAgo?.let { now - it * day } ?: 0,
+    )
+
+    private fun watched(id: String) =
+        WatchedChannel(Channel(id = id, name = id, handle = "", avatarPath = ""), videosWatched = 3, hasNew = false)
+
+    private fun page(vararg ids: String, next: String) = FeedPage(ids.map { video(it) }, next)
+
+    private class FakeSeen(val stored: MutableMap<String, SeenCards> = mutableMapOf()) : SeenCardsRepository {
+        override suspend fun seenCards(profileId: String) = stored[profileId] ?: SeenCards.None
+        override suspend fun setSeenCards(profileId: String, cards: SeenCards) {
+            stored[profileId] = cards
+        }
     }
 
     private class FakeCharts(
-        val failing: MutableSet<ChartKind> = mutableSetOf(),
+        val fails: Boolean = false,
         private val delayMillis: Long = 0,
     ) : ChartRepository {
         val asked = mutableListOf<Pair<ChartKind, ChartRegion>>()
@@ -967,13 +596,13 @@ class TvHomeViewModelTest {
         override suspend fun chart(kind: ChartKind, region: ChartRegion): Chart {
             asked += kind to region
             delay(delayMillis)
-            if (kind in failing) error("gateway answered 502")
+            if (fails) error("gateway answered 502")
             return Chart(
                 kind = kind,
                 region = region,
                 title = "",
                 checkedAt = "2026-12-10T04:19:32Z",
-                entries = listOf("a", "b", "c").mapIndexed { i, id -> ChartEntry(i + 1, RankMove.Untracked, upstream(id)) },
+                entries = listOf("ch1", "ch2", "ch3").mapIndexed { i, id -> ChartEntry(i + 1, RankMove.Untracked, upstream(id)) },
             )
         }
 
@@ -989,28 +618,6 @@ class TvHomeViewModelTest {
             inLibrary = false,
         )
     }
-
-    private fun home(videos: FakeVideos, charts: FakeCharts = FakeCharts()) = TvHomeViewModel(videos, charts)
-
-    private fun TestScope.advance() = testScheduler.advanceUntilIdle()
-
-    private fun ready(model: TvHomeViewModel) = assertIs<TvHomeState.Ready>(model.state.value)
-
-    private fun shelf(model: TvHomeViewModel, kind: ShelfKind): Shelf =
-        ready(model).shelves.single { it.kind.key == kind.key }
-
-    private fun video(id: String, watched: Double = 0.0) = Video(
-        id = id,
-        title = id,
-        channel = Channel(id = "c", name = "c", handle = "@c", avatarPath = ""),
-        durationSeconds = 100,
-        viewCount = 0,
-        publishedAt = "",
-        thumbnailPath = "",
-        watchedFraction = watched,
-    )
-
-    private fun page(vararg ids: String, next: String) = FeedPage(ids.map { video(it) }, next)
 
     /**
      * The gateway, answering by what it is asked rather than by call count.
@@ -1029,14 +636,19 @@ class TvHomeViewModelTest {
         val feedFails: MutableSet<Pair<String, String>> = mutableSetOf(),
         val feedDelays: Map<Pair<String, String>, Long> = emptyMap(),
         var topics: List<Topic> = emptyList(),
+        val channels: List<WatchedChannel> = emptyList(),
+        val channelsFail: Boolean = false,
         /** `ensureExternal` answers with no id, as the gateway does for a video YouTube refuses. */
         val refuse: Boolean = false,
-        /** Thrown by every first-load call, as an unreachable server would. */
+        /** Thrown by every call Home cannot do without, as an unreachable server would. */
         var failWith: Throwable? = null,
     ) : StubVideoRepository() {
         val feed = feed.toMutableMap()
         val feedCalls = mutableListOf<Pair<String, String>>()
         val missedCalls = mutableListOf<String>()
+        val historyLimits = mutableListOf<Int>()
+        val channelAsks = mutableListOf<Pair<Int, Int>>()
+        val written = mutableListOf<String>()
 
         override suspend fun feed(topic: String, pageToken: String): FeedPage {
             val key = topic to pageToken
@@ -1055,6 +667,7 @@ class TvHomeViewModelTest {
         }
 
         override suspend fun history(limit: Int): List<Video> {
+            historyLimits += limit
             failWith?.let { throw it }
             return history
         }
@@ -1069,26 +682,15 @@ class TvHomeViewModelTest {
             return topics
         }
 
-        override suspend fun video(id: String) = throw NotImplementedError()
-        override suspend fun discover(query: String, limit: Int) = throw NotImplementedError()
-        val written = mutableListOf<String>()
+        override suspend fun mostWatchedChannels(days: Int, limit: Int): List<WatchedChannel> {
+            channelAsks += days to limit
+            if (channelsFail) throw IllegalStateException("404")
+            return channels
+        }
 
         override suspend fun ensureExternal(sourceUrl: String): String {
             written += sourceUrl
             return if (refuse) "" else "lib-" + sourceUrl.substringAfterLast('=')
         }
-        override suspend fun channelPage(
-            channelId: String,
-            sortToken: String,
-            pageToken: String,
-        ) = throw NotImplementedError()
-        override suspend fun playlist(playlistId: String, pageToken: String) =
-            throw NotImplementedError()
-        override suspend fun createPlaylist(title: String) = throw NotImplementedError()
-        override suspend fun updatePlaylist(
-            playlistId: String,
-            title: String,
-            description: String,
-        ) = throw NotImplementedError()
     }
 }

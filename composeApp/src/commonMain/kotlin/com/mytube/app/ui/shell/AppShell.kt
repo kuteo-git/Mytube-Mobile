@@ -91,15 +91,26 @@ import kotlin.math.roundToInt
  * capsule sits as a fifth cell the way Facebook's does.
  */
 enum class Tab {
-    Home, Films, History, Settings;
+    Home, Films, History, Subscriptions, Library, Settings;
 }
 
 /**
  * The tabs on the phone's bar and the television's rail: Films only while the
  * server's Plex answers. A household without Plex has no film library, and a
  * tab that can only say so is a tab it does not need.
+ *
+ * The television's are YouTube's TV app's: Subscriptions on the rail, and
+ * History inside Library with the playlists and Saved. The phone keeps
+ * History as a tab, the shelf it reaches for most after Home.
  */
-fun shellTabs(filmsShown: Boolean): List<Tab> = Tab.entries.filter { it != Tab.Films || filmsShown }
+fun shellTabs(filmsShown: Boolean, television: Boolean): List<Tab> = Tab.entries.filter { tab ->
+    when (tab) {
+        Tab.Films -> filmsShown
+        Tab.History -> !television
+        Tab.Subscriptions, Tab.Library -> television
+        Tab.Home, Tab.Settings -> true
+    }
+}
 
 @Composable
 fun AppShell(

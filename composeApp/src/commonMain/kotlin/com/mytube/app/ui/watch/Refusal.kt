@@ -19,7 +19,7 @@ data class Refusal(
  * play" with nothing to do but go back by hand.
  */
 fun refusalOf(state: WatchState, strings: Strings): Refusal? = when (state) {
-    WatchState.Loading -> null
+    is WatchState.Loading -> null
     is WatchState.Failed -> Refusal(strings.couldNotPlay, state.message.ifBlank { strings.couldNotPlayDetail }, retries = true)
     is WatchState.Upcoming -> Refusal(strings.upcomingTitle, strings.upcomingComeBack, retries = false)
     is WatchState.Unavailable -> Refusal(strings.unavailableTitle, unavailableCopy(state.reason, strings), retries = false)

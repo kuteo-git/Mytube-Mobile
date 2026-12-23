@@ -23,7 +23,9 @@ import com.mytube.app.ui.tv.headingItem
 import com.mytube.app.ui.tv.TvGridCard
 import com.mytube.app.ui.tv.TvGrid
 import com.mytube.app.ui.tv.TvGridSkeleton
+import com.mytube.app.ui.i18n.Strings
 import com.mytube.app.ui.shell.LocalTelevision
+import com.mytube.app.ui.tv.TvChannelHeader
 import androidx.compose.ui.unit.Dp
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.grid.items
@@ -198,7 +200,11 @@ fun ChannelContent(
                 // One heading, sorts and all: focus on a sort chip brings the
                 // avatar back too — see `headingItem`.
                 headingItem(key = "header") {
-                    Header(ready.channel, ready.videoCount, mediaBaseUrl, onToggleSubscribed)
+                    TvChannelHeader(
+                        channel = ready.channel,
+                        meta = channelMeta(ready.channel, ready.videoCount, strings),
+                        mediaBaseUrl = mediaBaseUrl,
+                    ) { SubscribeButton(ready.channel.subscribed, onToggleSubscribed) }
                     if (ready.sortOptions.isNotEmpty()) {
                         SortRow(ready.sortOptions, ready.sortIndex, onSelectSort)
                     }
@@ -510,6 +516,19 @@ private fun ChannelPlaylistsList(
  * sends and the mapper's job is to carry it; the decision not to draw it belongs
  * here, on the screen that would.
  */
+/** The handle, then whichever counts the server sent; the phone's header and the TV's. */
+internal fun channelMeta(channel: Channel, videoCount: Int, strings: Strings): String = buildString {
+    if (channel.handle.isNotEmpty()) append(channel.handle)
+    if (channel.subscriberCount > 0) {
+        if (isNotEmpty()) append(" · ")
+        append("${formatCount(channel.subscriberCount, strings)} ${strings.subscribers}")
+    }
+    if (videoCount > 0) {
+        if (isNotEmpty()) append(" · ")
+        append("$videoCount ${strings.videos}")
+    }
+}
+
 @Composable
 private fun Header(
     channel: Channel,
@@ -547,17 +566,7 @@ private fun Header(
             // The handle first, then whichever counts the server actually sent.
             // Zeroes are left out rather than printed: a channel reading "0
             // subscribers" states a figure nobody measured.
-            text = buildString {
-                if (channel.handle.isNotEmpty()) append(channel.handle)
-                if (channel.subscriberCount > 0) {
-                    if (isNotEmpty()) append(" · ")
-                    append("${formatCount(channel.subscriberCount, strings)} ${strings.subscribers}")
-                }
-                if (videoCount > 0) {
-                    if (isNotEmpty()) append(" · ")
-                    append("$videoCount ${strings.videos}")
-                }
-            },
+            text = channelMeta(channel, videoCount, strings),
             color = Tokens.text2,
             fontSize = 12.sp,
             textAlign = TextAlign.Center,

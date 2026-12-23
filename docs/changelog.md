@@ -9,6 +9,103 @@
 > that should hold for every future change, add one line for it to
 > "Rules learned" in `CLAUDE.md`, pointing back here.
 
+## The television laid out as YouTube's (2026-12-23)
+
+The household asked for the TV to look and behave like YouTube's own TV
+app, measured on the Chromecast (1 dp = 2 px at 1920x1080), and for Home
+to be mixed afresh when they ask for it.
+
+- **Home is ten shelves, all asked for at once**: Continue watching ·
+  Missed · topic A · Channels you watch most · Today's music videos in
+  Vietnam · Recommended · topic B · Live · topic C · a Refresh card.
+  Measured before choosing to load eagerly: the feed 0.23 s, a topic
+  feed 0.1 s, the chart 5 ms (cached), history 38 ms, most-watched 6 ms.
+  That removed `ShelfLoad`, `Waiting`, `AsksOnItsOwn`, `ensureLoaded`,
+  per-shelf retry, `caughtUp` and the chart ranks. Top MV Việt Nam and Top
+  bài hát were dropped at the household's word.
+- **Mixed only on an act**: the app opening, Home picked again on the rail,
+  the Refresh card (which then goes to Missed's first card). The player
+  closing asks Continue watching again and nothing else. A repeat between
+  Continue watching and a lower shelf is accepted until the next mix:
+  taking a card away under focus sends focus to the rail.
+- **The order inside a mixed shelf** (`mixed`): not yet seen first, "seen"
+  being among a mixed shelf's first five cards in the last three days
+  (`SeenCards`, per profile, on the device, its own port so no fake of
+  `PreferencesRepository` changed); then taste, the topics and channels
+  of fifteen days of history (`tasteOf`); then a little chance. No video is
+  on two shelves; the higher keeps it.
+- **Topic shelves** (`topicPicks`, `topicMix`): the three topics watched
+  most, made up with random ones; 18 of the topic and 6 of the other liked
+  topics, no next page. On the emulator "Âm nhạc và các chủ đề khác"
+  opened on news for a profile that watches news more: mixed as one list,
+  taste put the other topics first. Now the two are mixed apart and dealt
+  three to one (test red first: `nnnmmmmmmmmm`). YouTube's fifteen
+  categories are named in Vietnamese in the title, the pairs joined by "&"
+  so the title has one "và"; the library's own labels stay as written.
+- **Channels you watch most**: the gateway's new
+  `GET /api/channels/most-watched?days=&limit=` (30 days, 12, a channel's
+  `hasNew` when it published after the last watch). History rows carry
+  `lastWatchedAt`, read as `lastWatchedAtMillis` (`epochMillisOf`).
+- **History was always 24 rows**: the app sent `limit`, the gateway reads
+  `pageSize`. Found reading the handler. The TV asks for 100, and the
+  phone's History tab now gets the 60 it asked for.
+- **The look**: a fixed header on Home and Films (microphone, a 36dp
+  Search pill, the Mytube mark), the shelves cut under it so nothing of the
+  shelf above shows; the focused shelf's title about 90dp from the top;
+  360dp cards on the focused shelf, 264 on the others; titles 17sp, white
+  only when focused. **Focus no longer grows anywhere on the TV**: a 4dp
+  ring, `focusScale` deleted. The focused card stays at the row's start
+  (`StartAnchored`); the channels row anchors by its circle, since anchored
+  by the cell the first name was cut at the edge.
+- **The rail**: the profile at the top (opening Profile), Search · Home ·
+  Films · Subscriptions · Library · Settings. `Tab` gained Subscriptions and
+  Library; `shellTabs(filmsShown, television)` takes no default. Library
+  is the history grid under a Playlist and a Saved tile. The filled
+  `play.square.stack` read as a bin at 20dp, so Subscriptions is outlined
+  in both states.
+- **A channel's page on the TV has its banner** (`TvChannelHeader`), 60% of
+  the width (60%) beside the name, faded only at its left and foot with baked
+  strips. A fade across half of it left a dark smear. The phone still draws
+  none.
+- **The agent's overlay over the shelves now hands focus back** to the
+  card it covered (`FocusMemory`, as the player does). On the Chromecast,
+  closing it put focus on the header's microphone: left to the focus
+  search, focus goes to the page's first control, which the header made
+  the microphone.
+- **On the household's Chromecast** (release build, `status=speed`):
+  Home navigation p50 20 ms, p90 21 ms, 4.8% janky over 40 key presses
+  (v0.3.20 was p50 22 ms); every shelf drawn for Lượm, Live absent with
+  nothing live; Refresh mixed and went to Missed; the player closing
+  refreshed Continue watching alone; a video and a film played with a
+  moving picture; the remote's microphone opened the agent.
+- **Two faults the household saw on the Chromecast the same morning**:
+  - A banner showed its fill (Thuy Nga's green) above and below its
+    picture. Every banner is YouTube's 2560x1440, and only the middle
+    1546x423 is made to be seen everywhere; cropped to fill a 510x220 box,
+    the box showed 703 of its 1440 rows. Now the box has the middle's shape
+    and shows exactly it (`bannerScale`, test red first at 703).
+  - Scrolling Channels you watch most pushed every shelf under it down when
+    a cell with a two-line name, a count and the new-videos dot came into
+    view: a row is as tall as its tallest visible cell, 166 against 228dp.
+    Each cell now holds the room of the fullest one, laid out unseen, so
+    the height follows the font (`ChannelCircleRenderTest`, red first).
+- **The TV player opens on the video's picture** (asked the same morning):
+  from the press to the first frame it shows the pressed row's thumbnail
+  over the whole screen, dimmed, with the video's name at the foot and a
+  white spinner on a dark disc in the middle (`TvLoadingCover`,
+  `TvSpinner`). The picture is decoded at the screen's width, and a
+  YouTube row is asked for at 1280x720 (`sharperYouTubeThumbnail`).
+  `WatchState.Loading` carries the `Cover`: the row from the opened list or
+  the rail, or once the video is read, for a video opened by id
+  (`WatchCoverTest`, broken on purpose and red). The bare white spinner it
+  replaces vanished over a bright frame. Measured on the emulator: about
+  0.3 s of black while the picture decodes, then the cover until the
+  frame. Installed on the Chromecast and the Xiaomi.
+- **Left as they were**: Subscriptions and Settings are still one-column
+  lists (two columns need a per-channel video pane and the settings pages
+  drawn inline: new data paths, not layout); the player's and the agent's
+  type is unchanged.
+
 ## A Xiaomi TV's remote sends its microphone as MENU (2026-12-22)
 
 The household's second television, a Xiaomi (MiTV-MOOR2, Android 11,

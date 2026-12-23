@@ -49,6 +49,11 @@ private fun Tab.drawable(selected: Boolean): Int = when (this) {
     // `clock.arrow.circlepath` has no filled pair, so the colour and the pill
     // mark it, as `list.triangle` is marked.
     Tab.History -> R.drawable.ic_tab_clock_arrow
+    // The television's two, `play.square.stack` and `books.vertical`. The
+    // first's filled pair lost its play mark at 20dp and read as a bin, so
+    // the colour and the pill mark it.
+    Tab.Subscriptions -> R.drawable.ic_tab_subscriptions
+    Tab.Library -> if (selected) R.drawable.ic_tab_library_fill else R.drawable.ic_tab_library
     // `music.note.list` has no filled pair, so the colour and the pill mark it.
     Tab.Settings -> if (selected) R.drawable.ic_tab_gearshape_fill else R.drawable.ic_tab_gearshape
 }

@@ -21,6 +21,7 @@ import com.mytube.app.data.remote.dto.ChannelPlaylistVideosDto
 import com.mytube.app.data.remote.dto.ChannelPlaylistsDto
 import com.mytube.app.data.remote.dto.ChannelVideosDto
 import com.mytube.app.data.remote.dto.ChannelsDto
+import com.mytube.app.data.remote.dto.MostWatchedDto
 import com.mytube.app.data.remote.dto.DiscoverDto
 import com.mytube.app.data.remote.dto.EnsureExternalDto
 import com.mytube.app.data.remote.dto.EnsureExternalRequest
@@ -261,6 +262,15 @@ class GatewayDataSource(private val client: HttpClient) {
     suspend fun history(baseUrl: String, userId: String, limit: Int): FeedDto =
         client.get("${baseUrl.trimEnd('/')}/api/history") {
             identify(userId)
+            // The gateway's name for it. This sent `limit`, which it never
+            // read, so every history was its default 24 rows.
+            parameter("pageSize", limit)
+        }.orThrow().body()
+
+    suspend fun mostWatchedChannels(baseUrl: String, userId: String, days: Int, limit: Int): MostWatchedDto =
+        client.get("${baseUrl.trimEnd('/')}/api/channels/most-watched") {
+            identify(userId)
+            parameter("days", days)
             parameter("limit", limit)
         }.orThrow().body()
 

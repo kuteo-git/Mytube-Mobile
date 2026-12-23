@@ -26,6 +26,7 @@ import kotlin.test.Test
 import com.mytube.app.ui.tv.TvShell
 import com.mytube.app.ui.tv.TvFilmsContent
 import com.mytube.app.ui.shell.Tab
+import com.mytube.app.ui.shell.shellTabs
 import com.mytube.app.ui.films.FilmsState
 import com.mytube.app.domain.model.FilmShelfKind
 import com.mytube.app.domain.model.FilmShelf
@@ -84,8 +85,8 @@ class Screenshots {
         for ((name, strings) in listOf("tv-films" to EnglishStrings, "tv-films-vi" to VietnameseStrings)) {
             tv.render(name, strings) {
                 CompositionLocalProvider(LocalTelevision provides true) {
-                    TvShell(Tab.Films, Tab.entries, {}, {}) {
-                        TvFilmsContent(FilmsState.Ready(shelves), "", {}, {}, {}, {})
+                    TvShell(Tab.Films, shellTabs(filmsShown = true, television = true), {}, {}, profileName = "KuTeo", onOpenProfile = {}) {
+                        TvFilmsContent(FilmsState.Ready(shelves), "", {}, {}, {}, {}, onListen = {}, onSearch = {})
                     }
                 }
             }

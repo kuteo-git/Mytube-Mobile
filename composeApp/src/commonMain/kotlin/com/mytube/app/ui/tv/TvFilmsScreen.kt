@@ -6,6 +6,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.Box
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.LocalBringIntoViewSpec
 import androidx.compose.foundation.layout.Arrangement
@@ -82,9 +83,13 @@ fun TvFilmsScreen(
     onPlay: (String, List<QueueItem>) -> Unit,
     onOpenPage: (String) -> Unit,
     onOpenSettings: () -> Unit,
+    onListen: () -> Unit,
+    onSearch: () -> Unit,
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     TvFilmsContent(
+        onListen = onListen,
+        onSearch = onSearch,
         state = state,
         mediaBaseUrl = mediaBaseUrl,
         onPress = { press ->
@@ -108,8 +113,14 @@ fun TvFilmsContent(
     onRetry: () -> Unit,
     /** Ask again with the shelves left up: the tab picked again on the rail. */
     onReread: () -> Unit,
+    onListen: () -> Unit,
+    onSearch: () -> Unit,
 ) {
     val strings = LocalStrings.current
+    // Home's header, and the shelves cut under it, as on YouTube's TV app.
+    Column(Modifier.fillMaxSize()) {
+    TvPageHeader(onListen = onListen, onSearch = onSearch)
+    Box(Modifier.fillMaxWidth().weight(1f)) {
     when (state) {
         is FilmsState.Loading -> PosterShelvesSkeleton()
         is FilmsState.NeedsServer -> TvMessage(strings.noServerTitle, "", strings.setTheAddress, onOpenSettings)
@@ -123,6 +134,8 @@ fun TvFilmsContent(
                 PosterShelves(shelves, mediaBaseUrl, strings, onPress, onReread)
             }
         }
+    }
+    }
     }
 }
 
@@ -154,19 +167,21 @@ private fun PosterShelves(
         columnState.scrollToItem(0)
     }
 
-    val rowSpec = LocalBringIntoViewSpec.current
+    // The poster the remote is on stays at the row's start, as on Home.
+    val start = with(LocalDensity.current) { FOCUS_MAX_OUTSET.toPx() }
+    val rowSpec = remember(start) { StartAnchored(start) }
     CompositionLocalProvider(LocalBringIntoViewSpec provides OnlyIntoSight) {
       BoxWithConstraints(Modifier.fillMaxSize()) {
         // Room under the last shelf to scroll it to the top too: the list
         // ended under it, and it stayed below the shelf before it.
-        val belowLast = (maxHeight - SHELVES_TOP).coerceAtLeast(TV_SAFE_VERTICAL)
+        val belowLast = maxHeight.coerceAtLeast(TV_SAFE_VERTICAL)
         LazyColumn(
             Modifier
                 .fillMaxSize()
                 .focusRequester(focus)
                 .focusRestorer(),
             state = columnState,
-            contentPadding = PaddingValues(top = SHELVES_TOP, bottom = belowLast),
+            contentPadding = PaddingValues(bottom = belowLast),
             verticalArrangement = Arrangement.spacedBy(SHELF_GAP),
         ) {
             itemsIndexed(shelves, key = { _, shelf -> shelf.key }) { index, shelf ->
@@ -203,7 +218,7 @@ private fun PosterRow(
 ) {
     val cards by rememberUpdatedState(shelf.cards)
     Column(Modifier.fillMaxWidth().onFocusChanged { if (it.hasFocus) onCurrent() }) {
-        TvSectionTitle(title)
+        Box(Modifier.padding(top = Space.sm)) { TvSectionTitle(title) }
         LazyRow(
             state = memory.scroll,
             // The rise of a focused poster, on every side — see Home's rows.
@@ -287,7 +302,7 @@ internal fun TvPosterCard(
 private fun PosterShelvesSkeleton() {
     val shade = skeletonShade()
     Column(
-        Modifier.fillMaxSize().padding(top = SHELVES_TOP),
+        Modifier.fillMaxSize().padding(top = Space.sm),
         verticalArrangement = Arrangement.spacedBy(SHELF_GAP),
     ) {
         repeat(2) {
@@ -335,7 +350,7 @@ private val previewShelves = listOf(
 @Composable
 private fun preview(state: FilmsState<List<FilmShelf>>, strings: Strings = EnglishStrings) = MytubeTheme {
     CompositionLocalProvider(LocalTelevision provides true, LocalStrings provides strings) {
-        TvFilmsContent(state, "", {}, {}, {}, {})
+        TvFilmsContent(state, "", {}, {}, {}, {}, onListen = {}, onSearch = {})
     }
 }
 
@@ -354,3 +369,5 @@ private fun TvFilmsEmptyPreview() = preview(FilmsState.Ready(emptyList()))
 @Preview(widthDp = 960, heightDp = 540)
 @Composable
 private fun TvFilmsVietnamesePreview() = preview(FilmsState.Ready(previewShelves), VietnameseStrings)
+
+/** Above the first shelf's heading. */

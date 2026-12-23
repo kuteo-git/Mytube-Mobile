@@ -263,22 +263,12 @@ internal fun Modifier.pressBloom(press: GlassPress, rimShape: Shape? = null, und
                 PressUnder.Bloom -> minOf(byWidth, byHeight).coerceIn(1f, 1.5f)
                 PressUnder.Settle -> 1f - (1f - CARD_PRESS_SCALE) * press.fraction
             }
-            // Focus is a ratio with a ceiling, where the press is a distance:
-            // see [focusScale]. The larger of the two wins, so pressing OK on a
-            // focused card blooms it from where it already stands rather than
-            // snapping it back to rest first.
-            // A row the width of its list does not rise at all: the list
-            // clips at its own edges, and a full-width settings row grown past
-            // them lost both ends of its rim — measured on the television as
-            // two white lines and no sides. The rim alone says where focus is.
-            val lifted = if (keys && size.width < FOCUS_NO_LIFT_WIDTH.toPx()) {
-                1f + (focusScale(size.width, size.height, FOCUS_MAX_OUTSET.toPx()) - 1f) *
-                    press.focusFraction
-            } else {
-                1f
-            }
-            // A card settles under a finger from wherever focus has it.
-            val scale = if (under == PressUnder.Settle) lifted * pressed else maxOf(pressed, lifted)
+            // Focus does not grow anything: it is the rim alone, as on
+            // YouTube's TV app (measured on the Chromecast, 2026-12-23: a 4dp
+            // white ring flush with the card, the card its own size). It grew
+            // by 8% before, and a grown card pushed into its neighbours and
+            // needed room left round every row.
+            val scale = pressed
             scaleX = scale
             scaleY = scale
         }
@@ -322,25 +312,6 @@ internal fun Modifier.pressBloom(press: GlassPress, rimShape: Shape? = null, und
 }
 
 /**
- * How much a focused control grows: [FOCUS_SCALE], or less for something big.
- *
- * A ratio, because what is being copied is one: YouTube's TV app lifts the
- * focused card by about a tenth of itself, and a card is the thing a remote
- * spends most of its time on. A ratio alone would carry a full-width settings
- * row seventy dp past the screen's edges, so it is capped by a distance — the
- * same reasoning as the press, arriving from the other side.
- *
- * A named function with a test, because two numbers decide it and the wrong
- * one of `min`/`max` still draws something that looks like focus.
- */
-internal fun focusScale(width: Float, height: Float, maxOutset: Float): Float {
-    if (width <= 0f || height <= 0f) return 1f
-    val byWidth = (width + maxOutset * 2f) / width
-    val byHeight = (height + maxOutset * 2f) / height
-    return minOf(FOCUS_SCALE, byWidth, byHeight)
-}
-
-/**
  * The rim's outline for a control that did not say what shape it is.
  *
  * Small and square, and it is a circle: every small square pressable in this
@@ -367,17 +338,15 @@ private val PILL_MAX_HEIGHT = 64.dp
 /** A card's corners — [com.mytube.app.ui.home.Radius.thumbnail]'s number. */
 private val CARD_RIM_RADIUS = 12.dp
 
-/** How far a focused control may grow, as a ratio of itself. */
-internal const val FOCUS_SCALE = 1.08f
-
-/** …and the most it may grow past each edge, whatever the ratio says. */
+/**
+ * The room a television row leaves on each side of its cards: where the
+ * first card starts (78dp from the screen's edge, YouTube's) and the margin a
+ * press bloom grows into. Nothing grows on focus any more.
+ */
 val FOCUS_MAX_OUTSET: Dp = 16.dp
 
-/** At this width or wider a focused control keeps its size and wears the rim only. */
-private val FOCUS_NO_LIFT_WIDTH = 480.dp
-
-/** The focus rim's width. Thick enough to read from a sofa. */
-private val FOCUS_RIM = 3.dp
+/** The focus rim's width: YouTube's TV app's 4dp, measured on the Chromecast. */
+private val FOCUS_RIM = 4.dp
 
 /** The dark line inside the rim that keeps it visible on a white surface. */
 private val FOCUS_HAIRLINE = 1.5.dp

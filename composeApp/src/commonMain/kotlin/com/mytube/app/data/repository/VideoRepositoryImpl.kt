@@ -14,6 +14,7 @@ import com.mytube.app.domain.model.Playlist
 import com.mytube.app.domain.model.Reaction
 import com.mytube.app.domain.model.SpokenLanguage
 import com.mytube.app.domain.model.Video
+import com.mytube.app.domain.model.WatchedChannel
 import com.mytube.app.domain.repository.FeedPage
 import com.mytube.app.domain.repository.CommentPage
 import com.mytube.app.domain.model.Narration
@@ -126,6 +127,9 @@ class VideoRepositoryImpl(
     override suspend fun history(limit: Int): List<Video> =
         gateway.history(server.requireBaseUrl(), server.profileId(), limit = limit)
             .videos.map { it.toDomain() }
+
+    override suspend fun mostWatchedChannels(days: Int, limit: Int): List<WatchedChannel> =
+        gateway.mostWatchedChannels(server.requireBaseUrl(), server.profileId(), days, limit).toDomain()
 
     override suspend fun subscriptions(): List<Channel> =
         gateway.subscriptions(server.requireBaseUrl(), server.profileId())

@@ -86,8 +86,14 @@ data class Video(
     val kind: VideoKind = VideoKind.YouTube,
     /** A film's genres, as its library names them; empty for a YouTube video. */
     val genres: List<String> = emptyList(),
+    /** A YouTube video's categories, the feed's topics; empty for a film. */
+    val topics: List<String> = emptyList(),
+    /** When this member last watched it, in epoch milliseconds; 0 when never. */
+    val lastWatchedAtMillis: Long = 0,
 ) {
     val hasPublishedDate: Boolean get() = publishedAt.isNotEmpty()
+
+    val wasWatched: Boolean get() = lastWatchedAtMillis > 0
 
     /**
      * Started and not finished.
@@ -187,3 +193,12 @@ sealed interface VideoKind {
 
     val isFilm: Boolean get() = this != YouTube
 }
+
+/** A channel one member watched in a window of days. */
+data class WatchedChannel(
+    val channel: Channel,
+    /** Distinct videos of it the member watched in the window. */
+    val videosWatched: Int,
+    /** It has posted a video since the member last watched it. */
+    val hasNew: Boolean,
+)

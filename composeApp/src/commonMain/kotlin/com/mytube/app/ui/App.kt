@@ -241,6 +241,7 @@ import com.mytube.app.ui.theme.MytubeTheme
 import com.mytube.app.ui.tv.TvFilmsScreen
 import com.mytube.app.ui.tv.TvFilmPageScreen
 import com.mytube.app.ui.tv.TvHomeScreen
+import com.mytube.app.ui.tv.TvLibraryLinks
 import com.mytube.app.ui.tv.TvHomeViewModel
 import com.mytube.app.ui.tv.TvSearchScreen
 import com.mytube.app.ui.tv.TvShell
@@ -1333,6 +1334,21 @@ fun App(
                 if (resume && resumeUnderTvAgent) playingOnTv?.play()
                 resumeUnderTvAgent = false
             }
+            // Over the shelves, the overlay hands focus back to the card it
+            // covered, as the player does. Left to the focus search, it went
+            // to the first control on the page: the header's microphone
+            // (seen on the Chromecast). Over the player, `covered` does it.
+            var agentMark by remember { mutableStateOf(FocusTrail.None) }
+            LaunchedEffect(agentOpen) {
+                if (focusMemory == null || tvPlayerUp) return@LaunchedEffect
+                if (agentOpen) {
+                    agentMark = focusMemory.mark()
+                } else {
+                    awaitPlaced()
+                    agentMark.restore()
+                    agentMark = FocusTrail.None
+                }
+            }
             // A confident answer takes the video to its moment; it plays from
             // there once the overlay closes.
             LaunchedEffect(agent, television) {
@@ -1476,7 +1492,7 @@ fun App(
                     PlexServer.None
                 }
             }
-            val tabs = shellTabs(filmsShown = plexServer.connected)
+            val tabs = shellTabs(filmsShown = plexServer.connected, television = television)
             LaunchedEffect(tabs) { if (tab !in tabs) tab = Tab.Home }
 
             // The tabs as one pager around the chip pagers: a chip pager that
@@ -1707,11 +1723,17 @@ fun App(
 
                     if (television) {
                         val tvHome = viewModel(key = "tv-home-$baseUrl-$profileId") {
-                            TvHomeViewModel(container.videoRepository, container.chartRepository)
+                            TvHomeViewModel(
+                                videos = container.videoRepository,
+                                charts = container.chartRepository,
+                                seenCards = container.seenCardsRepository,
+                                profileId = profileId,
+                            )
                         }
                         // Home stays composed under the player, so what was
-                        // just watched is asked again as the player goes —
-                        // Continue watching and Missed are about it.
+                        // just watched is asked again as the player goes:
+                        // Continue watching only, since Home is mixed only
+                        // when somebody asks for a fresh one.
                         var playerWasUp by remember { mutableStateOf(false) }
                         LaunchedEffect(tvPlayerUp) {
                             if (playerWasUp && !tvPlayerUp) tvHome.catchUp()
@@ -1722,23 +1744,57 @@ fun App(
                             tabs = tabs,
                             onSelect = { tab = it },
                             onSearch = openSearch,
+                            profileName = currentProfile?.name.orEmpty(),
+                            onOpenProfile = { navigate(Route.Profile) },
                         ) {
                             when (tab) {
                                 Tab.Home -> TvHomeScreen(
                                     viewModel = tvHome,
                                     mediaBaseUrl = baseUrl,
                                     onOpenVideo = { id, queue -> openVideo(id, queue, start = StartAt.Resume) },
+                                    onOpenChannel = openChannel,
                                     onOpenSettings = { navigate(Route.Setup) },
                                     onSaveToPlaylist = {
                                         openSaveSheet(saveTargetOf(it))
                                     },
+                                    onListen = openSearch,
+                                    onSearch = { navigate(Route.Search) },
                                 )
 
                                 // The watch-history shelf. Its own grid on the
                                 // TV (see `HistoryScreen`), inside the overscan
                                 // margin like the two tabs below it.
-                                Tab.History -> Box(Modifier.padding(end = TV_SAFE_HORIZONTAL)) {
-                                    historyTab()
+                                // Never on the rail: History is inside Library there.
+                                Tab.History -> {}
+
+                                Tab.Library -> Box(Modifier.padding(end = TV_SAFE_HORIZONTAL)) {
+                                    HistoryScreen(
+                                        viewModel = viewModel(key = "history-$baseUrl-$profileId") {
+                                            HistoryViewModel(container.videoRepository)
+                                        },
+                                        mediaBaseUrl = baseUrl,
+                                        listState = tabScroll.getValue(Tab.Library),
+                                        onOpenSettings = { navigate(Route.Setup) },
+                                        onOpenVideo = { openVideo(it, start = StartAt.Resume) },
+                                        onOpenChannel = openChannel,
+                                        onSaveToPlaylist = { openSaveSheet(saveTargetOf(it)) },
+                                        library = TvLibraryLinks(
+                                            onOpenPlaylists = { navigate(Route.Playlists) },
+                                            onOpenSaved = { navigate(Route.Saved) },
+                                        ),
+                                    )
+                                }
+
+                                Tab.Subscriptions -> Box(Modifier.padding(end = TV_SAFE_HORIZONTAL)) {
+                                    SubscriptionsScreen(
+                                        listState = tabScroll.getValue(Tab.Subscriptions),
+                                        viewModel = viewModel(key = "subs-$baseUrl-$profileId") {
+                                            SubscriptionsViewModel(container.videoRepository)
+                                        },
+                                        mediaBaseUrl = baseUrl,
+                                        onOpenSettings = { navigate(Route.Setup) },
+                                        onOpenChannel = openChannel,
+                                    )
                                 }
 
                                 Tab.Settings -> Box(Modifier.padding(end = TV_SAFE_HORIZONTAL)) {
@@ -1754,6 +1810,8 @@ fun App(
                                         onPlay = { id, queue -> openVideo(id, queue, start = StartAt.Resume) },
                                         onOpenPage = { navigate(Route.Film(it)) },
                                         onOpenSettings = { navigate(Route.Setup) },
+                                        onListen = openSearch,
+                                        onSearch = { navigate(Route.Search) },
                                     )
                                 }
                             }
@@ -1941,6 +1999,9 @@ fun App(
                                 Tab.History -> historyTab()
 
                                 Tab.Settings -> settingsTab()
+
+                                // A television's only.
+                                Tab.Subscriptions, Tab.Library -> {}
                             }
                             }
                             }

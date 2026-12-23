@@ -65,6 +65,7 @@ class TvPlayerUncoveredFocusTest {
                             state = WatchState.Playing(
                                 video = video,
                                 playback = PlaybackState(isPlaying = true, positionSeconds = 412.0, durationSeconds = 1_820.0),
+                                hasPicture = true,
                             ),
                             player = null, mediaBaseUrl = "", hasPrevious = false,
                             onPlayPause = {}, onSeek = {}, onRetry = {}, onReact = {}, onToggleSaved = {},

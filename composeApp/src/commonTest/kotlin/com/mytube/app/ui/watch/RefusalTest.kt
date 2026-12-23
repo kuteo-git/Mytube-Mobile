@@ -26,7 +26,7 @@ class RefusalTest {
     fun aVideoRecoveringFromADroppedConnectionIsNotRefused() {
         assertNull(refusalOf(playing(PlaybackState(error = "reset", isBuffering = true)), s))
         assertNull(refusalOf(playing(PlaybackState(isPlaying = true)), s))
-        assertNull(refusalOf(WatchState.Loading, s))
+        assertNull(refusalOf(WatchState.Loading(Cover.None), s))
     }
 
     @Test
