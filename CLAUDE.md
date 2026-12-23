@@ -613,7 +613,7 @@ Everything on the external volume; `source env.sh` before working.
   tap, not by remembered coordinates.
 - **When Data2 is not mounted, this project cannot be built.**
 
-## 10. Status (v0.3.24, 2026-12-22)
+## 10. Status (v0.3.25, 2026-12-23)
 
 - **Films** (v0.3.0, server v0.1.22; second round v0.3.1, server v0.1.23):
   the household's Plex as a tab on the phone. Three shelves (Continue
@@ -737,9 +737,8 @@ Everything on the external volume; `source env.sh` before working.
   autoplay, a row pressed and a speaker follow the arranged list. The
   speaker's queue wears the same row, with its length, views and age. Web
   the same; the TV unchanged.
-- **The television laid out as YouTube's** (branch `feat/tv-one-chart`,
-  server `feat/tv-home-data` with `GET /api/channels/most-watched` and
-  history's `lastWatchedAt`): Home's ten shelves mixed on request, the
+- **The television laid out as YouTube's** (v0.3.25, server v0.1.61
+  with `GET /api/channels/most-watched` and history's `lastWatchedAt`): Home's ten shelves mixed on request, the
   rail with the profile, Subscriptions and Library, the header on Home and
   Films, the ring without growth, a channel's banner. Subscriptions and
   Settings stay one-column lists; the player's type is unchanged. The phone's
