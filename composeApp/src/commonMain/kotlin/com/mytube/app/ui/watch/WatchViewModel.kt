@@ -135,7 +135,8 @@ private const val SUBTITLE_POLL_MILLIS = 4_000L
 private const val SUBTITLE_POLL_ATTEMPTS = 15
 
 sealed interface WatchState {
-    data object Loading : WatchState
+    /** Resolving the video and its stream, shown as the [cover] of the row pressed. */
+    data class Loading(val cover: Cover) : WatchState
     data class Failed(val message: String) : WatchState
 
     /**
@@ -442,7 +443,7 @@ class WatchViewModel(
 
     val player: VideoPlayer = playerFactory.create()
 
-    private val _state = MutableStateFlow<WatchState>(WatchState.Loading)
+    private val _state = MutableStateFlow<WatchState>(WatchState.Loading(coverOf(videoId, shown = null)))
     val state: StateFlow<WatchState> = _state.asStateFlow()
 
     /** The position last sent to the server, so the next report can be spaced. */
@@ -1542,6 +1543,17 @@ class WatchViewModel(
         audio = audio,
     )
 
+    /**
+     * The row [id] was pressed in, the rail's, or the video [shown] when it
+     * is loaded again (Try again), as the player shows it while it loads.
+     */
+    private fun coverOf(id: String, shown: Video?): Cover {
+        val row = queue.firstOrNull { it.id == id }?.video
+            ?: rail.firstOrNull { it.id == id }
+            ?: shown?.takeIf { it.id == id }
+        return row?.let { Cover(it.title, it.thumbnailPath) } ?: Cover.None
+    }
+
     private fun load() {
         val id = videoId
         // A load already running for *this* video is the one the viewer is
@@ -1558,13 +1570,16 @@ class WatchViewModel(
         // the video that had already been left.
         loadJob?.cancel()
         loadingId = id
-        _state.value = WatchState.Loading
+        _state.value = WatchState.Loading(coverOf(id, shown = (_state.value as? WatchState.Playing)?.video))
         loadJob = viewModelScope.launch {
             _state.value = runCatching {
                 // The id the row was actually filed under, which is not always
                 // the one that was asked for.
                 val playing = ensureInCatalogue(id)
                 val video = videos.video(playing)
+                if ((_state.value as? WatchState.Loading)?.cover == Cover.None) {
+                    _state.value = WatchState.Loading(Cover(video.title, video.thumbnailPath))
+                }
                 when (val stream = streams.stream(playing, maxHeight)) {
                     is Stream.Playable -> {
                         // Where the viewer left off. The server already knows —

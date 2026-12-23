@@ -15,9 +15,11 @@ import com.mytube.app.domain.model.Playlist
 import com.mytube.app.domain.model.Reaction
 import com.mytube.app.domain.model.Topic
 import com.mytube.app.domain.model.Video
+import com.mytube.app.domain.model.WatchedChannel
 import com.mytube.app.domain.repository.CommentPage
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlin.time.Instant
 
 /**
  * The gateway's JSON, exactly as it arrives.
@@ -99,6 +101,42 @@ data class ChannelsDto(
     val channels: List<ChannelDto> = emptyList(),
 )
 
+/** `/api/channels/most-watched`: a channel's fields with two of the member's own beside them. */
+@Serializable
+data class MostWatchedDto(val channels: List<WatchedChannelDto> = emptyList())
+
+@Serializable
+data class WatchedChannelDto(
+    val id: String = "",
+    val name: String = "",
+    val handle: String = "",
+    val avatarPath: String = "",
+    val bannerPath: String = "",
+    val subscriberCount: Long = 0,
+    val subscribed: Boolean = false,
+    val videosWatched: Int = 0,
+    val hasNew: Boolean = false,
+)
+
+fun MostWatchedDto.toDomain(): List<WatchedChannel> = channels
+    .filter { it.id.isNotEmpty() }
+    .distinctBy { it.id }
+    .map {
+        WatchedChannel(
+            channel = Channel(
+                id = it.id,
+                name = it.name,
+                handle = it.handle,
+                avatarPath = it.avatarPath,
+                bannerPath = it.bannerPath,
+                subscribed = it.subscribed,
+                subscriberCount = it.subscriberCount,
+            ),
+            videosWatched = it.videosWatched,
+            hasNew = it.hasNew,
+        )
+    }
+
 @Serializable
 data class SubtitleDto(
     val language: String = "",
@@ -113,6 +151,8 @@ data class UserStateDto(
     val watchPositionSeconds: Int = 0,
     /** "LIKE", "DISLIKE", or absent. */
     val reaction: String = "",
+    /** ISO-8601, absent for a row never watched. */
+    val lastWatchedAt: String = "",
 )
 
 /**
@@ -170,7 +210,13 @@ fun VideoDto.toDomain(): Video = Video(
     // Only a film's: a YouTube video's topics are the feed's categories, which
     // no screen of a video shows.
     genres = if (videoKind(kind, season, episode).isFilm) topics.filter { it.isNotBlank() } else emptyList(),
+    topics = if (videoKind(kind, season, episode).isFilm) emptyList() else topics.filter { it.isNotBlank() },
+    lastWatchedAtMillis = epochMillisOf(userState?.lastWatchedAt.orEmpty()),
 )
+
+/** An ISO-8601 instant in epoch milliseconds; 0 for absent or unreadable, which is "never". */
+internal fun epochMillisOf(iso: String): Long =
+    if (iso.isEmpty()) 0 else runCatching { Instant.parse(iso).toEpochMilliseconds() }.getOrDefault(0L)
 
 /** Anything this app does not know is YouTube's, as every video was before films. */
 fun videoKind(kind: String?, season: Int, episode: Int): VideoKind = when (kind) {

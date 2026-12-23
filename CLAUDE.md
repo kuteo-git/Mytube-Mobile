@@ -126,9 +126,9 @@ to reach for ExoPlayer directly.
 
 - **`television` is decided once, by `MainActivity`, from the UI mode** — never
   the window's size — and passed to `App` with no default. `LocalTelevision`
-  carries it. Only the shell, Home, Films, a film's page, the player, search, and the
-  profile question have TV versions (`ui/tv/`); every other page is the phone's,
-  reached by focus.
+  carries it. Only the shell, Home, Films, a film's page, the player, search, the
+  profile question, Library's heading and a channel's header have TV versions
+  (`ui/tv/`); every other page is the phone's, reached by focus.
 - **The player's `PlayerView` is a TextureView** (`player_view.xml`), on the TV
   and the phone: a SurfaceView left stale pixels over the film on the TV, and
   has nothing Compose can sample for the glass over it.
@@ -389,14 +389,35 @@ held row opens its menu (Save to playlist, Not interested; a film's Mark
 watched / unwatched and Delete first), and a held playlist row on the
 Playlists page Rename and Delete.
 
-On the TV: a rail instead of the tab bar; Home as shelves; the player always
-full screen with no miniplayer (Back closes it, after taking away whatever is
-over the picture); the search agent (the remote's microphone or Search, listening; Type instead opens the keyboard search); Home's button
-pauses; a held OK opens a card's menu; the rail's current tab picked again goes
-to its top (and Home asks again, as it does whenever the player closes).
-Vietnam's three charts are shelves under Continue watching and Missed
-(`ShelfKind.OfChart`), each card wearing its rank, asked for when the remote
-reaches them like a topic shelf (`AsksOnItsOwn`).
+On the TV, laid out as YouTube's TV app is (2026-12-23): a rail instead of
+the tab bar, the profile at its top (opening Profile), then Search · Home ·
+Films · Subscriptions · Library · Settings (`shellTabs(filmsShown,
+television)`; History lives in Library, under a Playlist and a Saved tile);
+Home and Films under a fixed header (microphone, a Search pill, the Mytube
+mark), their shelves cut under it; the focused card wears a 4dp white ring
+and never grows, and stays at its row's start (`StartAnchored`); the player
+always full screen with no miniplayer, opening on the pressed row's
+picture with a spinner on a dark disc until the first frame (`TvLoadingCover`) (Back closes it, after taking away
+whatever is over the picture); the search agent (the remote's microphone or
+Search, listening; Type instead opens the keyboard search); Home's button
+pauses; a held OK opens a card's menu; the rail's current tab picked again
+goes to its top. A channel's page has its banner beside its name
+(`TvChannelHeader`), the TV only.
+
+**Home's shelves**, all asked for at once: Continue watching · Missed · a
+topic · Channels you watch most (30 days, 12 at most, a dot on one with new
+videos; OK opens it) · Today's music videos in Vietnam (the one chart, no
+ranks) · Recommended · a topic · Live · a topic · a Refresh card. The topics
+are the three the profile watched most in 15 days, made up with random ones,
+each "<topic> and more": three of its own, then one of the profile's other
+topics (`topicMix`, dealt by `mixedHome`). Home is mixed only when somebody
+asks (the app opening, Home picked again, Refresh, which then goes to
+Missed's first card), never when the player closes, which asks Continue
+watching again only (`catchUp`). Mixed, a shelf shows first what has not been
+among a mixed shelf's first five cards in three days (`SeenCards`, per
+profile, on the device), then what suits the profile's taste, then a little
+chance; no video is on two shelves (`withoutRepeats`). Live keeps the
+server's order; a shelf that fails is absent until the next mix.
 
 **Casting to the household's speakers** (the R1 and the Google Nest speakers),
 phone only, never the TV. *Was* "deliberately absent — there is no receiver";
@@ -504,8 +525,10 @@ press bloom is not clipped). They read source at run time, so `jvmTest` declares
   test** — `wholeSeconds`, `barTravel`, `tabAt`, `tabPress`, `dragOutcome`,
   `miniPlayerBottomInset`, `seekLineFromBottom`, `pinchFraction`, `frameAt`,
   `scrubPreviewScale`, `shouldRecoverStall`, `channelToken`, `progressDue`,
-  `focusScale`, `focusRimShape`, `tvSeekStep`, `shelvesFrom`,
-  `shelfCardWidth`, `asksWhoIsWatching`, `withTone`, `typed`, `caughtUp`,
+  `focusRimShape`, `tvSeekStep`, `shelvesFrom`,
+  `shelfCardWidth`, `asksWhoIsWatching`, `withTone`, `typed`,
+  `tasteOf`, `topicPicks`, `topicMix`, `mixed`, `mixedHome`, `withoutRepeats`,
+  `shownAtTop`, `SeenCards`, `epochMillisOf`, `channelMeta`, `bannerScale`,
   `rowEntryIndex`, `keptInPlace`, `Arrival`, `lockScreenStale`, `tapJump`,
   `castPollMillis`, `castQueueOf`, `VolumeFollower`, `contentBounds`,
   `narratesOnOpen`, `showsReflection`, `effectsOf`, `pictureArrival`,
@@ -714,6 +737,14 @@ Everything on the external volume; `source env.sh` before working.
   autoplay, a row pressed and a speaker follow the arranged list. The
   speaker's queue wears the same row, with its length, views and age. Web
   the same; the TV unchanged.
+- **The television laid out as YouTube's** (branch `feat/tv-one-chart`,
+  server `feat/tv-home-data` with `GET /api/channels/most-watched` and
+  history's `lastWatchedAt`): Home's ten shelves mixed on request, the
+  rail with the profile, Subscriptions and Library, the header on Home and
+  Films, the ring without growth, a channel's banner. Subscriptions and
+  Settings stay one-column lists; the player's type is unchanged. The phone's
+  History tab now really gets 60 rows (the app sent `limit`, the gateway
+  reads `pageSize`).
 - **Comments a page at a time** (v0.3.24, server v0.1.60): the first
   twenty read from YouTube when the section is opened, the next as the
   list reaches its end (the gateway reads ahead), the heading counting
@@ -1222,6 +1253,14 @@ the measurement. Search `docs/changelog.md` for it before arguing with the rule.
   is showing changes, so the moment's card that held it, gone with the
   overlay, left the remote's keys going nowhere and the controls never
   came up. [The quick line read its sound cues aloud on screen]
+- **Every cell of a row is one height**: a row is as tall as its tallest
+  visible cell, so a cell that may say more holds the room of the fullest
+  one, laid out unseen. Otherwise scrolling sideways moves the shelves
+  below. [The television laid out as YouTube's]
+- **Every cover hands focus back, the agent's overlay too** (`agentMark`):
+  focus left to the search goes to the page's first control, and since
+  the header that is its microphone. [The television laid out as
+  YouTube's]
 - **Back from the TV player is one handler**, asking the player's step first
   (`onBackStep`), never a second `BackHandler`.
 - **What is covered stays composed and is handed focus back** — the tabs under
@@ -1289,8 +1328,16 @@ the measurement. Search `docs/changelog.md` for it before arguing with the rule.
   was cut off as "not heard". Nothing in the first 600 ms is the question.
   [Every question at the remote was "not heard"]
 - **Every pointer gesture has a key, or `focus-guard:` says why not.**
-- **A rim must read on a white surface** — white rim, dark hairline inside;
-  anything 480dp or wider keeps its size and wears the rim only.
+- **A rim must read on a white surface** — white rim, dark hairline inside.
+  Nothing grows under focus (2026-12-23, YouTube's TV app measured): a
+  4dp ring, and the card stays where it is.
+- **Home is mixed only on an act of somebody's**, never by the player
+  closing: a fresh order under a person who just came back from a video is
+  the shelf they were reading gone. [The television laid out as YouTube's]
+- **A topic shelf leads with its own topic**: its own cards and the
+  others are mixed apart and dealt three to one. Mixed as one list, a
+  profile that watches news more saw "Music and more" open on the news.
+  [The television laid out as YouTube's]
 - **A TV that got slower is measured against an old build on the same box**
   before the app is blamed: rebuilt with today's versionCode, alternated with
   the release. v0.1.21 was as janky as v0.3.20. [The television, measured

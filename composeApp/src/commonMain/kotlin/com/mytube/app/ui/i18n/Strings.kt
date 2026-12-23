@@ -94,9 +94,7 @@ interface Strings {
     fun chartUp(places: Int): String
     fun chartDown(places: Int): String
     val chartSame: String
-    /** The television's Home shelves of Vietnam's charts, named whole: a shelf has no chips beside it. */
-    val shelfChartTopVideos: String
-    val shelfChartTopSongs: String
+    /** The television's Home shelf of Vietnam's chart, named whole: a shelf has no chips beside it. */
     val shelfChartDaily: String
 
     // --- television --------------------------------------------------------
@@ -104,6 +102,17 @@ interface Strings {
     val whoIsWatching: String
     /** The shelf of the ranked feed, which on a phone is the "All" chip. */
     val shelfRecommended: String
+    /**
+     * A topic shelf on the television's Home, which holds a quarter of other
+     * liked topics: YouTube's TV app's "… và các chủ đề khác". YouTube's own
+     * categories are named in this language; the library's own labels as they are.
+     */
+    fun topicShelf(topic: String): String
+    val shelfMostWatchedChannels: String
+    /** Under a channel on Home's channels shelf: it has posted since it was last watched. */
+    val channelHasNew: String
+    /** The card at the end of the television's Home that mixes it afresh. */
+    val refreshHome: String
     /** The panel holding a video's description, beside the picture. */
     val description: String
     /** The on-screen keyboard's space bar. */
@@ -331,6 +340,9 @@ interface Strings {
 
     // --- history -----------------------------------------------------------
     val historyTitle: String
+
+    /** The television's rail: history, playlists and Saved together, as YouTube's TV app has them. */
+    val libraryTitle: String
     /** What the History row in Settings says under its name. */
     val historyDetail: String
     val noHistory: String
@@ -585,11 +597,13 @@ object EnglishStrings : Strings {
     override fun chartUp(places: Int) = "Up $places"
     override fun chartDown(places: Int) = "Down $places"
     override val chartSame = "No change"
-    override val shelfChartTopVideos = "Top music videos in Vietnam"
-    override val shelfChartTopSongs = "Top songs in Vietnam"
     override val shelfChartDaily = "Today's music videos in Vietnam"
     override val whoIsWatching = "Who's watching?"
     override val shelfRecommended = "Recommended"
+    override fun topicShelf(topic: String) = "$topic and more"
+    override val shelfMostWatchedChannels = "Channels you watch most"
+    override val channelHasNew = "New videos"
+    override val refreshHome = "Refresh"
     override val description = "Description"
     override val keySpace = "Space"
     override val keyBackspace = "Delete"
@@ -740,6 +754,7 @@ object EnglishStrings : Strings {
     override val subscribers = "subscribers"
 
     override val historyTitle = "Watch history"
+    override val libraryTitle = "Library"
     override val historyDetail = "Everything this member has played, newest first."
     override val noHistory = "Nothing watched yet"
     override val noHistoryDetail = "Videos you play show up here, most recent first."
@@ -951,11 +966,13 @@ object VietnameseStrings : Strings {
     override fun chartUp(places: Int) = "Lên $places hạng"
     override fun chartDown(places: Int) = "Xuống $places hạng"
     override val chartSame = "Giữ hạng"
-    override val shelfChartTopVideos = "Top MV Việt Nam"
-    override val shelfChartTopSongs = "Top bài hát Việt Nam"
     override val shelfChartDaily = "MV hằng ngày Việt Nam"
     override val whoIsWatching = "Ai đang xem?"
     override val shelfRecommended = "Đề xuất"
+    override fun topicShelf(topic: String) = "${youtubeCategoryVi[topic] ?: topic} và các chủ đề khác"
+    override val shelfMostWatchedChannels = "Những kênh bạn xem nhiều nhất"
+    override val channelHasNew = "Có video mới"
+    override val refreshHome = "Làm mới"
     override val description = "Mô tả"
     override val keySpace = "Dấu cách"
     override val keyBackspace = "Xoá một chữ"
@@ -1099,6 +1116,7 @@ object VietnameseStrings : Strings {
     override val subscribers = "người đăng ký"
 
     override val historyTitle = "Đã xem"
+    override val libraryTitle = "Thư viện"
     override val historyDetail = "Mọi video người này đã mở, mới nhất lên trước."
     override val noHistory = "Chưa xem gì"
     override val noHistoryDetail = "Video bạn mở sẽ nằm ở đây, mới nhất lên trước."
@@ -1306,3 +1324,25 @@ enum class Language(val code: String) {
  * readers when it does.
  */
 val LocalStrings = compositionLocalOf<Strings> { EnglishStrings }
+
+/**
+ * YouTube's video categories in Vietnamese, the pairs joined by "&" so the
+ * shelf's own "và" is the only one in its title.
+ */
+private val youtubeCategoryVi = mapOf(
+    "Film & Animation" to "Phim & hoạt hình",
+    "Autos & Vehicles" to "Ô tô & xe cộ",
+    "Music" to "Âm nhạc",
+    "Pets & Animals" to "Thú cưng & động vật",
+    "Sports" to "Thể thao",
+    "Travel & Events" to "Du lịch & sự kiện",
+    "Gaming" to "Trò chơi",
+    "People & Blogs" to "Mọi người & blog",
+    "Comedy" to "Hài kịch",
+    "Entertainment" to "Giải trí",
+    "News & Politics" to "Tin tức & chính trị",
+    "Howto & Style" to "Hướng dẫn & phong cách",
+    "Education" to "Giáo dục",
+    "Science & Technology" to "Khoa học & công nghệ",
+    "Nonprofits & Activism" to "Tổ chức phi lợi nhuận & hoạt động xã hội",
+)

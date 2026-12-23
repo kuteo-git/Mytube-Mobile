@@ -9,7 +9,12 @@ import com.mytube.app.domain.model.Topic
 import com.mytube.app.domain.model.Video
 import com.mytube.app.domain.repository.ChartRepository
 import com.mytube.app.domain.repository.FeedPage
+import com.mytube.app.domain.repository.SeenCardsRepository
 import com.mytube.app.domain.repository.VideoRepository
+import com.mytube.app.domain.model.WatchedChannel
+import kotlinx.coroutines.awaitAll
+import kotlin.random.Random
+import kotlin.time.Clock
 import com.mytube.app.ui.UpstreamOpener
 import com.mytube.app.ui.appendNew
 import com.mytube.app.ui.watch.QueueItem
@@ -29,12 +34,8 @@ import kotlinx.coroutines.launch
 /**
  * What one shelf on the television's Home is a shelf *of*.
  *
- * The phone's chips, laid out the other way: where a phone shows one chip's
- * list at a time and asks somebody to pick, a television shows every chip as a
- * row and lets the remote move down through them. The order is the chip row's —
- * Missed and Live straight after the ranked feed's place, then the topics — with
- * Continue watching first, where the phone draws its rail. Vietnam's charts,
- * which the phone keeps on its More page, come under the two catch-up rows.
+ * The order they are drawn in is [shelvesFrom]'s, and which of them are
+ * ordered afresh on every mix is [mixes].
  */
 sealed interface ShelfKind {
     val key: String
@@ -58,16 +59,22 @@ sealed interface ShelfKind {
         override val key = "__all"
     }
 
-    /**
-     * One of Vietnam's charts. Only Vietnam's: the phone's region pill has no
-     * place on a row of shelves, and the household's country is the chart it
-     * reaches for.
-     */
-    data class OfChart(val chart: ChartKind) : ShelfKind, AsksOnItsOwn {
-        override val key: String = "chart:${chart.name}"
+    /** The channels this profile watched most in the last month, as circles. */
+    data object MostWatchedChannels : ShelfKind {
+        override val key = "__channels"
     }
 
-    data class OfTopic(val topic: Topic) : ShelfKind, AsksOnItsOwn {
+    /**
+     * Vietnam's music videos of the day: the one chart on the television.
+     * Only Vietnam's: the phone's region pill has no place on a row of
+     * shelves, and the household's country is the chart it reaches for.
+     */
+    data object DailyChart : ShelfKind {
+        override val key = "__chart"
+    }
+
+    /** One of the three topic shelves, with a quarter of other liked topics in it. */
+    data class OfTopic(val topic: Topic) : ShelfKind {
         // Namespaced, because a topic is the library's own label and could be
         // called `__all`: a bare name collided with the fixed shelves' keys,
         // and one lazy key twice in a list is a crash.
@@ -75,105 +82,35 @@ sealed interface ShelfKind {
     }
 }
 
-/**
- * A shelf asked for when the remote reaches it, by a request of its own rather
- * than with the first load: it arrives `Waiting`, and catching up keeps it.
- */
-sealed interface AsksOnItsOwn
-
 /** What every topic shelf's key starts with, and no fixed shelf's does. */
 internal const val TOPIC_KEY_PREFIX = "topic:"
-
-/**
- * Where a shelf's first page is.
- *
- * `Waiting` and `Loading` are different answers, which is the charter's "none
- * yet and still asking": a topic shelf is not asked for until the remote is
- * near it, so a dozen topics cost a dozen requests only for somebody who scrolls
- * through all of them.
- */
-enum class ShelfLoad { Waiting, Loading, Ready, Failed }
 
 data class Shelf(
     val kind: ShelfKind,
     val videos: List<Video>,
-    /** Empty when there is no next page — Live and Continue watching never have one. */
+    /** Empty when there is no next page: only Missed and Recommended page on. */
     val nextPageToken: String,
-    val load: ShelfLoad,
-    val loadingMore: Boolean,
-    /** A chart's rank for each of its videos, by id. Empty on every other shelf. */
-    val ranks: Map<String, Int> = emptyMap(),
+    val loadingMore: Boolean = false,
+    /** The channels of [ShelfKind.MostWatchedChannels]; empty on every other shelf. */
+    val channels: List<WatchedChannel> = emptyList(),
 ) {
     /**
-     * Whether the row is drawn at all.
-     *
-     * Not once it has answered with nothing: a titled row with no cards under
-     * it is the empty grid a chip with no videos would have led to, which the
-     * phone refuses for the same reason. Still asking, or failed, it is drawn —
-     * the first says something is coming and the second has a retry.
+     * Whether the row is drawn at all: not once it has nothing in it. A titled
+     * row with no cards under it is the empty grid a chip with no videos would
+     * have led to, which the phone refuses for the same reason.
      */
-    val shows: Boolean get() = load != ShelfLoad.Ready || videos.isNotEmpty()
+    val shows: Boolean get() = videos.isNotEmpty() || channels.isNotEmpty()
 
-    val canLoadMore: Boolean
-        get() = load == ShelfLoad.Ready && !loadingMore && nextPageToken.isNotEmpty()
+    val canLoadMore: Boolean get() = !loadingMore && nextPageToken.isNotEmpty()
 }
 
 sealed interface TvHomeState {
     data object Loading : TvHomeState
     data object NeedsServer : TvHomeState
     data class Failed(val message: String) : TvHomeState
-    data class Ready(val shelves: List<Shelf>) : TvHomeState
-}
 
-/**
- * The shelves, in order, from what the first load brought back.
- *
- * A named function with a test, because which rows exist is a rule two sources
- * decide — what the server sent and what the phone's chip row would have shown
- * — and getting it wrong draws a row titled "Live" over nothing.
- *
- * Topic shelves arrive `Waiting`: their videos are asked for when the remote
- * reaches them. A topic the server counts no videos for is not a shelf, the
- * same as it is not a chip.
- */
-internal fun shelvesFrom(
-    continueWatching: List<Video>,
-    missed: FeedPage?,
-    live: List<Video>,
-    recommended: FeedPage,
-    topics: List<Topic>,
-): List<Shelf> {
-    fun ready(kind: ShelfKind, videos: List<Video>, token: String = "") =
-        Shelf(kind, videos, token, ShelfLoad.Ready, loadingMore = false)
-
-    return buildList {
-        add(ready(ShelfKind.ContinueWatching, continueWatching))
-        add(ready(ShelfKind.Missed, missed?.videos.orEmpty(), missed?.nextPageToken.orEmpty()))
-        CHART_SHELVES.forEach { add(waiting(ShelfKind.OfChart(it))) }
-        add(ready(ShelfKind.Live, live))
-        add(ready(ShelfKind.Recommended, recommended.videos, recommended.nextPageToken))
-        topics.filter { it.videoCount > 0 }.forEach { topic -> add(waiting(ShelfKind.OfTopic(topic))) }
-    }
-}
-
-private fun waiting(kind: ShelfKind) = Shelf(kind, emptyList(), "", ShelfLoad.Waiting, loadingMore = false)
-
-/** The charts' shelves, in the order the household reaches for them: videos, songs, the day's. */
-private val CHART_SHELVES = listOf(ChartKind.TopVideos, ChartKind.TopSongs, ChartKind.DailyVideos)
-
-/**
- * The shelves after [TvHomeViewModel.catchUp]: [fresh]'s rows in [fresh]'s
- * order, except that a topic shelf already on screen keeps itself.
- *
- * The fixed shelves are what watching something changes — Continue watching,
- * Missed — and they are a single answer each, so they are taken whole. A topic
- * shelf is its own request, made when the remote reached it and maybe paged
- * since: arriving `Waiting` again would draw its skeleton under the remote. A
- * topic the server no longer has goes; a new one arrives `Waiting`.
- */
-internal fun caughtUp(now: List<Shelf>, fresh: List<Shelf>): List<Shelf> {
-    val kept = now.filter { it.kind is AsksOnItsOwn }.associateBy { it.kind.key }
-    return fresh.map { kept[it.kind.key] ?: it }
+    /** [mix] counts the mixes landed, so the screen can tell a fresh Home from a caught-up one. */
+    data class Ready(val shelves: List<Shelf>, val mix: Int = 0) : TvHomeState
 }
 
 /**
@@ -189,6 +126,10 @@ internal fun caughtUp(now: List<Shelf>, fresh: List<Shelf>): List<Shelf> {
 class TvHomeViewModel(
     private val videos: VideoRepository,
     private val charts: ChartRepository,
+    private val seenCards: SeenCardsRepository,
+    private val profileId: String,
+    private val nowMillis: () -> Long = { Clock.System.now().toEpochMilliseconds() },
+    private val random: Random = Random.Default,
 ) : ViewModel() {
 
     private val _state = MutableStateFlow<TvHomeState>(TvHomeState.Loading)
@@ -209,56 +150,61 @@ class TvHomeViewModel(
     }.stateIn(viewModelScope, SharingStarted.Eagerly, "")
 
     /**
-     * The first load, and each shelf's own request.
+     * The mix in flight, the catch-up in flight, and each shelf's next page.
      *
-     * Kept so a refresh can cancel all of them. A shelf's page that lands after
-     * the refresh would otherwise be merged into the new rows — the last
-     * question wins, not the last answer.
+     * Kept so a newer question can cancel them: a page that lands after a
+     * mix would otherwise be merged into the new rows. The last question
+     * wins, not the last answer.
      */
     private var loading: Job? = null
+    private var catchingUp: Job? = null
     private val shelfJobs = mutableMapOf<String, Job>()
 
     init {
         load()
     }
 
+    /** Asked again from nothing, with the skeleton up: Try again after a failure. */
     fun refresh() = load()
 
     /**
-     * Ask again with the shelves left on screen: what coming back to Home
-     * does.
+     * Ask again and mix: what somebody choosing a fresh Home does (Home picked
+     * again on the rail, the Refresh card). The shelves stay on screen while it
+     * is asked, and an answer that fails leaves them as they were.
+     */
+    fun mix() {
+        val before = _state.value as? TvHomeState.Ready ?: return load()
+        catchingUp?.cancel()
+        loading?.cancel()
+        loading = viewModelScope.launch {
+            val fresh = optional { fetch() } ?: return@launch
+            shelfJobs.values.forEach { it.cancel() }
+            shelfJobs.clear()
+            _state.value = TvHomeState.Ready(fresh, mix = before.mix + 1)
+        }
+    }
+
+    /**
+     * Continue watching asked again, and nothing else: what coming back to
+     * Home from the player does.
      *
      * Home stays composed under the player, so a video watched from it was
-     * missing from Continue watching until the app was restarted — reported
-     * that way. [refresh] would put the skeleton up and take away the card
-     * focus is handed back to; this swaps the answers in under the remote, and
-     * an answer that fails leaves what was there. Topic shelves already asked
-     * for keep what they hold — see [caughtUp].
+     * missing from Continue watching until the app was restarted, reported
+     * that way. Everything else stays as it was mixed: Home is mixed only when
+     * somebody asks for a fresh one, never as the player closes.
      */
     fun catchUp() {
         if (_state.value !is TvHomeState.Ready) return load()
-        loading?.cancel()
-        loading = viewModelScope.launch {
-            val fresh = runCatching { fetch() }
-                .onFailure { if (it is CancellationException) throw it }
-                .getOrNull() ?: return@launch
-            // The fixed shelves' next pages belong to the answers being
-            // replaced — cancelled now, as the new ones land, and not before:
-            // the shelves stayed usable while this was asked, so a next page
-            // may have been asked for since; and an answer that failed must
-            // leave the one in flight to land, or its row would wait on it
-            // for ever (`loadingMore` with nothing coming).
-            (_state.value as? TvHomeState.Ready)?.shelves.orEmpty()
-                .filterNot { it.kind is AsksOnItsOwn }
-                .forEach { shelfJobs.remove(it.kind.key)?.cancel() }
-            _state.update { latest ->
-                if (latest is TvHomeState.Ready) TvHomeState.Ready(caughtUp(latest.shelves, fresh)) else latest
-            }
+        catchingUp?.cancel()
+        catchingUp = viewModelScope.launch {
+            val watching = optional { continueWatching(videos.history(HISTORY_LIMIT)) } ?: return@launch
+            updateShelf(ShelfKind.ContinueWatching) { it.copy(videos = watching) }
         }
     }
 
     private fun load() {
         loading?.cancel()
+        catchingUp?.cancel()
         shelfJobs.values.forEach { it.cancel() }
         shelfJobs.clear()
         _state.value = TvHomeState.Loading
@@ -269,71 +215,52 @@ class TvHomeViewModel(
         }
     }
 
+    /**
+     * Every shelf, asked for together and mixed.
+     *
+     * History, the feed, Live and the topics are Home itself, and a server
+     * that cannot answer one of them has failed to answer Home. Missed, the
+     * chart, the channels and each topic's feed are shelves that may simply
+     * be absent: one that fails is not drawn, and the next mix asks again.
+     */
     private suspend fun fetch(): List<Shelf> = coroutineScope {
-        // In parallel: five independent questions to one server, which is the
-        // phone's Home's arrangement and for its reason.
-        val history = async { videos.history().filter { it.isInProgress }.take(12) }
-        // Guarded like the phone's: Missed is a row that may simply not exist,
-        // and a server that cannot answer it has not failed to answer Home.
-        val missed = async { runCatching { videos.missed() }.getOrNull() }
+        val history = async { videos.history(HISTORY_LIMIT) }
+        val missed = async { optional { videos.missed() } }
         val live = async { videos.live() }
         val recommended = async { videos.feed() }
         val topics = async { videos.topics() }
-        shelvesFrom(
-            continueWatching = history.await(),
-            missed = missed.await(),
-            live = live.await(),
-            recommended = recommended.await(),
-            topics = topics.await(),
+        val daily = async {
+            optional { charts.chart(ChartKind.DailyVideos, ChartRegion.Vietnam).entries.map { it.video }.distinctBy { it.id } }
+        }
+        val channels = async { optional { videos.mostWatchedChannels(CHANNEL_DAYS, CHANNEL_LIMIT) } }
+        val seen = async { seenCards.seenCards(profileId) }
+
+        val now = nowMillis()
+        val watched = history.await()
+        val taste = tasteOf(watched, now)
+        val picks = topicPicks(taste, topics.await(), random)
+        val feeds = picks.map { topic -> async { optional { videos.feed(topic = topic.name).videos }.orEmpty() } }.awaitAll()
+        val topicShelves = picks.indices
+            .filter { feeds[it].isNotEmpty() }
+            .map { i -> TopicShelf(picks[i], topicMix(feeds[i], feeds.filterIndexed { j, _ -> j != i })) }
+
+        val shelves = mixedHome(
+            shelvesFrom(
+                continueWatching = continueWatching(watched),
+                missed = missed.await(),
+                live = live.await(),
+                recommended = recommended.await(),
+                topicShelves = topicShelves,
+                channels = channels.await().orEmpty(),
+                daily = daily.await().orEmpty(),
+            ),
+            seen.await(),
+            taste,
+            random,
+            now,
         )
-    }
-
-    /**
-     * Ask for a shelf's first page, if nobody has yet.
-     *
-     * Called by the row as it is composed, which is "the remote is near it" —
-     * a lazy column composes a little past what is on screen, so the cards are
-     * usually there by the time focus arrives.
-     */
-    fun ensureLoaded(kind: ShelfKind) {
-        val shelf = shelf(kind) ?: return
-        if (shelf.load != ShelfLoad.Waiting) return
-        fetchFirstPage(kind)
-    }
-
-    /** A shelf that failed, asked again. */
-    fun retry(kind: ShelfKind) {
-        val shelf = shelf(kind) ?: return
-        if (shelf.load != ShelfLoad.Failed) return
-        fetchFirstPage(kind)
-    }
-
-    private fun fetchFirstPage(kind: ShelfKind) {
-        if (kind !is AsksOnItsOwn) return
-        updateShelf(kind) { it.copy(load = ShelfLoad.Loading) }
-        shelfJobs[kind.key]?.cancel()
-        shelfJobs[kind.key] = viewModelScope.launch {
-            val answered = runCatching { firstPage(kind) }
-                .onFailure { if (it is CancellationException) throw it }
-                .getOrNull()
-            updateShelf(kind) { answered?.invoke(it) ?: it.copy(load = ShelfLoad.Failed) }
-        }
-    }
-
-    /** A shelf's first answer, as the change it makes to the shelf. */
-    private suspend fun firstPage(kind: AsksOnItsOwn): (Shelf) -> Shelf = when (kind) {
-        is ShelfKind.OfTopic -> videos.feed(topic = kind.topic.name).let { page ->
-            { shelf: Shelf -> shelf.copy(videos = page.videos, nextPageToken = page.nextPageToken, load = ShelfLoad.Ready) }
-        }
-        is ShelfKind.OfChart -> charts.chart(kind.chart, ChartRegion.Vietnam).entries.distinctBy { it.video.id }.let { entries ->
-            { shelf: Shelf ->
-                shelf.copy(
-                    videos = entries.map { it.video },
-                    ranks = entries.associate { it.video.id to it.rank },
-                    load = ShelfLoad.Ready,
-                )
-            }
-        }
+        seenCards.setSeenCards(profileId, seen.await().withShown(shownAtTop(shelves), now))
+        shelves
     }
 
     /**
@@ -342,7 +269,7 @@ class TvHomeViewModel(
      * page; any other shelf's is the catalogue's own, opened as itself.
      */
     fun openVideo(video: Video, from: ShelfKind, onOpened: (String, List<QueueItem>) -> Unit) {
-        if (from !is ShelfKind.OfChart) return onOpened(video.id, emptyList())
+        if (from != ShelfKind.DailyChart) return onOpened(video.id, emptyList())
         val shelf = shelf(from) ?: return
         openedFrom.value = from.key
         opener.open(video, shelf.videos.map { QueueItem(it) }, onOpened)
@@ -353,7 +280,8 @@ class TvHomeViewModel(
      *
      * Asked when focus nears the end of the row. A page that fails leaves the
      * row as it was: taking away what is on screen because the *next* page did
-     * not arrive is the phone feed's rule too.
+     * not arrive is the phone feed's rule too. A video another shelf already
+     * shows is not added: no video is on two shelves.
      */
     fun loadMore(kind: ShelfKind) {
         val shelf = shelf(kind) ?: return
@@ -361,28 +289,32 @@ class TvHomeViewModel(
         val token = shelf.nextPageToken
         updateShelf(kind) { it.copy(loadingMore = true) }
         shelfJobs[kind.key] = viewModelScope.launch {
-            val page = runCatching {
+            val page = optional {
                 when (kind) {
                     ShelfKind.Missed -> videos.missed(pageToken = token)
                     ShelfKind.Recommended -> videos.feed(pageToken = token)
-                    is ShelfKind.OfTopic -> videos.feed(topic = kind.topic.name, pageToken = token)
-                    // Lists, not feeds: everything arrives in the first answer.
-                    ShelfKind.ContinueWatching, ShelfKind.Live, is ShelfKind.OfChart -> null
+                    else -> null
                 }
-            }.onFailure { if (it is CancellationException) throw it }.getOrNull()
-            updateShelf(kind) {
-                if (page == null) {
-                    it.copy(loadingMore = false)
-                } else {
-                    it.copy(
-                        // Merged, never concatenated: a video ranked onto two
-                        // pages is one repeated lazy key, and a repeated key is
-                        // a crash rather than a repetition.
-                        videos = it.videos.appendNew(page.videos),
-                        nextPageToken = page.nextPageToken,
-                        loadingMore = false,
-                    )
-                }
+            }
+            _state.update { now ->
+                if (now !is TvHomeState.Ready) return@update now
+                val elsewhere = now.shelves.filter { it.kind.key != kind.key }.flatMapTo(HashSet()) { s -> s.videos.map { it.id } }
+                now.copy(
+                    shelves = now.shelves.map {
+                        when {
+                            it.kind.key != kind.key -> it
+                            page == null -> it.copy(loadingMore = false)
+                            else -> it.copy(
+                                // Merged, never concatenated: a video ranked onto two
+                                // pages is one repeated lazy key, and a repeated key is
+                                // a crash rather than a repetition.
+                                videos = it.videos.appendNew(page.videos.filterNot { v -> v.id in elsewhere }),
+                                nextPageToken = page.nextPageToken,
+                                loadingMore = false,
+                            )
+                        }
+                    },
+                )
             }
         }
     }
@@ -399,3 +331,18 @@ class TvHomeViewModel(
     private fun asState(error: Throwable): TvHomeState =
         error.toScreenState(TvHomeState.NeedsServer, TvHomeState::Failed)
 }
+
+/** Only what somebody is in the middle of, and no more than a row's worth. */
+private fun continueWatching(history: List<Video>) = history.filter { it.isInProgress }.take(CONTINUE_WATCHING_SIZE)
+
+/** [block]'s answer, or null when it failed; a cancellation is passed on, never taken for a failure. */
+private suspend fun <T> optional(block: suspend () -> T): T? =
+    runCatching { block() }.onFailure { if (it is CancellationException) throw it }.getOrNull()
+
+/** As much history as the catalogue gives in one page: the taste reads fifteen days of it. */
+private const val HISTORY_LIMIT = 100
+private const val CONTINUE_WATCHING_SIZE = 12
+
+/** The channels shelf: the last month, at most a dozen. */
+private const val CHANNEL_DAYS = 30
+private const val CHANNEL_LIMIT = 12

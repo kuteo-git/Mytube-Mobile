@@ -24,6 +24,19 @@ import com.mytube.app.domain.repository.PlaybackState
 import com.mytube.app.ui.home.imageModel
 
 /**
+ * What a video being opened looks like before anything of it has played:
+ * the picture and name of the row that was pressed. [None] when the video
+ * was opened from no list, a link say, and nothing about it is known yet.
+ */
+data class Cover(val title: String, val thumbnailPath: String) {
+    val hasPicture: Boolean get() = thumbnailPath.isNotEmpty()
+
+    companion object {
+        val None = Cover("", "")
+    }
+}
+
+/**
  * Whether this video's picture has been drawn yet, given whether it had been.
  *
  * Neither VLC draws a frame until it is told to play: the video put back as

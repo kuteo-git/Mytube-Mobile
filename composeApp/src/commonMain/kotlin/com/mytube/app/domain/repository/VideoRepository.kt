@@ -9,6 +9,7 @@ import com.mytube.app.domain.model.SpokenLanguage
 import com.mytube.app.domain.model.SubtitleCue
 import com.mytube.app.domain.model.Topic
 import com.mytube.app.domain.model.Video
+import com.mytube.app.domain.model.WatchedChannel
 
 /**
  * What the app can ask about videos.
@@ -135,6 +136,12 @@ interface VideoRepository {
      * error handling, differing only in which two endpoints it reaches.
      */
     suspend fun subscriptions(): List<Channel>
+
+    /**
+     * The channels this member watched most over the last [days], most videos
+     * first, each saying whether it has posted since it was last watched.
+     */
+    suspend fun mostWatchedChannels(days: Int, limit: Int): List<WatchedChannel>
 
     /**
      * A caption file, fetched and parsed.

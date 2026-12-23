@@ -7,6 +7,11 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
@@ -112,8 +117,14 @@ fun TvCard(
     /** See [TvThumbnail]. */
     cover: (@Composable (Modifier) -> Unit)? = null,
 ) {
+    // The title is white on the card focus is on and grey on every other,
+    // as on YouTube's TV app: the rim says which card, the title reads it.
+    var focused by remember { mutableStateOf(false) }
     // Unspecified in a grid, where the card fills the cell — see [TvGrid].
-    Column(if (width == Dp.Unspecified) modifier.fillMaxWidth() else modifier.width(width)) {
+    Column(
+        (if (width == Dp.Unspecified) modifier.fillMaxWidth() else modifier.width(width))
+            .onFocusChanged { focused = it.hasFocus },
+    ) {
         TvThumbnail(
             thumbnail = thumbnail,
             title = title,
@@ -128,14 +139,14 @@ fun TvCard(
             cover = cover,
         )
         // The type and the gaps are YouTube's TV app's, measured off a
-        // screenshot of it on the household's Chromecast: an 18sp title on a
-        // 24sp line, then the channel and the views on two lines of 13sp, the
-        // title's first capital twenty dp under the picture.
+        // screenshot of it on the household's Chromecast (2026-12-23): a 17sp
+        // title on a 24sp line, then the channel and the views on two lines
+        // of 13sp, the title's first capital twenty dp under the picture.
         Spacer(Modifier.height(TITLE_GAP))
         Text(
             text = title,
-            color = Tokens.text,
-            fontSize = 18.sp,
+            color = if (focused) Tokens.text else Tokens.text2,
+            fontSize = 17.sp,
             lineHeight = 24.sp,
             fontWeight = FontWeight.Medium,
             maxLines = 2,

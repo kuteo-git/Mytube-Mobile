@@ -70,6 +70,9 @@ private fun Tab.symbol(selected: Boolean): String = when (this) {
     // what Watch History is. No filled pair in the set, so the colour and the
     // pill mark the chosen one, as `list.triangle` does.
     Tab.History -> "clock.arrow.circlepath"
+    // A television's only; an iPhone never shows them.
+    Tab.Subscriptions -> "play.square.stack"
+    Tab.Library -> if (selected) "books.vertical.fill" else "books.vertical"
     // Lines with a music note. No filled pair, so the colour and the pill mark
     // the chosen one. (Was `list.triangle`; the household picked this.)
     // A cog. `gearshape` rather than `gear`, which is the older heavier one.

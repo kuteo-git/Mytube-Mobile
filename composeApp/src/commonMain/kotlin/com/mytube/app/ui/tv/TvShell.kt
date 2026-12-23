@@ -51,6 +51,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.mytube.app.ui.home.ChannelAvatar
 import com.mytube.app.ui.home.Space
 import com.mytube.app.ui.i18n.LocalStrings
 import com.mytube.app.ui.i18n.VietnameseStrings
@@ -58,6 +59,7 @@ import com.mytube.app.ui.shell.LocalTelevision
 import com.mytube.app.ui.shell.SearchIcon
 import com.mytube.app.ui.shell.TV_SAFE_VERTICAL
 import com.mytube.app.ui.shell.Tab
+import com.mytube.app.ui.shell.shellTabs
 import com.mytube.app.ui.shell.TabGlyph
 import com.mytube.app.ui.shell.tabLabel
 import com.mytube.app.ui.shell.awaitPlaced
@@ -94,6 +96,9 @@ fun TvShell(
     tabs: List<Tab>,
     onSelect: (Tab) -> Unit,
     onSearch: () -> Unit,
+    /** Who is watching, at the rail's top as YouTube's TV app shows the account; empty draws no row. */
+    profileName: String,
+    onOpenProfile: () -> Unit,
     content: @Composable () -> Unit,
 ) {
     var open by remember { mutableStateOf(false) }
@@ -177,6 +182,16 @@ fun TvShell(
             // white shapes meeting read as one.
             verticalArrangement = Arrangement.spacedBy(RAIL_GAP, Alignment.CenterVertically),
         ) {
+            if (profileName.isNotEmpty()) {
+                RailItem(
+                    label = profileName,
+                    selected = false,
+                    open = open,
+                    onClick = onOpenProfile,
+                    modifier = Modifier.padding(bottom = RAIL_GAP),
+                ) { _ -> ChannelAvatar(name = profileName, mediaBaseUrl = "", path = "", size = AVATAR) }
+            }
+
             RailItem(
                 label = strings.search,
                 selected = false,
@@ -295,6 +310,7 @@ private fun RailItem(
 // television in the house already shows, on sets that do not overscan.
 private val ITEM_HEIGHT: Dp = 40.dp
 private val GLYPH: Dp = 20.dp
+private val AVATAR: Dp = 32.dp
 
 /** Between two rows of the rail. */
 private val RAIL_GAP: Dp = 12.dp
@@ -322,7 +338,7 @@ private const val RAIL_MILLIS = 200
 @Composable
 private fun TvShellPreview() = MytubeTheme {
     CompositionLocalProvider(LocalTelevision provides true) {
-        TvShell(Tab.Home, Tab.entries, {}, {}) { Box(Modifier.fillMaxSize()) }
+        TvShell(Tab.Home, shellTabs(filmsShown = true, television = true), {}, {}, profileName = "KuTeo", onOpenProfile = {}) { Box(Modifier.fillMaxSize()) }
     }
 }
 
@@ -333,6 +349,6 @@ private fun TvShellVietnamesePreview() = MytubeTheme {
         LocalTelevision provides true,
         LocalStrings provides VietnameseStrings,
     ) {
-        TvShell(Tab.Settings, Tab.entries, {}, {}) { Box(Modifier.fillMaxSize()) }
+        TvShell(Tab.Settings, shellTabs(filmsShown = true, television = true), {}, {}, profileName = "Lượm", onOpenProfile = {}) { Box(Modifier.fillMaxSize()) }
     }
 }

@@ -7,6 +7,7 @@ import com.mytube.app.domain.model.SpokenLanguage
 import com.mytube.app.domain.model.SubtitleCue
 import com.mytube.app.domain.model.Topic
 import com.mytube.app.domain.model.Video
+import com.mytube.app.domain.model.WatchedChannel
 import com.mytube.app.domain.repository.ChannelPage
 import com.mytube.app.domain.repository.ChannelPlaylistsPage
 import com.mytube.app.domain.repository.CommentPage
@@ -40,6 +41,7 @@ open class StubVideoRepository : VideoRepository {
     override suspend fun history(limit: Int) = emptyList<Video>()
     override suspend fun saved() = emptyList<Video>()
     override suspend fun subscriptions() = emptyList<Channel>()
+    override suspend fun mostWatchedChannels(days: Int, limit: Int) = emptyList<WatchedChannel>()
     override suspend fun subtitleCues(url: String) = emptyList<SubtitleCue>()
     override suspend fun comments(videoId: String, pageToken: String) = CommentPage(emptyList(), "", moreRefused = false)
     override suspend fun importComments(videoId: String) {}

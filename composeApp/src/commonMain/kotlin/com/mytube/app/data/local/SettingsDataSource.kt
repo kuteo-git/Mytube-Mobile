@@ -48,4 +48,7 @@ object SettingsKeys {
     const val AUDIO_EFFECTS = "player.audioEffects"
     /** Followed by the film's id: one key per film chosen for. */
     const val FILM_CHOICE = "film.choice."
+
+    /** Followed by the profile id: what the television's Home showed that profile, see `SeenCards`. */
+    const val TV_SEEN = "tv.seen."
 }

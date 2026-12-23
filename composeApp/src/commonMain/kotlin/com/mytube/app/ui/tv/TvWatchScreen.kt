@@ -117,6 +117,7 @@ import com.mytube.app.ui.shell.pressableGlassSurface
 import com.mytube.app.ui.theme.MytubeTheme
 import com.mytube.app.ui.theme.Tokens
 import com.mytube.app.ui.watch.CaptionsIcon
+import com.mytube.app.ui.watch.Cover
 import com.mytube.app.ui.watch.FilmPlaying
 import com.mytube.app.ui.watch.qualityLabel
 import com.mytube.app.ui.watch.CommentsIcon
@@ -295,9 +296,7 @@ fun TvWatchContent(
 
     Box(Modifier.fillMaxSize().background(Color.Black)) {
         when (state) {
-            is WatchState.Loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                CircularProgressIndicator(color = Tokens.text, modifier = Modifier.size(40.dp))
-            }
+            is WatchState.Loading -> TvLoadingCover(mediaBaseUrl, state.cover, shown = true)
 
             // A playback error is shown, with a way to try again in place of
             // the controls — the charter's rule, and on a television the button
@@ -551,6 +550,11 @@ private fun Playing(
         if (player != null) {
             VideoSurface(player = player, modifier = Modifier.fillMaxSize())
         }
+        TvLoadingCover(
+            mediaBaseUrl = mediaBaseUrl,
+            cover = Cover(state.video.title, state.video.thumbnailPath),
+            shown = !state.hasPicture,
+        )
 
         // Where focus rests while nothing is drawn over the picture.
         //
@@ -580,11 +584,9 @@ private fun Playing(
             )
         }
 
-        if (playback.isBuffering) {
-            CircularProgressIndicator(
-                color = Tokens.text,
-                modifier = Modifier.align(Alignment.Center).size(40.dp),
-            )
+        // Before the first frame the cover above carries the spinner.
+        if (playback.isBuffering && state.hasPicture) {
+            TvSpinner(Modifier.align(Alignment.Center))
         }
 
         if (playback.error.isNotEmpty()) {
@@ -1607,7 +1609,7 @@ private fun TvWatchPlayingPreview() = preview(previewPlaying)
 
 @Preview(widthDp = 960, heightDp = 540)
 @Composable
-private fun TvWatchLoadingPreview() = preview(WatchState.Loading)
+private fun TvWatchLoadingPreview() = preview(WatchState.Loading(Cover("Tập 43 | Phim truyền hình", "")))
 
 @Preview(widthDp = 960, heightDp = 540)
 @Composable

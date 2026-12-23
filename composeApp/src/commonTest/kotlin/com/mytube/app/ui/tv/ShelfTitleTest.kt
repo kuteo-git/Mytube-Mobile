@@ -43,14 +43,26 @@ class ShelfTitleTest {
         )
     }
 
-    /** The library's own label, the way a channel's sort names are upstream's. */
+    /**
+     * "… and other topics", as YouTube's TV app titles its topic shelves.
+     * YouTube's own categories are named in Vietnamese; the library's own
+     * labels stay as the library wrote them.
+     */
     @Test
-    fun `a topic is titled by its own name, untranslated`() {
-        val topic = ShelfKind.OfTopic(Topic("Âm nhạc", 12))
-        for (strings in languages) {
-            assertEquals("Âm nhạc", shelfTitle(topic, strings))
-        }
-        assertEquals("Music", shelfTitle(ShelfKind.OfTopic(Topic("Music", 3)), VietnameseStrings))
+    fun `a topic shelf says it holds other topics too`() {
+        assertEquals("Music and more", shelfTitle(ShelfKind.OfTopic(Topic("Music", 3)), EnglishStrings))
+        assertEquals("Âm nhạc và các chủ đề khác", shelfTitle(ShelfKind.OfTopic(Topic("Music", 3)), VietnameseStrings))
+        assertEquals(
+            "Tin tức & chính trị và các chủ đề khác",
+            shelfTitle(ShelfKind.OfTopic(Topic("News & Politics", 3)), VietnameseStrings),
+        )
+        assertEquals("AI và các chủ đề khác", shelfTitle(ShelfKind.OfTopic(Topic("AI", 3)), VietnameseStrings))
+    }
+
+    @Test
+    fun `the channels and the chart are titled from the dictionary`() {
+        assertEquals("Những kênh bạn xem nhiều nhất", shelfTitle(ShelfKind.MostWatchedChannels, VietnameseStrings))
+        assertEquals("MV hằng ngày Việt Nam", shelfTitle(ShelfKind.DailyChart, VietnameseStrings))
     }
 
     private val fixed = listOf(

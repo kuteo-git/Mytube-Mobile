@@ -15,6 +15,7 @@ import com.mytube.app.domain.model.CastSession
 import com.mytube.app.domain.model.CastState
 import com.mytube.app.screenshot.coilReady
 import com.mytube.app.ui.theme.MytubeTheme
+import com.mytube.app.ui.watch.Cover
 import com.mytube.app.ui.watch.WatchCast
 import com.mytube.app.ui.watch.WatchContent
 import com.mytube.app.ui.watch.WatchState
@@ -83,7 +84,7 @@ class CastRemoteRenderTest {
         )
         renders {
             WatchContent(
-                state = WatchState.Loading, videoAgent = null, equalizer = false, onToggleEqualizer = null, player = null, mediaBaseUrl = "", onBack = {}, onPlayPause = {},
+                state = WatchState.Loading(Cover.None), videoAgent = null, equalizer = false, onToggleEqualizer = null, player = null, mediaBaseUrl = "", onBack = {}, onPlayPause = {},
                 onSeek = {}, onSkip = {}, onRetry = {}, onReact = {}, onToggleSaved = {}, onToggleSubscribed = {}, onPickFilmQuality = {}, onPickFilmAudio = {}, onSetFilmWatched = {},
                 onToggleNarration = {}, onChooseTranslationStyle = {}, onTranslationMenu = {}, onToggleAutoplay = {}, onSelectSubtitles = {}, onPlayNext = {},
                 onPlayPrevious = {}, hasPrevious = false, onToggleRail = {}, onFilterRail = {}, onMoreUpNext = {}, onMoveUpNext = { _, _ -> }, onRemoveUpNext = {}, onLoadComments = {}, onMoreComments = {},

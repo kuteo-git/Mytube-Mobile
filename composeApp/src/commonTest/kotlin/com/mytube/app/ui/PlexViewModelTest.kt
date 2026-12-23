@@ -58,8 +58,18 @@ class PlexViewModelTest {
 
     @Test
     fun filmsIsOnTheBarOnlyWhilePlexAnswers() {
-        assertEquals(listOf(Tab.Home, Tab.History, Tab.Settings), shellTabs(filmsShown = false))
-        assertEquals(listOf(Tab.Home, Tab.Films, Tab.History, Tab.Settings), shellTabs(filmsShown = true))
+        assertEquals(listOf(Tab.Home, Tab.History, Tab.Settings), shellTabs(filmsShown = false, television = false))
+        assertEquals(listOf(Tab.Home, Tab.Films, Tab.History, Tab.Settings), shellTabs(filmsShown = true, television = false))
+    }
+
+    /** YouTube's TV rail: Subscriptions, and History inside Library. */
+    @Test
+    fun theTelevisionsRailHasSubscriptionsAndLibraryInPlaceOfHistory() {
+        assertEquals(
+            listOf(Tab.Home, Tab.Films, Tab.Subscriptions, Tab.Library, Tab.Settings),
+            shellTabs(filmsShown = true, television = true),
+        )
+        assertEquals(listOf(Tab.Home, Tab.Subscriptions, Tab.Library, Tab.Settings), shellTabs(filmsShown = false, television = true))
     }
 
     @Test

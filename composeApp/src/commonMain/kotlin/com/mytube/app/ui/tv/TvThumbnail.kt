@@ -36,7 +36,6 @@ import com.mytube.app.ui.home.OpeningOverlay
 import com.mytube.app.ui.home.Radius
 import com.mytube.app.ui.home.Space
 import com.mytube.app.ui.home.formatDuration
-import com.mytube.app.ui.shell.FOCUS_SCALE
 import com.mytube.app.ui.shell.MenuAction
 import com.mytube.app.ui.shell.pressable
 import com.mytube.app.ui.shell.rememberMenuAnchor
@@ -168,8 +167,8 @@ fun TvThumbnail(
 }
 
 /**
- * How wide a television picture is decoded: the widest it is ever drawn, the
- * focus bloom included, so it is decoded once.
+ * How wide a television picture is decoded: the widest it is ever drawn (the
+ * large shelf's card; nothing grows on focus), so it is decoded once.
  *
  * Not the size it is laid out at, which Coil reads from the first layout and
  * keeps: a card first laid out on a shelf the remote was not on (264dp) kept
@@ -178,7 +177,7 @@ fun TvThumbnail(
  * size would decode a whole shelf on every move up or down.
  */
 internal fun thumbnailDecodeWidth(aspectRatio: Float): Dp =
-    (if (aspectRatio < 1f) TV_POSTER_WIDTH_LARGE else TV_CARD_WIDTH_LARGE) * FOCUS_SCALE
+    if (aspectRatio < 1f) TV_POSTER_WIDTH_LARGE else TV_CARD_WIDTH_LARGE
 
 /**
  * YouTube's 1280x720 picture for a video whose URL names a smaller one, or
