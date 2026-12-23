@@ -40,10 +40,14 @@ class WatchRestoredTest {
     @AfterTest fun tearDown() = Dispatchers.resetMain()
 
     @Test
-    fun `a picture is drawn only once the video plays without waiting`() {
+    fun `a picture is drawn only once the engine has drawn a frame of this video`() {
         assertFalse(hasPicture(drawn = false, PlaybackState()))
         assertFalse(hasPicture(drawn = false, PlaybackState(isPlaying = true, isBuffering = true)))
-        assertTrue(hasPicture(drawn = false, PlaybackState(isPlaying = true)))
+        // The clock runs with the sound before the first frame: on the
+        // Chromecast the cover went at that moment, and the surface showed
+        // the last video's frame for a second or two.
+        assertFalse(hasPicture(drawn = false, PlaybackState(isPlaying = true)), "playing is not a frame")
+        assertTrue(hasPicture(drawn = false, PlaybackState(isPlaying = true, hasFrame = true)))
         assertTrue(hasPicture(drawn = true, PlaybackState()), "a pause holds the last frame")
     }
 
@@ -65,7 +69,11 @@ class WatchRestoredTest {
 
         player.state.value = PlaybackState(isPlaying = true)
         advanceUntilIdle()
-        player.state.value = PlaybackState(isPlaying = false)
+        assertFalse((model.state.value as WatchState.Playing).hasPicture, "playing, no frame drawn yet")
+
+        player.state.value = PlaybackState(isPlaying = true, hasFrame = true)
+        advanceUntilIdle()
+        player.state.value = PlaybackState(isPlaying = false, hasFrame = true)
         advanceUntilIdle()
         assertTrue((model.state.value as WatchState.Playing).hasPicture)
         assertEquals(1, player.plays)

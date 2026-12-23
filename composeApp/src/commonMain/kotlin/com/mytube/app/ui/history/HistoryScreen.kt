@@ -1,7 +1,5 @@
 package com.mytube.app.ui.history
 
-import com.mytube.app.ui.tv.TvLibraryHeading
-import com.mytube.app.ui.tv.TvLibraryLinks
 
 import androidx.compose.runtime.remember
 import com.mytube.app.ui.home.videoMenu
@@ -77,20 +75,18 @@ fun HistoryScreen(
     mediaBaseUrl: String,
     listState: LazyListState,
     onOpenSettings: () -> Unit,
-    onOpenVideo: (String) -> Unit,
+    /** The row pressed, which the player shows while it loads. */
+    onOpenVideo: (Video) -> Unit,
     onOpenChannel: (String) -> Unit,
     /** Opens the sheet asking which collections this belongs in. See `App.kt`. */
     onSaveToPlaylist: (Video) -> Unit,
     /** Non-null makes it a page with a back arrow; null (a tab) draws neither. */
     onBack: (() -> Unit)? = null,
-    /** The television's Library: its tiles over the history. Null draws the history alone. */
-    library: TvLibraryLinks? = null,
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
 
     HistoryContent(
         state = state,
-        library = library,
         onBack = onBack,
         onOpenChannel = onOpenChannel,
         mediaBaseUrl = mediaBaseUrl,
@@ -108,7 +104,8 @@ fun HistoryContent(
     state: HistoryState,
     mediaBaseUrl: String,
     onOpenSettings: () -> Unit,
-    onOpenVideo: (String) -> Unit,
+    /** The row pressed, which the player shows while it loads. */
+    onOpenVideo: (Video) -> Unit,
     onRefresh: () -> Unit,
     listState: LazyListState = rememberLazyListState(),
     /** Non-null makes it a page with a back arrow; null (a tab) draws neither. */
@@ -124,7 +121,6 @@ fun HistoryContent(
      */
     onOpenChannel: (String) -> Unit = {},
     onSaveVideo: (Video) -> Unit = {},
-    library: TvLibraryLinks? = null,
 ) {
     val strings = LocalStrings.current
 
@@ -156,11 +152,7 @@ fun HistoryContent(
             if (LocalTelevision.current) {
                 TvGrid(Modifier.fillMaxSize()) {
                     headingItem(key = "title") {
-                        if (library == null) {
-                            ScreenTitle(strings.historyTitle)
-                        } else {
-                            TvLibraryHeading(library)
-                        }
+                        ScreenTitle(strings.historyTitle)
                     }
                     if (ready.videos.isEmpty()) {
                         fullWidthItem(key = "empty") {
@@ -172,7 +164,7 @@ fun HistoryContent(
                             video = video,
                             mediaBaseUrl = mediaBaseUrl,
                             strings = strings,
-                            onClick = { onOpenVideo(video.id) },
+                            onClick = { onOpenVideo(video) },
                             opening = false,
                             menu = remember(video, strings) { videoMenu(strings, onSave = { onSaveVideo(video) }) },
                         )
@@ -200,7 +192,7 @@ fun HistoryContent(
                         video = video,
                         mediaBaseUrl = mediaBaseUrl,
                         strings = strings,
-                        onClick = { onOpenVideo(video.id) },
+                        onClick = { onOpenVideo(video) },
                         onSave = { onSaveVideo(video) },
                         onOpenChannel = { onOpenChannel(video.channel.id) },
                         // No "not interested" here. History is a record of what

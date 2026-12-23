@@ -1,5 +1,12 @@
 package com.mytube.app.ui.tv
 
+import androidx.compose.runtime.collectAsState
+import androidx.compose.foundation.Image
+import coil3.compose.AsyncImagePainter
+import coil3.compose.rememberAsyncImagePainter
+import coil3.compose.asPainter
+import coil3.memory.MemoryCache
+import coil3.SingletonImageLoader
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -29,7 +36,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import coil3.compose.AsyncImage
 import coil3.compose.LocalPlatformContext
 import coil3.request.ImageRequest
 import coil3.size.Dimension
@@ -67,11 +73,20 @@ internal fun TvLoadingCover(
                     .size(CoilSize(Dimension(width), Dimension.Undefined))
                     .build()
             }
-            AsyncImage(
-                model = request,
+            // The card's own picture, already decoded, drawn until the large
+            // one has arrived: AsyncImage draws nothing, not even a
+            // placeholder, before its request starts, and those frames were black.
+            val cardPicture = remember(cover) {
+                SingletonImageLoader.get(context).memoryCache
+                    ?.get(MemoryCache.Key(cardCacheKey(imageModel(mediaBaseUrl, cover.thumbnailPath))))
+                    ?.image?.asPainter(context)
+            }
+            val picture = rememberAsyncImagePainter(model = request, onError = { sharper = null })
+            val arrived by picture.state.collectAsState()
+            Image(
+                painter = if (cardPicture == null || arrived is AsyncImagePainter.State.Success) picture else cardPicture,
                 contentDescription = null,
                 contentScale = ContentScale.Crop,
-                onError = { sharper = null },
                 modifier = Modifier.fillMaxSize(),
             )
             Box(Modifier.fillMaxSize().scrim(COVER_SHADE, ScrimAxis.Down))

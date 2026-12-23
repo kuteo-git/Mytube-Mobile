@@ -1,6 +1,5 @@
 package com.mytube.app.ui.channel
 
-import com.mytube.app.ui.home.videoMenu
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -18,16 +17,15 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
-import com.mytube.app.ui.tv.fullWidthItem
-import com.mytube.app.ui.tv.headingItem
-import com.mytube.app.ui.tv.TvGridCard
 import com.mytube.app.ui.tv.TvGrid
 import com.mytube.app.ui.tv.TvGridSkeleton
 import com.mytube.app.ui.i18n.Strings
 import com.mytube.app.ui.shell.LocalTelevision
 import com.mytube.app.ui.tv.TvChannelHeader
+import com.mytube.app.ui.tv.PageShelf
+import com.mytube.app.ui.tv.ShelfLink
+import com.mytube.app.ui.tv.TvShelfPage
 import androidx.compose.ui.unit.Dp
-import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -186,63 +184,37 @@ fun ChannelContent(
         // a phone act, and a focusable tab row in the grid's heading is a focus
         // problem of its own, left for when the set needs it.
         if (LocalTelevision.current) {
-            val gridState = rememberLazyGridState()
-            val gridAtEnd by remember {
-                derivedStateOf {
-                    val last = gridState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0
-                    last >= gridState.layoutInfo.totalItemsCount - 4
+            // The playlists are a shelf of their own here, asked for with the page.
+            LaunchedEffect(Unit) { onSelectTab(ChannelTab.Playlists) }
+            TvShelfPage(
+                shelves = channelShelves(ready, playlistsState, strings),
+                mediaBaseUrl = mediaBaseUrl,
+                strings = strings,
+                opening = opening,
+                onOpenVideo = { video, _ -> onOpenVideo(video, queue) },
+                onOpenLink = { link ->
+                    (playlistsState as? PlaylistsState.Ready)?.playlists?.firstOrNull { it.id == link.id }?.let(onOpenPlaylist)
+                },
+                onSaveToPlaylist = onSaveVideo,
+                onShelfEnd = { shelf -> if (shelf is PageShelf.Links) onLoadMorePlaylists() else onLoadMore() },
+                linkPlaceholder = PlaylistIcon,
+            ) {
+                TvChannelHeader(
+                    channel = ready.channel,
+                    meta = channelMeta(ready.channel, ready.videoCount, strings),
+                    mediaBaseUrl = mediaBaseUrl,
+                ) { SubscribeButton(ready.channel.subscribed, onToggleSubscribed) }
+                if (ready.sortOptions.isNotEmpty()) {
+                    SortRow(ready.sortOptions, ready.sortIndex, onSelectSort)
                 }
-            }
-            LaunchedEffect(gridState) {
-                snapshotFlow { gridAtEnd }.collect { if (it) onLoadMore() }
-            }
-            TvGrid(Modifier.fillMaxSize(), state = gridState) {
-                // One heading, sorts and all: focus on a sort chip brings the
-                // avatar back too — see `headingItem`.
-                headingItem(key = "header") {
-                    TvChannelHeader(
-                        channel = ready.channel,
-                        meta = channelMeta(ready.channel, ready.videoCount, strings),
-                        mediaBaseUrl = mediaBaseUrl,
-                    ) { SubscribeButton(ready.channel.subscribed, onToggleSubscribed) }
-                    if (ready.sortOptions.isNotEmpty()) {
-                        SortRow(ready.sortOptions, ready.sortIndex, onSelectSort)
-                    }
-                }
-                if (ready.sorting) {
-                    fullWidthItem(key = "sorting") { TvGridSkeleton(rows = 1) }
-                }
-                if (ready.videos.isEmpty() && !ready.sorting) {
-                    fullWidthItem(key = "empty") {
-                        EmptyState(strings.nothingHere, strings.noResultsDetail)
-                    }
-                }
+                if (ready.sorting) TvGridSkeleton(rows = 1)
                 if (openFailed) {
-                    fullWidthItem(key = "open-failed") {
-                        Text(
-                            text = strings.youtubeUnreachable,
-                            color = Tokens.text2,
-                            fontSize = 13.sp,
-                            modifier = Modifier.padding(horizontal = Space.lg, vertical = Space.sm),
-                        )
-                    }
-                }
-                items(if (ready.sorting) emptyList() else ready.videos, key = { it.id }) { video ->
-                    TvGridCard(
-                        video = video,
-                        mediaBaseUrl = mediaBaseUrl,
-                        strings = strings,
-                        onClick = { onOpenVideo(video, queue) },
-                        opening = opening == video.id,
-                        menu = remember(video, strings) { videoMenu(strings, onSave = { onSaveVideo(video) }) },
+                    Text(
+                        text = strings.youtubeUnreachable,
+                        color = Tokens.text2,
+                        fontSize = 13.sp,
+                        modifier = Modifier.padding(horizontal = Space.lg, vertical = Space.sm),
                     )
-                }
-                if (ready.loadingMore) {
-                    fullWidthItem(key = "more") {
-                        Box(Modifier.fillMaxWidth().padding(Space.lg), Alignment.Center) {
-                            AdaptiveCircularProgressIndicator()
-                        }
-                    }
                 }
             }
             return@TabScaffold
@@ -516,6 +488,29 @@ private fun ChannelPlaylistsList(
  * sends and the mapper's job is to carry it; the decision not to draw it belongs
  * here, on the screen that would.
  */
+/**
+ * A channel's shelves on a television: its videos in the order chosen
+ * (named by that order, YouTube's own word), then its playlists. An empty
+ * list is no shelf; the videos give way to the skeleton while a new order
+ * is on its way.
+ */
+internal fun channelShelves(ready: ChannelState.Ready, playlists: PlaylistsState, strings: Strings): List<PageShelf> {
+    val videos = if (ready.sorting) emptyList() else ready.videos
+    val lists = (playlists as? PlaylistsState.Ready)?.playlists.orEmpty()
+    return listOfNotNull(
+        PageShelf.Videos(
+            key = "videos",
+            title = ready.sortOptions.getOrNull(ready.sortIndex)?.label ?: strings.videosTab,
+            videos = videos,
+        ).takeIf { videos.isNotEmpty() },
+        PageShelf.Links(
+            key = "playlists",
+            title = strings.playlists,
+            links = lists.map { ShelfLink(it.id, it.thumbnailUrl, it.title, if (it.hasCount) strings.playlistCount(it.videoCount) else "") },
+        ).takeIf { lists.isNotEmpty() },
+    )
+}
+
 /** The handle, then whichever counts the server sent; the phone's header and the TV's. */
 internal fun channelMeta(channel: Channel, videoCount: Int, strings: Strings): String = buildString {
     if (channel.handle.isNotEmpty()) append(channel.handle)

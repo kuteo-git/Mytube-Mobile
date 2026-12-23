@@ -9,6 +9,100 @@
 > that should hold for every future change, add one line for it to
 > "Rules learned" in `CLAUDE.md`, pointing back here.
 
+## A channel's playlist on the television is a grid (2026-12-23)
+
+Reported on the Chromecast: a playlist opened from a channel page's
+Playlists shelf showed one picture the width of the screen under its title,
+and the videos below the screen. `PlaylistVideosScreen` said it was a phone
+page "reached only from that tab, which the television does not draw"; the
+TV channel page's Playlists shelf (earlier today) made that untrue, and the
+phone's column of full-width `VideoCard`s was drawn on the TV. It is now a
+`TvGrid` of `TvGridCard`s on a television, its title a `ScreenTitle`, paged
+as the grid nears its end, held OK opening Save to playlist. Measured on the
+TV emulator: J97's "1st Album TAM THÁI TỬ" opens as three cards a row, the
+first focused; Down, OK plays, Back returns to the card. Installed on the
+Chromecast.
+
+## The cover goes on the first frame, not on playing (2026-12-23)
+
+Reported on the Chromecast: a video picked from up next while another
+played showed the new video's cover, then the old video's picture, still,
+for a second or two, then the new video. The same rule left 2-3 s of black
+with the sound running when a video resumed.
+
+- **Cause.** `hasPicture` took the cover away once the player was playing
+  and not buffering, which on VLC is the clock moving. The clock moves with
+  the sound while the decoder still waits for a keyframe. On Android the
+  picture's TextureView is kept from video to video, so until the first new
+  frame it shows the last video's last frame; on a fresh surface it is black.
+  The TV emulator decodes fast enough that the first frame came before the
+  clock moved (logged: 17 and 28 frames displayed when the cover went), so
+  it never showed the fault.
+- **Fix.** The engine says whether it has displayed a frame of the media
+  opened last (`CoarseEngine.hasFrame`, `PlaybackState.hasFrame`): libVLC's
+  media statistics, `displayedPictures`, asked on Android as the clock moves
+  (`getMedia()` retains, so the media is released after reading) and read
+  from `VLCMedia.statistics` on iOS. The statistics belong to the media, so a
+  new video starts from none. `hasPicture` needs that frame as well as
+  playing.
+- **Tests.** `WatchRestoredTest` (playing is not a frame) and
+  `CoarsePlayerTest.aFrameIsReportedOnlyOnceTheEngineHasDrawnOneOfThisVideo`;
+  both red on the old rule, and the latter red when `hasFrame` follows
+  `isPlaying`.
+- **Measured.** iPhone 16e simulator: the cover went on a resumed video
+  (VLCKit reports its frames). Installed on the Chromecast for the
+  household to check; not yet measured there by recording.
+
+## The television's pages laid out as YouTube's (2026-12-23)
+
+The second half of the TV redesign, on branch `feat/tv-pages`: the pages
+reached from the rail, and the black before a video's cover.
+
+- **Library is three coloured tiles and a shelf per list**: History, Saved,
+  Playlists as tiles (`LibraryTile`), then a shelf of each, built by
+  `libraryShelves` from `TvLibraryViewModel` (history 20, saved,
+  playlists, asked together; one that fails is absent, not the page).
+  History is now a route on the TV too (`Route.History`).
+- **A channel's page is shelves**: its videos in the chosen sort, then its
+  playlists (`channelShelves`), under the header with the banner, the
+  subscribe button and the sort chips. The rail stays hidden. The channel's
+  description is not shown: the gateway's `/api/channels/{id}` has none, so
+  it is server work first.
+- **One shelf page for both** (`TvShelfPage`, rows from `TvShelfRow`, which
+  Home's `ShelfRow` now uses too): the current shelf large, the rest small,
+  each row entered where it was left. Its top margin is outside the list,
+  so the list cuts there: inside it, the foot of the shelf above showed
+  over the one on top (seen on the emulator).
+- **Subscriptions is two columns** (`TvSubscriptions`): the channels on the
+  left, the latest videos of the one the remote rests on on the right,
+  three across. Asked 300 ms after focus rests (`preview`), each channel
+  once a sitting. The test runs eagerly (`UnconfinedTestDispatcher`, as
+  `Main.immediate` is): on a queued dispatcher a missing settle stayed
+  green, because the next press cancelled the job before it ran.
+- **Settings is two columns** (`TvSettings`, from the same `SettingEntry`
+  list the phone draws): the lines on the left, what the focused one is
+  set to on the right.
+- **Both lists are entered at their first line** (`focusRestorer(first)`)
+  and scroll only into sight (`OnlyIntoSight`). Entered from the rail,
+  the two-dimensional search took the line level with the rail's item
+  (Audio), and the pivot pushed Server and Plex off the top.
+- **No black before the cover.** Measured by recording the emulator's
+  screen: three black frames after OK, with the spinner, before the card's
+  picture and title. The picture was not late: the cover was `None`. Home
+  opened a card with an empty queue, and the queue is where the player
+  finds the row's title and picture, so it waited for the gateway's
+  answer. Home, Search, History and Saved now queue the pressed row alone
+  (`TvHomeViewModel.openVideo`, `SearchViewModel.open`), which changes
+  nothing else: `upNextFrom`, `castQueueOf` and `openAgain` skip the row
+  itself. Three runs from Home and one from History: the frame after OK is
+  the cover. The card's own small picture, already decoded, is drawn until
+  the large one arrives (`cardCacheKey`): `AsyncImage` draws nothing, not
+  even its placeholder, before its request starts.
+- **Not done**: the player's and the agent's type sizes against YouTube's.
+  The emulator refuses YouTube ("not supported on this device") and the
+  survey has no picture of YouTube's player, so it waits for a free
+  moment on a real TV.
+
 ## The television laid out as YouTube's (2026-12-23)
 
 The household asked for the TV to look and behave like YouTube's own TV

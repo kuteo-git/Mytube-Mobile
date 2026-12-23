@@ -1,5 +1,6 @@
 package com.mytube.app.ui.search
 
+import com.mytube.app.ui.watch.QueueItem
 import com.mytube.app.ui.toScreenState
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -262,19 +263,23 @@ class SearchViewModel(
      * `inLibrary` skips the round trip: the row is already there, and the id the
      * gateway would answer with is the id already in hand.
      */
-    fun open(video: Video, onOpened: (String) -> Unit) {
+    fun open(video: Video, onOpened: (String, List<QueueItem>) -> Unit) {
         if (_opening.value.isNotEmpty()) return
         _openFailed.value = false
 
+        // Queued alone: the queue is where the player finds the picture and
+        // the title it shows while the video loads.
         if (video.inLibrary || video.sourceUrl.isEmpty()) {
-            onOpened(video.id)
+            onOpened(video.id, listOf(QueueItem(video)))
             return
         }
 
         _opening.value = video.sourceUrl
         viewModelScope.launch {
             runCatching { videos.ensureExternal(video.sourceUrl) }
-                .onSuccess { id -> if (id.isNotEmpty()) onOpened(id) else _openFailed.value = true }
+                .onSuccess { id ->
+                    if (id.isNotEmpty()) onOpened(id, listOf(QueueItem(video).written(id))) else _openFailed.value = true
+                }
                 .onFailure { _openFailed.value = true }
             _opening.value = ""
         }

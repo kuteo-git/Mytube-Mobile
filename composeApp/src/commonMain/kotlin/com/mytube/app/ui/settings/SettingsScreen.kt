@@ -1,5 +1,17 @@
 package com.mytube.app.ui.settings
 
+import androidx.compose.foundation.ExperimentalFoundationApi
+import com.mytube.app.ui.tv.OnlyIntoSight
+import androidx.compose.foundation.gestures.LocalBringIntoViewSpec
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.focus.focusRestorer
+import com.mytube.app.ui.shell.FOCUS_MAX_OUTSET
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -114,158 +126,149 @@ fun SettingsScreen(
 ) {
     val strings = LocalStrings.current
     val television = LocalTelevision.current
+    val entries = buildList {
+        add(SettingEntry.Opens("server", strings.settingsServer, baseUrl.ifEmpty { strings.setTheAddress }, onOpenServer))
+        if (onOpenPlex != null) add(SettingEntry.Opens("plex", strings.settingsPlex, plexUrl.ifEmpty { strings.plexNotSet }, onOpenPlex))
+        add(SettingEntry.Opens("profile", strings.settingsProfile, profileName.ifEmpty { strings.profileTitle }, onOpenProfile))
+        add(SettingEntry.Opens("playlists", strings.playlists, strings.playlistsDetail, onOpenPlaylists))
+        add(SettingEntry.Opens("subscriptions", strings.subscriptionsTitle, strings.subscriptionsDetail, onOpenSubscriptions))
+        add(SettingEntry.Opens("voice", strings.narration, voice.ifEmpty { strings.householdVoice("") }, onOpenVoice))
+        if (audio != null) add(SettingEntry.Opens("audio", strings.settingsAudio, audio, onOpenAudio))
+        add(
+            SettingEntry.Opens(
+                "language",
+                strings.settingsLanguage,
+                when (language) {
+                    Language.English -> strings.languageEnglish
+                    Language.Vietnamese -> strings.languageVietnamese
+                },
+                onOpenLanguage,
+            ),
+        )
+        if (agentSearch != null) {
+            add(
+                SettingEntry.Switch(
+                    "agent-search", strings.settingsAgentSearch, strings.settingsAgentSearchDetail,
+                    checked = agentSearch, enabled = true, onToggle = { onAgentSearchChange(!agentSearch) },
+                ),
+            )
+        }
+        add(
+            SettingEntry.Switch(
+                "effects",
+                strings.settingsEffects,
+                if (effects == Effects.Unavailable) strings.settingsEffectsUnavailable else strings.settingsEffectsDetail,
+                // Unavailable shows off, not as stored.
+                checked = effects.on,
+                enabled = effects != Effects.Unavailable,
+                onToggle = { onEffectsChange(!effects.on) },
+            ),
+        )
+    }
+    if (television) TvSettings(entries) else PhoneSettings(entries)
+}
+
+/** One line of Settings: a page it opens, or a switch it flips where it stands. */
+internal sealed interface SettingEntry {
+    val key: String
+    val label: String
+    val value: String
+
+    data class Opens(
+        override val key: String,
+        override val label: String,
+        override val value: String,
+        val onClick: () -> Unit,
+    ) : SettingEntry
+
+    data class Switch(
+        override val key: String,
+        override val label: String,
+        override val value: String,
+        val checked: Boolean,
+        val enabled: Boolean,
+        val onToggle: () -> Unit,
+    ) : SettingEntry
+}
+
+@Composable
+private fun PhoneSettings(entries: List<SettingEntry>) {
     val listState = rememberLazyListState()
     val focus = remember { FocusRequester() }
-    // On a television, the rail's Settings picked again.
     ReturnsToTop(focus) { listState.scrollToItem(0) }
-
     Surface(color = Tokens.bg, modifier = Modifier.fillMaxSize()) {
         LazyColumn(
             modifier = Modifier.fillMaxSize().focusRequester(focus),
             state = listState,
             contentPadding = tabContentPadding(),
         ) {
-            // The tab is its own title on the phone, as Films and History are.
-            if (television) item(key = "title") { ScreenTitle(strings.navSettings) }
+            items(entries, key = { it.key }) { entry -> EntryRow(entry) }
+        }
+    }
+}
 
-            item(key = "server") {
-                SettingRow(
-                    label = strings.settingsServer,
-                    // The address itself, not "Configured". Somebody opening
-                    // this is checking *which* machine, usually because it
-                    // stopped answering.
-                    value = baseUrl.ifEmpty { strings.setTheAddress },
-                    onClick = onOpenServer,
-                )
-            }
+@Composable
+private fun EntryRow(entry: SettingEntry) = when (entry) {
+    is SettingEntry.Opens -> SettingRow(entry.label, entry.value, entry.onClick)
+    is SettingEntry.Switch -> SwitchRow(entry.label, entry.value, entry.checked, entry.enabled, entry.onToggle)
+}
 
-            // Under the server, because it is the server's: the household's
-            // Plex, set once for everyone, and the Films tab with it.
-            if (onOpenPlex != null) {
-                item(key = "plex") {
-                    SettingRow(
-                        label = strings.settingsPlex,
-                        value = plexUrl.ifEmpty { strings.plexNotSet },
-                        onClick = onOpenPlex,
-                    )
+/**
+ * Settings on a television, in two columns as YouTube's TV app has them:
+ * the lines on the left, and on the right what the one the remote rests on
+ * is set to and what it does. OK opens it, or flips its switch.
+ */
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun TvSettings(entries: List<SettingEntry>) {
+    val strings = LocalStrings.current
+    val focus = remember { FocusRequester() }
+    val listState = rememberLazyListState()
+    ReturnsToTop(focus) { listState.scrollToItem(0) }
+    var shownKey by remember { mutableStateOf(entries.firstOrNull()?.key.orEmpty()) }
+    val shown = entries.firstOrNull { it.key == shownKey } ?: entries.firstOrNull()
+    Row(Modifier.fillMaxSize().background(Tokens.bg)) {
+        Column(Modifier.width(TV_LIST_WIDTH).fillMaxHeight()) {
+            Box(Modifier.padding(start = FOCUS_MAX_OUTSET)) { ScreenTitle(strings.navSettings) }
+            // Entered at its first line, never the one level with the rail's
+            // item, and scrolled only to keep the line in sight: the pivot
+            // pushed Server and Plex off the top on the way in.
+            val first = remember { FocusRequester() }
+            CompositionLocalProvider(LocalBringIntoViewSpec provides OnlyIntoSight) {
+                LazyColumn(
+                    Modifier.fillMaxSize().focusRequester(focus).focusRestorer(first),
+                    state = listState,
+                ) {
+                    itemsIndexed(entries, key = { _, entry -> entry.key }) { index, entry ->
+                        Box(
+                            Modifier
+                                .padding(horizontal = FOCUS_MAX_OUTSET - Space.lg)
+                                .then(if (index == 0) Modifier.focusRequester(first) else Modifier)
+                                .onFocusChanged { if (it.hasFocus) shownKey = entry.key },
+                        ) { EntryRow(entry) }
+                    }
                 }
             }
-
-            // Who is watching. It was the avatar in the top bar, which is where
-            // YouTube puts it and where it was wrong for this app: that corner
-            // is the most-looked-at part of the screen and this is a question
-            // answered about once a month, in a household of four people who all
-            // know which one they are. Here it states its own answer — the row
-            // reads the member's name without anybody pressing it.
-            item(key = "profile") {
-                SettingRow(
-                    label = strings.settingsProfile,
-                    value = profileName.ifEmpty { strings.profileTitle },
-                    onClick = onOpenProfile,
-                )
-            }
-
-            // The playlists, a tab until the Films tab took its place: opened
-            // far less than Home, Films or History, so a row under who is
-            // watching, whose playlists they are.
-            item(key = "playlists") {
-                SettingRow(
-                    label = strings.playlists,
-                    value = strings.playlistsDetail,
-                    onClick = onOpenPlaylists,
-                )
-            }
-
-            // Subscriptions, which used to be a tab and is a row here.
-            //
-            // It is a list somebody scans for one channel, and the reason it
-            // came off the tab bar is how *often*: collections are opened many
-            // times a sitting and the list of who this household follows is
-            // opened when somebody is looking for a channel — which is what a
-            // menu of answers is for. New uploads from those channels already
-            // have their own fixed share of Home, so nothing about the feed
-            // changed by moving this.
-            item(key = "subscriptions") {
-                SettingRow(
-                    label = strings.subscriptionsTitle,
-                    value = strings.subscriptionsDetail,
-                    onClick = onOpenSubscriptions,
-                )
-            }
-
-            // The Home feed mix is deliberately absent here.
-            //
-            // It is one setting for the whole household, three sliders that
-            // divide a page between shares whose meaning takes a paragraph to
-            // explain, and the server charter's own advice for tuning it is to
-            // read `/api/feed/explain` first. That is a thing to do sitting at
-            // the machine, like Storage and Activity — both of which this app
-            // leaves on the web for the same reason.
-
-            item(key = "voice") {
-                SettingRow(
-                    label = strings.narration,
-                    // This device's voice; empty reads in the household's default.
-                    value = voice.ifEmpty { strings.householdVoice("") },
-                    onClick = onOpenVoice,
-                )
-            }
-
-            // The equaliser and the room, under the voice: both are about how
-            // a video sounds on this device.
-            if (audio != null) {
-                item(key = "audio") {
-                    SettingRow(
-                        label = strings.settingsAudio,
-                        value = audio,
-                        onClick = onOpenAudio,
-                    )
-                }
-            }
-
-            item(key = "language") {
-                SettingRow(
-                    label = strings.settingsLanguage,
-                    // Named in its own words, on the row as well as in the list
-                    // behind it. Somebody who set the wrong one is looking at an
-                    // interface they cannot read, and this is the line that says
-                    // which one they are in.
-                    value = when (language) {
-                        Language.English -> strings.languageEnglish
-                        Language.Vietnamese -> strings.languageVietnamese
-                    },
-                    onClick = onOpenLanguage,
-                )
-            }
-
-            if (agentSearch != null) item(key = "agent-search") {
-                SwitchRow(
-                    label = strings.settingsAgentSearch,
-                    value = strings.settingsAgentSearchDetail,
-                    checked = agentSearch,
-                    enabled = true,
-                    onToggle = { onAgentSearchChange(!agentSearch) },
-                )
-            }
-
-            item(key = "effects") {
-                SwitchRow(
-                    label = strings.settingsEffects,
-                    // Why it cannot be pressed, where it cannot.
-                    value = if (effects == Effects.Unavailable) {
-                        strings.settingsEffectsUnavailable
-                    } else {
-                        strings.settingsEffectsDetail
-                    },
-                    // Unavailable shows off, not as stored.
-                    checked = effects.on,
-                    enabled = effects != Effects.Unavailable,
-                    onToggle = { onEffectsChange(!effects.on) },
-                )
+        }
+        if (shown != null) {
+            Column(
+                Modifier
+                    .weight(1f)
+                    .fillMaxHeight()
+                    .padding(start = Space.xl, top = TV_DETAIL_TOP, end = FOCUS_MAX_OUTSET),
+            ) {
+                Text(shown.label, color = Tokens.text, fontSize = 28.sp, lineHeight = 36.sp, fontWeight = FontWeight.SemiBold)
+                Spacer(Modifier.height(Space.md))
+                Text(shown.value, color = Tokens.text2, fontSize = 17.sp, lineHeight = 24.sp)
             }
         }
     }
 }
+
+private val TV_LIST_WIDTH = 400.dp
+
+/** Level with the list's first line, under the page's title. */
+private val TV_DETAIL_TOP = 72.dp
 
 /**
  * A row whose value is a switch. The row ticks for itself; the switch inside
@@ -470,5 +473,33 @@ private fun SettingsEffectsUnavailablePreview() {
             agentSearch = true,
             onAgentSearchChange = {},
         )
+    }
+}
+
+/** The television's two columns. */
+@Preview
+@Composable
+private fun SettingsTelevisionPreview() {
+    MytubeTheme {
+        CompositionLocalProvider(LocalTelevision provides true, LocalStrings provides VietnameseStrings) {
+            SettingsScreen(
+                baseUrl = "http://192.168.1.42:8180",
+                language = Language.Vietnamese,
+                onOpenServer = {},
+                plexUrl = "",
+                onOpenPlex = null,
+                onOpenProfile = {},
+                onOpenPlaylists = {},
+                onOpenVoice = {},
+                audio = null,
+                onOpenAudio = {},
+                onOpenLanguage = {},
+                onOpenSubscriptions = {},
+                effects = Effects.Unavailable,
+                onEffectsChange = {},
+                agentSearch = null,
+                onAgentSearchChange = {},
+            )
+        }
     }
 }

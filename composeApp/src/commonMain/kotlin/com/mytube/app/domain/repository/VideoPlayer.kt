@@ -177,6 +177,12 @@ data class PlaybackState(
      * in the middle of it.
      */
     val isBuffering: Boolean = false,
+    /**
+     * A frame of the video opened last has been drawn. Not the same as
+     * playing: the clock runs with the sound while the picture still waits
+     * for a keyframe, and the surface keeps showing what it last held.
+     */
+    val hasFrame: Boolean = false,
     val positionSeconds: Double = 0.0,
     /** Zero until the player knows, which is a moment after loading. */
     val durationSeconds: Double = 0.0,

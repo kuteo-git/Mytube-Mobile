@@ -241,7 +241,9 @@ import com.mytube.app.ui.theme.MytubeTheme
 import com.mytube.app.ui.tv.TvFilmsScreen
 import com.mytube.app.ui.tv.TvFilmPageScreen
 import com.mytube.app.ui.tv.TvHomeScreen
-import com.mytube.app.ui.tv.TvLibraryLinks
+import com.mytube.app.ui.tv.TvLibraryActions
+import com.mytube.app.ui.tv.TvLibraryScreen
+import com.mytube.app.ui.tv.TvLibraryViewModel
 import com.mytube.app.ui.tv.TvHomeViewModel
 import com.mytube.app.ui.tv.TvSearchScreen
 import com.mytube.app.ui.tv.TvShell
@@ -297,6 +299,8 @@ internal sealed interface Route {
     data object Home : Route
     data object Search : Route
     data object Saved : Route
+    /** The whole watch history as a page: the television's Library tile. On the phone History is a tab. */
+    data object History : Route
     /** The channels this household follows, reached from Settings. */
     data object Subscriptions : Route
     data class Playlist(val playlistId: String) : Route
@@ -444,6 +448,7 @@ private fun depth(route: Route): Int = when (route) {
      * way. Reported the day it moved.
      */
     is Route.Saved -> 2
+    is Route.History -> 2
     /**
      * Two, like [Route.Channel], and for that entry's reason.
      *
@@ -1668,7 +1673,7 @@ fun App(
                             mediaBaseUrl = baseUrl,
                             listState = tabScroll.getValue(Tab.History),
                             onOpenSettings = { navigate(Route.Setup) },
-                            onOpenVideo = { openVideo(it, start = StartAt.Resume) },
+                            onOpenVideo = { openVideo(it.id, listOf(QueueItem(it)), start = StartAt.Resume) },
                             onOpenChannel = openChannel,
                             onSaveToPlaylist = { openSaveSheet(saveTargetOf(it)) },
                             // A tab, so no back arrow — see `HistoryScreen`.
@@ -1768,19 +1773,18 @@ fun App(
                                 Tab.History -> {}
 
                                 Tab.Library -> Box(Modifier.padding(end = TV_SAFE_HORIZONTAL)) {
-                                    HistoryScreen(
-                                        viewModel = viewModel(key = "history-$baseUrl-$profileId") {
-                                            HistoryViewModel(container.videoRepository)
+                                    TvLibraryScreen(
+                                        viewModel = viewModel(key = "library-$baseUrl-$profileId") {
+                                            TvLibraryViewModel(container.videoRepository)
                                         },
                                         mediaBaseUrl = baseUrl,
-                                        listState = tabScroll.getValue(Tab.Library),
-                                        onOpenSettings = { navigate(Route.Setup) },
-                                        onOpenVideo = { openVideo(it, start = StartAt.Resume) },
-                                        onOpenChannel = openChannel,
-                                        onSaveToPlaylist = { openSaveSheet(saveTargetOf(it)) },
-                                        library = TvLibraryLinks(
-                                            onOpenPlaylists = { navigate(Route.Playlists) },
+                                        actions = TvLibraryActions(
+                                            onOpenHistory = { navigate(Route.History) },
                                             onOpenSaved = { navigate(Route.Saved) },
+                                            onOpenPlaylists = { navigate(Route.Playlists) },
+                                            onOpenPlaylist = { navigate(Route.Playlist(it)) },
+                                            onOpenVideo = { id, queue -> openVideo(id, queue, start = StartAt.Resume) },
+                                            onSaveToPlaylist = { openSaveSheet(saveTargetOf(it)) },
                                         ),
                                     )
                                 }
@@ -1794,6 +1798,8 @@ fun App(
                                         mediaBaseUrl = baseUrl,
                                         onOpenSettings = { navigate(Route.Setup) },
                                         onOpenChannel = openChannel,
+                                        onOpenVideo = { id, queue -> openVideo(id, queue, start = StartAt.Resume) },
+                                        onSaveToPlaylist = { openSaveSheet(saveTargetOf(it)) },
                                     )
                                 }
 
@@ -2268,6 +2274,8 @@ fun App(
                         mediaBaseUrl = baseUrl,
                         onOpenSettings = { navigate(Route.Setup) },
                         onOpenChannel = openChannel,
+                        onOpenVideo = { id, queue -> openVideo(id, queue, start = StartAt.Resume) },
+                        onSaveToPlaylist = { openSaveSheet(saveTargetOf(it)) },
                     )
 
                     is Route.Playlist -> PlaylistScreen(
@@ -2296,6 +2304,19 @@ fun App(
                         edits = playlistEdits,
                     )
 
+                    is Route.History -> HistoryScreen(
+                        viewModel = viewModel(key = "history-$baseUrl-$profileId") {
+                            HistoryViewModel(container.videoRepository)
+                        },
+                        mediaBaseUrl = baseUrl,
+                        listState = rememberLazyListState(),
+                        onOpenSettings = { navigate(Route.Setup) },
+                        onOpenVideo = { openVideo(it.id, listOf(QueueItem(it)), start = StartAt.Resume) },
+                        onOpenChannel = openChannel,
+                        onSaveToPlaylist = { openSaveSheet(saveTargetOf(it)) },
+                        onBack = { goBack() },
+                    )
+
                     is Route.Saved -> SavedScreen(
                     viewModel = viewModel(key = "saved-$baseUrl-$profileId") {
                         SavedViewModel(container.videoRepository)
@@ -2305,7 +2326,7 @@ fun App(
                     // that is where leaving it returns to — the rule every other
                     // page here follows: back goes to whatever listed you.
                     onOpenSettings = { navigate(Route.Setup) },
-                    onOpenVideo = { openVideo(it, start = StartAt.Resume) },
+                    onOpenVideo = { openVideo(it.id, listOf(QueueItem(it)), start = StartAt.Resume) },
                     onOpenChannel = openChannel,
                 )
 
@@ -2402,7 +2423,7 @@ fun App(
                         viewModel = search,
                         mediaBaseUrl = baseUrl,
                         languageCode = chosen.code,
-                        onOpenVideo = { openVideo(it, start = StartAt.Resume) },
+                        onOpenVideo = { id, queue -> openVideo(id, queue, start = StartAt.Resume) },
                         onOpenChannel = openChannel,
                         onSaveToPlaylist = openSaveSheet,
                         onOpenFilm = { card, beside ->
@@ -2424,7 +2445,7 @@ fun App(
                         viewModel = search,
                         mediaBaseUrl = baseUrl,
                         onBack = { goBack() },
-                        onOpenVideo = { openVideo(it, start = StartAt.Resume) },
+                        onOpenVideo = { id, queue -> openVideo(id, queue, start = StartAt.Resume) },
                         onOpenChannel = openChannel,
                         onSaveToPlaylist = openSaveSheet,
                         onOpenFilm = { card, beside ->
@@ -2545,7 +2566,7 @@ fun App(
                 route is Route.Channel || route is Route.ChannelPlaylist ||
                 route is Route.News || route is Route.Live || route is Route.Chart ||
                 route is Route.FilmShelf || route is Route.Film ||
-                route is Route.Saved || route is Route.Playlists ||
+                route is Route.Saved || route is Route.History || route is Route.Playlists ||
                 route is Route.Subscriptions || route is Route.Playlist ||
                 route is Route.Voice || route is Route.Language ||
                 route is Route.Audio || route is Route.Profile || route is Route.Plex

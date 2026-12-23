@@ -8,6 +8,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import com.mohamedrejeb.calf.ui.progress.AdaptiveCircularProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -25,6 +27,13 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.mytube.app.domain.model.Video
 import com.mytube.app.ui.home.Space
 import com.mytube.app.ui.home.VideoCard
+import com.mytube.app.ui.home.videoMenu
+import com.mytube.app.ui.shell.LocalTelevision
+import com.mytube.app.ui.shell.ScreenTitle
+import com.mytube.app.ui.tv.TvGrid
+import com.mytube.app.ui.tv.TvGridCard
+import com.mytube.app.ui.tv.fullWidthItem
+import com.mytube.app.ui.tv.headingItem
 import com.mytube.app.ui.i18n.LocalStrings
 import com.mytube.app.ui.i18n.VietnameseStrings
 import com.mytube.app.ui.shell.EmptyState
@@ -40,10 +49,12 @@ import org.jetbrains.compose.ui.tooling.preview.Preview
 /**
  * One of a channel's playlists, opened from its Playlists tab.
  *
- * A phone page: it is reached only from that tab, which the television does not
- * draw. The header is the playlist's title; the list is its videos, each opened
+ * The header is the playlist's title; the list is its videos, each opened
  * with the whole playlist as its up-next, so next stays inside the list in its
- * order — the same promise the channel page makes about its uploads.
+ * order — the same promise the channel page makes about its uploads. On a
+ * television it is reached from the channel page's Playlists shelf and drawn
+ * as a grid of cards: the phone's column put one picture the width of the
+ * screen under the title, and the list below the screen.
  */
 @Composable
 fun PlaylistVideosScreen(
@@ -111,6 +122,11 @@ fun PlaylistVideosContent(
 
             val queue = remember(ready.videos) { ready.videos.map { it.asQueueItem() } }
 
+            if (LocalTelevision.current) {
+                TvPlaylistVideos(ready, queue, mediaBaseUrl, opening, openFailed, onOpenVideo, onLoadMore, onSaveVideo)
+                return@TabScaffold
+            }
+
             LazyColumn(
                 state = listState,
                 modifier = Modifier.fillMaxSize(),
@@ -170,6 +186,58 @@ fun PlaylistVideosContent(
     }
 }
 
+@Composable
+private fun TvPlaylistVideos(
+    ready: PlaylistVideosState.Ready,
+    queue: List<QueueItem>,
+    mediaBaseUrl: String,
+    opening: String,
+    openFailed: Boolean,
+    onOpenVideo: (Video, List<QueueItem>) -> Unit,
+    onLoadMore: () -> Unit,
+    onSaveVideo: (Video) -> Unit,
+) {
+    val strings = LocalStrings.current
+    val gridState = rememberLazyGridState()
+    val atEnd by remember {
+        derivedStateOf {
+            val last = gridState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0
+            last >= gridState.layoutInfo.totalItemsCount - 4
+        }
+    }
+    LaunchedEffect(gridState) {
+        snapshotFlow { atEnd }.collect { if (it) onLoadMore() }
+    }
+    TvGrid(Modifier.fillMaxSize(), state = gridState) {
+        headingItem(key = "title") { ScreenTitle(ready.title) }
+        if (ready.videos.isEmpty()) {
+            fullWidthItem(key = "empty") { EmptyState(strings.emptyPlaylist, strings.emptyPlaylistDetail) }
+        }
+        if (openFailed) {
+            fullWidthItem(key = "open-failed") {
+                Text(text = strings.youtubeUnreachable, color = Tokens.text2, fontSize = 17.sp)
+            }
+        }
+        items(ready.videos, key = { it.id }) { video ->
+            TvGridCard(
+                video = video,
+                mediaBaseUrl = mediaBaseUrl,
+                strings = strings,
+                onClick = { onOpenVideo(video, queue) },
+                opening = opening == video.id,
+                menu = remember(video, strings) { videoMenu(strings, onSave = { onSaveVideo(video) }) },
+            )
+        }
+        if (ready.loadingMore) {
+            fullWidthItem(key = "more") {
+                Box(Modifier.fillMaxWidth().padding(Space.lg), Alignment.Center) {
+                    AdaptiveCircularProgressIndicator()
+                }
+            }
+        }
+    }
+}
+
 // --- previews ---------------------------------------------------------------
 
 private fun sampleReady() = PlaylistVideosState.Ready(
@@ -221,6 +289,14 @@ private fun PlaylistVideosLoadingPreview() = preview(PlaylistVideosState.Loading
 @Composable
 private fun PlaylistVideosVietnamesePreview() {
     CompositionLocalProvider(LocalStrings provides VietnameseStrings) {
+        preview(sampleReady())
+    }
+}
+
+@Preview(widthDp = 960, heightDp = 540)
+@Composable
+private fun PlaylistVideosTelevisionPreview() {
+    CompositionLocalProvider(LocalTelevision provides true, LocalStrings provides VietnameseStrings) {
         preview(sampleReady())
     }
 }

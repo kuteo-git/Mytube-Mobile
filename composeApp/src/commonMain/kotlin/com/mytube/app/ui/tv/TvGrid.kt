@@ -54,13 +54,15 @@ import com.mytube.app.ui.shell.FOCUS_MAX_OUTSET
 fun TvGrid(
     modifier: Modifier = Modifier,
     state: LazyGridState = rememberLazyGridState(),
+    /** A page's grid fits what it can; one column of a two-column page says how many. */
+    columns: GridCells = GridCells.Adaptive(GRID_CARD_MIN),
     content: LazyGridScope.() -> Unit,
 ) {
     val focus = remember { FocusRequester() }
     // On the playlists tab, the rail's item picked again.
     ReturnsToTop(focus) { state.scrollToItem(0) }
     LazyVerticalGrid(
-        columns = GridCells.Adaptive(GRID_CARD_MIN),
+        columns = columns,
         modifier = modifier.focusRequester(focus),
         state = state,
         contentPadding = PaddingValues(FOCUS_MAX_OUTSET),

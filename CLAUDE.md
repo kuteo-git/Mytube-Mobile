@@ -127,8 +127,9 @@ to reach for ExoPlayer directly.
 - **`television` is decided once, by `MainActivity`, from the UI mode** — never
   the window's size — and passed to `App` with no default. `LocalTelevision`
   carries it. Only the shell, Home, Films, a film's page, the player, search, the
-  profile question, Library's heading and a channel's header have TV versions
-  (`ui/tv/`); every other page is the phone's, reached by focus.
+  profile question, Library, a channel's page and its playlists, Subscriptions and Settings have
+  TV versions (`ui/tv/`, Settings in `SettingsScreen`); every other page is the
+  phone's, reached by focus.
 - **The player's `PlayerView` is a TextureView** (`player_view.xml`), on the TV
   and the phone: a SurfaceView left stale pixels over the film on the TV, and
   has nothing Compose can sample for the glass over it.
@@ -402,7 +403,13 @@ whatever is over the picture); the search agent (the remote's microphone or
 Search, listening; Type instead opens the keyboard search); Home's button
 pauses; a held OK opens a card's menu; the rail's current tab picked again
 goes to its top. A channel's page has its banner beside its name
-(`TvChannelHeader`), the TV only.
+(`TvChannelHeader`), the TV only, over shelves: its videos in the chosen
+sort, then its playlists (`channelShelves`). Library is three coloured
+tiles (History, Saved, Playlists) over a shelf of each (`libraryShelves`);
+both are a `TvShelfPage`. Subscriptions and Settings are two columns, a
+list on the left entered at its first line, and on the right the focused
+channel's latest videos (`TvSubscriptions`) or what the focused line is
+set to (`TvSettings`).
 
 **Home's shelves**, all asked for at once: Continue watching · Missed · a
 topic · Channels you watch most (30 days, 12 at most, a dot on one with new
@@ -545,7 +552,8 @@ press bloom is not clipped). They read source at run time, so `jvmTest` declares
   `sharperYouTubeThumbnail`, `openingSecond`, `startOf`, `answerParts`,
   `SpeechEnd`, `loudness`, `wavOf`, `AssistantCues`, `spokenAnswer`, `spokenWords`,
   `SpeechCutter`, `tvAgentStatus`, `answerTravels`, `TightSpeech`, `arranged`,
-  `editedQueue`, `queueMeta`.
+  `editedQueue`, `queueMeta`, `libraryShelves`, `channelShelves`,
+  `cardCacheKey`.
 - **Regression tests go red on the reported symptom first.** Test bodies for wire
   mapping are copied from the running gateway, not invented.
 - **A `jvm` target exists only to run tests.** It does not contradict "no desktop".
@@ -613,7 +621,7 @@ Everything on the external volume; `source env.sh` before working.
   tap, not by remembered coordinates.
 - **When Data2 is not mounted, this project cannot be built.**
 
-## 10. Status (v0.3.25, 2026-12-23)
+## 10. Status (v0.3.26, 2026-12-23)
 
 - **Films** (v0.3.0, server v0.1.22; second round v0.3.1, server v0.1.23):
   the household's Plex as a tab on the phone. Three shelves (Continue
@@ -740,8 +748,13 @@ Everything on the external volume; `source env.sh` before working.
 - **The television laid out as YouTube's** (v0.3.25, server v0.1.61
   with `GET /api/channels/most-watched` and history's `lastWatchedAt`): Home's ten shelves mixed on request, the
   rail with the profile, Subscriptions and Library, the header on Home and
-  Films, the ring without growth, a channel's banner. Subscriptions and
-  Settings stay one-column lists; the player's type is unchanged. The phone's
+  Films, the ring without growth, a channel's banner. Then (v0.3.26):
+  Library's tiles and shelves, a channel's page as shelves and its
+  playlists as a grid, Subscriptions and Settings in two columns, no black
+  before a video's cover, and the cover kept until the first frame on every
+  platform (the last video's still frame showed between them on the
+  Chromecast). The player's type is unchanged: YouTube's player is still to
+  be measured on a real TV. The phone's
   History tab now really gets 60 rows (the app sent `limit`, the gateway
   reads `pageSize`).
 - **Comments a page at a time** (v0.3.24, server v0.1.60): the first
@@ -1118,6 +1131,10 @@ the measurement. Search `docs/changelog.md` for it before arguing with the rule.
 - **A conversion is opened in its own one track** (`playerAudio`), never by
   the track's place in the file: VLC asked for place 1 of a one-track
   stream plays silence. [Films, the third round]
+- **The cover goes on the first displayed frame, never on playing**
+  (`hasFrame`, VLC's `displayedPictures`): VLC's clock runs with the sound
+  before the first frame, and the kept surface shows the last video's
+  frame until then. [The cover goes on the first frame, not on playing]
 - **A VLC that has never played draws nothing**: the video put back as the
   miniplayer at launch is loaded, not played, so its thumbnail covers the
   window until the first frame (`hasPicture`); opening that bar resumes it,
@@ -1365,6 +1382,10 @@ the measurement. Search `docs/changelog.md` for it before arguing with the rule.
   YouTube row's `hqdefault` (480x360) is asked for as `hq720`, falling back
   to the URL it came as (`sharperYouTubeThumbnail`). [Thumbnails on the
   television were blurry]
+- **A video opened from a row is queued with that row**, alone if there is
+  no list: the queue is where the player finds the title and picture it
+  shows while loading, and an empty one left three black frames until the
+  gateway answered. [The television's pages laid out as YouTube's]
 - **What a key press shows is composed before the press** — the player's
   controls stay composed, faded to alpha 0, semantics cleared, focus barred.
   Built on the press, it froze the picture for 218ms.

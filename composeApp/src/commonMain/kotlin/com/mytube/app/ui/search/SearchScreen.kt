@@ -1,5 +1,6 @@
 package com.mytube.app.ui.search
 
+import com.mytube.app.ui.watch.QueueItem
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.background
@@ -98,7 +99,8 @@ fun SearchScreen(
     viewModel: SearchViewModel,
     mediaBaseUrl: String,
     onBack: () -> Unit,
-    onOpenVideo: (String) -> Unit,
+    /** A video, queued as it was written: see [SearchViewModel.open]. */
+    onOpenVideo: (String, List<QueueItem>) -> Unit,
     onOpenChannel: (String) -> Unit,
     /**
      * Opens the sheet asking which collections a result belongs in.

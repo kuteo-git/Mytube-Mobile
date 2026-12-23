@@ -101,6 +101,12 @@ final class VlcKitEngine: NSObject, VlcEngine, VLCMediaPlayerDelegate {
 
     var hasFailed: Bool { player.state == .error }
 
+    /// A frame of the media opened last has been displayed: the clock moves
+    /// with the sound before the first frame, and the view still shows the
+    /// last video's until then. The statistics are the media's, so a new
+    /// media starts from none.
+    var hasFrame: Bool { (player.media?.statistics.displayedPictures ?? 0) > 0 }
+
     func setMuted(muted: Bool) {
         player.audio?.isMuted = muted
     }
