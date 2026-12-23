@@ -26,6 +26,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.unit.dp
@@ -63,7 +64,10 @@ fun TvGrid(
     ReturnsToTop(focus) { state.scrollToItem(0) }
     LazyVerticalGrid(
         columns = columns,
-        modifier = modifier.focusRequester(focus),
+        // A page opened from a card and gone back from composes the grid
+        // again: the restorer, saved with the page, puts focus back on that
+        // card, and the grid's saved scroll already shows it.
+        modifier = modifier.focusRequester(focus).focusRestorer(),
         state = state,
         contentPadding = PaddingValues(FOCUS_MAX_OUTSET),
         horizontalArrangement = Arrangement.spacedBy(TV_CARD_GAP),

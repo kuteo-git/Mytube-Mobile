@@ -10132,3 +10132,37 @@ and the section stayed empty, proxy or not. Fetching 50 directly took 2.9 s.
 - On the gateway, a bot check on the proxy's address had stopped every
   yt-dlp call for two minutes, opening videos included; the cooldown is now
   per address.
+
+## A television page gone back to is where it was left (2026-12-23)
+
+Reported on the Chromecast: a channel page scrolled down to its Playlists
+shelf, a playlist opened and Back pressed, and the channel page was back at
+its banner, focus on the first sort. Reported as a fault made often, so it
+is now on the checklist for every page (CLAUDE.md §11, Television).
+
+- **Cause, two parts.** The television's pages were not kept: `KeptPage`
+  had no key on a television ("a list put back under it was never
+  measured"), so a page reached from a page was composed again from nothing
+  when it was come back to, scroll and all. Only the tabs stay composed
+  under what they open. And no `focusRestorer` could ever bring focus back:
+  `claimFocus` cleared focus forced, and Compose 1.11 runs a group's exit
+  only on an unforced clear (read in `FocusOwnerImpl.clearFocus`), so a
+  restorer never saved the control it was left from.
+- **Fix.** Every page's state is kept with its visit on the television too
+  (`pageStates.SaveableStateProvider`, as on the phone). `claimFocus` clears
+  unforced first, so the restorers save, then forced. `TvShelfPage` keeps
+  the shelf on top (`rememberSaveable`) and every row's scroll and card
+  (`rememberRowMemories`, `RowMemoriesSaver`); `TvGrid` and the TV search's
+  answer and film rows carry a `focusRestorer`; the search answer's scroll
+  is saved per question (`rememberResultsState`, the phone's too), and the
+  page hands its entry to the answer, not the keyboard, when it was left
+  from the answer.
+- **Pages checked**, each by a loop on the TV emulator that reads the
+  focused node and a heading's place from `uiautomator dump` before the
+  page opens and after Back: a channel → its playlist (red before: the
+  Playlist shelf off the screen, focus on Latest), search → a show's page
+  (red with only the pages kept: focus on the first film, the answer back
+  at its top), Library → Playlists → a playlist (red without the grid's
+  restorer: focus on the first card). All green after, twice each. The tabs
+  were already right (they stay composed); a video opens the player, a layer
+  that never takes the page away.

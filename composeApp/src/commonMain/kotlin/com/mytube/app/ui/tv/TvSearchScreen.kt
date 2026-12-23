@@ -40,6 +40,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -58,6 +59,7 @@ import com.mytube.app.ui.search.SearchViewModel
 import com.mytube.app.ui.search.rememberResultsState
 import com.mytube.app.ui.shell.awaitPlaced
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.focus.onFocusChanged
 import kotlinx.coroutines.launch
 import com.mytube.app.ui.shell.FOCUS_MAX_OUTSET
@@ -165,15 +167,19 @@ fun TvSearchContent(
     val strings = LocalStrings.current
     var layout by remember { mutableStateOf(startLayout) }
     // The app's own requester when there is one, so the page it hands focus
-    // to as it opens is the keyboard rather than the microphone above it.
-    val firstKey = LocalPageEntry.current ?: remember { FocusRequester() }
+    // to as it opens is the keyboard rather than the microphone above it. Left
+    // from the answer (a channel opened from a row) and gone back to, it is
+    // the answer, kept where it was read to: saved with the page.
+    var inAnswer by rememberSaveable { mutableStateOf(false) }
+    val entry = LocalPageEntry.current
+    val firstKey = entry.takeUnless { inAnswer } ?: remember { FocusRequester() }
     val results = remember { FocusRequester() }
     val latestQuery by rememberUpdatedState(query)
     val listState = rememberResultsState(state)
     val scope = rememberCoroutineScope()
 
     // The keyboard is where a search starts, so it is where focus starts.
-    LaunchedEffect(Unit) { runCatching { firstKey.requestFocus() } }
+    LaunchedEffect(Unit) { if (!inAnswer) runCatching { firstKey.requestFocus() } }
 
     // **Focus held by the list stays in the list when the list is replaced.**
     // Search on the keyboard sends focus across to whatever is showing — the
@@ -207,7 +213,12 @@ fun TvSearchContent(
             Modifier
                 .fillMaxHeight()
                 .padding(top = Space.sm)
-                .onFocusChanged { if (it.hasFocus) listHeld = false },
+                .onFocusChanged {
+                    if (it.hasFocus) {
+                        listHeld = false
+                        inAnswer = false
+                    }
+                },
             verticalArrangement = Arrangement.spacedBy(Space.lg),
         ) {
             QueryBar(query, asking, strings, voice)
@@ -241,7 +252,14 @@ fun TvSearchContent(
             Modifier
                 .weight(1f)
                 .fillMaxHeight()
-                .onFocusChanged { if (it.hasFocus) listHeld = true },
+                .onFocusChanged {
+                    if (it.hasFocus) {
+                        listHeld = true
+                        inAnswer = true
+                    }
+                }
+                .then(if (inAnswer && entry != null) Modifier.focusRequester(entry) else Modifier)
+                .focusRestorer(),
             state = listState,
             contentPadding = PaddingValues(top = Space.sm, bottom = Space.xl),
         ) {
@@ -282,6 +300,7 @@ fun TvSearchContent(
                         Column {
                             TvSectionTitle(if (cards === films.movies) strings.filmsMovies else strings.filmsShows)
                             LazyRow(
+                                Modifier.focusRestorer(),
                                 contentPadding = PaddingValues(horizontal = FOCUS_MAX_OUTSET, vertical = FOCUS_MAX_OUTSET / 2),
                                 horizontalArrangement = Arrangement.spacedBy(TV_CARD_GAP),
                             ) {

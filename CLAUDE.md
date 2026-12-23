@@ -536,7 +536,7 @@ press bloom is not clipped). They read source at run time, so `jvmTest` declares
   `shelfCardWidth`, `asksWhoIsWatching`, `withTone`, `typed`,
   `tasteOf`, `topicPicks`, `topicMix`, `mixed`, `mixedHome`, `withoutRepeats`,
   `shownAtTop`, `SeenCards`, `epochMillisOf`, `channelMeta`, `bannerScale`,
-  `rowEntryIndex`, `keptInPlace`, `Arrival`, `lockScreenStale`, `tapJump`,
+  `rowEntryIndex`, `keptInPlace`, `RowMemoriesSaver`, `Arrival`, `lockScreenStale`, `tapJump`,
   `castPollMillis`, `castQueueOf`, `VolumeFollower`, `contentBounds`,
   `narratesOnOpen`, `showsReflection`, `effectsOf`, `pictureArrival`,
   `parkingTarget`, `hasMovedOn`, `swapIsDue`, `opened`, `ticked`,
@@ -621,7 +621,7 @@ Everything on the external volume; `source env.sh` before working.
   tap, not by remembered coordinates.
 - **When Data2 is not mounted, this project cannot be built.**
 
-## 10. Status (v0.3.26, 2026-12-23)
+## 10. Status (v0.3.27, 2026-12-23)
 
 - **Films** (v0.3.0, server v0.1.22; second round v0.3.1, server v0.1.23):
   the household's Plex as a tab on the phone. Three shelves (Continue
@@ -757,6 +757,12 @@ Everything on the external volume; `source env.sh` before working.
   be measured on a real TV. The phone's
   History tab now really gets 60 rows (the app sent `limit`, the gateway
   reads `pageSize`).
+- **A television page gone back to is where it was left** (v0.3.27,
+  server v0.1.62): a channel, search and the playlists grid come back
+  scrolled to the card that was opened, focus on it. The agent answers
+  the remote's spoken questions better on a shared profile (server
+  v0.1.62): what the asker is in the middle of, never every member's;
+  "tiếp tục" over a video plays it on; the weather in one sentence.
 - **Comments a page at a time** (v0.3.24, server v0.1.60): the first
   twenty read from YouTube when the section is opened, the next as the
   list reaches its end (the gateway reads ahead), the heading counting
@@ -1277,6 +1283,16 @@ the measurement. Search `docs/changelog.md` for it before arguing with the rule.
   focus left to the search goes to the page's first control, and since
   the header that is its microphone. [The television laid out as
   YouTube's]
+- **A page gone back to is where it was left, scroll and focus**: a page
+  reached from a page is composed again on the way back, so everything it
+  must keep is `rememberSaveable` (kept with its visit by
+  `pageStates`), its lists carry a `focusRestorer`, and its own first-focus
+  asks only on a first visit. `claimFocus` clears focus unforced first: a
+  forced clear runs no exit, and no restorer ever saved. **Checklist for
+  every TV page that opens another page:** scroll down, open, Back, and
+  read the focused card and the list's place before and after (the loops
+  in the changelog entry). [A television page gone back to is where it was
+  left]
 - **Back from the TV player is one handler**, asking the player's step first
   (`onBackStep`), never a second `BackHandler`.
 - **What is covered stays composed and is handed focus back** — the tabs under

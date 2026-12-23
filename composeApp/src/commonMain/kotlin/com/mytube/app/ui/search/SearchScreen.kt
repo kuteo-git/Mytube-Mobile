@@ -48,6 +48,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -425,7 +426,9 @@ fun SearchContent(
  */
 @Composable
 internal fun rememberResultsState(state: SearchState): LazyListState =
-    remember((state as? SearchState.Ready)?.query) { LazyListState() }
+    // Saved with the page, so a channel opened from a row and gone back from
+    // finds the answer where it was read to.
+    rememberSaveable((state as? SearchState.Ready)?.query, saver = LazyListState.Saver) { LazyListState() }
 
 /** The heading over the suggested videos. */
 /** A heading and a row of posters that scrolls sideways: the library's movies or shows. */

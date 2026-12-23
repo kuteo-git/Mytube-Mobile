@@ -18,6 +18,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -72,10 +73,12 @@ internal fun TvShelfPage(
     heading: @Composable ColumnScope.() -> Unit,
 ) {
     // Above the column: a `remember` inside a lazy item is gone once the
-    // shelf scrolls away, and with it the card focus was on.
-    val rows = remember { mutableMapOf<String, RowMemory>() }
+    // shelf scrolls away, and with it the card focus was on. Saved with the
+    // page, as the column's scroll and the shelf on top are, so a page opened
+    // from here and gone back from finds this one as it was left.
+    val rows = rememberRowMemories()
     val columnState = rememberLazyListState()
-    var current by remember { mutableIntStateOf(NO_SHELF) }
+    var current by rememberSaveable { mutableIntStateOf(NO_SHELF) }
     // The heading is item 0, so shelf i is item i + 1.
     LaunchedEffect(current) { columnState.animateScrollToItem(if (current == NO_SHELF) 0 else current + 1) }
     val focus = remember { FocusRequester() }

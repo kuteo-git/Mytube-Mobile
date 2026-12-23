@@ -1,5 +1,6 @@
 package com.mytube.app.ui.tv
 
+import androidx.compose.runtime.saveable.SaverScope
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
@@ -159,5 +160,28 @@ class RowMemoryTest {
         assertEquals("", memory.lastId)
         assertEquals(0, memory.lastIndex)
         assertEquals(0, rowEntryIndex(listOf("c", "a", "b"), memory.lastId, memory.lastIndex))
+    }
+
+    /**
+     * Reported from the sofa: a channel's playlist opened from its shelf and
+     * gone back from showed the channel from its banner, focus on the first
+     * sort. The page is composed again on the way back; its rows' memories
+     * are saved with it and must bring back each row's scroll and card.
+     */
+    @Test
+    fun `a page's rows come back scrolled to the card they were left on`() {
+        val playlists = RowMemory(firstVisible = 3, firstOffset = 12)
+        playlists.focused(index = 3, id = "live")
+        val rows = mutableMapOf("playlists" to playlists, "latest" to RowMemory())
+
+        val saved = with(RowMemoriesSaver) { SaverScope { true }.save(rows) }!!
+        val back = RowMemoriesSaver.restore(saved)!!
+
+        val row = back.getValue("playlists")
+        assertEquals(3, row.scroll.firstVisibleItemIndex)
+        assertEquals(12, row.scroll.firstVisibleItemScrollOffset)
+        assertEquals("live", row.lastId)
+        assertEquals(3, row.lastIndex)
+        assertEquals(setOf("playlists", "latest"), back.keys)
     }
 }
