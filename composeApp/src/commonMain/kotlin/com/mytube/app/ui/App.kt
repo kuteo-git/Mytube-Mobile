@@ -76,7 +76,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
-import androidx.compose.runtime.saveable.SaveableStateHolder
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
@@ -1108,7 +1107,8 @@ fun App(
                     //
                     // A page reached from a page is composed again when it is
                     // come back to — only the tabs stay composed under what
-                    // they open — so it starts from its first control too.
+                    // they open. Its state is kept with its visit, scroll
+                    // included, so its first control is the one on show.
                     route !is Route.Home -> claimFocus(focusManager, pageEntry, pageFocus)
                     from !is Route.Home -> {
                         tabsMark.restore()
@@ -2148,9 +2148,9 @@ fun App(
                     },
                         ),
                 ) {
-                // The page's state under this visit to it, on a phone: back
-                // and forward open it again where it was read to.
-                KeptPage(pageStates, key = if (television) null else pageKey(current, visitOf(current))) {
+                // The page's state under this visit to it: back (and forward,
+                // on a phone) opens it again where it was read to.
+                pageStates.SaveableStateProvider(pageKey(current, visitOf(current))) {
                 when (current) {
                     is Route.Deciding -> Unit
 
@@ -3500,12 +3500,3 @@ fun App(
     }
 }
 
-/**
- * A page drawn with its state kept under [key] in [holder], or as it is with
- * no key: the television's pages are not kept (focus is handed back by
- * `FocusMemory`, and a list put back under it was never measured there).
- */
-@Composable
-private fun KeptPage(holder: SaveableStateHolder, key: String?, content: @Composable () -> Unit) {
-    if (key == null) content() else holder.SaveableStateProvider(key, content)
-}

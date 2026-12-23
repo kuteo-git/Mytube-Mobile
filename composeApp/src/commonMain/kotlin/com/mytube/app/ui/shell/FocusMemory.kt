@@ -106,6 +106,10 @@ suspend fun FocusRequester.claimFocus(focusManager: FocusManager): Boolean = cla
 
 /** The same, taking the first of [candidates] that can take focus on each frame. */
 suspend fun claimFocus(focusManager: FocusManager, vararg candidates: FocusRequester): Boolean {
+    // Unforced first: only that runs the groups' exits, and a `focusRestorer`
+    // saves the control it is left from in its exit. Forced alone, no page
+    // gone back to on the television could put focus back on its card.
+    focusManager.clearFocus(force = false)
     focusManager.clearFocus(force = true)
     repeat(CLAIM_FRAMES) {
         if (candidates.any { it.tryFocus() }) return true

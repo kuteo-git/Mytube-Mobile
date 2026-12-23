@@ -9,6 +9,8 @@ import androidx.compose.runtime.Stable
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.Saver
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.FocusRequester
@@ -40,15 +42,15 @@ internal fun rowEntryIndex(ids: List<String>, lastId: String, lastIndex: Int): I
  * scrolled off the top and back would have forgotten both.
  */
 @Stable
-class RowMemory {
-    val scroll = LazyListState()
+class RowMemory(firstVisible: Int = 0, firstOffset: Int = 0, lastId: String = "", lastIndex: Int = 0) {
+    val scroll = LazyListState(firstVisible, firstOffset)
 
     // Plain fields, not snapshot state: written on every press of left or
     // right, and read only as focus comes into the row or its list changes. As
     // state, every press recomposed every card on the shelf.
-    var lastId = ""
+    var lastId = lastId
         private set
-    var lastIndex = 0
+    var lastIndex = lastIndex
         private set
 
     /** The card focus is on — see [keptInPlace]. */
@@ -71,6 +73,26 @@ class RowMemory {
         lastId = ""
     }
 }
+
+/**
+ * Every row's [RowMemory] on a page, by shelf key, kept with the page: a page
+ * opened from it and gone back from composes it again, and each shelf comes
+ * back scrolled to the card it was left on.
+ */
+@Composable
+internal fun rememberRowMemories(): MutableMap<String, RowMemory> =
+    rememberSaveable(saver = RowMemoriesSaver) { mutableMapOf() }
+
+internal val RowMemoriesSaver = Saver<MutableMap<String, RowMemory>, Map<String, List<Any>>>(
+    save = { rows ->
+        rows.mapValues { (_, row) ->
+            listOf(row.scroll.firstVisibleItemIndex, row.scroll.firstVisibleItemScrollOffset, row.lastId, row.lastIndex)
+        }
+    },
+    restore = { saved ->
+        saved.mapValuesTo(mutableMapOf()) { (_, v) -> RowMemory(v[0] as Int, v[1] as Int, v[2] as String, v[3] as Int) }
+    },
+)
 
 /**
  * Focus the remote moves into this row goes to the card at [index], through
