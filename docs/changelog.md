@@ -10200,3 +10200,38 @@ numbered, to choose from.
   "phần 3 tập 5" picks one.
 - **What it cannot do**: a channel's search lists 300 videos at most, so a
   series of 630 parts is told as partly found.
+
+## Android plays everything but films on ExoPlayer (2026-12-25)
+
+Every video was on VLC because the equaliser needed it. The household dropped
+the equaliser, so a YouTube video, a downloaded one and a broadcast are on
+ExoPlayer, on the phone and the TV; a film stays on VLC (`EngineSwitch`,
+`ExoEngine`). The iPhone still plays everything on VLC.
+
+- **Measured in the app on the Chromecast**, from the press to the picture,
+  medians, 5 runs of each build (3 before and 2 after the old one):
+
+  | | VLC | ExoPlayer |
+  |---|---|---|
+  | 47 min episode, from 0 / resumed | 2.09 / 1.81 s | 0.77 / 0.84 s |
+  | 3 h video, from 0 / resumed | 2.59 / 8.03 s | 0.85 / 1.07 s |
+  | downloaded, from 0 / resumed | 1.10 / 1.85 s | 1.17 / 1.36 s |
+  | a seek | 0.77-1.72 s | 0.33-0.72 s |
+
+  A downloaded video from its start is no faster.
+- **Films stay on VLC for their sound**: of 9 films and 87 episodes most
+  original tracks are E-AC3, AC3 or DTS, and "Thỏ Ơi!!" has only E-AC3.
+- **A timer stopped from its own action went on for ever.** The close reading
+  (0.05 s) at an opening or a seek changes to the usual one from inside its
+  own tick; the runnable then posted itself again. One more loop for every
+  seek: 484 frames drawn in 12 s for a 25 fps video, against VLC's 335, and
+  43% of them janky against 13%. Stopped properly: 338 frames, 14%, the same
+  CPU as VLC (68%), and no more after five seeks.
+- **A wait for bytes was carried as playing** (`SteppedClock.carriedFrom`): the
+  position read up to 1.5 s ahead on the first frame.
+- **A seek turned Pause into Play** while ExoPlayer waited for bytes.
+- **A broadcast's captions**: none unasked, and none carried from the last
+  channel (`CoarsePlayer.load`). Seen on the Chromecast on a news channel; a
+  minute of a broadcast ran without a stall.
+- **On the Huawei**: page, miniplayer and back with no black, 36 s in the
+  background playing and 34 s paused, fullscreen, narration.
