@@ -58,14 +58,19 @@ class AndroidVideoPlayer(context: Context) : VideoPlayer {
 
             override fun repeat(seconds: Double, action: () -> Unit): () -> Unit {
                 val every = (seconds * 1000).toLong()
+                var stopped = false
                 val step = object : Runnable {
                     override fun run() {
                         action()
-                        main.postDelayed(this, every)
+                        // The action may be what stopped it.
+                        if (!stopped) main.postDelayed(this, every)
                     }
                 }
                 main.postDelayed(step, every)
-                return { main.removeCallbacks(step) }
+                return {
+                    stopped = true
+                    main.removeCallbacks(step)
+                }
             }
 
             override fun showPicture(shown: Boolean) = engine.showPicture(shown)

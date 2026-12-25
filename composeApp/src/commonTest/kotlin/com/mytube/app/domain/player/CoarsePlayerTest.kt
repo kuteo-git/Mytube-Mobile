@@ -31,7 +31,8 @@ class CoarsePlayerTest {
         override fun seek(seconds: Double) { seeks += seconds; reportedSeconds = seconds }
         override fun setMuted(muted: Boolean) { silenced = muted }
         override fun setVolume(level: Float) {}
-        override fun showSubtitles(language: String) {}
+        var captions = ""
+        override fun showSubtitles(language: String) { captions = language }
         override fun pickAudio(position: Int) { picked += position }
     }
 
@@ -265,5 +266,18 @@ class CoarsePlayerTest {
         engine.reportedSeconds = 60.3
         host.tick!!()
         assertEquals(0.25, host.tickEvery, "there")
+    }
+
+    // The next channel had no English: its panel said Off with another
+    // language's captions free to show, the last channel's choice still asked for.
+    @Test
+    fun aBroadcastDoesNotOpenWithTheLastOnesCaptions() {
+        val engine = FakeEngine()
+        val player = CoarsePlayer(engine, FakeHost())
+        player.load(media.copy(isLive = true), 0.0)
+        player.showSubtitles("en")
+        assertEquals("en", engine.captions)
+        player.load(media.copy(url = "http://next", isLive = true), 0.0)
+        assertEquals("", engine.captions)
     }
 }

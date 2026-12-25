@@ -215,6 +215,7 @@ class CoarsePlayer(
         isLive = media.isLive
         loaded = media
         lastRecovery = 0.0
+        showSubtitles("")
         _state.update { PlaybackState(isLive = media.isLive) }
         if (media.url.isBlank()) {
             _state.update { it.copy(error = "bad url") }
