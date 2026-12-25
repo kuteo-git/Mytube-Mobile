@@ -10166,3 +10166,138 @@ is now on the checklist for every page (CLAUDE.md §11, Television).
   restorer: focus on the first card). All green after, twice each. The tabs
   were already right (they stay composed); a video opens the player, a layer
   that never takes the page away.
+
+## Every episode of a series, numbered, to pick one from (2026-12-25)
+
+Asked for by the household: when the agent's guess at an episode is wrong,
+"toàn bộ danh sách của phim X" should list the whole series in order,
+numbered, to choose from.
+
+- **The gateway makes the list, not the model.** The model only hears the
+  name (`all_episodes`). An answer it writes shows ten cards, twenty for a
+  playlist, in an order of its own; the gateway sends every episode, sorted,
+  with no second model call.
+- **Where the episodes come from.** Plex when it has the show, by either of
+  its names. Otherwise YouTube, in two steps: a search says which channel the
+  series is on (the one they watch it on when it has at least half as many),
+  then that channel's own search box lists it (`IngestService.SearchChannel`).
+  The first build searched all of YouTube for "X tập 30", "X tập 34"…: up to
+  19 yt-dlp processes and 9-17 s, and "Cạm Bẫy Tình Yêu" came back with six
+  episodes once and four the next time. The channel's search is one process.
+  "Tham Vọng Giàu Sang": 47 of 47. At least 200 videos are listed (3.8 s):
+  YouTube orders them anew each time, and a hundred held 42 episodes one
+  time in three. The whole question takes about 9 s, 1.3 s when asked again
+  within ten minutes.
+- **A channel is searched in Vietnamese.** With no language asked for,
+  YouTube answered with some titles translated into English, and 38 of 47
+  episodes were found by name.
+- **A card wears its episode, not its place** (`AgentCard.number`,
+  `numberAt`): with an episode missing the two differ, and the 44th card is
+  episode 47. The answer cites a card only where the two agree, since an app
+  from before this numbers by place, and only once something is cited.
+- **"Tập 19" after the list opens it**, with no model call. A number that is
+  in several seasons is answered with those episodes and which season;
+  "phần 3 tập 5" picks one.
+- **What it cannot do**: a channel's search lists 300 videos at most, so a
+  series of 630 parts is told as partly found.
+
+## Android plays everything but films on ExoPlayer (2026-12-25)
+
+Every video was on VLC because the equaliser needed it. The household dropped
+the equaliser, so a YouTube video, a downloaded one and a broadcast are on
+ExoPlayer, on the phone and the TV; a film stays on VLC (`EngineSwitch`,
+`ExoEngine`). The iPhone still plays everything on VLC.
+
+- **Measured in the app on the Chromecast**, from the press to the picture,
+  medians, 5 runs of each build (3 before and 2 after the old one):
+
+  | | VLC | ExoPlayer |
+  |---|---|---|
+  | 47 min episode, from 0 / resumed | 2.09 / 1.81 s | 0.77 / 0.84 s |
+  | 3 h video, from 0 / resumed | 2.59 / 8.03 s | 0.85 / 1.07 s |
+  | downloaded, from 0 / resumed | 1.10 / 1.85 s | 1.17 / 1.36 s |
+  | a seek | 0.77-1.72 s | 0.33-0.72 s |
+
+  A downloaded video from its start is no faster.
+- **Films stay on VLC for their sound**: of 9 films and 87 episodes most
+  original tracks are E-AC3, AC3 or DTS, and "Thỏ Ơi!!" has only E-AC3.
+- **A timer stopped from its own action went on for ever.** The close reading
+  (0.05 s) at an opening or a seek changes to the usual one from inside its
+  own tick; the runnable then posted itself again. One more loop for every
+  seek: 484 frames drawn in 12 s for a 25 fps video, against VLC's 335, and
+  43% of them janky against 13%. Stopped properly: 338 frames, 14%, the same
+  CPU as VLC (68%), and no more after five seeks.
+- **A wait for bytes was carried as playing** (`SteppedClock.carriedFrom`): the
+  position read up to 1.5 s ahead on the first frame.
+- **A seek turned Pause into Play** while ExoPlayer waited for bytes.
+- **A broadcast's captions**: none unasked, and none carried from the last
+  channel (`CoarsePlayer.load`). Seen on the Chromecast on a news channel; a
+  minute of a broadcast ran without a stall.
+- **On the Huawei**: page, miniplayer and back with no black, 36 s in the
+  background playing and 34 s paused, fullscreen, narration.
+
+## What the agent opens by itself plays on through its answer (2026-12-25)
+
+Reported: a list of Tăng Duy Tân's best songs asked of the agent, and Next was
+not his songs, from Home and over a video alike.
+
+- **Pressed by hand it was right**, Play all included (driven on the Huawei:
+  sixteen of his songs, in order). What the agent opened itself was queued
+  alone: `opens` carried a card and `App` passed `listOf(card)`, so up next
+  was YouTube's rail. It carries the answer's cards now (`AgentOpening`).
+- **Over a video on the phone nothing opened at all**: only the search
+  agent's `opens` was collected, never the video agent's, so "mở toàn bộ
+  những bài hát này" said it was opening ten songs and did nothing.
+- **A channel this member watches most has no "0 video về chủ đề này"** on
+  the TV's card.
+- The rest was the server's (v0.1.64, v0.1.65): channels looked up are always
+  cards, music asked to play is played, the hour and the week's weather.
+
+Driven on the Huawei: "mở những bài hay của Tăng Duy Tân" from Home and "mở
+toàn bộ những bài hay của Sơn Tùng" over a playing video, each opening the
+first with the rest as up next. On the Chromecast the build was installed and
+opened, with the agent listening; a spoken question was not asked there.
+
+## The iPhone plays everything but films on AVPlayer (2026-12-25)
+
+As Android's on ExoPlayer the same day: a YouTube video, a downloaded one and
+a broadcast are on AVPlayer (`AvEngine.swift`), a film stays on VLC, which
+opens its MKV and decodes its sound. `IosEngineSwitch` chooses; everything
+else is the shared `CoarsePlayer`.
+
+- **Measured in the app on the iPhone 16e simulator**, one 18 min video resumed
+  part-way from the miniplayer, the two engines in turn in one build, three
+  runs each, from the press to the picture:
+
+  | | VLC | AVPlayer |
+  |---|---|---|
+  | resumed | 1.91 / 5.65 / 8.10 s | 0.36 / 0.37 / 0.37 s |
+  | ten seconds on, median of six | 0.74 s | 0.44 s |
+
+- **A broadcast whose captions were silent never started.** YouTube sends a
+  caption segment of no bytes while nobody speaks, which is no WebVTT file,
+  and AVPlayer waited on it with captions off as with them on: NORAD's Santa
+  tracker, nothing after 25 s; 0.39 s with the captions taken out of the
+  manifest. The gateway sends an empty WebVTT file for it now (`liveCaptions`).
+- **A broadcast can be gone back in again**, on Android too. VLC could not say
+  how far back its stream went, so the bar was gone and a double tap, with
+  nothing to be held within, went to the start of the window, an hour back.
+  Both engines say it (`liveStartSeconds`, `liveEndSeconds`).
+- **The headphones coming out pause the player**, not AVPlayer alone.
+- **Driven on the simulator**: 12 s playing in the background, back with its
+  picture at once; paused in the background, back with its frame; the end
+  reached in the background and the next video started; miniplayer and back;
+  sideways, whole and filled; narration (lines due at 12.6 and 14.6 s begun at
+  12.70 and 14.61, the video at a fifth under them); a film on VLC and a video
+  after it; a news channel's captions; the server gone for 12 s mid-seek, and
+  playing again where it was asked to be.
+- **Where a broadcast is live on Android is where ExoPlayer opens it**, some
+  15 s behind its last segment. Measured from the last segment, a broadcast
+  just opened on the Huawei said "LIVE −0:15"; it says LIVE now, and dragged
+  back it said −25:48 and played on.
+- **The suite failed one run in two, in a test that was not at fault.**
+  Compose's global snapshot manager sends state changes on Swing's thread, and
+  the render tests drew from their own: `SwipeBackCancelRenderTest` was caught
+  drawing as the other thread read its transition, by a coroutine exception
+  handler that wrote down every thread's stack. Every render test runs on
+  Swing's thread now (`onSwing`).

@@ -21,7 +21,7 @@ import platform.Foundation.NSURL
  * counterpart cannot behave differently.
  *
  * **It must not touch `AVAudioSession`.** The session is process-wide and
- * `VlcVideoPlayer` has already claimed `Playback`; a second player in the same
+ * `IosVideoPlayer` has already claimed `Playback`; a second player in the same
  * process shares it, which is exactly what lets both be heard at once. Claiming
  * it again here would interrupt the video to say a line over it.
  */

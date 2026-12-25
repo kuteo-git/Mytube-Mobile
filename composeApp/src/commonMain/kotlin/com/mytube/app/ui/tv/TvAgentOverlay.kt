@@ -319,7 +319,7 @@ private fun CardRow(
                     is AgentCard.OfChannel -> TvCard(
                         thumbnail = imageModel(mediaBaseUrl, card.channel.avatarPath),
                         title = card.channel.name,
-                        channel = strings.agentChannelVideos(card.videos),
+                        channel = if (card.videos > 0) strings.agentChannelVideos(card.videos) else "",
                         meta = "",
                         durationSeconds = 0,
                         watchedFraction = 0.0,
@@ -331,7 +331,8 @@ private fun CardRow(
                         width = TV_CARD_WIDTH,
                     )
                 }
-                if (exchange.cites) NumberBadge(index + 1)
+                val number = exchange.numberAt(index)
+                if (number > 0) NumberBadge(number)
             }
         }
     }
@@ -461,6 +462,7 @@ private fun previewCard(id: String, title: String) = AgentCard.OfVideo(
     ),
     source = AgentSource.Library,
     start = StartAt.Resume,
+    number = 0,
 )
 
 private val answered = AgentState(

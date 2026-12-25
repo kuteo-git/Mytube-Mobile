@@ -2,19 +2,16 @@ import UIKit
 import MobileVLCKit
 import ComposeApp
 
-/// VLC behind Kotlin's `VlcEngine`: the engine every video plays on.
-/// What to play and when is `VlcVideoPlayer`'s (Kotlin); this is only the
-/// engine, and as thin as VLCKit allows.
+/// VLC behind Kotlin's `IosEngine`: the engine a film plays on, since AVPlayer
+/// opens no MKV. What to play and when is `IosVideoPlayer`'s (Kotlin); this is
+/// only the engine, and as thin as VLCKit allows.
 ///
 /// Swift rather than Kotlin because MobileVLCKit is linked into the app, not
 /// the Kotlin framework, and the precise clock is a libVLC internal
 /// (`VlcInternals.m`).
-final class VlcKitEngine: NSObject, VlcEngine, VLCMediaPlayerDelegate {
+final class VlcKitEngine: NSObject, IosEngine, VLCMediaPlayerDelegate {
     private let player = VLCMediaPlayer()
     private let surface = UIView()
-
-    /// The curve VLC was last given, as libVLC's band string and preamp.
-    private var appliedCurve = ""
 
     private var cropKey = ""
 
@@ -35,13 +32,6 @@ final class VlcKitEngine: NSObject, VlcEngine, VLCMediaPlayerDelegate {
         surface.isUserInteractionEnabled = false
         player.drawable = surface
         player.delegate = self
-        // The equaliser is in the chain from the start, flat when it is off:
-        // putting it in or taking it out rebuilds VLC's audio output, 1.6 s
-        // of silence, where a curve changed in place is heard at once.
-        let flat = VLCAudioEqualizer()
-        flat.preAmplification = Self.unityPreamp
-        player.equalizer = flat
-        vlc_internals_add_limiter(player)
         let center = NotificationCenter.default
         center.addObserver(self, selector: #selector(leftForeground), name: UIApplication.didEnterBackgroundNotification, object: nil)
         center.addObserver(self, selector: #selector(returnedToForeground), name: UIApplication.willEnterForegroundNotification, object: nil)
@@ -60,15 +50,12 @@ final class VlcKitEngine: NSObject, VlcEngine, VLCMediaPlayerDelegate {
         media.addOption(":no-avcodec-corrupted")
         // No subtitle track of the file's own: a film's MKV marks one as its
         // default, and VLC drew it under the app's overlay (two lines at once).
-        // A broadcast's captions are still chosen by `showSubtitles`.
         media.addOption(":sub-language=none")
         // A film opened in its Vietnamese track starts in it, rather than in
         // the file's default for the first second.
         if audioTrack >= 0 {
             media.addOption(":audio-track=\(audioTrack)")
         }
-        // The equaliser stays with the player and is inherited by the audio
-        // output the next play builds.
         player.media = media
     }
 
@@ -95,6 +82,10 @@ final class VlcKitEngine: NSObject, VlcEngine, VLCMediaPlayerDelegate {
         return ms > 0 ? Double(ms) / 1000 : 0
     }
 
+    /// No broadcast plays here.
+    var liveStartSeconds: Double { 0 }
+    var liveEndSeconds: Double { 0 }
+
     var isPlaying: Bool { player.isPlaying }
 
     var hasEnded: Bool { ended }
@@ -117,34 +108,8 @@ final class VlcKitEngine: NSObject, VlcEngine, VLCMediaPlayerDelegate {
         player.audio?.volume = Int32(max(0, min(2, level)) * 100)
     }
 
-    /// Off is a flat curve rather than no equaliser: see `init`. The boost is
-    /// heard either way, kept under full scale by the limiter after it.
-    func setEqualizer(gainsDb: KotlinFloatArray, headroomDb: Float, boostDb: Float) {
-        let gains = (0..<gainsDb.size).map { gainsDb.get(index: $0) }
-        let preamp = Self.unityPreamp - headroomDb + boostDb
-        let bands = gains.map { String(format: "%.1f", locale: Locale(identifier: "en_US_POSIX"), $0) }
-            .joined(separator: " ")
-        let curve = "\(preamp) \(bands)"
-        if curve == appliedCurve { return }
-        appliedCurve = curve
-        vlc_internals_set_equalizer(player, preamp, bands)
-    }
-
-    /// A broadcast's own captions, matched by language in the track's name.
-    /// Best effort: VLC names tracks as the stream does, and none is shown
-    /// when nothing matches.
-    func showSubtitles(language: String) {
-        guard !language.isEmpty else {
-            player.currentVideoSubTitleIndex = -1
-            return
-        }
-        let names = player.videoSubTitlesNames.compactMap { $0 as? String }
-        let indexes = player.videoSubTitlesIndexes.compactMap { ($0 as? NSNumber)?.int32Value }
-        if let at = names.firstIndex(where: { $0.lowercased().contains(language.lowercased()) }),
-           at < indexes.count {
-            player.currentVideoSubTitleIndex = indexes[at]
-        }
-    }
+    /// Only a broadcast's captions are the engine's to draw, and none plays here.
+    func showSubtitles(language: String) {}
 
     /// VLC lists "Disable" first, as index -1; the file's tracks follow in
     /// its own order.
@@ -163,15 +128,12 @@ final class VlcKitEngine: NSObject, VlcEngine, VLCMediaPlayerDelegate {
     func setFill(fill: Double, width: Double, height: Double) {
         let video = player.videoSize
         guard video.width > 0, video.height > 0, width > 0, height > 0 else {
-            setScale(1)
+            surface.setScale(1)
             setCrop(fill >= 0.5 && width > 0 && height > 0 ? "\(Int((width / height * 100).rounded())):100" : "")
             return
         }
         setCrop("")
-        let aspect = Double(video.width / video.height)
-        let fitted = (width: min(width, height * aspect), height: min(height, width / aspect))
-        let covering = max(width / fitted.width, height / fitted.height)
-        setScale(1 + (covering - 1) * min(max(fill, 0), 1))
+        surface.setScale(coverScale(video: video, width: width, height: height, fill: fill))
     }
 
     private func setCrop(_ key: String) {
@@ -182,15 +144,6 @@ final class VlcKitEngine: NSObject, VlcEngine, VLCMediaPlayerDelegate {
         } else {
             key.withCString { player.videoCropGeometry = UnsafeMutablePointer(mutating: $0) }
         }
-    }
-
-    private func setScale(_ scale: Double) {
-        let transform = CGAffineTransform(scaleX: scale, y: scale)
-        if surface.transform == transform { return }
-        CATransaction.begin()
-        CATransaction.setDisableActions(true)
-        surface.transform = transform
-        CATransaction.commit()
     }
 
     /// Nobody sees the picture in the background, and decoding it was most of
@@ -242,13 +195,4 @@ final class VlcKitEngine: NSObject, VlcEngine, VLCMediaPlayerDelegate {
     }
 
     private static let pictureGrace: TimeInterval = 30
-    /// VLC's equaliser takes its input down by 12 dB to leave room for the
-    /// bands (`EQZ_IN_FACTOR`, a quarter) and its preamp gives it back: libVLC's
-    /// own Flat preset is +12. At 0 the "boost" was 12 dB under no equaliser.
-    static let unityPreamp: Float = 12
-}
-
-/// Handed to Kotlin through `MainViewController`.
-final class VlcKitEngines: NSObject, VlcEngineFactory {
-    func create() -> VlcEngine { VlcKitEngine() }
 }

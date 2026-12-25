@@ -20,7 +20,7 @@ set -eu
 
 here=$(cd "$(dirname "$0")/.." && pwd)
 . "$here/env.sh" >/dev/null 2>&1 || true
-# VLC, for the equaliser: linked into the app, kept out of git.
+# VLC: linked into the app, kept out of git.
 "$here/tools/vlckit-fetch.sh" >/dev/null
 
 out=${1:-$here/dist}

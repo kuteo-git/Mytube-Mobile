@@ -23,6 +23,7 @@ import com.mytube.app.domain.model.FilmCard
 import com.mytube.app.domain.model.FilmEpisode
 import com.mytube.app.screenshot.coilReady
 import com.mytube.app.ui.i18n.EnglishStrings
+import com.mytube.app.ui.onSwing
 import com.mytube.app.ui.theme.MytubeTheme
 import com.mytube.app.ui.theme.Tokens
 import kotlin.test.Test
@@ -72,7 +73,7 @@ class HeldFilmPressTest {
     }
 
     @Test
-    fun aHeldPosterSettlesRatherThanGrows() {
+    fun aHeldPosterSettlesRatherThanGrows() = onSwing {
         val card = FilmCard.Movie("plex-1", "Blades of the Guardians", 2026, "", 0f, "", 7555)
         // The middle of the poster: 40dp in, then half of 112dp at 2:3.
         val (rest, held) = widths(40f + 84f) {
@@ -83,7 +84,7 @@ class HeldFilmPressTest {
     }
 
     @Test
-    fun aHeldEpisodeRowSettlesRatherThanGrows() {
+    fun aHeldEpisodeRowSettlesRatherThanGrows() = onSwing {
         val episode = FilmEpisode("plex-11", 1, 1, "Winter Is Coming", "", "", 3300, 0f, false)
         // The row the episode is playing in is painted, so its width can be read.
         val (rest, held) = widths(40f + 20f) {

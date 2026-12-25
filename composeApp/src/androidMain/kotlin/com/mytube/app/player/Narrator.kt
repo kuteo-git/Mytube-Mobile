@@ -17,9 +17,9 @@ import com.mytube.app.domain.player.VideoSound
  * common `Narrator`; what is left is the part that genuinely cannot be shared,
  * because ExoPlayer and AVPlayer have no type in common.
  *
- * The speakers are ExoPlayers while the video is VLC: a clip is a short file
- * with nothing to shape, and ExoPlayer starts one in a fraction of the time.
- * The video is ducked through VLC's own level ([VideoSound.volume]).
+ * The speakers are ExoPlayers whatever the video plays on: a clip is a short
+ * file and ExoPlayer starts one in a fraction of VLC's time.
+ * The video is ducked through its engine's own level ([VideoSound.volume]).
  */
 @UnstableApi
 class AndroidNarrationHost(context: Context, private val video: VideoSound) : NarrationHost {

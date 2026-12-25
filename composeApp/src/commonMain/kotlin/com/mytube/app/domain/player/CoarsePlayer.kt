@@ -2,7 +2,6 @@ package com.mytube.app.domain.player
 
 import com.mytube.app.domain.model.AudioPick
 
-import com.mytube.app.domain.model.AudioEffects
 import com.mytube.app.domain.model.DEFAULT_DUCK_LEVEL
 import com.mytube.app.domain.model.DEFAULT_VOICE_LEVEL
 import com.mytube.app.domain.model.NarrationClip
@@ -15,10 +14,11 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 
 /**
- * VLC, as narrow as a player needs it, on either platform.
+ * What decodes a video, as narrow as a player needs it: VLC on either
+ * platform, and ExoPlayer on Android for everything but a film.
  *
- * Its clock is coarse: [reportedSeconds] steps about once a second for HLS and
- * repeats the second it is in between steps, so [SteppedClock] reads it.
+ * VLC's clock is coarse: [reportedSeconds] steps about once a second for HLS
+ * and repeats the second it is in between steps, so [SteppedClock] reads it.
  */
 interface CoarseEngine {
     /** Point at a stream. Nothing buffers until [play]. */
@@ -39,6 +39,17 @@ interface CoarseEngine {
     /** Zero until known; zero for a broadcast. */
     val durationSeconds: Double
 
+    /**
+     * What can be sought to in a broadcast, in the timebase of [reportedSeconds]
+     * and [seek]; both zero when the engine cannot say.
+     */
+    val liveStartSeconds: Double
+    val liveEndSeconds: Double
+
+    /**
+     * The clock is running, or the engine says it is: VLC says so while it
+     * waits for bytes, ExoPlayer does not.
+     */
     val isPlaying: Boolean
 
     /** The engine reached the end of the media. */
@@ -60,15 +71,6 @@ interface CoarseEngine {
     fun setVolume(level: Float)
 
     /**
-     * VLC's ten bands, in decibels, at [VLC_BANDS_HZ] (flat when the
-     * equaliser is off), how far under unity the preamp stands so the bands
-     * cannot push the sound past full scale ([equalizerHeadroomDb]), and the
-     * boost over the sound as recorded, heard on or off. Changed in place,
-     * heard at once.
-     */
-    fun setEqualizer(gainsDb: FloatArray, headroomDb: Float, boostDb: Float)
-
-    /**
      * Show the stream's own caption track in [language], or none for empty.
      * A broadcast's captions are inside its manifest; a recording's are drawn
      * by the watch screen and the engine has none to show.
@@ -78,18 +80,6 @@ interface CoarseEngine {
     /** The audio track at [position] among the file's audio tracks, now. */
     fun pickAudio(position: Int)
 }
-
-/**
- * How far under unity the equaliser's preamp stands for [gainsDb]: the highest
- * band raised, so the curve takes the loudest part of the sound no higher than
- * it was recorded. Measured through libVLC 3 on a loud song, bass at +10 dB
- * put 9% of the samples past full scale (the crackle) and none with this.
- * Louder is the boost's job, which goes through a limiter.
- */
-fun equalizerHeadroomDb(gainsDb: List<Float>): Float = (gainsDb.maxOrNull() ?: 0f).coerceAtLeast(0f)
-
-/** Where VLC's equaliser bands sit (libVLC's default ISO set): the curve is read at each. */
-val VLC_BANDS_HZ: List<Double> = listOf(31.25, 62.5, 125.0, 250.0, 500.0, 1000.0, 2000.0, 4000.0, 8000.0, 16000.0)
 
 /**
  * The video's sound as the narrator needs it: whether it plays, where, and how
@@ -130,8 +120,7 @@ interface CoarsePlayerHost {
 }
 
 /**
- * VLC behind the port: the one engine every video plays on, on iOS and on
- * Android, and everything about playing on it that is not the platform's.
+ * An engine behind the port, on iOS and on Android, and everything about playing on it that is not the platform's.
  *
  * Shared because every fault the move to VLC paid for was in this part: the
  * pause read too early (the button stuck on Pause), the clock read as every
@@ -177,7 +166,7 @@ class CoarsePlayer(
 
     /**
      * The language wanted, and whether a broadcast's captions have been
-     * chosen since it opened: VLC lists a stream's tracks only once it plays.
+     * chosen since it opened: an engine lists a stream's tracks only once it plays.
      */
     private var wantedSubtitles = ""
     private var captionsChosen = false
@@ -233,6 +222,7 @@ class CoarsePlayer(
         isLive = media.isLive
         loaded = media
         lastRecovery = 0.0
+        showSubtitles("")
         _state.update { PlaybackState(isLive = media.isLive) }
         if (media.url.isBlank()) {
             _state.update { it.copy(error = "bad url") }
@@ -300,7 +290,7 @@ class CoarsePlayer(
     }
 
     /**
-     * A broadcast's captions arrive inside its manifest and VLC draws them; a
+     * A broadcast's captions arrive inside its manifest and the engine draws them; a
      * recording's are `.vtt` files beside it, fetched and drawn by the watch
      * screen.
      */
@@ -318,12 +308,6 @@ class CoarsePlayer(
         // it in the track somebody chose.
         loaded = loaded?.copy(audio = AudioPick.Track(position))
         engine.pickAudio(position)
-    }
-
-    override fun shapeSound(effects: AudioEffects) {
-        val eq = effects.equalizer
-        val gains = VLC_BANDS_HZ.map { if (eq.on) eq.gainAt(it) else 0f }
-        engine.setEqualizer(gains.toFloatArray(), equalizerHeadroomDb(gains), eq.boostDb)
     }
 
     override fun play() {
@@ -379,7 +363,7 @@ class CoarsePlayer(
     private fun schedule() {
         val every = when {
             !wantsToPlay || loaded == null || engine.hasEnded -> 0.0
-            inFront && arrival is Arrival.Seeking -> ARRIVING_TICK_SECONDS
+            inFront && (arrival is Arrival.Seeking || !clock.moving) -> ARRIVING_TICK_SECONDS
             inFront -> TICK_SECONDS
             else -> BEHIND_TICK_SECONDS
         }
@@ -419,14 +403,16 @@ class CoarsePlayer(
 
     private fun refresh() {
         val ended = engine.hasEnded
-        val playing = playing()
+        // A video waiting for bytes mid-way is still playing to whoever holds
+        // the remote: the button stays Pause, and pressing it pauses.
+        val playing = playing() || (wantsToPlay && playedSinceOpen && !ended && !engine.hasFailed)
         val duration = engine.durationSeconds
         val failure = if (engine.hasFailed) "playback failed" else null
         _state.update {
             it.copy(
                 hasEnded = ended,
-                liveStartSeconds = 0.0,
-                liveEndSeconds = 0.0,
+                liveStartSeconds = if (isLive) engine.liveStartSeconds else 0.0,
+                liveEndSeconds = if (isLive) engine.liveEndSeconds else 0.0,
                 error = failure ?: if (playing) "" else it.error,
                 positionSeconds = shownPosition(),
                 durationSeconds = if (duration > 0) duration else it.durationSeconds,
@@ -469,15 +455,15 @@ class CoarsePlayer(
 }
 
 /**
- * How often the player reads VLC. Four times a second moves the bar smoothly;
+ * How often the player reads the engine. Four times a second moves the bar smoothly;
  * the narrator and the lock screen read the clock on their own schedules.
  */
 private const val TICK_SECONDS = 0.25
 
 /**
- * While a resumed video is on its way to its place, hidden and silent: at the
- * quarter-second tick the frame was there for 0.41 s before it was shown (a
- * cold resume on the phone, Android).
+ * While a video opens or is sent somewhere, until it moves: the cover, the
+ * spinner and the hidden picture all wait for that. At the quarter-second tick the frame was there for 0.41 s before it
+ * was shown (a cold resume on the phone, Android).
  */
 private const val ARRIVING_TICK_SECONDS = 0.05
 private const val BEHIND_TICK_SECONDS = 1.0

@@ -80,9 +80,11 @@ kotlin {
             implementation(libs.androidx.activity.compose)
             implementation(libs.androidx.core.ktx)
             implementation(libs.ktor.okhttp)
-            // ExoPlayer stays for the narrator's two speakers only; every
-            // video plays on libVLC.
+            // Every video but a film, and the narrator's two speakers.
+            // `ui` for the fitted picture and a broadcast's captions.
             implementation(libs.media3.exoplayer)
+            implementation(libs.media3.exoplayer.hls)
+            implementation(libs.media3.ui)
             implementation(libs.media3.session)
             // Without `legacy-support-v4`, which brings Fragment 1.0 (release
             // lint refuses it beside the Activity Result API). libVLC's code
@@ -157,8 +159,8 @@ android {
         //
         // `versionCode` is the release count and has to rise for Android to
         // accept an install; `versionName` is the tag without its `v`.
-        versionCode = 65
-        versionName = "0.3.27"
+        versionCode = 66
+        versionName = "0.3.28"
         // libVLC's native libraries for the two ABIs anything here runs on:
         // the Chromecast is 32-bit ARM, the phones and the Apple-silicon
         // emulator 64-bit. x86 would add 90 MB for no device in the house.

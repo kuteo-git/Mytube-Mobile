@@ -333,7 +333,12 @@ class AgentViewModelTest {
         val model = AgentViewModel(agent, StubVideoRepository())
         model.ask("mở y", AgentAbout.Anything)
         advanceUntilIdle()
-        assertEquals("y", model.opens.first().id)
+        val opened = model.opens.first()
+        assertEquals("y", opened.card.id)
+        // "mở nhạc Tăng Duy Tân": what plays next is the rest of the answer,
+        // not what YouTube suggests beside the one it opened.
+        assertEquals(model.state.value.exchanges.single().cards, opened.cards)
+        assertTrue(opened.cards.size > 1)
     }
 
     @Test
@@ -501,6 +506,7 @@ private fun card(id: String, inLibrary: Boolean = true) = AgentCard.OfVideo(
     ),
     AgentSource.Library,
     start = StartAt.Resume,
+    number = 0,
 )
 
 private fun done(intent: AgentIntent, openId: String = "", playlistTitle: String = "", moreQuery: String = "") =

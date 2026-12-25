@@ -71,7 +71,7 @@ class TabSettleGestureTest {
     }
 
     @Test
-    fun aSwipeBackWhileTheTabsSettleLandsOnHome() {
+    fun aSwipeBackWhileTheTabsSettleLandsOnHome() = onSwing {
         for (gap in listOf(2, 6, 10, 15, 22, 30)) {
             val p = drive { swipe, wait ->
                 swipe(990f, -810f)
@@ -85,7 +85,7 @@ class TabSettleGestureTest {
     }
 
     @Test
-    fun aFlickHandedOnByAChipPagerCarriesTheTabs() {
+    fun aFlickHandedOnByAChipPagerCarriesTheTabs() = onSwing {
         val p = drive { swipe, wait ->
             // A tenth of the width, fast: only the flick can carry it.
             swipe(990f, -117f)

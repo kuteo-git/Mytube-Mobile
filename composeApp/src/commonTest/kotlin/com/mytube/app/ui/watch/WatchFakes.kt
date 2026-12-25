@@ -85,8 +85,6 @@ internal object InstantPreferences : PreferencesRepository {
     override suspend fun setChartRegion(region: ChartRegion) {}
     override suspend fun agentSearch() = true
     override suspend fun setAgentSearch(on: Boolean) {}
-    override suspend fun audioEffects() = com.mytube.app.domain.model.AudioEffects.Off
-    override suspend fun setAudioEffects(effects: com.mytube.app.domain.model.AudioEffects) {}
     override suspend fun filmChoice(id: String): com.mytube.app.domain.model.FilmChoice =
         com.mytube.app.domain.model.FilmChoice.Unchosen
     override suspend fun setFilmChoice(id: String, choice: com.mytube.app.domain.model.FilmChoice.Chosen) {}
@@ -102,7 +100,6 @@ internal object PlayableStreams : StreamRepository {
 internal class SilentPlayers : VideoPlayerFactory {
     val made = mutableListOf<SilentPlayer>()
     override fun create(): VideoPlayer = SilentPlayer().also { made += it }
-    override val shapesSound = false
 }
 
 internal class SilentPlayer : VideoPlayer {
@@ -111,7 +108,6 @@ internal class SilentPlayer : VideoPlayer {
     var loads = 0
     var plays = 0
     val seeks = mutableListOf<Double>()
-    override fun shapeSound(effects: com.mytube.app.domain.model.AudioEffects) {}
     override fun load(media: PlayingMedia, startAtSeconds: Double) { loads++ }
     override fun play() { plays++ }
     override fun pause() {}

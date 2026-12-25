@@ -1,6 +1,5 @@
 package com.mytube.app.domain.repository
 
-import com.mytube.app.domain.model.AudioEffects
 import com.mytube.app.domain.model.FilmChoice
 import com.mytube.app.domain.model.ChartRegion
 
@@ -9,9 +8,8 @@ import com.mytube.app.domain.model.ChartRegion
  *
  * ## Why these are per device and not per member
  *
- * The same reasoning the server charter gives for the equaliser: a phone in a
- * pocket and a television in a room want different answers, and none of this is
- * a statement about taste that the ranker should hear. Two people sharing a
+ * A phone in a pocket and a television in a room want different answers, and
+ * none of this is a statement about taste that the ranker should hear. Two people sharing a
  * profile on two phones should not fight over whether the voice is on.
  *
  * ## Why they are a port of their own
@@ -110,15 +108,6 @@ interface PreferencesRepository {
     suspend fun effects(): Boolean
 
     suspend fun setEffects(on: Boolean)
-
-    /**
-     * The equaliser and the room. Per device, like the web's: they correct for
-     * the speakers this device plays through. [AudioEffects.Off] when nothing
-     * is stored, or when what is stored cannot be read.
-     */
-    suspend fun audioEffects(): AudioEffects
-
-    suspend fun setAudioEffects(effects: AudioEffects)
 
     /**
      * What was last chosen for the film [id] on this device: its quality,

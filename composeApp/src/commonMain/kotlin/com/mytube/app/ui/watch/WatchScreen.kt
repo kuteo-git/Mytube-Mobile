@@ -209,13 +209,6 @@ fun WatchScreen(
     casting: Boolean,
     /** What a speaker playing this sitting puts in place of the player, or null. */
     cast: WatchCast?,
-    /** The device's equaliser is on; read only with [onToggleEqualizer]. */
-    equalizer: Boolean,
-    /**
-     * Switches the equaliser, or null where this device has none (Android, the
-     * TV): a null draws no row. Its curve is set in Settings → Sound.
-     */
-    onToggleEqualizer: (() -> Unit)?,
     /** The agent asked about this video; null (switched off) draws no pill and no panel. */
     videoAgent: VideoAgentPane?,
 ) {
@@ -224,8 +217,6 @@ fun WatchScreen(
     WatchContent(
         state = state,
         videoAgent = videoAgent,
-        equalizer = equalizer,
-        onToggleEqualizer = onToggleEqualizer,
         onCast = onCast,
         casting = casting,
         cast = cast,
@@ -280,8 +271,6 @@ fun WatchContent(
     state: WatchState,
     /** The agent asked about this video; null draws no pill and no panel. */
     videoAgent: VideoAgentPane?,
-    equalizer: Boolean,
-    onToggleEqualizer: (() -> Unit)?,
     player: VideoPlayer?,
     mediaBaseUrl: String,
     onBack: () -> Unit,
@@ -1255,8 +1244,6 @@ fun WatchContent(
                 narration = state.narration,
                 autoplay = state.autoplay,
                 onToggleAutoplay = onToggleAutoplay,
-                equalizer = equalizer,
-                onToggleEqualizer = onToggleEqualizer,
                 film = state.film,
                 onPickQuality = onPickFilmQuality,
                 onPickAudio = onPickFilmAudio,
@@ -1486,8 +1473,6 @@ private fun preview(state: WatchState) {
         WatchContent(
             state = state,
             videoAgent = null,
-            equalizer = false,
-            onToggleEqualizer = null,
             onCast = null,
             casting = false,
             player = null,

@@ -2,7 +2,6 @@ package com.mytube.app.domain.repository
 
 import com.mytube.app.domain.model.AudioPick
 
-import com.mytube.app.domain.model.AudioEffects
 import com.mytube.app.domain.model.NarrationClip
 import kotlinx.coroutines.flow.StateFlow
 
@@ -88,23 +87,6 @@ interface VideoPlayer {
     fun setNarrationLevels(voice: Float, duck: Float)
 
     /**
-     * Shape the video's sound with the device's equaliser and room.
-     *
-     * On the player for the reason narration is: only the player holds the
-     * sound. Called whenever Settings changes them — the miniplayer may be
-     * playing underneath — and before `load`, so a video opened with the
-     * equaliser on starts shaped rather than switching a moment in.
-     *
-     * The narrator's voice is not shaped. The web's rule, and the reason: an
-     * equaliser shapes music, and a voice reading the subtitles through a bass
-     * boost is a fault.
-     *
-     * A player whose factory says it cannot ([VideoPlayerFactory.shapesSound])
-     * ignores this; Settings draws no control for it there.
-     */
-    fun shapeSound(effects: AudioEffects)
-
-    /**
      * Show one of the tracks handed over at load, or none.
      *
      * An empty language switches subtitles off. It selects rather than loads:
@@ -123,10 +105,9 @@ interface VideoPlayer {
     /**
      * Whether this player puts the captions on the picture itself.
      *
-     * True on Android, where ExoPlayer is handed the `.vtt` files at load and
-     * draws the cues. False on iOS: AVPlayer will not take a caption file that
-     * is not in the HLS manifest, and this server's manifest carries none — so
-     * the watch screen parses the file and draws the words over the video.
+     * True for a broadcast, whose captions are inside its manifest. False for
+     * a recording: this server's manifest carries none, so the watch screen
+     * parses the `.vtt` file and draws the words over the video.
      *
      * A property on the player rather than a platform check in the UI, because
      * it is a fact about *this player*. Asking the object that knows is what
@@ -358,6 +339,11 @@ data class PlayingMedia(
      */
     val isLive: Boolean = false,
     /**
+     * One of the household's films. No default: a film may carry sound only
+     * one engine can decode, so a player choosing its engine has to be told.
+     */
+    val isFilm: Boolean,
+    /**
      * Which audio track the file opens with. No default: a film opened in its
      * Vietnamese track and one opened in English differ by this alone.
      */
@@ -375,12 +361,4 @@ data class PlayingSubtitle(val url: String, val language: String, val label: Str
  */
 interface VideoPlayerFactory {
     fun create(): VideoPlayer
-
-    /**
-     * Whether the players this builds can shape sound ([VideoPlayer.shapeSound]).
-     *
-     * On the factory because Settings asks it with no video open. True only on
-     * iOS, where every video plays on VLC.
-     */
-    val shapesSound: Boolean
 }

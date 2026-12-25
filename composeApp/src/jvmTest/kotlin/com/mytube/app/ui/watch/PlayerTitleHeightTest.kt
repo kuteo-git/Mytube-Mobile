@@ -6,6 +6,7 @@ import androidx.compose.ui.ImageComposeScene
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.unit.Density
+import com.mytube.app.ui.onSwing
 import com.mytube.app.ui.theme.MytubeTheme
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -43,13 +44,13 @@ class PlayerTitleHeightTest {
     }
 
     @Test
-    fun aTitleOverItsChannelIsAsTallAsTheButtons() {
+    fun aTitleOverItsChannelIsAsTallAsTheButtons() = onSwing {
         val (title, button) = heights("Nate Herk | AI Automation")
         assertEquals(button, title)
     }
 
     @Test
-    fun aTitleWithNoChannelIsAsTallAsTheButtons() {
+    fun aTitleWithNoChannelIsAsTallAsTheButtons() = onSwing {
         val (title, button) = heights("")
         assertEquals(button, title)
     }

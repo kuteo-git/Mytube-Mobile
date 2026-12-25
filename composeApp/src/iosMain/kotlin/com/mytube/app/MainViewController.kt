@@ -5,8 +5,8 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.uikit.OnFocusBehavior
 import androidx.compose.ui.window.ComposeUIViewController
 import com.mytube.app.data.local.IosSettingsDataSource
-import com.mytube.app.player.VlcVideoPlayerFactory
-import com.mytube.app.player.VlcEngineFactory
+import com.mytube.app.player.IosEngineFactory
+import com.mytube.app.player.IosVideoPlayerFactory
 import com.mytube.app.ui.App
 import platform.UIKit.UIViewController
 
@@ -26,12 +26,12 @@ import platform.UIKit.UIViewController
  * because the availability test belongs where the SwiftUI view is written —
  * `#available` has no Kotlin equivalent that means the same thing.
  *
- * `vlcEngines` is VLC, which plays every video.
+ * `engines` builds what a video plays on: VLC for a film, AVPlayer otherwise.
  */
-fun MainViewController(nativeGlass: Boolean, vlcEngines: VlcEngineFactory): UIViewController {
+fun MainViewController(nativeGlass: Boolean, engines: IosEngineFactory): UIViewController {
     // The container is built once, on first use; the first view controller
     // decides what it is built with, and there is only ever one.
-    vlc = vlcEngines
+    playerEngines = engines
     // The keyboard is answered in layout, by `imePadding` where a field can
     // sit under it, as on Android (`adjustNothing`). The default pans the whole
     // window until the focused field's edge clears the keyboard, which left the
@@ -48,14 +48,14 @@ fun MainViewController(nativeGlass: Boolean, vlcEngines: VlcEngineFactory): UIVi
 }
 
 /**
- * VLC, built in Swift (`VlcEngine.swift`) because MobileVLCKit is linked into
- * the app rather than this framework.
+ * Built in Swift (`AvEngine.swift`, `VlcEngine.swift`) because MobileVLCKit is
+ * linked into the app rather than this framework.
  */
-private lateinit var vlc: VlcEngineFactory
+private lateinit var playerEngines: IosEngineFactory
 
 private val container: AppContainer by lazy {
     AppContainer(
         settings = IosSettingsDataSource(),
-        playerFactory = VlcVideoPlayerFactory(vlc),
+        playerFactory = IosVideoPlayerFactory(playerEngines),
     )
 }

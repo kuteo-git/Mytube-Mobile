@@ -77,4 +77,24 @@ class SteppedClockTest {
         narrator.release()
         assertEquals(listOf("12.6", "14.6", "17.5"), spoken)
     }
+
+    // The Chromecast showed 0:00.9 on a video's first frame: the wait for it
+    // had been counted as playing, up to a second and a half of it.
+    @Test
+    fun waitingForBytesIsNotCarriedAsPlaying() {
+        var time = 0.0
+        var at = 0.0
+        var playing = false
+        val clock = SteppedClock(report = { at }, playing = { playing }, now = { time })
+        clock.reset()
+        repeat(20) {
+            time += 0.05
+            clock.moving
+        }
+        playing = true
+        time += 0.05
+        at = 0.05
+        assertTrue(clock.playhead <= 0.11, "read ${clock.playhead}")
+        assertTrue(clock.stillFor > 1.0, "the wait is still a wait to the stall watchdog")
+    }
 }

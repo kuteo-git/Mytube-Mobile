@@ -18,6 +18,7 @@ import com.mytube.app.domain.model.Video
 import com.mytube.app.domain.model.VideoKind
 import com.mytube.app.screenshot.coilReady
 import com.mytube.app.ui.i18n.EnglishStrings
+import com.mytube.app.ui.onSwing
 import com.mytube.app.ui.theme.MytubeTheme
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -71,13 +72,13 @@ class FilmAvatarPressTest {
     )
 
     @Test
-    fun aFilmsLibraryAvatarOpensNoChannel() {
+    fun aFilmsLibraryAvatarOpensNoChannel() = onSwing {
         val film = video("plex-868", Channel("plex-library-1", "Phim ảnh", "", ""), VideoKind.Movie)
         assertEquals(0, channelOpensOnAvatarPress(film), "the library opened as a channel")
     }
 
     @Test
-    fun aYouTubeRowsAvatarStillOpensItsChannel() {
+    fun aYouTubeRowsAvatarStillOpensItsChannel() = onSwing {
         val clip = video("abc123", Channel("UC1", "Corridor Crew", "", ""), VideoKind.YouTube)
         assertEquals(1, channelOpensOnAvatarPress(clip), "the press missed the avatar")
     }

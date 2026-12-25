@@ -29,6 +29,7 @@ import com.mytube.app.domain.repository.PlaybackState
 import com.mytube.app.domain.model.Video
 import com.mytube.app.screenshot.coilReady
 import com.mytube.app.ui.shell.LocalTelevision
+import com.mytube.app.ui.onSwing
 import com.mytube.app.ui.theme.MytubeTheme
 import com.mytube.app.ui.watch.WatchState
 import kotlin.test.Test
@@ -53,7 +54,7 @@ class TvPlayerUncoveredFocusTest {
     )
 
     @Test
-    fun theRemoteReachesThePlayerOnceTheOverlayOverItCloses() {
+    fun theRemoteReachesThePlayerOnceTheOverlayOverItCloses() = onSwing {
         coilReady
         var overlay by mutableStateOf(false)
         var backStep: () -> Boolean = { false }

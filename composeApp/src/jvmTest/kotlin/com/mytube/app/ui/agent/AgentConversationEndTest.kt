@@ -24,6 +24,7 @@ import com.mytube.app.domain.model.Channel
 import com.mytube.app.domain.model.StartAt
 import com.mytube.app.domain.model.Video
 import com.mytube.app.screenshot.coilReady
+import com.mytube.app.ui.onSwing
 import com.mytube.app.ui.i18n.EnglishStrings
 import com.mytube.app.ui.theme.MytubeTheme
 import kotlin.test.Test
@@ -48,13 +49,13 @@ class AgentConversationEndTest {
     )
 
     private val cards = listOf(
-        AgentCard.OfVideo(video("a", "LAST CARD ONE"), AgentSource.YouTube, StartAt.Resume),
-        AgentCard.OfVideo(video("b", "LAST CARD TWO"), AgentSource.YouTube, StartAt.Resume),
+        AgentCard.OfVideo(video("a", "LAST CARD ONE"), AgentSource.YouTube, StartAt.Resume, number = 0),
+        AgentCard.OfVideo(video("b", "LAST CARD TWO"), AgentSource.YouTube, StartAt.Resume, number = 0),
     )
 
     private val earlier = AgentExchange(
         number = 1, question = "earlier question", answer = "An earlier answer. ".repeat(20),
-        cards = listOf(AgentCard.OfVideo(video("e", "EARLIER CARD"), AgentSource.YouTube, StartAt.Resume)),
+        cards = listOf(AgentCard.OfVideo(video("e", "EARLIER CARD"), AgentSource.YouTube, StartAt.Resume, number = 0)),
         status = ExchangeStatus.Answered,
     )
 
@@ -79,13 +80,7 @@ class AgentConversationEndTest {
 
         fun frames(n: Int) = repeat(n) { scene.render(t); t += 16_000_000L }
 
-        /**
-         * Closed with every snapshot change already sent: one left for
-         * Compose's global snapshot manager read the overlay's transition
-         * after the scene had dropped its animations, an
-         * IndexOutOfBoundsException in `Transition.calculateTotalDurationNanos`
-         * reported in whichever coroutine test ran next.
-         */
+        /** Closed with every snapshot change already sent, see [onSwing]. */
         fun close() {
             Snapshot.sendApplyNotifications()
             scene.close()
@@ -119,7 +114,7 @@ class AgentConversationEndTest {
     }
 
     @Test
-    fun openedAgainTheNewestQuestionIsAtTheTop() {
+    fun openedAgainTheNewestQuestionIsAtTheTop() = onSwing {
         coilReady
         // Opened, the kept conversation arrives a moment later from the gateway.
         var state by mutableStateOf(AgentState())
@@ -146,7 +141,7 @@ class AgentConversationEndTest {
      * the answer grows down under it, nothing scrolled by its arrival.
      */
     @Test
-    fun anAnswerBeingWrittenLeavesItsQuestionWhereItIs() {
+    fun anAnswerBeingWrittenLeavesItsQuestionWhereItIs() = onSwing {
         coilReady
         var state by mutableStateOf(
             AgentState(exchanges = listOf(earlier, AgentExchange(number = 2, question = "tell me a story"))),
@@ -181,7 +176,7 @@ class AgentConversationEndTest {
      * scroll, and the room under it was sized for the answer above.
      */
     @Test
-    fun aFollowUpAfterALongAnswerRestsAtTheTop() {
+    fun aFollowUpAfterALongAnswerRestsAtTheTop() = onSwing {
         coilReady
         var state by mutableStateOf(
             AgentState(
@@ -206,7 +201,7 @@ class AgentConversationEndTest {
     private val short = AgentExchange(number = 1, question = "short one", answer = "A short answer.", status = ExchangeStatus.Answered)
 
     @Test
-    fun aTapOnTheEmptyFrostUnderTheConversationClosesIt() {
+    fun aTapOnTheEmptyFrostUnderTheConversationClosesIt() = onSwing {
         coilReady
         var closed = 0
         val s = Scene({ AgentState(exchanges = listOf(short)) }, onDismiss = { closed++ })
@@ -230,7 +225,7 @@ class AgentConversationEndTest {
     }
 
     @Test
-    fun aPullDownPastTheStartClosesIt() {
+    fun aPullDownPastTheStartClosesIt() = onSwing {
         coilReady
         var closed = 0
         val s = Scene({ AgentState(exchanges = listOf(short)) }, onDismiss = { closed++ })
@@ -252,7 +247,7 @@ class AgentConversationEndTest {
     }
 
     @Test
-    fun somethingTypedIsClearedByTheCrossInsideTheField() {
+    fun somethingTypedIsClearedByTheCrossInsideTheField() = onSwing {
         coilReady
         var typed by mutableStateOf("gggggggggg")
         val s = Scene(
@@ -276,7 +271,7 @@ class AgentConversationEndTest {
     }
 
     @Test
-    fun theCloseButtonSitsBesideTheFieldAndTheMicrophoneIsGone() {
+    fun theCloseButtonSitsBesideTheFieldAndTheMicrophoneIsGone() = onSwing {
         coilReady
         val s = Scene({ AgentState(exchanges = listOf(earlier)) })
         try {

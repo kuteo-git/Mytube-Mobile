@@ -5,6 +5,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import com.mytube.app.domain.model.AgentAbout
 import com.mytube.app.domain.model.AgentCard
 import com.mytube.app.ui.agent.AgentActions
+import com.mytube.app.ui.agent.AgentOpening
 import com.mytube.app.ui.agent.AgentOverlay
 import com.mytube.app.ui.agent.AgentViewModel
 import com.mytube.app.ui.agent.VideoAgentPane
@@ -99,7 +100,6 @@ import com.kyant.backdrop.backdrops.LayerBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import com.mytube.app.ui.shell.BackdropRecordings
 import com.mytube.app.AppContainer
-import com.mytube.app.domain.model.AudioEffects
 import com.mytube.app.domain.model.isFilmId
 import com.mytube.app.ui.films.FilmDetailScreen
 import com.mytube.app.ui.films.FilmDetailViewModel
@@ -205,8 +205,6 @@ import com.mytube.app.ui.tv.TvAgentOverlay
 import com.mytube.app.ui.watch.MomentStill
 import com.mytube.app.ui.tv.TvAgentVideo
 import com.mytube.app.ui.tv.TvPlaying
-import com.mytube.app.ui.settings.AudioScreen
-import com.mytube.app.ui.settings.audioSummary
 import com.mytube.app.ui.shell.AppShell
 import com.mytube.app.ui.shell.GlassMenu
 import com.mytube.app.ui.shell.LocalBackdrop
@@ -308,8 +306,6 @@ internal sealed interface Route {
     data object Voice : Route
     /** Which language the app reads in, opened from Settings. */
     data object Language : Route
-    /** The equaliser and the room, opened from Settings, on an iPhone only. */
-    data object Audio : Route
     data class Channel(val channelId: String) : Route
     /**
      * One of a channel's own playlists, opened from its Playlists tab.
@@ -485,7 +481,7 @@ private fun depth(route: Route): Int = when (route) {
     is Route.Profile, is Route.Playlists -> 1
     // Opened from Settings, which is a tab — so one level in, the same as the
     // saved shelf beside them in that menu.
-    is Route.Voice, is Route.Language, is Route.Audio -> 1
+    is Route.Voice, is Route.Language -> 1
 }
 
 /**
@@ -1181,15 +1177,6 @@ fun App(
             var voiceLevel by remember { mutableStateOf(DEFAULT_VOICE_LEVEL) }
             var duckLevel by remember { mutableStateOf(DEFAULT_DUCK_LEVEL) }
             var voice by remember { mutableStateOf("") }
-            // The equaliser: this device's, edited in Settings, switched from the
-            // player's sheet too, and heard in the player, so held above all
-            // three like the levels.
-            var audioEffects by remember { mutableStateOf(AudioEffects.Off) }
-            // Heard immediately, written after, as the levels are.
-            fun changeAudio(changed: AudioEffects) {
-                audioEffects = changed
-                scope.launch { container.preferencesRepository.setAudioEffects(changed) }
-            }
             // What was open when the app was last closed, put back as the
             // miniplayer.
             //
@@ -1221,7 +1208,6 @@ fun App(
             LaunchedEffect(baseUrl) {
                 voiceLevel = container.preferencesRepository.voiceLevel()
                 duckLevel = container.preferencesRepository.duckLevel()
-                audioEffects = container.preferencesRepository.audioEffects()
                 voice = container.preferencesRepository.ttsVoice()
             }
             // The household, and who this device is. Read once the address is
@@ -1280,8 +1266,16 @@ fun App(
             }
             // "Mở luôn": the one card the agent is sure of opens by itself, and
             // a film plays rather than showing its page.
-            val autoOpen by rememberUpdatedState { card: AgentCard -> openAgentCard(card, listOf(card), continuing = true) }
+            val autoOpen by rememberUpdatedState { opening: AgentOpening ->
+                openAgentCard(opening.card, opening.cards, continuing = true)
+            }
             LaunchedEffect(agent) { agent.opens.collect { autoOpen(it) } }
+            LaunchedEffect(videoAgent) {
+                videoAgent.opens.collect {
+                    videoAgentOpen = false
+                    autoOpen(it)
+                }
+            }
             // The overlay never covers the expanded player, and does not come
             // back over it once collapsed.
             LaunchedEffect(watching?.minimised) { if (!television && watching?.minimised == false) agentOpen = false }
@@ -1708,11 +1702,6 @@ fun App(
                             voice = voice,
                             onOpenVoice = { navigate(Route.Voice) },
                             onOpenLanguage = { navigate(Route.Language) },
-                            // Only where the player can shape the sound: no
-                            // row at all elsewhere, not a row that does nothing.
-                            audio = audioSummary(audioEffects, LocalStrings.current)
-                                .takeIf { container.playerFactory.shapesSound },
-                            onOpenAudio = { navigate(Route.Audio) },
                             effects = effects,
                             onEffectsChange = {
                                 wantsEffects = it
@@ -2212,11 +2201,6 @@ fun App(
                         },
                     )
 
-                    is Route.Audio -> AudioScreen(
-                        effects = audioEffects,
-                        onChange = ::changeAudio,
-                    )
-
                     is Route.Language -> LanguageScreen(
                         language = chosen,
                         onPick = { picked ->
@@ -2569,7 +2553,7 @@ fun App(
                 route is Route.Saved || route is Route.History || route is Route.Playlists ||
                 route is Route.Subscriptions || route is Route.Playlist ||
                 route is Route.Voice || route is Route.Language ||
-                route is Route.Audio || route is Route.Profile || route is Route.Plex
+                route is Route.Profile || route is Route.Plex
 
             // The ViewModel is held whenever something is playing; `browsing`
             // only decides whether it is *drawn*. Both lived under one `if`, so
@@ -2794,12 +2778,6 @@ fun App(
                 LaunchedEffect(watch, voiceLevel, duckLevel) {
                     watch.applyNarrationLevels(voiceLevel, duckLevel)
                 }
-                // The equaliser, for the same reason: Settings is a tab away
-                // from the miniplayer, and every change is meant to be heard.
-                LaunchedEffect(watch, audioEffects) {
-                    watch.applyAudioEffects(audioEffects)
-                }
-
                 // Moving between videos within the sitting, for both players.
                 //
                 // Picked from the rail: the same sitting, resumed rather than
@@ -3173,10 +3151,6 @@ fun App(
                                     else -> null
                                 },
                                 casting = castState.casting,
-                                equalizer = audioEffects.equalizer.on,
-                                onToggleEqualizer = {
-                                    changeAudio(audioEffects.withEqualizer(!audioEffects.equalizer.on))
-                                }.takeIf { container.playerFactory.shapesSound },
                                 cast = castSpeaker?.let { speaker ->
                                     WatchCast(
                                         artwork = { CastArtwork(speaker, baseUrl) },

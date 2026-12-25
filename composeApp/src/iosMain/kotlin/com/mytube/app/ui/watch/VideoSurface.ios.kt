@@ -12,21 +12,19 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.interop.UIKitView
 import com.kyant.backdrop.backdrops.LayerBackdrop
 import com.mytube.app.domain.repository.VideoPlayer
-import com.mytube.app.player.VlcVideoPlayer
+import com.mytube.app.player.IosVideoPlayer
 import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.cinterop.readValue
 import kotlinx.cinterop.useContents
-import platform.CoreGraphics.CGPointMake
-import platform.CoreGraphics.CGRectMake
 import platform.CoreGraphics.CGRectZero
 import platform.QuartzCore.CATransaction
 import platform.UIKit.UIColor
 import platform.UIKit.UIView
 
 /**
- * The picture, iOS side: VLC's view, held by whichever surface asked last.
+ * The picture, iOS side: the engine's view, held by whichever surface asked last.
  *
- * VLC draws into one view, so the page's surface and the miniplayer's cannot
+ * An engine draws into one view, so the page's surface and the miniplayer's cannot
  * both hold it. The miniplayer composes its surface before the page's
  * disposes, so the surface that asks last takes the view, and one leaving
  * gives it up only if it still holds it.
@@ -39,7 +37,7 @@ import platform.UIKit.UIView
  * contents, on every bounds change, with no help from the interop API.
  */
 @OptIn(ExperimentalForeignApi::class, kotlinx.cinterop.BetaInteropApi::class)
-private class VideoContainer(private val player: VlcVideoPlayer) : UIView(frame = CGRectZero.readValue()) {
+private class VideoContainer(private val player: IosVideoPlayer) : UIView(frame = CGRectZero.readValue()) {
 
     /**
      * How far this surface crops, 0 to 1. A pinch changes it on every frame
@@ -56,16 +54,10 @@ private class VideoContainer(private val player: VlcVideoPlayer) : UIView(frame 
         super.layoutSubviews()
         val view = player.view
         if (view.superview != this) return
-        // Bounds and centre, not frame: the engine scales the view to crop
-        // it, and a view's frame is undefined under a transform. The crop
-        // overflows the box, which clips it.
+        // The crop overflows the box, which clips it.
         withoutImplicitAnimation {
-            bounds.useContents {
-                view.setBounds(CGRectMake(0.0, 0.0, size.width, size.height))
-                view.setCenter(CGPointMake(size.width / 2, size.height / 2))
-            }
+            bounds.useContents { player.fit(fill, size.width, size.height) }
         }
-        bounds.useContents { player.fit(fill, size.width, size.height) }
     }
 
     fun hold() {
@@ -85,9 +77,9 @@ private class VideoContainer(private val player: VlcVideoPlayer) : UIView(frame 
 @OptIn(ExperimentalForeignApi::class)
 @Composable
 actual fun VideoSurface(player: VideoPlayer, modifier: Modifier, fill: () -> Float) {
-    val vlc = player as? VlcVideoPlayer ?: return
-    val container = remember(vlc) {
-        VideoContainer(vlc).apply {
+    val shown = player as? IosVideoPlayer ?: return
+    val container = remember(shown) {
+        VideoContainer(shown).apply {
             backgroundColor = UIColor.blackColor
             clipsToBounds = true
         }
@@ -139,6 +131,6 @@ internal inline fun withoutImplicitAnimation(block: () -> Unit) {
     }
 }
 
-/** See the expect: Compose never draws VLC's view. */
+/** See the expect: Compose never draws the engine's view. */
 @Composable
 actual fun rememberPictureBackdrop(): LayerBackdrop? = null

@@ -30,6 +30,9 @@ class SteppedClock(
 ) {
     private var reported = 0.0
     private var steppedAt = now()
+
+    /** Since when the engine has played on from its last step: a wait for bytes is not carried. */
+    private var carriedFrom = now()
     private var moved = false
     private var shown = 0.0
 
@@ -55,7 +58,7 @@ class SteppedClock(
     val playhead: Double
         get() {
             sample()
-            shown = maxOf(shown, interpolatedPlayhead(reported, now() - steppedAt, playing()))
+            shown = maxOf(shown, interpolatedPlayhead(reported, now() - carriedFrom, playing()))
             return shown
         }
 
@@ -70,6 +73,7 @@ class SteppedClock(
     fun reset() {
         reported = report()
         steppedAt = now()
+        carriedFrom = steppedAt
         moved = false
         shown = reported
     }
@@ -81,11 +85,13 @@ class SteppedClock(
     }
 
     private fun sample() {
+        if (!playing()) carriedFrom = now()
         val at = report()
         if (abs(at - reported) <= REPORT_JITTER_SECONDS) return
         if (playing() && at > reported) moved = true
         reported = at
         steppedAt = now()
+        carriedFrom = steppedAt
     }
 }
 

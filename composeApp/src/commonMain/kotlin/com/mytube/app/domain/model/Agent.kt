@@ -70,11 +70,15 @@ sealed interface AgentCard {
     val id: String
     val title: String
 
+    /** Its episode in a whole series' list, worn in place of its position; 0 for a card of no list. */
+    val number: Int
+
     data class OfVideo(
         val video: Video,
         val source: AgentSource,
         /** Where it opens: at the second a passage is said, else where it was left. */
         val start: StartAt,
+        override val number: Int,
     ) : AgentCard {
         override val id: String get() = video.id
         override val title: String get() = video.title
@@ -83,10 +87,11 @@ sealed interface AgentCard {
     /** A channel suggested for a topic; [videos] of the library's videos on it are theirs. */
     data class OfChannel(val channel: Channel, val videos: Int) : AgentCard {
         override val id: String get() = "channel:" + channel.id
+        override val number: Int get() = 0
         override val title: String get() = channel.name
     }
 
-    data class OfFilm(val film: FilmCard) : AgentCard {
+    data class OfFilm(val film: FilmCard, override val number: Int) : AgentCard {
         override val id: String get() = film.id
         override val title: String get() = film.title
     }

@@ -15,6 +15,7 @@ import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.unit.Density
 import com.mytube.app.domain.model.VoiceCatalogue
 import com.mytube.app.screenshot.coilReady
+import com.mytube.app.ui.onSwing
 import com.mytube.app.ui.theme.MytubeTheme
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -66,7 +67,7 @@ class VoiceSheetTypingTest {
         private fun SemanticsNode.descendants(): List<SemanticsNode> = listOf(this) + children.flatMap { it.descendants() }
     }
 
-    private fun sheet(block: Sheet.() -> Unit) {
+    private fun sheet(block: Sheet.() -> Unit) = onSwing {
         coilReady
         val chosen = mutableListOf<String>()
         val state = VoicePickerState("Đức Trí", voices, loading = false, VoiceSample.Silent, sampleFailed = false)

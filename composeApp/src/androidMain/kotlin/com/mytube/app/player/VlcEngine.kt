@@ -2,19 +2,14 @@ package com.mytube.app.player
 
 import android.content.Context
 import android.graphics.SurfaceTexture
-import android.media.AudioManager
-import android.media.audiofx.LoudnessEnhancer
 import android.net.Uri
 import android.os.Handler
 import android.os.Looper
 import android.view.TextureView
 import android.view.View
 import android.view.ViewGroup
-import android.widget.FrameLayout
-import com.mytube.app.domain.player.CoarseEngine
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
-import kotlin.math.roundToInt
 import org.videolan.libvlc.LibVLC
 import org.videolan.libvlc.Media
 import org.videolan.libvlc.MediaPlayer
@@ -34,36 +29,8 @@ internal object Vlc {
 
     private var library: LibVLC? = null
 
-    /**
-     * The boost, on the audio session every VLC player here plays into.
-     * Android's loudness enhancer is a gain with a limiter in it: raised in
-     * VLC's preamp, a song mastered near full scale went past it and
-     * crackled (4% of a loud song's samples at +8 dB, measured through
-     * libVLC 3). Null where the device offers none.
-     */
-    private var enhancer: LoudnessEnhancer? = null
-
     /** Only on [thread]. */
-    fun library(context: Context): LibVLC = library ?: run {
-        val session = context.getSystemService(AudioManager::class.java).generateAudioSessionId()
-        enhancer = runCatching { LoudnessEnhancer(session) }.getOrNull()
-        LibVLC(context, OPTIONS + "--audiotrack-session-id=$session")
-    }.also { library = it }
-
-    /**
-     * Raises every player's sound by [db] through the enhancer; false where
-     * there is none, and the caller boosts as it can. Only on [thread].
-     */
-    fun boost(db: Float): Boolean {
-        val loudness = enhancer ?: return false
-        return runCatching {
-            loudness.setTargetGain((db * 100).roundToInt())
-            loudness.enabled = db > 0f
-        }.isSuccess
-    }
-
-    /** Loads the library before the first video asks for it. */
-    fun warm(context: Context) = thread.execute { library(context.applicationContext) }
+    fun library(context: Context): LibVLC = library ?: LibVLC(context, OPTIONS).also { library = it }
 
     private val OPTIONS = arrayListOf(
         // Reconnect a dropped HTTP stream rather than end it: the house wifi
@@ -81,7 +48,7 @@ internal object Vlc {
  * when it is asked: they are dropped, or the clock would read the last video's
  * time (`accepting`, `seeking`).
  */
-class VlcAndroidEngine(context: Context) : CoarseEngine {
+class VlcAndroidEngine(context: Context) : AndroidEngine {
 
     private val app = context.applicationContext
     private val main = Handler(Looper.getMainLooper())
@@ -89,7 +56,6 @@ class VlcAndroidEngine(context: Context) : CoarseEngine {
     /** Built on [Vlc.thread]; null until then, and after [dispose]. */
     @Volatile
     private var player: MediaPlayer? = null
-    private var equalizer: MediaPlayer.Equalizer? = null
 
     private var timeMs = 0L
     private var lengthMs = 0L
@@ -105,7 +71,6 @@ class VlcAndroidEngine(context: Context) : CoarseEngine {
 
     private var muted = false
     private var level = 1f
-    private var curve = ""
 
     /**
      * The one surface VLC draws into, for the life of the engine, moved into
@@ -161,13 +126,6 @@ class VlcAndroidEngine(context: Context) : CoarseEngine {
         Vlc.thread.execute {
             val made = MediaPlayer(Vlc.library(app))
             made.setEventListener(events)
-            // Off is a flat curve, never no equaliser: libVLC rebuilds the
-            // audio output whenever its filter list changes, a gap of silence,
-            // where a curve changed in place is heard at once.
-            val flat = MediaPlayer.Equalizer.create()
-            flat.setPreAmp(UNITY_PREAMP_DB)
-            made.setEqualizer(flat)
-            equalizer = flat
             player = made
             main.post { bindViews() }
         }
@@ -247,6 +205,10 @@ class VlcAndroidEngine(context: Context) : CoarseEngine {
 
     override val durationSeconds: Double get() = if (lengthMs > 0) lengthMs / 1000.0 else 0.0
 
+    /** No broadcast plays here. */
+    override val liveStartSeconds: Double get() = 0.0
+    override val liveEndSeconds: Double get() = 0.0
+
     override val isPlaying: Boolean get() = playing
 
     override val hasEnded: Boolean get() = ended
@@ -271,20 +233,6 @@ class VlcAndroidEngine(context: Context) : CoarseEngine {
         onVlc { it.volume = volume }
     }
 
-    override fun setEqualizer(gainsDb: FloatArray, headroomDb: Float, boostDb: Float) {
-        val key = "$headroomDb $boostDb ${gainsDb.joinToString(" ")}"
-        if (key == curve) return
-        curve = key
-        onVlc { mp ->
-            val eq = equalizer ?: return@onVlc
-            // Without an enhancer the boost rides on the preamp, as it did.
-            val onPreamp = if (Vlc.boost(boostDb)) 0f else boostDb
-            eq.setPreAmp((UNITY_PREAMP_DB - headroomDb + onPreamp).coerceAtMost(MAX_PREAMP_DB))
-            gainsDb.forEachIndexed { band, db -> eq.setAmp(band, db) }
-            mp.setEqualizer(eq)
-        }
-    }
-
     /** A broadcast's own captions, matched by language in the track's name, as on iOS. */
     override fun showSubtitles(language: String) = onVlc { mp ->
         if (language.isEmpty()) {
@@ -304,8 +252,7 @@ class VlcAndroidEngine(context: Context) : CoarseEngine {
             ?.let { mp.audioTrack = it.id }
     }
 
-    /** Draw into [into], taking the surface from wherever it was. Main thread. */
-    fun host(into: PictureFrame) {
+    override fun host(into: PictureFrame) {
         // The activity's context, not the application's: libVLC's helper
         // reports the surface's size to the decoder only from an activity, and
         // otherwise draws at the size it was first given (the page's picture
@@ -331,29 +278,22 @@ class VlcAndroidEngine(context: Context) : CoarseEngine {
         surface.post { if (viewsAttached) player?.videoScale = MediaPlayer.ScaleType.SURFACE_BEST_FIT }
     }
 
-    /** [from] has left the screen. The surface stays in it until another frame takes it. */
-    fun unhost(from: PictureFrame) {
+    override fun unhost(from: PictureFrame) {
         if (frame === from) frame = null
     }
 
-    /** From fitting inside the frame (0) to filling it (1). Main thread. */
-    fun setFill(fill: Float) {
+    override fun setFill(fill: Float) {
         if (this.fill == fill) return
         this.fill = fill
         frame?.place(fill, aspect)
     }
 
-    /** Hidden on the way to a resume position. Main thread. */
-    fun showPicture(shown: Boolean) {
+    override fun showPicture(shown: Boolean) {
         pictureShown = shown
         layout?.alpha = if (shown) 1f else 0f
     }
 
-    /**
-     * Whether the picture is decoded. Off behind the lock screen: nobody sees
-     * it, and on the Chromecast the decoder is most of the work.
-     */
-    fun decodePicture(on: Boolean) = onVlc { it.setVideoTrackEnabled(on) }
+    override fun decodePicture(on: Boolean) = onVlc { it.setVideoTrackEnabled(on) }
 
     private fun bindViews() {
         val mp = player ?: return
@@ -425,8 +365,7 @@ class VlcAndroidEngine(context: Context) : CoarseEngine {
         }
     }
 
-    /** Hands the native player back. The engine is not used again. */
-    fun dispose() {
+    override fun dispose() {
         disposed = true
         if (viewsAttached) player?.detachViews()
         kept?.release()
@@ -440,66 +379,6 @@ class VlcAndroidEngine(context: Context) : CoarseEngine {
             mp.setEventListener(null)
             mp.stop()
             mp.release()
-            equalizer = null
         }
     }
-}
-
-/**
- * The equaliser's preamp that leaves the sound as recorded: libVLC's filter
- * scales its output by a quarter (-12 dB) and the preamp makes that back.
- */
-private const val UNITY_PREAMP_DB = 12f
-
-/** libVLC clamps the preamp here; the boost's ceiling (8 dB) is what is left. */
-private const val MAX_PREAMP_DB = 20f
-
-/**
- * A place on screen for the picture: the frame the surface is moved into.
- *
- * The surface is always the frame's size, with VLC fitting the picture inside
- * it; fill scales the surface about its centre toward the scale at which the
- * fitted picture covers the frame, and the frame clips it. A scale and not a
- * larger surface: grown, the surface made VLC draw the picture again at the new
- * size, so a pinch snapped between the two and showed a frame or two of the
- * wrong one (the Android phone, landscape). A scale can follow the fingers.
- */
-class PictureFrame(context: Context) : FrameLayout(context) {
-    private var fill = 0f
-    private var aspect = 16f / 9f
-
-    fun place(fill: Float, aspect: Float) {
-        if (this.fill == fill && this.aspect == aspect) return
-        this.fill = fill
-        this.aspect = aspect
-        scaleSurface()
-    }
-
-    override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
-        super.onSizeChanged(w, h, oldw, oldh)
-        scaleSurface()
-    }
-
-    override fun onViewAdded(child: View) {
-        super.onViewAdded(child)
-        scaleSurface()
-    }
-
-    private fun scaleSurface() {
-        val scale = 1f + (coverScale(width, height, aspect) - 1f) * fill
-        for (i in 0 until childCount) {
-            getChildAt(i).scaleX = scale
-            getChildAt(i).scaleY = scale
-        }
-    }
-}
-
-/**
- * How much a frame-sized surface with the picture fitted inside it is scaled
- * so the picture covers the frame.
- */
-internal fun coverScale(width: Int, height: Int, aspect: Float): Float {
-    if (width <= 0 || height <= 0 || aspect <= 0f) return 1f
-    val frameAspect = width.toFloat() / height
-    return if (frameAspect > aspect) frameAspect / aspect else aspect / frameAspect
 }

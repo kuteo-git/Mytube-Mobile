@@ -20,12 +20,12 @@ import kotlin.math.abs
 
 /**
  * What the system sees of the video playing: Media3's `Player`, describing
- * VLC, for [PlaybackService]'s session.
+ * whichever engine plays, for [PlaybackService]'s session.
  *
  * The session is what keeps the process alive with the screen off: Media3
  * promotes its service to the foreground while the session's player plays,
- * and posts the notification and the lock screen's controls. VLC is not a
- * Media3 player, so this one plays nothing: it reports the playing video and
+ * and posts the notification and the lock screen's controls. A film's engine is
+ * not a Media3 player, so this one plays nothing: it reports the playing video and
  * hands the controls' presses to it.
  *
  * One for the process, because the service is one. The video that last opened

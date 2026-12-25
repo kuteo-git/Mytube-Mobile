@@ -666,7 +666,7 @@ private fun CardPager(exchange: AgentExchange, mediaBaseUrl: String, opening: St
         if (card == null) {
             SeeMore(strings.agentSeeMore) { actions.onSeeMore(exchange.moreQuery) }
         } else {
-            BigCard(card, mediaBaseUrl, opening = card.id == opening, number = if (exchange.cites) page + 1 else 0, strings) {
+            BigCard(card, mediaBaseUrl, opening = card.id == opening, number = exchange.numberAt(page), strings) {
                 actions.onOpenCard(card, exchange.cards)
             }
         }
@@ -820,7 +820,7 @@ private fun PlaylistDraft(
             opening = card.id == opening,
             durationSeconds = video?.durationSeconds ?: 0,
             watched = video?.watchedFraction ?: 0.0,
-            number = if (exchange.cites) index + 1 else 0,
+            number = exchange.numberAt(index),
         ) {
             actions.onOpenCard(card, exchange.cards)
         }
@@ -1025,8 +1025,8 @@ private fun previewVideo(id: String, title: String) = Video(
 )
 
 private val PreviewCards = listOf(
-    AgentCard.OfVideo(previewVideo("a", "Nhạc mưa êm dịu cho buổi tối"), AgentSource.Library, StartAt.Resume),
-    AgentCard.OfVideo(previewVideo("b", "Lofi piano khi trời mưa"), AgentSource.Transcript, StartAt.At(754)),
+    AgentCard.OfVideo(previewVideo("a", "Nhạc mưa êm dịu cho buổi tối"), AgentSource.Library, StartAt.Resume, number = 0),
+    AgentCard.OfVideo(previewVideo("b", "Lofi piano khi trời mưa"), AgentSource.Transcript, StartAt.At(754), number = 0),
 )
 
 @Composable

@@ -1,12 +1,12 @@
 package com.mytube.app.ui.watch
 
+import com.mytube.app.domain.model.isFilmId
 import com.mytube.app.domain.model.StartAt
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.mytube.app.domain.repository.ServerNotConfigured
 import com.mytube.app.domain.repository.CommentPage
 import com.mytube.app.ui.appendNewBy
-import com.mytube.app.domain.model.AudioEffects
 import com.mytube.app.domain.model.Comment
 import com.mytube.app.domain.model.DEFAULT_DUCK_LEVEL
 import com.mytube.app.domain.model.DEFAULT_VOICE_LEVEL
@@ -873,15 +873,6 @@ class WatchViewModel(
      * otherwise keep the levels it was handed when the video opened, and the
      * change would appear to do nothing until the next video.
      */
-    /**
-     * Apply the equaliser and room chosen in Settings, which may be moved while
-     * this plays in the miniplayer. Apply, not set, as with the levels: Settings
-     * owns and persists them.
-     */
-    fun applyAudioEffects(effects: AudioEffects) {
-        player.shapeSound(effects)
-    }
-
     fun applyNarrationLevels(voice: Float, duck: Float) {
         player.setNarrationLevels(voice, duck)
         _state.update { current ->
@@ -1540,6 +1531,7 @@ class WatchViewModel(
             )
         },
         isLive = isLive,
+        isFilm = isFilmId(video.id),
         audio = audio,
     )
 
@@ -1598,10 +1590,6 @@ class WatchViewModel(
                         // track they did not pick reads as a glitch.
                         val startAt = openingSecond(start, stream.isLive, video.isInProgress, video.watchPositionSeconds)
                         lastReported = startAt
-                        // The device's equaliser, before the stream is opened:
-                        // on iOS the engine that can shape it is made ready
-                        // from the first frame, behind the one that starts.
-                        player.shapeSound(preferences.audioEffects())
                         filmChoice = if (stream.film is FilmSource.Plex) preferences.filmChoice(video.id) else FilmChoice.Unchosen
                         markedWatched = false
                         val film = (stream.film as? FilmSource.Plex)

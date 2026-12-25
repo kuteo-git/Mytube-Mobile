@@ -15,7 +15,6 @@ import android.os.Looper
 import android.os.SystemClock
 import androidx.core.content.ContextCompat
 import androidx.media3.common.util.UnstableApi
-import com.mytube.app.domain.model.AudioEffects
 import com.mytube.app.domain.model.NarrationClip
 import com.mytube.app.domain.player.CoarsePlayer
 import com.mytube.app.domain.player.CoarsePlayerHost
@@ -28,38 +27,25 @@ import com.mytube.app.domain.repository.VideoPlayerFactory
 import kotlinx.coroutines.flow.StateFlow
 
 /**
- * VLC behind the port on Android, phone and television: audio focus, the
- * headphones coming out, the app going behind the lock screen, and the
- * session that keeps it alive there. Everything else is the shared
- * [CoarsePlayer], the same as on iOS.
- *
- * ## Why VLC and not ExoPlayer
- *
- * The equaliser. ExoPlayer can shape sound only through a custom
- * `AudioProcessor` written and tuned here; VLC carries the equaliser the iPhone
- * already uses, with the same ten bands, so one curve sounds the same on every
- * device in the house. See the changelog, "Android plays every video through
- * VLC".
- *
- * ## What ExoPlayer did that is done here by hand
- *
- * Audio focus and becoming noisy: ExoPlayer asked the system for focus and
- * paused for a call or an unplugged headset itself. VLC does neither.
+ * The port on Android, phone and television: which engine a video plays on
+ * ([EngineSwitch]), audio focus, the headphones coming out, the app going
+ * behind the lock screen, and the session that keeps it alive there.
+ * Everything else is the shared [CoarsePlayer], the same as on iOS.
  */
 @UnstableApi
-class VlcVideoPlayer(context: Context) : VideoPlayer {
+class AndroidVideoPlayer(context: Context) : VideoPlayer {
 
     private val app = context.applicationContext
     private val main = Handler(Looper.getMainLooper())
 
-    /** What VLC draws into is attached by the surface on screen. */
-    val engine = VlcAndroidEngine(app)
+    /** What it draws into is attached by the surface on screen. */
+    val engine = EngineSwitch(app)
 
     private val remote = object : SessionPlayer.Remote {
-        override fun play() = this@VlcVideoPlayer.play()
-        override fun pause() = this@VlcVideoPlayer.pause()
-        override fun seekTo(seconds: Double) = this@VlcVideoPlayer.seekTo(seconds)
-        override fun stop() = this@VlcVideoPlayer.stop()
+        override fun play() = this@AndroidVideoPlayer.play()
+        override fun pause() = this@AndroidVideoPlayer.pause()
+        override fun seekTo(seconds: Double) = this@AndroidVideoPlayer.seekTo(seconds)
+        override fun stop() = this@AndroidVideoPlayer.stop()
     }
 
     /** The narrator's speakers, kept to hand their decoders back. */
@@ -72,14 +58,19 @@ class VlcVideoPlayer(context: Context) : VideoPlayer {
 
             override fun repeat(seconds: Double, action: () -> Unit): () -> Unit {
                 val every = (seconds * 1000).toLong()
+                var stopped = false
                 val step = object : Runnable {
                     override fun run() {
                         action()
-                        main.postDelayed(this, every)
+                        // The action may be what stopped it.
+                        if (!stopped) main.postDelayed(this, every)
                     }
                 }
                 main.postDelayed(step, every)
-                return { main.removeCallbacks(step) }
+                return {
+                    stopped = true
+                    main.removeCallbacks(step)
+                }
             }
 
             override fun showPicture(shown: Boolean) = engine.showPicture(shown)
@@ -171,7 +162,10 @@ class VlcVideoPlayer(context: Context) : VideoPlayer {
     override val state: StateFlow<PlaybackState> get() = core.state
     override val rendersSubtitles: Boolean get() = core.rendersSubtitles
 
-    override fun load(media: PlayingMedia, startAtSeconds: Double) = core.load(media, startAtSeconds)
+    override fun load(media: PlayingMedia, startAtSeconds: Double) {
+        engine.useFor(media.isFilm)
+        core.load(media, startAtSeconds)
+    }
 
     override fun play() {
         if (audio.requestAudioFocus(focus) == AudioManager.AUDIOFOCUS_REQUEST_FAILED) return
@@ -196,7 +190,6 @@ class VlcVideoPlayer(context: Context) : VideoPlayer {
     override fun seekTo(seconds: Double) = core.seekTo(seconds)
     override fun narrate(clips: List<NarrationClip>) = core.narrate(clips)
     override fun setNarrationLevels(voice: Float, duck: Float) = core.setNarrationLevels(voice, duck)
-    override fun shapeSound(effects: AudioEffects) = core.shapeSound(effects)
     override fun showSubtitles(language: String) = core.showSubtitles(language)
     override fun pickAudio(position: Int) = core.pickAudio(position)
 
@@ -233,12 +226,6 @@ class VlcVideoPlayer(context: Context) : VideoPlayer {
 private const val PICTURE_OFF_AFTER_MS = 30_000L
 
 @UnstableApi
-class VlcVideoPlayerFactory(private val context: Context) : VideoPlayerFactory {
-    init {
-        Vlc.warm(context)
-    }
-
-    override fun create(): VideoPlayer = VlcVideoPlayer(context)
-
-    override val shapesSound: Boolean = true
+class AndroidVideoPlayerFactory(private val context: Context) : VideoPlayerFactory {
+    override fun create(): VideoPlayer = AndroidVideoPlayer(context)
 }
