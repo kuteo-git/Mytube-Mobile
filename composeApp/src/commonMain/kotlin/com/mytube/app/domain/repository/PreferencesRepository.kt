@@ -8,9 +8,8 @@ import com.mytube.app.domain.model.ChartRegion
  *
  * ## Why these are per device and not per member
  *
- * The same reasoning the server charter gives for the equaliser: a phone in a
- * pocket and a television in a room want different answers, and none of this is
- * a statement about taste that the ranker should hear. Two people sharing a
+ * A phone in a pocket and a television in a room want different answers, and
+ * none of this is a statement about taste that the ranker should hear. Two people sharing a
  * profile on two phones should not fight over whether the voice is on.
  *
  * ## Why they are a port of their own

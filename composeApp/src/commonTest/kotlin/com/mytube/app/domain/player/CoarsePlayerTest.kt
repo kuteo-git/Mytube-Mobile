@@ -246,4 +246,24 @@ class CoarsePlayerTest {
         assertFalse(player.state.value.isPlaying)
         assertTrue(player.state.value.isBuffering)
     }
+
+    // The spinner over a seek goes when the player is next read: a quarter of
+    // a second late on a seek that took a third.
+    @Test
+    fun aSeekIsWatchedCloselyUntilThePictureMoves() {
+        val engine = FakeEngine()
+        val host = FakeHost()
+        val player = CoarsePlayer(engine, host)
+        player.load(media, 0.0)
+        player.play()
+        assertEquals(0.05, host.tickEvery, "opening")
+        engine.reportedSeconds = 1.0
+        host.tick!!()
+        assertEquals(0.25, host.tickEvery, "playing")
+        player.seekTo(60.0)
+        assertEquals(0.05, host.tickEvery, "sought")
+        engine.reportedSeconds = 60.3
+        host.tick!!()
+        assertEquals(0.25, host.tickEvery, "there")
+    }
 }

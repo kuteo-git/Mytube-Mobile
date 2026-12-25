@@ -305,7 +305,6 @@ internal sealed interface Route {
     data object Voice : Route
     /** Which language the app reads in, opened from Settings. */
     data object Language : Route
-    /** The equaliser and the room, opened from Settings, on an iPhone only. */
     data class Channel(val channelId: String) : Route
     /**
      * One of a channel's own playlists, opened from its Playlists tab.

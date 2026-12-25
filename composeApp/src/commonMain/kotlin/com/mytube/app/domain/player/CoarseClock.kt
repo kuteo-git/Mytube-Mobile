@@ -5,7 +5,7 @@ package com.mytube.app.domain.player
  * which cannot be opened part-way through (iOS: VLC).
  *
  * Measured on the iPhone 16e simulator against this gateway's HLS: changelog,
- * "The equaliser plays through VLC on iOS". Pure, so the numbers are tested
+ * "The iPhone plays every video through VLC". Pure, so the numbers are tested
  * rather than remembered.
  */
 

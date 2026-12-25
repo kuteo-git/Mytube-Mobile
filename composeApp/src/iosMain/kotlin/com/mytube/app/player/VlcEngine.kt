@@ -8,11 +8,8 @@ import platform.UIKit.UIView
  *
  * ## Why VLC at all
  *
- * AVPlayer gives no way to shape the sound of an HLS stream: an
- * `MTAudioProcessingTap` on the item's audio mix is never called for one
- * (measured: 0 callbacks in five seconds of the gateway's HLS, 73 for a local
- * file). VLC decodes the stream itself and carries an equaliser, so every
- * video plays on it. `VlcVideoPlayer` decides what and when; this is only the
+ * AVPlayer opens no MKV, which every film here is. Every video plays on VLC on
+ * the iPhone for now. `VlcVideoPlayer` decides what and when; this is only the
  * engine.
  *
  * ## Why an interface implemented in Swift

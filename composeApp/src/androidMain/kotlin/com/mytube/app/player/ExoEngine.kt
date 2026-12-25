@@ -46,6 +46,14 @@ class ExoEngine(private val app: Context) : AndroidEngine {
         ),
     ).setWakeMode(C.WAKE_MODE_NETWORK).build()
 
+    /**
+     * What the decoder draws into, for the life of the engine: made here, with
+     * no view, and shown by whichever view is on screen. It never changes, so
+     * the decoder is never handed another surface.
+     */
+    private val texture = SurfaceTexture(false)
+    private val surface = Surface(texture)
+
     private val window = Timeline.Window()
     private var picture: Picture? = null
     private var frame: PictureFrame? = null
@@ -60,6 +68,9 @@ class ExoEngine(private val app: Context) : AndroidEngine {
     private var level = 1f
 
     init {
+        // Or a broadcast's default captions show with nobody having asked.
+        showSubtitles("")
+        player.setVideoSurface(surface)
         player.addListener(object : Player.Listener {
             override fun onPlayerError(error: PlaybackException) {
                 failed = true
@@ -165,17 +176,17 @@ class ExoEngine(private val app: Context) : AndroidEngine {
     }
 
     override fun host(into: PictureFrame) {
-        val surface = picture ?: Picture(app, player::setVideoSurface).also {
+        val shown = picture ?: Picture(app, texture).also {
             picture = it
             it.fit(aspect)
         }
-        if (surface.parent !== into) {
-            (surface.parent as? ViewGroup)?.removeView(surface)
-            into.addView(surface)
+        if (shown.parent !== into) {
+            (shown.parent as? ViewGroup)?.removeView(shown)
+            into.addView(shown)
         }
         frame = into
         into.place(fill, aspect)
-        surface.alpha = if (pictureShown) 1f else 0f
+        shown.alpha = if (pictureShown) 1f else 0f
     }
 
     override fun unhost(from: PictureFrame) {
@@ -195,10 +206,9 @@ class ExoEngine(private val app: Context) : AndroidEngine {
 
     override fun dispose() {
         player.release()
-        picture?.let {
-            (it.parent as? ViewGroup)?.removeView(it)
-            it.dispose()
-        }
+        picture?.let { (it.parent as? ViewGroup)?.removeView(it) }
+        surface.release()
+        texture.release()
         picture = null
         frame = null
     }
@@ -206,35 +216,27 @@ class ExoEngine(private val app: Context) : AndroidEngine {
     /**
      * The picture fitted in its middle, and a broadcast's captions over it.
      *
-     * The texture is kept when the view leaves the window and given back when
-     * it is shown again, so the decoder draws on into it between the
-     * miniplayer and the page, playing or paused.
+     * A view shows the engine's [texture] in place of the one it makes itself,
+     * and never lets it go with the window: the decoder draws on into it
+     * between the miniplayer and the page, playing or paused.
      */
     @SuppressLint("ViewConstructor")
-    private class Picture(context: Context, private val drawInto: (Surface?) -> Unit) : FrameLayout(context) {
+    private class Picture(context: Context, texture: SurfaceTexture) : FrameLayout(context) {
         private val fitted = AspectRatioFrameLayout(context)
         val captions = SubtitleView(context)
-        private var kept: SurfaceTexture? = null
-        private var surface: Surface? = null
 
         init {
-            val texture = TextureView(context)
-            texture.surfaceTextureListener = object : TextureView.SurfaceTextureListener {
+            val view = TextureView(context)
+            view.surfaceTextureListener = object : TextureView.SurfaceTextureListener {
                 override fun onSurfaceTextureAvailable(st: SurfaceTexture, width: Int, height: Int) {
-                    val old = kept
-                    if (old != null) {
-                        texture.setSurfaceTexture(old)
-                        return
-                    }
-                    kept = st
-                    surface = Surface(st).also(drawInto)
+                    if (st !== texture) view.setSurfaceTexture(texture)
                 }
 
-                override fun onSurfaceTextureDestroyed(st: SurfaceTexture): Boolean = false
+                override fun onSurfaceTextureDestroyed(st: SurfaceTexture): Boolean = st !== texture
                 override fun onSurfaceTextureSizeChanged(st: SurfaceTexture, width: Int, height: Int) = Unit
                 override fun onSurfaceTextureUpdated(st: SurfaceTexture) = Unit
             }
-            fitted.addView(texture, LayoutParams(MATCH_PARENT, MATCH_PARENT))
+            fitted.addView(view, LayoutParams(MATCH_PARENT, MATCH_PARENT))
             captions.setUserDefaultStyle()
             captions.setUserDefaultTextSize()
             fitted.addView(captions, LayoutParams(MATCH_PARENT, MATCH_PARENT))
@@ -242,14 +244,6 @@ class ExoEngine(private val app: Context) : AndroidEngine {
         }
 
         fun fit(aspect: Float) = fitted.setAspectRatio(aspect)
-
-        /** After the player has let go of the surface. */
-        fun dispose() {
-            surface?.release()
-            kept?.release()
-            surface = null
-            kept = null
-        }
     }
 }
 

@@ -39,14 +39,10 @@ import platform.darwin.dispatch_queue_create
  *
  * ## Why VLC and not AVPlayer
  *
- * AVPlayer cannot shape an HLS stream's sound (`VlcEngine` has the
- * measurement), and the equaliser is the reason this branch exists. It was a
- * hybrid for a while, AVPlayer first and VLC swapped in out of sight once the
- * equaliser was on; the swap was a second of silence that could not be
- * removed (VLC's output starts about 1.2 s after it is asked to, measured with
- * a system-audio capture), a second stream downloaded during every swap, and
- * the reducer that timed it. One engine has none of that. What it costs is
- * the time to the first frame: 0.8-2.8 s against AVPlayer's 0.3 s (simulator).
+ * It carried the equaliser, which is gone (2026-12-25). What is left is a
+ * film: AVPlayer opens no MKV. Every other video costs the time to the first
+ * frame for nothing, 0.8-7 s against AVPlayer's 0.3 s (simulator), and moves
+ * to AVPlayer next, as Android's did to ExoPlayer.
  *
  * ## Why the audio session is configured here
  *

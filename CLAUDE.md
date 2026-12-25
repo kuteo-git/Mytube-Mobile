@@ -68,7 +68,7 @@ composeApp/src/
     ui/<screen>/         Composable + ViewModel
     ui/shell/            AppShell, bars, glass material, press, BarTravel, focus
     ui/tv/               the television's shell, Home, player, search, profile question
-  androidMain/           libVLC (VlcAndroidEngine), MediaSessionService, foreground service
+  androidMain/           ExoPlayer (ExoEngine), libVLC for films (VlcAndroidEngine), MediaSessionService, foreground service
   iosMain/               VLC (through VlcEngine), AVAudioSession, MPNowPlayingInfoCenter
   jvmTest/               the guards — see §8
 iosApp/                  Swift entry point, hand-written .xcodeproj, PlayerGlass.swift
@@ -105,11 +105,10 @@ iOS are built together rather than one after the other.
 
 | in `commonMain` | Android | iOS |
 |---|---|---|
-| `VideoPlayer` (incl. `narrate(clips)`) | libVLC 3.7.8 (`VlcAndroidEngine`) over the shared `CoarsePlayer`, one `VLCVideoLayout` (TextureView) moved into the `PictureFrame` that asked last; narration on two `ExoPlayer`s used in turn, ducking VLC's volume | VLC (MobileVLCKit 3.7.5, `VlcEngine.swift`) in `UIKitView`; narration on two `AVPlayer`s in the same `AVAudioSession` |
-| background + lock screen | `MediaSessionService` + foreground service, its player a `SimpleBasePlayer` describing VLC (`SessionPlayer`); audio focus and becoming noisy by hand | `AVAudioSessionCategoryPlayback` + `UIBackgroundModes: audio`, `MPNowPlayingInfoCenter` + `MPRemoteCommandCenter` |
+| `VideoPlayer` (incl. `narrate(clips)`) | ExoPlayer (`ExoEngine`), and libVLC 3.7.8 (`VlcAndroidEngine`) for a film, chosen by `EngineSwitch`, one alive at a time, over the shared `CoarsePlayer`; each draws into one TextureView of its own, moved into the `PictureFrame` that asked last; narration on two `ExoPlayer`s used in turn, ducking the video's volume | VLC (MobileVLCKit 3.7.5, `VlcEngine.swift`) in `UIKitView`; narration on two `AVPlayer`s in the same `AVAudioSession` |
+| background + lock screen | `MediaSessionService` + foreground service, its player a `SimpleBasePlayer` describing the playing engine (`SessionPlayer`); audio focus and becoming noisy by hand | `AVAudioSessionCategoryPlayback` + `UIBackgroundModes: audio`, `MPNowPlayingInfoCenter` + `MPRemoteCommandCenter` |
 | `ApplyFullscreen`, `KeepScreenOn`, `TabGlyph` | window calls | view controller / `idleTimerDisabled` / SF Symbols |
 | `GlassPane` / `GlassItem` | paints `glassSurface` | SwiftUI `.glassEffect()` over the whole hosting view, iOS 26+ (`LocalNativeGlass`) |
-| `VideoPlayer.shapeSound` (equaliser) | VLC's equaliser, phone and TV | VLC's equaliser |
 
 - **Narration is on `VideoPlayer`, not a second port.** Only the player knows the
   playhead and only the player can turn the video down. An empty list switches
@@ -252,7 +251,7 @@ GET|PUT|DELETE /api/films/plex        the household's Plex: {url, hasToken, conn
   (`data/plex.json`, 0600); the token is never sent back. **Films is on the
   tab bar only while that Plex answers** (`phoneTabs`), asked at launch and
   after a change on the Plex page, never mid-use.
-- **It plays the file through VLC** (`/api/films/{id}/file`), Vietnamese
+- **It plays the file through VLC, on Android too** (`/api/films/{id}/file`; its own sound is AC3, E-AC3 or DTS, which no phone here decodes), Vietnamese
   audio first when the file has it; 1080p and 720p are Plex's transcoder
   (`/hls/start.m3u8?height=&audio=`). A track is switched live on the file and
   by reopening on a transcode.
@@ -458,15 +457,10 @@ Deliberately absent, with reasons:
 - **Storage, Activity, ranking constants, the proxy** — screens for *fixing the
   server*, and people fix servers sitting at a computer.
 - **Downloading to the phone** — §2.
-- **Equaliser on the web** — 709 lines of Web Audio, not ported. **On iOS
-  and Android (phone and TV) it exists** (2026-12-11, Android 2026-12-12),
-  every video playing on VLC: Settings → Sound, laid
-  out like the household's R1 speaker app (a boost up to +8 dB, heard with
-  the switch on or off as on the R1, five bands at the R1's frequencies, no presets), per
-  device, heard at once with no break, a notch felt at every decibel, the
-  switch also on the player's sheet; every iOS video plays on VLC. See changelog, "The iPhone plays every video through
-  VLC". **Narration ducking stays** everywhere, and the narrator's voice is
-  never shaped.
+- **An equaliser**, anywhere. Built on iOS and Android and dropped at the
+  household's word (2026-12-25): it was the reason every video was on VLC,
+  which opened a video several times slower. **Narration ducking stays**
+  everywhere.
 - **The room (reverb)** — anywhere. Built on iOS and dropped at the
   household's word (2026-12-12).
 - **Adding comments** — the gateway writes them into the household's catalogue,
@@ -538,13 +532,13 @@ press bloom is not clipped). They read source at run time, so `jvmTest` declares
   `shownAtTop`, `SeenCards`, `epochMillisOf`, `channelMeta`, `bannerScale`,
   `rowEntryIndex`, `keptInPlace`, `RowMemoriesSaver`, `Arrival`, `lockScreenStale`, `tapJump`,
   `castPollMillis`, `castQueueOf`, `VolumeFollower`, `contentBounds`,
-  `narratesOnOpen`, `showsReflection`, `effectsOf`, `pictureArrival`,
+  `narratesOnOpen`, `showsReflection`, `pictureArrival`,
   `parkingTarget`, `hasMovedOn`, `swapIsDue`, `opened`, `ticked`,
-  `interpolatedPlayhead`, `roomShape`, `audioSummary`, `refusalOf`,
+  `interpolatedPlayhead`, `refusalOf`,
   `isFilmId`, `markedWatched`, `shownSeason`, `filmQueue`, `readsOwnVietnamese`,
   `playableQuality`, `filmOpening`, `posterPress`, `inPageLanguage`,
   `filmMenu`, `FilmMatches.of`, `playerAudio`, `metaLine`, `phoneTabs`,
-  `plexStatusLine`, `equalizerHeadroomDb`, `posterPress`, `hasChannelPage`, `CONTROL_HEIGHT`, `fadesBetween`,
+  `plexStatusLine`, `posterPress`, `hasChannelPage`, `CONTROL_HEIGHT`, `fadesBetween`,
   `voiceRows`, `keyboardLift`, `hasPicture`, `genreRows`, `showsGenreRows`, `SEARCH_FIELD_ROW`,
   `genrePages`, `genreChipLabel`, `pageKept`, `shelfPreview`, `headingIndices`,
   `pinnedHeading`, `pageSwipeStart`, `swipeCommits`, `pageAfterSwipe`, `pageKey`,
@@ -796,13 +790,10 @@ Everything on the external volume; `source env.sh` before working.
   文A (v0.2.10, server v0.1.21: abbreviations spoken whole, pronouns kept).
 - **Every press is felt** and the miniplayer is glass on every page (v0.2.8);
   Backdrop 2.0.0, compileSdk 37.
-- **Every video plays through VLC, with an equaliser** (v0.2.11), on the
-  iPhone, the Android phone and the TV: Settings → Sound, the R1's layout
-  with a boost. No reflection under the playing picture on either platform.
-  On the Android phone (Huawei, Android 12): the voice menu, the glass rim,
-  leaving upright fullscreen, the refusal alert and the pinch measured there;
-  the pinch that follows the fingers measured on the emulator only. The TV
-  build not yet installed (its adb waits for authorisation).
+- **Android plays everything but films on ExoPlayer** (2026-12-25, phone and
+  TV), films on VLC; the iPhone still plays every video on VLC. The equaliser
+  is gone from every device. See changelog, "Android plays everything but
+  films on ExoPlayer".
 - Background audio, the lock screen and narration have been heard on real
   phones.
 - **Known open items**: an iOS-only one-frame flicker of the watch layer during
@@ -1164,18 +1155,19 @@ the measurement. Search `docs/changelog.md` for it before arguing with the rule.
 - **A player's playing is wanted and heard**, never the engine's word alone
   just after a command: VLC pauses on its own thread. [Four faults from the
   iPhone…]
-- **Nothing the equaliser adds may pass full scale**: raised bands are given
-  back in the preamp (`equalizerHeadroomDb`), and the boost goes through a
-  limiter, VLC's compressor in the chain on iOS (set on the audio output,
-  since `set_equalizer` writes the chain back to the equaliser alone) and
-  Android's `LoudnessEnhancer` on VLC's AudioTrack session. Bass +10 put 9%
-  of a loud song past full scale through libVLC 3, boost +8 4%: the
-  crackle. [The equaliser crackled]
-- **VLC's equaliser is changed in place, never swapped**: setting
-  `VLCMediaPlayer.equalizer` rebuilds the audio output (1.6 s of silence);
-  it stays in the chain, flat when off, at preamp +12, which is unity.
-  [Four faults from the iPhone…]
-
+- **A film stays on an engine that decodes its sound**: of the household's
+  films and 87 episodes, the original track is E-AC3, AC3 or DTS in most, and
+  one has no other. `PlayingMedia.isFilm` has no default for that reason.
+  [Android plays everything but films on ExoPlayer]
+- **ExoPlayer is not playing while it waits for bytes; a video is**: read as
+  the button, every seek turned Pause into Play and OK then did the opposite
+  (`CoarsePlayer.refresh`). [Android plays everything but films on ExoPlayer]
+- **A broadcast's position is counted from its period, not its window**: the
+  window slides at every playlist reload, and the position going back with it
+  reads as a stall. [Android plays everything but films on ExoPlayer]
+- **A player is read closely until its clock moves** (`ARRIVING_TICK_SECONDS`),
+  on opening and after a seek: the cover and the spinner wait for that read.
+  [Android plays everything but films on ExoPlayer]
 - **iOS plays every video on VLC, one engine**: a second engine swapped in
   behind the first cost a second of silence nobody could remove (VLC's
   output starts ~1.2 s after it is asked to). VLC drops a seek asked for

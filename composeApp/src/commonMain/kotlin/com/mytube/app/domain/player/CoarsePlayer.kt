@@ -113,8 +113,7 @@ interface CoarsePlayerHost {
 }
 
 /**
- * VLC behind the port: the one engine every video plays on, on iOS and on
- * Android, and everything about playing on it that is not the platform's.
+ * An engine behind the port, on iOS and on Android, and everything about playing on it that is not the platform's.
  *
  * Shared because every fault the move to VLC paid for was in this part: the
  * pause read too early (the button stuck on Pause), the clock read as every
@@ -160,7 +159,7 @@ class CoarsePlayer(
 
     /**
      * The language wanted, and whether a broadcast's captions have been
-     * chosen since it opened: VLC lists a stream's tracks only once it plays.
+     * chosen since it opened: an engine lists a stream's tracks only once it plays.
      */
     private var wantedSubtitles = ""
     private var captionsChosen = false
@@ -283,7 +282,7 @@ class CoarsePlayer(
     }
 
     /**
-     * A broadcast's captions arrive inside its manifest and VLC draws them; a
+     * A broadcast's captions arrive inside its manifest and the engine draws them; a
      * recording's are `.vtt` files beside it, fetched and drawn by the watch
      * screen.
      */
@@ -356,7 +355,7 @@ class CoarsePlayer(
     private fun schedule() {
         val every = when {
             !wantsToPlay || loaded == null || engine.hasEnded -> 0.0
-            inFront && (arrival is Arrival.Seeking || !playedSinceOpen) -> ARRIVING_TICK_SECONDS
+            inFront && (arrival is Arrival.Seeking || !clock.moving) -> ARRIVING_TICK_SECONDS
             inFront -> TICK_SECONDS
             else -> BEHIND_TICK_SECONDS
         }
@@ -448,14 +447,14 @@ class CoarsePlayer(
 }
 
 /**
- * How often the player reads VLC. Four times a second moves the bar smoothly;
+ * How often the player reads the engine. Four times a second moves the bar smoothly;
  * the narrator and the lock screen read the clock on their own schedules.
  */
 private const val TICK_SECONDS = 0.25
 
 /**
- * While a video opens, covered, or is on its way to its place, hidden and
- * silent: at the quarter-second tick the frame was there for 0.41 s before it
+ * While a video opens or is sent somewhere, until it moves: the cover, the
+ * spinner and the hidden picture all wait for that. At the quarter-second tick the frame was there for 0.41 s before it
  * was shown (a cold resume on the phone, Android).
  */
 private const val ARRIVING_TICK_SECONDS = 0.05
