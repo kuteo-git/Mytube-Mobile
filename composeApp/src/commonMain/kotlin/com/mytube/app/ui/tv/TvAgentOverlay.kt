@@ -331,7 +331,8 @@ private fun CardRow(
                         width = TV_CARD_WIDTH,
                     )
                 }
-                if (exchange.cites) NumberBadge(index + 1)
+                val number = exchange.numberAt(index)
+                if (number > 0) NumberBadge(number)
             }
         }
     }
@@ -461,6 +462,7 @@ private fun previewCard(id: String, title: String) = AgentCard.OfVideo(
     ),
     source = AgentSource.Library,
     start = StartAt.Resume,
+    number = 0,
 )
 
 private val answered = AgentState(

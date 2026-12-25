@@ -210,7 +210,17 @@ class RemoteVoiceTest {
         ),
         AgentSource.Library,
         start = StartAt.Resume,
+        number = 0,
     )
+
+    @Test
+    fun aCardWearsItsEpisodeElseItsPlaceOnceCited() {
+        val listed = exchange("Danh sách đây").copy(cards = listOf(card.copy(number = 1), card.copy(number = 47)))
+        assertEquals(listOf(1, 47), listed.cards.indices.map(listed::numberAt))
+        val cited = exchange("Đây ⟦1⟧").copy(cards = listOf(card, card))
+        assertEquals(listOf(1, 2), cited.cards.indices.map(cited::numberAt))
+        assertEquals(0, cited.copy(answer = "Đây").numberAt(0))
+    }
 
     @Test
     fun anAnswerWithNothingUnderItIsShownWholeAndOverCardsTravels() {

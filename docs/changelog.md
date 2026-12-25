@@ -10166,3 +10166,37 @@ is now on the checklist for every page (CLAUDE.md §11, Television).
   restorer: focus on the first card). All green after, twice each. The tabs
   were already right (they stay composed); a video opens the player, a layer
   that never takes the page away.
+
+## Every episode of a series, numbered, to pick one from (2026-12-25)
+
+Asked for by the household: when the agent's guess at an episode is wrong,
+"toàn bộ danh sách của phim X" should list the whole series in order,
+numbered, to choose from.
+
+- **The gateway makes the list, not the model.** The model only hears the
+  name (`all_episodes`). An answer it writes shows ten cards, twenty for a
+  playlist, in an order of its own; the gateway sends every episode, sorted,
+  with no second model call.
+- **Where the episodes come from.** Plex when it has the show, by either of
+  its names. Otherwise YouTube, in two steps: a search says which channel the
+  series is on (the one they watch it on when it has at least half as many),
+  then that channel's own search box lists it (`IngestService.SearchChannel`).
+  The first build searched all of YouTube for "X tập 30", "X tập 34"…: up to
+  19 yt-dlp processes and 9-17 s, and "Cạm Bẫy Tình Yêu" came back with six
+  episodes once and four the next time. The channel's search is one process.
+  "Tham Vọng Giàu Sang": 47 of 47. At least 200 videos are listed (3.8 s):
+  YouTube orders them anew each time, and a hundred held 42 episodes one
+  time in three. The whole question takes about 9 s, 1.3 s when asked again
+  within ten minutes.
+- **A channel is searched in Vietnamese.** With no language asked for,
+  YouTube answered with some titles translated into English, and 38 of 47
+  episodes were found by name.
+- **A card wears its episode, not its place** (`AgentCard.number`,
+  `numberAt`): with an episode missing the two differ, and the 44th card is
+  episode 47. The answer cites a card only where the two agree, since an app
+  from before this numbers by place, and only once something is cited.
+- **"Tập 19" after the list opens it**, with no model call. A number that is
+  in several seasons is answered with those episodes and which season;
+  "phần 3 tập 5" picks one.
+- **What it cannot do**: a channel's search lists 300 videos at most, so a
+  series of 630 parts is told as partly found.

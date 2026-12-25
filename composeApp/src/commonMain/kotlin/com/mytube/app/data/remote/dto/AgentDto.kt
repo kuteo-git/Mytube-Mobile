@@ -47,6 +47,8 @@ data class AgentCardDto(
     /** The second a passage is said; omitted at zero. */
     val startSeconds: Int? = null,
     val channel: AgentChannelDto? = null,
+    /** The episode it is in a series' list; omitted for any other card. */
+    val number: Int = 0,
 )
 
 @Serializable
@@ -158,11 +160,11 @@ fun AgentCardDto.toDomain(): AgentCard? {
             videos = it.videos,
         )
     }
-    film?.toDomain()?.let { return AgentCard.OfFilm(it) }
+    film?.toDomain()?.let { return AgentCard.OfFilm(it, number) }
     val video = video ?: return null
     if (video.id.isEmpty()) return null
     val from = sourceOf(source)
-    return AgentCard.OfVideo(video.toDomain(), from, startOf(from, startSeconds))
+    return AgentCard.OfVideo(video.toDomain(), from, startOf(from, startSeconds), number)
 }
 
 /**

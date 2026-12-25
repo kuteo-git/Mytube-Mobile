@@ -553,7 +553,7 @@ press bloom is not clipped). They read source at run time, so `jvmTest` declares
   `SpeechEnd`, `loudness`, `wavOf`, `AssistantCues`, `spokenAnswer`, `spokenWords`,
   `SpeechCutter`, `tvAgentStatus`, `answerTravels`, `TightSpeech`, `arranged`,
   `editedQueue`, `queueMeta`, `libraryShelves`, `channelShelves`,
-  `cardCacheKey`.
+  `cardCacheKey`, `numberAt`.
 - **Regression tests go red on the reported symptom first.** Test bodies for wire
   mapping are copied from the running gateway, not invented.
 - **A `jvm` target exists only to run tests.** It does not contradict "no desktop".

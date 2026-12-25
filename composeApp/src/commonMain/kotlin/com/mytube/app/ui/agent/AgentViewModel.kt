@@ -59,6 +59,9 @@ data class AgentExchange(
     /** The answer points at its cards by number, so the cards wear theirs. */
     val cites: Boolean get() = '⟦' in answer
 
+    /** The number the card at [index] wears: its episode in a series' list, else its position when cited; 0 for none. */
+    fun numberAt(index: Int): Int = cards[index].number.takeIf { it > 0 } ?: if (cites) index + 1 else 0
+
     /** A playlist answer is a list with Play all and Save, not a pager. */
     val isPlaylist: Boolean get() = intent == AgentIntent.Playlist && cards.isNotEmpty()
 }

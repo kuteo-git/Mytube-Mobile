@@ -28,6 +28,7 @@ class AgentCardMetaTest {
         ),
         source,
         start = StartAt.Resume,
+        number = 0,
     )
 
     @Test

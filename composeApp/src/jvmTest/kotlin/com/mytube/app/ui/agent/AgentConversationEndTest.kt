@@ -48,13 +48,13 @@ class AgentConversationEndTest {
     )
 
     private val cards = listOf(
-        AgentCard.OfVideo(video("a", "LAST CARD ONE"), AgentSource.YouTube, StartAt.Resume),
-        AgentCard.OfVideo(video("b", "LAST CARD TWO"), AgentSource.YouTube, StartAt.Resume),
+        AgentCard.OfVideo(video("a", "LAST CARD ONE"), AgentSource.YouTube, StartAt.Resume, number = 0),
+        AgentCard.OfVideo(video("b", "LAST CARD TWO"), AgentSource.YouTube, StartAt.Resume, number = 0),
     )
 
     private val earlier = AgentExchange(
         number = 1, question = "earlier question", answer = "An earlier answer. ".repeat(20),
-        cards = listOf(AgentCard.OfVideo(video("e", "EARLIER CARD"), AgentSource.YouTube, StartAt.Resume)),
+        cards = listOf(AgentCard.OfVideo(video("e", "EARLIER CARD"), AgentSource.YouTube, StartAt.Resume, number = 0)),
         status = ExchangeStatus.Answered,
     )
 

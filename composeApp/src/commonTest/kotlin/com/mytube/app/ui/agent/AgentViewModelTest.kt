@@ -501,6 +501,7 @@ private fun card(id: String, inLibrary: Boolean = true) = AgentCard.OfVideo(
     ),
     AgentSource.Library,
     start = StartAt.Resume,
+    number = 0,
 )
 
 private fun done(intent: AgentIntent, openId: String = "", playlistTitle: String = "", moreQuery: String = "") =

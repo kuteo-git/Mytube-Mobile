@@ -189,6 +189,14 @@ class AgentMappingTest {
     }
 
     @Test
+    fun anEpisodeOfAListCarriesItsNumberAndAnyOtherCardNone() {
+        val cards = assertIs<AgentEvent.Cards>(
+            event("""{"type":"cards","cards":[{"source":"youtube","video":{"id":"8U0LmWFADl4","title":"THAM VỌNG GIÀU SANG Tập 44"},"number":44},{"source":"films","film":{"id":"plex-295","kind":"episode","title":"Trò Chơi Vương Quyền","season":2,"episode":3},"number":3},{"source":"youtube","video":{"id":"a","title":"Bolero"}}],"intent":"playlist","playlistTitle":"THAM VỌNG GIÀU SANG"}"""),
+        ).cards
+        assertEquals(listOf(44, 3, 0), cards.map { it.number })
+    }
+
+    @Test
     fun aPassageCardOpensAtItsSecond() {
         val cards = assertIs<AgentEvent.Cards>(event("""{"type":"cards","cards":[{"source":"transcript","startSeconds":754,"video":{"id":"talk","title":"Lex Fridman #400","channelName":"Lex Fridman","durationSeconds":9000,"viewCount":1,"thumbnailUrl":"","sourceUrl":"https://www.youtube.com/watch?v=talk","inLibrary":true}}]}"""))
         val card = assertIs<AgentCard.OfVideo>(cards.cards.single())
