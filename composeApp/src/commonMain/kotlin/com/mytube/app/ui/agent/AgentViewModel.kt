@@ -116,10 +116,10 @@ class AgentViewModel(
     private val _state = MutableStateFlow(AgentState())
     val state: StateFlow<AgentState> = _state.asStateFlow()
 
-    private val _opens = Channel<AgentCard>(Channel.BUFFERED)
+    private val _opens = Channel<AgentOpening>(Channel.BUFFERED)
 
     /** A card the agent opened on its own ("mở luôn"), once each. */
-    val opens: Flow<AgentCard> = _opens.receiveAsFlow()
+    val opens: Flow<AgentOpening> = _opens.receiveAsFlow()
 
     private val _says = Channel<Flow<String>>(Channel.CONFLATED)
 
@@ -288,7 +288,8 @@ class AgentViewModel(
                     updateExchange(number) { exchangeAfter(it, event) }
                     if (spoken != null) exchange()?.let { cutter.cut(spokenWords(it), finished = false).forEach(spoken::trySend) }
                     if (event is AgentEvent.Done) {
-                        autoOpened(exchange()?.cards.orEmpty(), event.openId)?.let { _opens.send(it) }
+                        val cards = exchange()?.cards.orEmpty()
+                        autoOpened(cards, event.openId)?.let { _opens.send(AgentOpening(it, cards)) }
                         (event.seek as? AgentSeek.To)?.let { _seeks.send(it.seconds) }
                     }
                 }
@@ -454,6 +455,9 @@ fun exchangesOf(turns: List<AgentTurn>): List<AgentExchange> = turns.mapIndexed 
         status = ExchangeStatus.Answered,
     )
 }
+
+/** A card opened by the agent, and the answer's [cards]: what plays after it, as when it is pressed. */
+data class AgentOpening(val card: AgentCard, val cards: List<AgentCard>)
 
 /** The card the agent said to open, when it is among the cards. */
 fun autoOpened(cards: List<AgentCard>, openId: String): AgentCard? =

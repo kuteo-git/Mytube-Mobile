@@ -10235,3 +10235,25 @@ ExoPlayer, on the phone and the TV; a film stays on VLC (`EngineSwitch`,
   minute of a broadcast ran without a stall.
 - **On the Huawei**: page, miniplayer and back with no black, 36 s in the
   background playing and 34 s paused, fullscreen, narration.
+
+## What the agent opens by itself plays on through its answer (2026-12-25)
+
+Reported: a list of Tăng Duy Tân's best songs asked of the agent, and Next was
+not his songs, from Home and over a video alike.
+
+- **Pressed by hand it was right**, Play all included (driven on the Huawei:
+  sixteen of his songs, in order). What the agent opened itself was queued
+  alone: `opens` carried a card and `App` passed `listOf(card)`, so up next
+  was YouTube's rail. It carries the answer's cards now (`AgentOpening`).
+- **Over a video on the phone nothing opened at all**: only the search
+  agent's `opens` was collected, never the video agent's, so "mở toàn bộ
+  những bài hát này" said it was opening ten songs and did nothing.
+- **A channel this member watches most has no "0 video về chủ đề này"** on
+  the TV's card.
+- The rest was the server's (v0.1.64, v0.1.65): channels looked up are always
+  cards, music asked to play is played, the hour and the week's weather.
+
+Driven on the Huawei: "mở những bài hay của Tăng Duy Tân" from Home and "mở
+toàn bộ những bài hay của Sơn Tùng" over a playing video, each opening the
+first with the rest as up next. On the Chromecast the build was installed and
+opened, with the agent listening; a spoken question was not asked there.

@@ -319,7 +319,7 @@ private fun CardRow(
                     is AgentCard.OfChannel -> TvCard(
                         thumbnail = imageModel(mediaBaseUrl, card.channel.avatarPath),
                         title = card.channel.name,
-                        channel = strings.agentChannelVideos(card.videos),
+                        channel = if (card.videos > 0) strings.agentChannelVideos(card.videos) else "",
                         meta = "",
                         durationSeconds = 0,
                         watchedFraction = 0.0,

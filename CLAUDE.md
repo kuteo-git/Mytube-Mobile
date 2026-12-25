@@ -1216,6 +1216,10 @@ the measurement. Search `docs/changelog.md` for it before arguing with the rule.
 - **Opening the video already playing keeps its sitting** (`openAgain`):
   a new `WatchSession` loads it again and goes back to the server's last
   kept second. [The video already playing, opened again, plays on]
+- **What opens by itself carries the list it came from** (`AgentOpening`),
+  as a press on it would, and every `opens` a screen can cause is collected:
+  the video agent's was not. [What the agent opens by itself plays on through
+  its answer]
 - **Up next is the rest of the list a video was opened from, then the rail**
   (`upNextFrom`), and next is its first card. A queue used only for autoplay
   is a list nobody sees. [Up next is the channel's list]

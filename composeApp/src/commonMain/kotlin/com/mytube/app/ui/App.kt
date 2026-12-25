@@ -5,6 +5,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import com.mytube.app.domain.model.AgentAbout
 import com.mytube.app.domain.model.AgentCard
 import com.mytube.app.ui.agent.AgentActions
+import com.mytube.app.ui.agent.AgentOpening
 import com.mytube.app.ui.agent.AgentOverlay
 import com.mytube.app.ui.agent.AgentViewModel
 import com.mytube.app.ui.agent.VideoAgentPane
@@ -1265,8 +1266,16 @@ fun App(
             }
             // "Mở luôn": the one card the agent is sure of opens by itself, and
             // a film plays rather than showing its page.
-            val autoOpen by rememberUpdatedState { card: AgentCard -> openAgentCard(card, listOf(card), continuing = true) }
+            val autoOpen by rememberUpdatedState { opening: AgentOpening ->
+                openAgentCard(opening.card, opening.cards, continuing = true)
+            }
             LaunchedEffect(agent) { agent.opens.collect { autoOpen(it) } }
+            LaunchedEffect(videoAgent) {
+                videoAgent.opens.collect {
+                    videoAgentOpen = false
+                    autoOpen(it)
+                }
+            }
             // The overlay never covers the expanded player, and does not come
             // back over it once collapsed.
             LaunchedEffect(watching?.minimised) { if (!television && watching?.minimised == false) agentOpen = false }
