@@ -13,6 +13,7 @@ import androidx.compose.ui.graphics.toComposeImageBitmap
 import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.unit.Density
+import com.mytube.app.ui.onSwing
 import com.mytube.app.ui.theme.Tokens
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -46,7 +47,7 @@ class SeekBarRenderTest {
         }
 
     @Test
-    fun theLineAtRestIsTwoDpTall() {
+    fun theLineAtRestIsTwoDpTall() = onSwing {
         val scene = scene {}
         try {
             val pixels = scene.render().toComposeImageBitmap().toPixelMap()
@@ -61,7 +62,7 @@ class SeekBarRenderTest {
 
     /** Reported 2026-11-07: a tap meant for the picture landed on the bar and moved the video. */
     @Test
-    fun aTapOnTheBarSeeksNothing() {
+    fun aTapOnTheBarSeeksNothing() = onSwing {
         var sought: Double? = null
         val scene = scene { sought = it }
         try {
@@ -80,7 +81,7 @@ class SeekBarRenderTest {
     }
 
     @Test
-    fun aDragThirtyDpAboveTheLineSeeksWhereItWasLetGo() {
+    fun aDragThirtyDpAboveTheLineSeeksWhereItWasLetGo() = onSwing {
         var sought: Double? = null
         val scene = scene { sought = it }
         try {

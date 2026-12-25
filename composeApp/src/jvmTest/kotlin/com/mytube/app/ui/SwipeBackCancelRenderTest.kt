@@ -39,7 +39,7 @@ class SwipeBackCancelRenderTest {
     private val blue = Color.Blue
 
     @Test
-    fun thePageUnderStaysDrawnWhileTheSwipeSpringsBack() {
+    fun thePageUnderStaysDrawnWhileTheSwipeSpringsBack() = onSwing {
         val routes = SeekableTransitionState("top")
         var phase by mutableIntStateOf(0)
         val scene = ImageComposeScene(width = 300, height = 100, density = Density(1f)) {

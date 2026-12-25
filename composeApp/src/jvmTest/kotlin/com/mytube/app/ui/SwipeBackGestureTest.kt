@@ -102,7 +102,7 @@ class SwipeBackGestureTest {
     }
 
     @Test
-    fun halfwayAcrossAPlainPartGoesBackWithThePageUnderTheFinger() {
+    fun halfwayAcrossAPlainPartGoesBackWithThePageUnderTheFinger() = onSwing {
         val page = Page()
         drive(page) { scene, frame ->
             scene.slowDrag(Offset(300f, plainY), Offset(width / 2f, 0f), frame)
@@ -112,7 +112,7 @@ class SwipeBackGestureTest {
     }
 
     @Test
-    fun aShortSlowDragSpringsBack() {
+    fun aShortSlowDragSpringsBack() = onSwing {
         val page = Page()
         drive(page) { scene, frame ->
             scene.slowDrag(Offset(300f, plainY), Offset(width * 0.12f, 0f), frame)
@@ -122,7 +122,7 @@ class SwipeBackGestureTest {
     }
 
     @Test
-    fun aLeftwardDragIsNotBack() {
+    fun aLeftwardDragIsNotBack() = onSwing {
         val page = Page()
         drive(page) { scene, frame ->
             scene.slowDrag(Offset(900f, plainY), Offset(-400f, 0f), frame)
@@ -132,7 +132,7 @@ class SwipeBackGestureTest {
     }
 
     @Test
-    fun aListScrolledDownIsNotBack() {
+    fun aListScrolledDownIsNotBack() = onSwing {
         val page = Page()
         drive(page) { scene, frame ->
             scene.slowDrag(Offset(500f, listY), Offset(40f, -600f), frame)
@@ -142,7 +142,7 @@ class SwipeBackGestureTest {
     }
 
     @Test
-    fun aRowAtItsStartHandsARightwardDragToBack() {
+    fun aRowAtItsStartHandsARightwardDragToBack() = onSwing {
         val page = Page()
         drive(page) { scene, frame ->
             scene.slowDrag(Offset(300f, rowY), Offset(width / 2f, 0f), frame)
@@ -153,7 +153,7 @@ class SwipeBackGestureTest {
     }
 
     @Test
-    fun aRowScrolledAlongScrollsBackAndIsNotBack() {
+    fun aRowScrolledAlongScrollsBackAndIsNotBack() = onSwing {
         val page = Page()
         drive(page) { scene, frame ->
             scene.slowDrag(Offset(900f, rowY), Offset(-700f, 0f), frame)
@@ -168,7 +168,7 @@ class SwipeBackGestureTest {
     }
 
     @Test
-    fun aPagerOnItsFirstPageHandsARightwardDragToBack() {
+    fun aPagerOnItsFirstPageHandsARightwardDragToBack() = onSwing {
         val page = Page()
         drive(page) { scene, frame ->
             scene.slowDrag(Offset(300f, pagerY), Offset(width / 2f, 0f), frame)
@@ -178,7 +178,7 @@ class SwipeBackGestureTest {
     }
 
     @Test
-    fun aPagerPastItsFirstPagePagesBack() {
+    fun aPagerPastItsFirstPagePagesBack() = onSwing {
         val page = Page()
         drive(page) { scene, frame ->
             scene.slowDrag(Offset(900f, pagerY), Offset(-700f, 0f), frame)
@@ -194,7 +194,7 @@ class SwipeBackGestureTest {
 
     /** As Slack does: a page gone back from follows a leftward finger back on. */
     @Test
-    fun halfwayLeftAcrossAPlainPartGoesForwardWhereOffered() {
+    fun halfwayLeftAcrossAPlainPartGoesForwardWhereOffered() = onSwing {
         val page = Page(sides = setOf(PageSide.Back, PageSide.Forward))
         drive(page) { scene, frame ->
             scene.slowDrag(Offset(width - 100f, plainY), Offset(-width / 2f, 0f), frame)
@@ -205,7 +205,7 @@ class SwipeBackGestureTest {
     }
 
     @Test
-    fun aPagerOnItsLastPageHandsALeftwardDragToForward() {
+    fun aPagerOnItsLastPageHandsALeftwardDragToForward() = onSwing {
         val page = Page(sides = setOf(PageSide.Back, PageSide.Forward), firstPage = 2)
         drive(page) { scene, frame ->
             scene.slowDrag(Offset(width - 100f, pagerY), Offset(-width / 2f, 0f), frame)
@@ -216,7 +216,7 @@ class SwipeBackGestureTest {
     }
 
     @Test
-    fun aPagerBeforeItsLastPagePagesOnAndIsNotForward() {
+    fun aPagerBeforeItsLastPagePagesOnAndIsNotForward() = onSwing {
         val page = Page(sides = setOf(PageSide.Back, PageSide.Forward))
         drive(page) { scene, frame ->
             scene.slowDrag(Offset(900f, pagerY), Offset(-700f, 0f), frame)

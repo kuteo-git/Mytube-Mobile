@@ -12,6 +12,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.unit.Density
+import com.mytube.app.ui.onSwing
 import com.mytube.app.ui.theme.MytubeTheme
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -47,7 +48,7 @@ class GlassSliderCallbackTest {
     }
 
     @Test
-    fun aFaderMovedAfterAnotherKeepsTheOthersValueAndWhatChangedElsewhere() {
+    fun aFaderMovedAfterAnotherKeepsTheOthersValueAndWhatChangedElsewhere() = onSwing {
         val density = 3f
         val row = 44 * density
         val width = 390 * density

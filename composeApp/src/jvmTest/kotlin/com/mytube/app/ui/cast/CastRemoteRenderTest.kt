@@ -14,6 +14,7 @@ import com.mytube.app.domain.model.CastNarration
 import com.mytube.app.domain.model.CastSession
 import com.mytube.app.domain.model.CastState
 import com.mytube.app.screenshot.coilReady
+import com.mytube.app.ui.onSwing
 import com.mytube.app.ui.theme.MytubeTheme
 import com.mytube.app.ui.watch.Cover
 import com.mytube.app.ui.watch.WatchCast
@@ -55,7 +56,7 @@ class CastRemoteRenderTest {
     }
 
     @Test
-    fun thePickerAndTheMiniplayerMeasureAndDraw() {
+    fun thePickerAndTheMiniplayerMeasureAndDraw() = onSwing {
         coilReady
         val r1 = CastDevice("r1-living", "Loa R1", CastDeviceKind.R1)
         renders { CastPickerSheet(listOf(r1), loading = false, visible = true, backdrop = null, onPick = {}, onDismiss = {}) }
@@ -75,7 +76,7 @@ class CastRemoteRenderTest {
      * of their own inside it, which is the crash above in another form.
      */
     @Test
-    fun theWatchScreenMeasuresAndDrawsAsTheRemote() {
+    fun theWatchScreenMeasuresAndDrawsAsTheRemote() = onSwing {
         coilReady
         val cast = WatchCast(
             artwork = { CastArtwork(session, "") },
@@ -100,7 +101,7 @@ class CastRemoteRenderTest {
      */
     @OptIn(ExperimentalComposeUiApi::class)
     @Test
-    fun theNarrationSwitchAsksForTheOpposite() {
+    fun theNarrationSwitchAsksForTheOpposite() = onSwing {
         coilReady
         fun press(narration: CastNarration, drawn: Boolean): List<Boolean> {
             val asked = mutableListOf<Boolean>()

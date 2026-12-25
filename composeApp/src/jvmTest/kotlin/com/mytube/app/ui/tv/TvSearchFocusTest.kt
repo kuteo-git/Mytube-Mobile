@@ -17,6 +17,7 @@ import com.mytube.app.domain.model.Video
 import com.mytube.app.screenshot.coilReady
 import com.mytube.app.ui.search.SearchState
 import com.mytube.app.ui.shell.LocalTelevision
+import com.mytube.app.ui.onSwing
 import com.mytube.app.ui.theme.MytubeTheme
 import kotlin.test.Test
 import kotlin.test.assertTrue
@@ -39,7 +40,7 @@ class TvSearchFocusTest {
     }
 
     @Test
-    fun focusStaysInTheListWhenTheAnswerReplacesIt() {
+    fun focusStaysInTheListWhenTheAnswerReplacesIt() = onSwing {
         coilReady
         val width = 1920
         var state by mutableStateOf<SearchState>(SearchState.Idle)

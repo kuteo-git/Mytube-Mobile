@@ -67,7 +67,7 @@ class TabSwipeGestureTest {
     }
 
     @Test
-    fun theLastChipPageSwipedOnGoesToTheNextTab() {
+    fun theLastChipPageSwipedOnGoesToTheNextTab() = onSwing {
         val tabs = PagerState { 4 }
         val chips = PagerState(currentPage = 4) { 5 }
         drive(tabs, chips) { scene, frame ->
@@ -78,7 +78,7 @@ class TabSwipeGestureTest {
     }
 
     @Test
-    fun aChipPageWithMoreToGoPagesTheChips() {
+    fun aChipPageWithMoreToGoPagesTheChips() = onSwing {
         val tabs = PagerState { 4 }
         val chips = PagerState(currentPage = 2) { 5 }
         drive(tabs, chips) { scene, frame ->
@@ -89,7 +89,7 @@ class TabSwipeGestureTest {
     }
 
     @Test
-    fun theFirstTabOnItsFirstChipStays() {
+    fun theFirstTabOnItsFirstChipStays() = onSwing {
         val tabs = PagerState { 4 }
         val chips = PagerState { 5 }
         drive(tabs, chips) { scene, frame ->
@@ -100,7 +100,7 @@ class TabSwipeGestureTest {
     }
 
     @Test
-    fun aTabSwipedBackIntoSightIsOnTheChipItWasLeftOn() {
+    fun aTabSwipedBackIntoSightIsOnTheChipItWasLeftOn() = onSwing {
         val tabs = PagerState(currentPage = 1) { 4 }
         val chips = PagerState(currentPage = 2) { 5 }
         drive(tabs, chips) { scene, frame ->
@@ -111,7 +111,7 @@ class TabSwipeGestureTest {
     }
 
     @Test
-    fun aSlowDragPastAQuarterGoesToTheNextTab() {
+    fun aSlowDragPastAQuarterGoesToTheNextTab() = onSwing {
         val tabs = PagerState { 4 }
         val chips = PagerState(currentPage = 4) { 5 }
         drive(tabs, chips) { scene, frame ->
@@ -122,7 +122,7 @@ class TabSwipeGestureTest {
     }
 
     @Test
-    fun aSlowDragPastAQuarterGoesToTheNextChip() {
+    fun aSlowDragPastAQuarterGoesToTheNextChip() = onSwing {
         val tabs = PagerState { 4 }
         val chips = PagerState(currentPage = 1) { 5 }
         drive(tabs, chips) { scene, frame ->
@@ -132,7 +132,7 @@ class TabSwipeGestureTest {
     }
 
     @Test
-    fun aSlowDragPastASixthGoesToTheNextChip() {
+    fun aSlowDragPastASixthGoesToTheNextChip() = onSwing {
         val tabs = PagerState { 4 }
         val chips = PagerState(currentPage = 1) { 5 }
         drive(tabs, chips) { scene, frame ->
@@ -142,7 +142,7 @@ class TabSwipeGestureTest {
     }
 
     @Test
-    fun aSlowDragPastASixthGoesToTheNextTab() {
+    fun aSlowDragPastASixthGoesToTheNextTab() = onSwing {
         val tabs = PagerState { 4 }
         val chips = PagerState(currentPage = 4) { 5 }
         drive(tabs, chips) { scene, frame ->
@@ -152,7 +152,7 @@ class TabSwipeGestureTest {
     }
 
     @Test
-    fun aLightFlickGoesToTheNextChip() {
+    fun aLightFlickGoesToTheNextChip() = onSwing {
         val tabs = PagerState { 4 }
         val chips = PagerState(currentPage = 1) { 5 }
         drive(tabs, chips) { scene, frame ->
@@ -163,7 +163,7 @@ class TabSwipeGestureTest {
     }
 
     @Test
-    fun aSlowDragShortOfASixthStays() {
+    fun aSlowDragShortOfASixthStays() = onSwing {
         val tabs = PagerState { 4 }
         val chips = PagerState(currentPage = 1) { 5 }
         drive(tabs, chips) { scene, frame ->

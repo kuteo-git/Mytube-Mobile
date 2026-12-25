@@ -14,6 +14,7 @@ import com.mytube.app.domain.model.Channel
 import com.mytube.app.domain.model.Video
 import com.mytube.app.screenshot.coilReady
 import com.mytube.app.ui.queue.QueueDrag
+import com.mytube.app.ui.onSwing
 import com.mytube.app.ui.theme.MytubeTheme
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -43,7 +44,7 @@ class UpNextDragRenderTest {
     }
 
     @Test
-    fun everyRowIsOneHeightAndAHeldRowLandsWhereItWasDropped() {
+    fun everyRowIsOneHeightAndAHeldRowLandsWhereItWasDropped() = onSwing {
         coilReady
         val list = LazyListState()
         val drag = QueueDrag<Video>()
@@ -116,7 +117,7 @@ class UpNextDragRenderTest {
      * went back where it was. Measured on the emulator before this test.
      */
     @Test
-    fun aRowCarriedPastTheFirstRowOnScreenIsStillHeld() {
+    fun aRowCarriedPastTheFirstRowOnScreenIsStillHeld() = onSwing {
         coilReady
         val many = List(20) { i -> videos[i % videos.size].copy(id = "w$i") }
         val list = LazyListState()

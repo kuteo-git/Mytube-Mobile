@@ -16,6 +16,7 @@ import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import com.mytube.app.screenshot.coilReady
+import com.mytube.app.ui.onSwing
 import com.mytube.app.ui.theme.MytubeTheme
 import kotlin.test.Test
 import kotlin.test.assertNotNull
@@ -64,7 +65,7 @@ class VideoAnswerStartTest {
     }
 
     @Test
-    fun aFinishedAnswerLongerThanThePanelRestsOnItsBeginning() {
+    fun aFinishedAnswerLongerThanThePanelRestsOnItsBeginning() = onSwing {
         coilReady
         var state by mutableStateOf(AgentState(exchanges = listOf(AgentExchange(number = 1, question = "Kể hết luôn"))))
         val s = Scene({ state }, moments())
@@ -84,7 +85,7 @@ class VideoAnswerStartTest {
     }
 
     @Test
-    fun openedAgainALongAnswerIsShownFromItsBeginning() {
+    fun openedAgainALongAnswerIsShownFromItsBeginning() = onSwing {
         coilReady
         var state by mutableStateOf(AgentState())
         val s = Scene({ state }, moments())

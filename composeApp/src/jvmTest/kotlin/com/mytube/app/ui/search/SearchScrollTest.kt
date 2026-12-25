@@ -15,6 +15,7 @@ import com.mytube.app.ui.search.FilmMatches
 import com.mytube.app.domain.model.Channel
 import com.mytube.app.domain.model.Video
 import com.mytube.app.screenshot.coilReady
+import com.mytube.app.ui.onSwing
 import com.mytube.app.ui.theme.MytubeTheme
 import kotlin.test.Test
 import kotlin.test.assertTrue
@@ -36,7 +37,7 @@ class SearchScrollTest {
     }
 
     @Test
-    fun aNewQueryIsReadFromTheTop() {
+    fun aNewQueryIsReadFromTheTop() = onSwing {
         coilReady
         val height = 800 * 3
         var query by mutableStateOf("alpha")

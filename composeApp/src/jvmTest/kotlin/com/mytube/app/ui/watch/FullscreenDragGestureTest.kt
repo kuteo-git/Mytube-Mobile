@@ -10,6 +10,7 @@ import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.PointerType
 import androidx.compose.ui.platform.LocalViewConfiguration
 import androidx.compose.ui.unit.Density
+import com.mytube.app.ui.onSwing
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -58,7 +59,7 @@ class FullscreenDragGestureTest {
     }
 
     @Test
-    fun aDragDownThenBackUpHandsOnEveryMoveOfIt() {
+    fun aDragDownThenBackUpHandsOnEveryMoveOfIt() = onSwing {
         // Down past the slop, then further up than it went: one drag, read
         // both ways (FullscreenPull.dragBy decides what each way means).
         val seen = drag(List(6) { 30f } + List(12) { -30f })
@@ -68,7 +69,7 @@ class FullscreenDragGestureTest {
     }
 
     @Test
-    fun aDragDownCarriesThePictureWithTheFingerPastTheSlop() {
+    fun aDragDownCarriesThePictureWithTheFingerPastTheSlop() = onSwing {
         val seen = drag(List(12) { 30f })
         assertTrue(seen.started)
         assertEquals(12 * 30f - seen.slop, seen.dragged, 0.5f)

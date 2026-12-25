@@ -10,6 +10,7 @@ import androidx.compose.ui.unit.Density
 import com.mytube.app.domain.model.Channel
 import com.mytube.app.domain.model.WatchedChannel
 import com.mytube.app.ui.i18n.VietnameseStrings
+import com.mytube.app.ui.onSwing
 import com.mytube.app.ui.theme.MytubeTheme
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -42,7 +43,7 @@ class ChannelCircleRenderTest {
     }
 
     @Test
-    fun aCircleIsAsTallWithOneLineUnderItAsWithFour() {
+    fun aCircleIsAsTallWithOneLineUnderItAsWithFour() = onSwing {
         val bare = WatchedChannel(Channel("a", "JhNew", "", ""), videosWatched = 3, hasNew = false)
         val full = WatchedChannel(
             Channel("b", "Kênh TVB tiếng Việt chính thức của đài", "", "", subscriberCount = 2_300_000),
