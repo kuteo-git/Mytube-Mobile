@@ -132,10 +132,11 @@ class ExoEngine(private val app: Context) : AndroidEngine {
     /** Zero for a recording, whose window begins with its period. */
     override val liveStartSeconds: Double get() = (window()?.positionInFirstPeriodMs ?: 0) / 1000.0
 
+    /** Where a broadcast is opened, some 15 s behind its last segment: as live as it plays. */
     override val liveEndSeconds: Double
         get() {
             val now = window() ?: return 0.0
-            return if (now.isLive && now.durationMs > 0) liveStartSeconds + now.durationMs / 1000.0 else 0.0
+            return if (now.isLive) liveStartSeconds + now.defaultPositionMs / 1000.0 else 0.0
         }
 
     private fun window(): Timeline.Window? {

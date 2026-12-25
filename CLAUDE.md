@@ -667,7 +667,7 @@ Everything on the external volume; `source env.sh` before working.
   focus moves, the app's MediaPlayer starts once it rests; installed on the
   Chromecast), the web's popover, the speaker in the caster's voice.
 - **Runs on Android (emulator and phone) and iOS (iPhone 16e simulator and the
-  household's iPhone, release build via AltStore).** 939 tests, seven guards.
+  household's iPhone, release build via AltStore).** 1,031 tests, seven guards.
 - **Runs on the household's Chromecast with Google TV** (release build over
   `adb`): rail, shelves, the full-screen player with D-pad seeking, search with
   an on-screen keyboard and voice, the profile question. Released in v0.1.12;
@@ -855,8 +855,9 @@ the measurement. Search `docs/changelog.md` for it before arguing with the rule.
   agent asked about the video being watched]
 
 - **A render test sends its snapshot changes before it closes its scene**
-  (`Snapshot.sendApplyNotifications()`): one left behind failed the next
-  coroutine test, one run in two. [The agent asked about the video being
+  (`Snapshot.sendApplyNotifications()`), and an animated one runs whole on
+  Swing's thread (`onSwing`), where Compose sends the changes: from the
+  test's own it failed the next coroutine test, one run in two. [The agent asked about the video being
   watched]
 - **`remember` with no key captures the first value for ever**; read live values
   from snapshot state (`layoutInfo`), not from captured parameters inside
@@ -975,7 +976,7 @@ the measurement. Search `docs/changelog.md` for it before arguing with the rule.
 - **Two `VideoSurface`s on one player steal it**; exactly one holds the surface.
 - **An interop view ignores Compose alpha and sits over earlier ones**: dispose
   it, don't fade it. [The picture is reflected under it]
-- **VLC draws only a broadcast's captions** (`rendersSubtitles` is `isLive`,
+- **The engine draws only a broadcast's captions** (`rendersSubtitles` is `isLive`,
   in `CoarsePlayer`); a recording's come from the Compose `SubtitleOverlay`
   on both platforms.
 - **On Android the picture's surface is the engine's, moved, never rebuilt**:

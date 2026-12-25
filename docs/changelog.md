@@ -10291,3 +10291,13 @@ else is the shared `CoarsePlayer`.
   12.70 and 14.61, the video at a fifth under them); a film on VLC and a video
   after it; a news channel's captions; the server gone for 12 s mid-seek, and
   playing again where it was asked to be.
+- **Where a broadcast is live on Android is where ExoPlayer opens it**, some
+  15 s behind its last segment. Measured from the last segment, a broadcast
+  just opened on the Huawei said "LIVE −0:15"; it says LIVE now, and dragged
+  back it said −25:48 and played on.
+- **The suite failed one run in two, in a test that was not at fault.**
+  Compose's global snapshot manager sends state changes on Swing's thread, and
+  the render tests drew from their own: `SwipeBackCancelRenderTest` was caught
+  drawing as the other thread read its transition, by a coroutine exception
+  handler that wrote down every thread's stack. Every render test runs on
+  Swing's thread now (`onSwing`).
