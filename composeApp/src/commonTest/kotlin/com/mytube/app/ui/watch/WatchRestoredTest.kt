@@ -7,9 +7,11 @@ import com.mytube.app.domain.repository.FeedPage
 import com.mytube.app.domain.model.NarrationClip
 import com.mytube.app.domain.model.Video
 import com.mytube.app.domain.repository.PlaybackState
+import com.mytube.app.domain.repository.PreferencesRepository
 import com.mytube.app.domain.repository.PlayingMedia
 import com.mytube.app.domain.repository.VideoPlayer
 import com.mytube.app.domain.repository.VideoPlayerFactory
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -91,6 +93,39 @@ class WatchRestoredTest {
         assertEquals(1, player.plays)
     }
 
+    // The reported fault: resumed on the iPhone, the video loaded and stood
+    // still until play was pressed again, some of the time.
+    @Test
+    fun `play pressed on the bar while the video loads plays it once loaded`() = runTest(dispatcher) {
+        val player = CountingPlayer()
+        val model = restored(player)
+
+        model.playPause()
+        advanceUntilIdle()
+
+        assertEquals(1, player.plays)
+    }
+
+    @Test
+    fun `opened as its load ends, it still plays`() = runTest(dispatcher) {
+        val player = CountingPlayer()
+        val answer = CompletableDeferred<String>()
+        // The device's choices are read after the player has the video and
+        // before the page says so.
+        val model = restored(player, object : PreferencesRepository by InstantPreferences {
+            override suspend fun ttsVoice() = answer.await()
+        })
+        advanceUntilIdle()
+        assertEquals(1, player.loads)
+        assertTrue(model.state.value is WatchState.Loading)
+
+        model.play()
+        answer.complete("")
+        advanceUntilIdle()
+
+        assertEquals(1, player.plays)
+    }
+
     @Test
     fun `a moment asked for plays from there even when the video was paused`() = runTest(dispatcher) {
         val player = CountingPlayer()
@@ -105,7 +140,7 @@ class WatchRestoredTest {
         assertEquals(1, player.plays, "the moment is played, not only sought")
     }
 
-    private fun restored(player: CountingPlayer) = WatchViewModel(
+    private fun restored(player: CountingPlayer, preferences: PreferencesRepository = InstantPreferences) = WatchViewModel(
         videoId = "v",
         start = StartAt.Resume,
         autoPlay = false,
@@ -116,7 +151,7 @@ class WatchRestoredTest {
         storyboards = NoStoryboards,
         narration = IdleNarration,
         films = NoFilms,
-        preferences = InstantPreferences,
+        preferences = preferences,
         openedFrom = emptyList(),
         maxHeight = PHONE_MAX_HEIGHT,
         playerFactory = object : VideoPlayerFactory {
@@ -126,10 +161,11 @@ class WatchRestoredTest {
 
     private class CountingPlayer : VideoPlayer {
         var plays = 0
+        var loads = 0
         val sought = mutableListOf<Double>()
         override val state = MutableStateFlow(PlaybackState())
         override val rendersSubtitles = false
-        override fun load(media: PlayingMedia, startAtSeconds: Double) {}
+        override fun load(media: PlayingMedia, startAtSeconds: Double) { loads++ }
         override fun play() { plays++ }
         override fun pause() {}
         override fun seekTo(seconds: Double) { sought += seconds }

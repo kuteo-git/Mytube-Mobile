@@ -667,7 +667,7 @@ Everything on the external volume; `source env.sh` before working.
   focus moves, the app's MediaPlayer starts once it rests; installed on the
   Chromecast), the web's popover, the speaker in the caster's voice.
 - **Runs on Android (emulator and phone) and iOS (iPhone 16e simulator and the
-  household's iPhone, release build via AltStore).** 1,031 tests, seven guards.
+  household's iPhone, release build via AltStore).** 1,033 tests, seven guards.
 - **Runs on the household's Chromecast with Google TV** (release build over
   `adb`): rail, shelves, the full-screen player with D-pad seeking, search with
   an on-screen keyboard and voice, the profile question. Released in v0.1.12;
@@ -1153,6 +1153,10 @@ the measurement. Search `docs/changelog.md` for it before arguing with the rule.
 - **`AVAudioSession.setActive` never runs on the main thread**: it waits on
   the hardware (630 ms on the iPhone, 0 on the simulator); one serial queue
   keeps the calls in order. [Four faults from the iPhone…]
+- **Play asked for while a video loads is kept, never dropped**
+  (`handedOver`), and only the last player to go closes the audio session
+  (`holders`, iOS): the new video's player is there before the old one is
+  released. [Play pressed while the video loads was lost]
 - **A player's playing is wanted and heard**, never the engine's word alone
   just after a command: VLC pauses on its own thread. [Four faults from the
   iPhone…]
