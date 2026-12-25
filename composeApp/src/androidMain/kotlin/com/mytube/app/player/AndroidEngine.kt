@@ -111,6 +111,8 @@ class EngineSwitch(private val app: Context) : AndroidEngine {
 
     override val reportedSeconds: Double get() = engine.reportedSeconds
     override val durationSeconds: Double get() = engine.durationSeconds
+    override val liveStartSeconds: Double get() = engine.liveStartSeconds
+    override val liveEndSeconds: Double get() = engine.liveEndSeconds
     override val isPlaying: Boolean get() = engine.isPlaying
     override val hasEnded: Boolean get() = engine.hasEnded
     override val hasFailed: Boolean get() = engine.hasFailed

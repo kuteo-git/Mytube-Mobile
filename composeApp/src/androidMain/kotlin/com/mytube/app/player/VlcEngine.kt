@@ -205,6 +205,10 @@ class VlcAndroidEngine(context: Context) : AndroidEngine {
 
     override val durationSeconds: Double get() = if (lengthMs > 0) lengthMs / 1000.0 else 0.0
 
+    /** No broadcast plays here. */
+    override val liveStartSeconds: Double get() = 0.0
+    override val liveEndSeconds: Double get() = 0.0
+
     override val isPlaying: Boolean get() = playing
 
     override val hasEnded: Boolean get() = ended

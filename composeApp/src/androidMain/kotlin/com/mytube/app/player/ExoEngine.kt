@@ -120,21 +120,28 @@ class ExoEngine(private val app: Context) : AndroidEngine {
         player.clearMediaItems()
     }
 
-    override fun seek(seconds: Double) = player.seekTo((seconds.coerceAtLeast(0.0) * 1000).toLong())
+    override fun seek(seconds: Double) = player.seekTo(((seconds - liveStartSeconds).coerceAtLeast(0.0) * 1000).toLong())
 
     /**
      * Counted from where a broadcast's period began, not from its window: the
      * window slides at every reload of the playlist and takes the position
      * back with it, which read as a stall.
      */
-    override val reportedSeconds: Double
+    override val reportedSeconds: Double get() = liveStartSeconds + player.currentPosition / 1000.0
+
+    /** Zero for a recording, whose window begins with its period. */
+    override val liveStartSeconds: Double get() = (window()?.positionInFirstPeriodMs ?: 0) / 1000.0
+
+    override val liveEndSeconds: Double
         get() {
-            val timeline = player.currentTimeline
-            val before = if (timeline.isEmpty) 0 else {
-                timeline.getWindow(player.currentMediaItemIndex, window).positionInFirstPeriodMs
-            }
-            return (player.currentPosition + before) / 1000.0
+            val now = window() ?: return 0.0
+            return if (now.isLive && now.durationMs > 0) liveStartSeconds + now.durationMs / 1000.0 else 0.0
         }
+
+    private fun window(): Timeline.Window? {
+        val timeline = player.currentTimeline
+        return if (timeline.isEmpty) null else timeline.getWindow(player.currentMediaItemIndex, window)
+    }
 
     override val durationSeconds: Double
         get() {

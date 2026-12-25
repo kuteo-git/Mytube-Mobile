@@ -18,6 +18,8 @@ class CoarsePlayerTest {
         var stops = 0
         override var reportedSeconds = 0.0
         override var durationSeconds = 600.0
+        override var liveStartSeconds = 0.0
+        override var liveEndSeconds = 0.0
         override var isPlaying = false
         override var hasEnded = false
         override var hasFailed = false
@@ -68,6 +70,25 @@ class CoarsePlayerTest {
         assertEquals(-1, engine.openedAudio, "the file's own choice")
         player.load(media.copy(audio = AudioPick.Track(1)), 0.0)
         assertEquals(1, engine.openedAudio)
+    }
+
+    @Test
+    fun aBroadcastIsSoughtWithinWhatItsEngineStillHas() {
+        val engine = FakeEngine().apply { durationSeconds = 0.0 }
+        val host = FakeHost()
+        val player = CoarsePlayer(engine, host)
+        player.load(media.copy(isLive = true), 0.0)
+        player.play()
+        engine.reportedSeconds = 3590.0
+        engine.liveStartSeconds = 5.0
+        engine.liveEndSeconds = 3600.0
+        host.tick!!()
+        assertEquals(3580.0, player.state.value.skipTarget(-10.0), "ten seconds back, not an hour")
+
+        player.load(media, 0.0)
+        player.play()
+        host.tick!!()
+        assertFalse(player.state.value.hasLiveWindow, "a recording has a length instead")
     }
 
     @Test

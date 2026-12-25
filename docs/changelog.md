@@ -10257,3 +10257,37 @@ Driven on the Huawei: "mở những bài hay của Tăng Duy Tân" from Home and
 toàn bộ những bài hay của Sơn Tùng" over a playing video, each opening the
 first with the rest as up next. On the Chromecast the build was installed and
 opened, with the agent listening; a spoken question was not asked there.
+
+## The iPhone plays everything but films on AVPlayer (2026-12-25)
+
+As Android's on ExoPlayer the same day: a YouTube video, a downloaded one and
+a broadcast are on AVPlayer (`AvEngine.swift`), a film stays on VLC, which
+opens its MKV and decodes its sound. `IosEngineSwitch` chooses; everything
+else is the shared `CoarsePlayer`.
+
+- **Measured in the app on the iPhone 16e simulator**, one 18 min video resumed
+  part-way from the miniplayer, the two engines in turn in one build, three
+  runs each, from the press to the picture:
+
+  | | VLC | AVPlayer |
+  |---|---|---|
+  | resumed | 1.91 / 5.65 / 8.10 s | 0.36 / 0.37 / 0.37 s |
+  | ten seconds on, median of six | 0.74 s | 0.44 s |
+
+- **A broadcast whose captions were silent never started.** YouTube sends a
+  caption segment of no bytes while nobody speaks, which is no WebVTT file,
+  and AVPlayer waited on it with captions off as with them on: NORAD's Santa
+  tracker, nothing after 25 s; 0.39 s with the captions taken out of the
+  manifest. The gateway sends an empty WebVTT file for it now (`liveCaptions`).
+- **A broadcast can be gone back in again**, on Android too. VLC could not say
+  how far back its stream went, so the bar was gone and a double tap, with
+  nothing to be held within, went to the start of the window, an hour back.
+  Both engines say it (`liveStartSeconds`, `liveEndSeconds`).
+- **The headphones coming out pause the player**, not AVPlayer alone.
+- **Driven on the simulator**: 12 s playing in the background, back with its
+  picture at once; paused in the background, back with its frame; the end
+  reached in the background and the next video started; miniplayer and back;
+  sideways, whole and filled; narration (lines due at 12.6 and 14.6 s begun at
+  12.70 and 14.61, the video at a fifth under them); a film on VLC and a video
+  after it; a news channel's captions; the server gone for 12 s mid-seek, and
+  playing again where it was asked to be.

@@ -15,7 +15,7 @@ import kotlin.test.assertTrue
  * The narration loop, tested without a device.
  *
  * This is the argument for having moved it into `commonMain`: while it lived in
- * `ExoVideoPlayer` and `VlcVideoPlayer` it could only be checked by listening to
+ * `ExoVideoPlayer` and `IosVideoPlayer` it could only be checked by listening to
  * a phone, so the two copies were free to drift and nothing would have said so.
  */
 @OptIn(ExperimentalCoroutinesApi::class)

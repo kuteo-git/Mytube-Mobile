@@ -69,9 +69,9 @@ composeApp/src/
     ui/shell/            AppShell, bars, glass material, press, BarTravel, focus
     ui/tv/               the television's shell, Home, player, search, profile question
   androidMain/           ExoPlayer (ExoEngine), libVLC for films (VlcAndroidEngine), MediaSessionService, foreground service
-  iosMain/               VLC (through VlcEngine), AVAudioSession, MPNowPlayingInfoCenter
+  iosMain/               AVPlayer, VLC for films (both through IosEngine), AVAudioSession, MPNowPlayingInfoCenter
   jvmTest/               the guards — see §8
-iosApp/                  Swift entry point, hand-written .xcodeproj, PlayerGlass.swift
+iosApp/                  Swift entry point, hand-written .xcodeproj, PlayerGlass.swift, AvEngine.swift, VlcEngine.swift
 ```
 
 - **`ArchitectureGuardTest` fails the build when an arrow points the wrong way.**
@@ -105,7 +105,7 @@ iOS are built together rather than one after the other.
 
 | in `commonMain` | Android | iOS |
 |---|---|---|
-| `VideoPlayer` (incl. `narrate(clips)`) | ExoPlayer (`ExoEngine`), and libVLC 3.7.8 (`VlcAndroidEngine`) for a film, chosen by `EngineSwitch`, one alive at a time, over the shared `CoarsePlayer`; each draws into one TextureView of its own, moved into the `PictureFrame` that asked last; narration on two `ExoPlayer`s used in turn, ducking the video's volume | VLC (MobileVLCKit 3.7.5, `VlcEngine.swift`) in `UIKitView`; narration on two `AVPlayer`s in the same `AVAudioSession` |
+| `VideoPlayer` (incl. `narrate(clips)`) | ExoPlayer (`ExoEngine`), and libVLC 3.7.8 (`VlcAndroidEngine`) for a film, chosen by `EngineSwitch`, one alive at a time, over the shared `CoarsePlayer`; each draws into one TextureView of its own, moved into the `PictureFrame` that asked last; narration on two `ExoPlayer`s used in turn, ducking the video's volume | AVPlayer (`AvEngine.swift`), and VLC (MobileVLCKit 3.7.5, `VlcEngine.swift`) for a film, chosen by `IosEngineSwitch` over the shared `CoarsePlayer`, in `UIKitView`; narration on two `AVPlayer`s in the same `AVAudioSession` |
 | background + lock screen | `MediaSessionService` + foreground service, its player a `SimpleBasePlayer` describing the playing engine (`SessionPlayer`); audio focus and becoming noisy by hand | `AVAudioSessionCategoryPlayback` + `UIBackgroundModes: audio`, `MPNowPlayingInfoCenter` + `MPRemoteCommandCenter` |
 | `ApplyFullscreen`, `KeepScreenOn`, `TabGlyph` | window calls | view controller / `idleTimerDisabled` / SF Symbols |
 | `GlassPane` / `GlassItem` | paints `glassSurface` | SwiftUI `.glassEffect()` over the whole hosting view, iOS 26+ (`LocalNativeGlass`) |
@@ -592,7 +592,7 @@ Everything on the external volume; `source env.sh` before working.
   5037 answered "No route to host". With unfinished work in the tree, pass
   the release's APK from `dist/` rather than building.
 - **iOS**: `iosApp/iosApp.xcodeproj` is hand-written; the framework is static.
-  **MobileVLCKit** (every iOS video) is a dynamic xcframework, embedded, not in
+  **MobileVLCKit** (films on iOS) is a dynamic xcframework, embedded, not in
   git: `tools/vlckit-fetch.sh` puts it in `iosApp/Vendor/` from
   `/Volumes/Data2/dev/vlckit`, pinned to 3.7.5. Run it once before an Xcode
   build; the device and IPA scripts do.
@@ -791,9 +791,9 @@ Everything on the external volume; `source env.sh` before working.
 - **Every press is felt** and the miniplayer is glass on every page (v0.2.8);
   Backdrop 2.0.0, compileSdk 37.
 - **Android plays everything but films on ExoPlayer** (2026-12-25, phone and
-  TV), films on VLC; the iPhone still plays every video on VLC. The equaliser
-  is gone from every device. See changelog, "Android plays everything but
-  films on ExoPlayer".
+  TV), and the iPhone on AVPlayer, films on VLC on both. The equaliser is gone
+  from every device. See changelog, "Android plays everything but films on
+  ExoPlayer" and "The iPhone plays everything but films on AVPlayer".
 - Background audio, the lock screen and narration have been heard on real
   phones.
 - **Known open items**: an iOS-only one-frame flicker of the watch layer during
@@ -1165,10 +1165,16 @@ the measurement. Search `docs/changelog.md` for it before arguing with the rule.
 - **A broadcast's position is counted from its period, not its window**: the
   window slides at every playlist reload, and the position going back with it
   reads as a stall. [Android plays everything but films on ExoPlayer]
+- **An engine that pauses itself is paused by the player too**: AVPlayer
+  stops when the headphones come out, and still wanted, it was a stall to the
+  watchdog. [The iPhone plays everything but films on AVPlayer]
+- **AVPlayer waits for ever on a caption segment that is no WebVTT file**,
+  captions on or off: YouTube sends one of no bytes while nobody speaks
+  (server, `liveCaptions`). [The iPhone plays everything but films on AVPlayer]
 - **A player is read closely until its clock moves** (`ARRIVING_TICK_SECONDS`),
   on opening and after a seek: the cover and the spinner wait for that read.
   [Android plays everything but films on ExoPlayer]
-- **iOS plays every video on VLC, one engine**: a second engine swapped in
+- **One engine plays a video from its start to its end**: a second swapped in
   behind the first cost a second of silence nobody could remove (VLC's
   output starts ~1.2 s after it is asked to). VLC drops a seek asked for
   before `play()` but takes one straight after, so a resumed video is sent

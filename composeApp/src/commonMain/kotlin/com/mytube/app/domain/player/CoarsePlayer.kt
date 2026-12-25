@@ -40,6 +40,13 @@ interface CoarseEngine {
     val durationSeconds: Double
 
     /**
+     * What can be sought to in a broadcast, in the timebase of [reportedSeconds]
+     * and [seek]; both zero when the engine cannot say.
+     */
+    val liveStartSeconds: Double
+    val liveEndSeconds: Double
+
+    /**
      * The clock is running, or the engine says it is: VLC says so while it
      * waits for bytes, ExoPlayer does not.
      */
@@ -404,8 +411,8 @@ class CoarsePlayer(
         _state.update {
             it.copy(
                 hasEnded = ended,
-                liveStartSeconds = 0.0,
-                liveEndSeconds = 0.0,
+                liveStartSeconds = if (isLive) engine.liveStartSeconds else 0.0,
+                liveEndSeconds = if (isLive) engine.liveEndSeconds else 0.0,
                 error = failure ?: if (playing) "" else it.error,
                 positionSeconds = shownPosition(),
                 durationSeconds = if (duration > 0) duration else it.durationSeconds,
