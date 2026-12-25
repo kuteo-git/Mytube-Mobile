@@ -62,8 +62,8 @@ androidCompileSdk = "37"
 androidTargetSdk = "36"
 
 media3 = "1.11.0"
-# libVLC for Android, the engine every video plays on (as MobileVLCKit is on
-# iOS): its equaliser is the reason. 3.7.8 is the newest 3.x (libVLC 3.0 core,
+# libVLC for Android, the engine a film plays on: it decodes the AC3, E-AC3 and
+# DTS the household's films carry, which ExoPlayer leaves to the device. 3.7.8 is the newest 3.x (libVLC 3.0 core,
 # the same as MobileVLCKit 3.7). The 4.0 line is still an EAP. Two ABIs ship,
 # armeabi-v7a for the Chromecast and arm64-v8a for phones and the emulator:
 # libvlc.so alone is 40 and 46 MB.
@@ -114,6 +114,8 @@ kotlinx-coroutines-core = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-c
 kotlinx-coroutines-test = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-test", version.ref = "coroutines" }
 
 media3-exoplayer = { module = "androidx.media3:media3-exoplayer", version.ref = "media3" }
+media3-exoplayer-hls = { module = "androidx.media3:media3-exoplayer-hls", version.ref = "media3" }
+media3-ui = { module = "androidx.media3:media3-ui", version.ref = "media3" }
 media3-session = { module = "androidx.media3:media3-session", version.ref = "media3" }
 libvlc = { module = "org.videolan.android:libvlc-all", version.ref = "libvlc" }
 

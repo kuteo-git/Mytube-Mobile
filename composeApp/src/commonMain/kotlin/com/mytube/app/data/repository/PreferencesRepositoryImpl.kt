@@ -3,7 +3,6 @@ package com.mytube.app.data.repository
 import com.mytube.app.domain.model.MAX_LEVEL
 import com.mytube.app.data.local.SettingsDataSource
 import com.mytube.app.data.local.SettingsKeys
-import com.mytube.app.domain.model.AudioEffects
 import com.mytube.app.domain.model.AudioPick
 import com.mytube.app.domain.model.FilmQuality
 import com.mytube.app.domain.model.ChartRegion
@@ -67,12 +66,6 @@ class PreferencesRepositoryImpl(
     override suspend fun agentSearch(): Boolean = settings.get(SettingsKeys.AGENT_SEARCH) != "false"
 
     override suspend fun setAgentSearch(on: Boolean) = write(SettingsKeys.AGENT_SEARCH, on)
-
-    override suspend fun audioEffects(): AudioEffects =
-        decodeAudioEffects(settings.get(SettingsKeys.AUDIO_EFFECTS).orEmpty())
-
-    override suspend fun setAudioEffects(effects: AudioEffects) =
-        settings.set(SettingsKeys.AUDIO_EFFECTS, encodeAudioEffects(effects))
 
     override suspend fun filmChoice(id: String): FilmChoice =
         decodeFilmChoice(settings.get(SettingsKeys.FILM_CHOICE + id).orEmpty())

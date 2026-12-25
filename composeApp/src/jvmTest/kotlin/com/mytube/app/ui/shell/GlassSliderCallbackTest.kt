@@ -12,44 +12,48 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.unit.Density
-import com.mytube.app.domain.model.AudioEffects
-import com.mytube.app.domain.model.MAX_BAND_DB
 import com.mytube.app.ui.theme.MytubeTheme
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
+private data class Levels(val faders: List<Float>, val elsewhere: Float) {
+    fun moved(fader: Int, to: Float) = copy(faders = faders.toMutableList().also { it[fader] = to })
+}
+
+private const val MOST = 15f
+
 /**
- * Two faders written the way the sound page writes them: each change is the
- * page's `effects` with one band moved. Moving the second must keep what the
+ * Two faders on one page: each change is the page's whole value with one
+ * fader moved. Moving the second must keep what the
  * first was moved to, and a value changed elsewhere meanwhile must stay, even
  * when the second was touched before the first moved.
- * "equalizer bị auto reset", "chỉnh eq thì room auto tắt".
+ * Reported on the equaliser's page, since removed; the fader is the same one.
  */
 @OptIn(ExperimentalComposeUiApi::class)
 class GlassSliderCallbackTest {
 
     @Composable
-    private fun TwoBands(effects: AudioEffects, onChange: (AudioEffects) -> Unit) {
+    private fun TwoFaders(levels: Levels, onChange: (Levels) -> Unit) {
         Column(Modifier.fillMaxSize()) {
-            listOf(0, 1).forEach { band ->
+            listOf(0, 1).forEach { fader ->
                 GlassSlider(
-                    value = effects.equalizer.gainsDb[band],
-                    onValueChange = { onChange(effects.withBand(band, it)) },
-                    valueRange = -MAX_BAND_DB..MAX_BAND_DB,
+                    value = levels.faders[fader],
+                    onValueChange = { onChange(levels.moved(fader, it)) },
+                    valueRange = -MOST..MOST,
                 )
             }
         }
     }
 
     @Test
-    fun aFaderMovedAfterAnotherKeepsTheOthersValueAndTheRoom() {
+    fun aFaderMovedAfterAnotherKeepsTheOthersValueAndWhatChangedElsewhere() {
         val density = 3f
         val row = 44 * density
         val width = 390 * density
-        var effects by mutableStateOf(AudioEffects.Off)
+        var levels by mutableStateOf(Levels(listOf(0f, 0f), elsewhere = 0f))
         val scene = ImageComposeScene(width = width.toInt(), height = (row * 2).toInt(), density = Density(density)) {
-            MytubeTheme { TwoBands(effects) { effects = it } }
+            MytubeTheme { TwoFaders(levels) { levels = it } }
         }
         var t = 0L
         fun frames(n: Int) = repeat(n) { scene.render(t); t += 16_000_000L }
@@ -78,16 +82,16 @@ class GlassSliderCallbackTest {
             // fader moved earlier on the page has.
             tap(width * 0.5f, row * 1.5f)
             drag(width * 0.5f, width * 0.95f, row / 2)
-            val first = effects.equalizer.gainsDb[0]
-            assertTrue(first > MAX_BAND_DB * 0.8f, "the first fader did not move: $first")
+            val first = levels.faders[0]
+            assertTrue(first > MOST * 0.8f, "the first fader did not move: $first")
 
-            effects = effects.withBoost(6f)
+            levels = levels.copy(elsewhere = 6f)
             frames(3)
 
             drag(width * 0.5f, width * 0.05f, row * 1.5f)
-            assertTrue(effects.equalizer.gainsDb[1] < -MAX_BAND_DB * 0.8f, "the second fader did not move")
-            assertEquals(first, effects.equalizer.gainsDb[0], "moving the second fader put the first one back")
-            assertEquals(6f, effects.equalizer.boostDb, "moving a fader put back a value changed elsewhere")
+            assertTrue(levels.faders[1] < -MOST * 0.8f, "the second fader did not move")
+            assertEquals(first, levels.faders[0], "moving the second fader put the first one back")
+            assertEquals(6f, levels.elsewhere, "moving a fader put back a value changed elsewhere")
         } finally {
             scene.close()
         }

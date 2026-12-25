@@ -121,7 +121,6 @@ class WatchRestoredTest {
         maxHeight = PHONE_MAX_HEIGHT,
         playerFactory = object : VideoPlayerFactory {
             override fun create(): VideoPlayer = player
-            override val shapesSound = false
         },
     )
 
@@ -130,7 +129,6 @@ class WatchRestoredTest {
         val sought = mutableListOf<Double>()
         override val state = MutableStateFlow(PlaybackState())
         override val rendersSubtitles = false
-        override fun shapeSound(effects: com.mytube.app.domain.model.AudioEffects) {}
         override fun load(media: PlayingMedia, startAtSeconds: Double) {}
         override fun play() { plays++ }
         override fun pause() {}

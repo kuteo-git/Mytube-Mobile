@@ -1,6 +1,5 @@
 package com.mytube.app.player
 
-import com.mytube.app.domain.model.AudioEffects
 import com.mytube.app.domain.model.NarrationClip
 import com.mytube.app.domain.player.CoarsePlayer
 import com.mytube.app.domain.player.CoarsePlayerHost
@@ -174,7 +173,6 @@ class VlcVideoPlayer(engines: VlcEngineFactory) : VideoPlayer {
     override fun seekTo(seconds: Double) = core.seekTo(seconds)
     override fun narrate(clips: List<NarrationClip>) = core.narrate(clips)
     override fun setNarrationLevels(voice: Float, duck: Float) = core.setNarrationLevels(voice, duck)
-    override fun shapeSound(effects: AudioEffects) = core.shapeSound(effects)
     override fun showSubtitles(language: String) = core.showSubtitles(language)
     override fun pickAudio(position: Int) = core.pickAudio(position)
     override fun stop() = core.stop()
@@ -213,6 +211,4 @@ internal fun onAudioSessionQueue(work: () -> Unit) {
 
 class VlcVideoPlayerFactory(private val engines: VlcEngineFactory) : VideoPlayerFactory {
     override fun create(): VideoPlayer = VlcVideoPlayer(engines)
-
-    override val shapesSound: Boolean = true
 }

@@ -80,9 +80,11 @@ kotlin {
             implementation(libs.androidx.activity.compose)
             implementation(libs.androidx.core.ktx)
             implementation(libs.ktor.okhttp)
-            // ExoPlayer stays for the narrator's two speakers only; every
-            // video plays on libVLC.
+            // Every video but a film, and the narrator's two speakers.
+            // `ui` for the fitted picture and a broadcast's captions.
             implementation(libs.media3.exoplayer)
+            implementation(libs.media3.exoplayer.hls)
+            implementation(libs.media3.ui)
             implementation(libs.media3.session)
             // Without `legacy-support-v4`, which brings Fragment 1.0 (release
             // lint refuses it beside the Activity Result API). libVLC's code

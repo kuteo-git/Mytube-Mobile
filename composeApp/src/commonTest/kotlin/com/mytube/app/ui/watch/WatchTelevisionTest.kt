@@ -178,7 +178,6 @@ class WatchTelevisionTest {
     private class FakePlayerFactory : VideoPlayerFactory {
         val player = FakePlayer()
         override fun create(): VideoPlayer = player
-        override val shapesSound = false
     }
 
     /** A player that does what it is told, and counts how often it was told. */
@@ -190,7 +189,6 @@ class WatchTelevisionTest {
         private val _state = MutableStateFlow(PlaybackState())
         override val state: StateFlow<PlaybackState> = _state
         override val rendersSubtitles = false
-        override fun shapeSound(effects: com.mytube.app.domain.model.AudioEffects) {}
         override fun load(media: PlayingMedia, startAtSeconds: Double) {
             _state.update { it.copy(durationSeconds = 600.0, positionSeconds = startAtSeconds) }
         }

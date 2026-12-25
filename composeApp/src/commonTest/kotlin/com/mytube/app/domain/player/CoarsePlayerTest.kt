@@ -1,6 +1,5 @@
 package com.mytube.app.domain.player
 
-import com.mytube.app.domain.model.AudioEffects
 import com.mytube.app.domain.model.AudioPick
 import com.mytube.app.domain.repository.PlayingMedia
 import kotlin.test.Test
@@ -17,7 +16,6 @@ class CoarsePlayerTest {
         var seeks = mutableListOf<Double>()
         var silenced = false
         var stops = 0
-        var lastEq: Triple<FloatArray, Float, Float>? = null
         override var reportedSeconds = 0.0
         override var durationSeconds = 600.0
         override var isPlaying = false
@@ -33,7 +31,6 @@ class CoarsePlayerTest {
         override fun seek(seconds: Double) { seeks += seconds; reportedSeconds = seconds }
         override fun setMuted(muted: Boolean) { silenced = muted }
         override fun setVolume(level: Float) {}
-        override fun setEqualizer(gainsDb: FloatArray, headroomDb: Float, boostDb: Float) { lastEq = Triple(gainsDb, headroomDb, boostDb) }
         override fun showSubtitles(language: String) {}
         override fun pickAudio(position: Int) { picked += position }
     }
@@ -60,7 +57,7 @@ class CoarsePlayerTest {
         override fun leaveSession() { left++ }
     }
 
-    private val media = PlayingMedia(url = "http://lan/v.m3u8", title = "t", channel = "c", artworkUrl = "", audio = AudioPick.FileDefault)
+    private val media = PlayingMedia(url = "http://lan/v.m3u8", title = "t", channel = "c", artworkUrl = "", isFilm = false, audio = AudioPick.FileDefault)
 
     @Test
     fun aFileOpensInTheTrackItWasAskedFor() {
@@ -216,41 +213,37 @@ class CoarsePlayerTest {
         assertEquals(null, host.tick)
     }
 
+    // ExoPlayer says it is not playing while it waits for bytes, which every
+    // seek does: the button turned to Play and OK then played instead of pausing.
     @Test
-    fun theEqualiserIsHandedTenBandsAndTheBoost() {
+    fun aVideoWaitingForBytesMidWayIsStillPlaying() {
         val engine = FakeEngine()
-        val player = CoarsePlayer(engine, FakeHost())
-        player.shapeSound(AudioEffects.Off.withBoost(4f))
-        val (gains, _, boost) = engine.lastEq!!
-        assertEquals(4f, boost)
-        assertEquals(VLC_BANDS_HZ.size, gains.size)
-    }
-
-    // Bass at +10 dB with the preamp at unity put 9% of a loud song's samples
-    // past full scale through libVLC 3's equaliser: the crackle reported.
-    @Test
-    fun raisedBandsAreGivenBackInThePreampSoTheyCannotClip() {
-        val engine = FakeEngine()
-        val player = CoarsePlayer(engine, FakeHost())
-        player.shapeSound(AudioEffects.Off.withBand(0, 10f).withBand(1, 5f))
-        val (gains, headroom, _) = engine.lastEq!!
-        assertEquals(10f, gains.max())
-        assertEquals(10f, headroom)
-    }
-
-    @Test
-    fun aCurveOnlyCutNeedsNoHeadroom() {
-        val engine = FakeEngine()
-        CoarsePlayer(engine, FakeHost()).shapeSound(AudioEffects.Off.withBand(2, -6f))
-        assertEquals(0f, engine.lastEq!!.second)
+        val host = FakeHost()
+        val player = CoarsePlayer(engine, host)
+        player.load(media, 0.0)
+        player.play()
+        engine.reportedSeconds = 1.0
+        host.clock = 1.0
+        host.tick!!()
+        player.seekTo(60.0)
+        engine.isPlaying = false
+        host.tick!!()
+        assertTrue(player.state.value.isPlaying)
+        assertTrue(player.state.value.isBuffering)
+        player.pause()
+        assertFalse(player.state.value.isPlaying)
     }
 
     @Test
-    fun anEqualiserSwitchedOffIsFlatAndTakesNoHeadroom() {
+    fun aVideoStillOpeningIsNotPlayingYet() {
         val engine = FakeEngine()
-        CoarsePlayer(engine, FakeHost()).shapeSound(AudioEffects.Off.withBand(0, 10f).withEqualizer(false))
-        val (gains, headroom, _) = engine.lastEq!!
-        assertTrue(gains.all { it == 0f })
-        assertEquals(0f, headroom)
+        val host = FakeHost()
+        val player = CoarsePlayer(engine, host)
+        player.load(media, 0.0)
+        player.play()
+        engine.isPlaying = false
+        host.tick!!()
+        assertFalse(player.state.value.isPlaying)
+        assertTrue(player.state.value.isBuffering)
     }
 }

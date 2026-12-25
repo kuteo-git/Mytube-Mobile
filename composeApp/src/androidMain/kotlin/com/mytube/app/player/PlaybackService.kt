@@ -21,7 +21,7 @@ import androidx.media3.session.MediaSessionService
  * reason this app was written.
  *
  * So the service holds the session for the life of the playback. The player in
- * it is [SessionPlayer], which describes VLC rather than playing anything: VLC
+ * it is [SessionPlayer], which describes the playing engine rather than playing anything: that
  * runs in this process, and the session is what keeps the process alive.
  *
  * ## What the system needs from this
@@ -30,7 +30,7 @@ import androidx.media3.session.MediaSessionService
  *    declared with `foregroundServiceType="mediaPlayback"`. Media3 posts the
  *    notification itself; without the type the system refuses the promotion and
  *    kills the service the moment the app is backgrounded.
- *  - Audio focus, asked for by `VlcVideoPlayer` because VLC does not: without
+ *  - Audio focus, asked for by `AndroidVideoPlayer` for either engine: without
  *    it the sound plays over a phone call — the app being a bad citizen in
  *    the one situation where everybody notices.
  */

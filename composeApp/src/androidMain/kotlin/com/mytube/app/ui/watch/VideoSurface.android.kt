@@ -9,12 +9,12 @@ import com.kyant.backdrop.backdrops.LayerBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import com.mytube.app.domain.repository.VideoPlayer
 import com.mytube.app.player.PictureFrame
-import com.mytube.app.player.VlcVideoPlayer
+import com.mytube.app.player.AndroidVideoPlayer
 
 @UnstableApi
 @Composable
 actual fun VideoSurface(player: VideoPlayer, modifier: Modifier, fill: () -> Float) {
-    val engine = (player as? VlcVideoPlayer)?.engine ?: return
+    val engine = (player as? AndroidVideoPlayer)?.engine ?: return
 
     // A new frame for a new player. The surface is the engine's: the frame
     // that asked last holds it (only in `factory`, or two frames composed at

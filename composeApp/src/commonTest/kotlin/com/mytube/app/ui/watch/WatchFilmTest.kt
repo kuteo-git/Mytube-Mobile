@@ -408,7 +408,6 @@ class WatchFilmTest {
     private class RecordingPlayers : VideoPlayerFactory {
         val player = RecordingPlayer()
         override fun create(): VideoPlayer = player
-        override val shapesSound = false
     }
 
     private class RecordingPlayer : VideoPlayer {
@@ -417,7 +416,6 @@ class WatchFilmTest {
         var played = 0
         override val state = MutableStateFlow(PlaybackState())
         override val rendersSubtitles = false
-        override fun shapeSound(effects: com.mytube.app.domain.model.AudioEffects) {}
         override fun load(media: PlayingMedia, startAtSeconds: Double) { loads += media to startAtSeconds }
         override fun play() { played++ }
         override fun pause() {}
