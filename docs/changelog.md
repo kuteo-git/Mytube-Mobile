@@ -9,6 +9,35 @@
 > that should hold for every future change, add one line for it to
 > "Rules learned" in `CLAUDE.md`, pointing back here.
 
+## The television stood still when a film was left as it opened (2026-12-26)
+
+Reported from the Chromecast: the app froze, then was gone. Android's own record
+(`dumpsys dropbox --print data_app_anr`) has it at 20:02:34, "not responding,
+waited 5000ms for KeyEvent":
+
+- 20:02:02 a film is opened. VLC loads its text renderer, whose fontconfig reads
+  every font of the device: 201 files, 73 MB, 30 s of CPU by the time of the
+  trace, the cache written at 20:02:48.
+- 20:02:23 and :29, Back. `CoarsePlayer.release` stops VLC on its own thread,
+  which holds the player's input lock until the film has finished opening.
+  `dispose()` then called `detachViews()` on the main thread, which wants the
+  same lock.
+
+The cache lives in the app's data, so it is made once per install. The
+Chromecast had been installed afresh at 17:08 for the new signing key, and this
+was its first film. Any first film there cost 46 s before its picture.
+
+- **`--text-renderer=none`**: VLC writes nothing here. A film's subtitles are
+  the app's overlay, and a broadcast plays on ExoPlayer.
+- **`dispose()` stops first, on VLC's thread, and detaches after.** The picture
+  leaves the screen at once, its texture kept until VLC has stopped.
+
+On the TV emulator, no font cache, Back 0.8 to 2.2 s after the film was asked
+for: the main thread stood 3.6, 2.1, 2.2 and 1.6 s before, never the 0.5 s that
+Android logs after (3 runs). `VlcGuardTest` holds both, red first. A film's
+picture, subtitles, miniplayer and close, and a YouTube video after a film,
+checked on the emulators. Not yet run on the Chromecast.
+
 ## A channel's playlist on the television is a grid (2026-12-23)
 
 Reported on the Chromecast: a playlist opened from a channel page's

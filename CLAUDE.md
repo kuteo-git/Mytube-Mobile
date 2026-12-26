@@ -509,7 +509,7 @@ Guards, each **proven to fail** before it was believed: `ArchitectureGuardTest`
 `PressGuardTest` (every `clickable(` answers a finger, or says `press-guard:
 <reason>`; and is felt, or says `haptic-guard: <reason>`), `SkeletonGuardTest` (`skeletonShade()` only inside a `*Skeleton`), `FocusGuardTest` (every pointer gesture has a key handler, or says
 `focus-guard: <reason>`), `ManifestGuardTest` (`MainActivity` is
-`singleTask`), `ScrollRoomGuardTest` (a horizontal scroll row carries padding so a
+`singleTask`), `VlcGuardTest` (VLC is stopped before its views are taken), `ScrollRoomGuardTest` (a horizontal scroll row carries padding so a
 press bloom is not clipped). They read source at run time, so `jvmTest` declares
 `src` as a task input — otherwise Gradle calls them up to date. Guards count
 **lines of code**, not comments.
@@ -668,7 +668,7 @@ Everything on the external volume; `source env.sh` before working.
   focus moves, the app's MediaPlayer starts once it rests; installed on the
   Chromecast), the web's popover, the speaker in the caster's voice.
 - **Runs on Android (emulator and phone) and iOS (iPhone 16e simulator and the
-  household's iPhone, release build via AltStore).** 1,033 tests, seven guards.
+  household's iPhone, release build via AltStore).** 1,050 tests, eight guards.
 - **Runs on the household's Chromecast with Google TV** (release build over
   `adb`): rail, shelves, the full-screen player with D-pad seeking, search with
   an on-screen keyboard and voice, the profile question. Released in v0.1.12;
@@ -1177,6 +1177,11 @@ the measurement. Search `docs/changelog.md` for it before arguing with the rule.
 - **AVPlayer waits for ever on a caption segment that is no WebVTT file**,
   captions on or off: YouTube sends one of no bytes while nobody speaks
   (server, `liveCaptions`). [The iPhone plays everything but films on AVPlayer]
+- **The main thread never waits for a VLC that is stopping**: it holds its lock
+  until the film has finished opening. `dispose()` stops on VLC's thread and
+  detaches the views after; VLC's text renderer is off, or a first film reads
+  every font of the device (46 s on the Chromecast). [The television stood
+  still when a film was left as it opened]
 - **A video that has never played is given up after six more tries**
   (`recoveryWait`, about two to three minutes), with Try again; one that has
   played is recovered for ever. Without an end, a video YouTube refused was

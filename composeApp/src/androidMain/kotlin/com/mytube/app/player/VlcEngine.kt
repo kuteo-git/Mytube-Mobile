@@ -36,6 +36,11 @@ internal object Vlc {
         // Reconnect a dropped HTTP stream rather than end it: the house wifi
         // hiccups, and the stall watchdog's reattach is the slower recovery.
         "--http-reconnect",
+        // Nothing here is written by VLC: a film's subtitles are the app's
+        // overlay. Its text renderer reads every font of the device before the
+        // first picture (201 of them, 46 s on the Chromecast), kept in a cache
+        // that goes with every fresh install.
+        "--text-renderer=none",
     )
 }
 
@@ -298,7 +303,7 @@ class VlcAndroidEngine(context: Context) : AndroidEngine {
     private fun bindViews() {
         val mp = player ?: return
         val surface = layout ?: return
-        if (viewsAttached) return
+        if (viewsAttached || disposed) return
         viewsAttached = true
         // Subtitles on, for a broadcast's captions; a TextureView, for the
         // reasons the charter gives (the TV's stale pixels, the glass). Fit,
@@ -336,7 +341,6 @@ class VlcAndroidEngine(context: Context) : AndroidEngine {
             }
 
             override fun onSurfaceTextureDestroyed(st: SurfaceTexture): Boolean {
-                if (disposed) return vlc?.onSurfaceTextureDestroyed(st) ?: true
                 kept = st
                 return false
             }
@@ -365,20 +369,30 @@ class VlcAndroidEngine(context: Context) : AndroidEngine {
         }
     }
 
+    /**
+     * Stopped first, on VLC's thread, and the views taken from it after: while
+     * a player stops it holds the lock `detachViews()` needs, for as long as a
+     * film still opening takes to give up, and the main thread stood in it
+     * (Back on a film just opened, closed by the Chromecast as not responding).
+     * The picture leaves the screen at once; its texture is kept until then.
+     */
     override fun dispose() {
         disposed = true
-        if (viewsAttached) player?.detachViews()
-        kept?.release()
-        kept = null
         layout?.let { (it.parent as? ViewGroup)?.removeView(it) }
-        layout = null
         frame = null
         Vlc.thread.execute {
             val mp = player ?: return@execute
             player = null
             mp.setEventListener(null)
             mp.stop()
-            mp.release()
+            main.post {
+                if (viewsAttached) mp.detachViews()
+                viewsAttached = false
+                kept?.release()
+                kept = null
+                layout = null
+                Vlc.thread.execute { mp.release() }
+            }
         }
     }
 }
