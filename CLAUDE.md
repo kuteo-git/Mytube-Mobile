@@ -668,7 +668,7 @@ Everything on the external volume; `source env.sh` before working.
   focus moves, the app's MediaPlayer starts once it rests; installed on the
   Chromecast), the web's popover, the speaker in the caster's voice.
 - **Runs on Android (emulator and phone) and iOS (iPhone 16e simulator and the
-  household's iPhone, release build via AltStore).** 1,053 tests, eight guards.
+  household's iPhone, release build via AltStore).** 1,055 tests, eight guards.
 - **Runs on the household's Chromecast with Google TV** (release build over
   `adb`): rail, shelves, the full-screen player with D-pad seeking, search with
   an on-screen keyboard and voice, the profile question. Released in v0.1.12;
@@ -1292,6 +1292,9 @@ the measurement. Search `docs/changelog.md` for it before arguing with the rule.
   away**: the film page's buttons are entered on Play from below, not on
   Mark as watched; a restorer forgets once the row scrolls out of the list.
   [The film page laid out for a remote]
+- **A television autoplays until told not to** (`autoplaysUnlessTold`): a
+  preference that starts off is a fault again after every fresh install.
+  [A television plays on to the next video unless told not to]
 - **The focus target sits between the lift and the bloom** (`pressLift` →
   target → `pressBloom`). Inside the scale it reports grown bounds and the list
   scrolls to fit them on every key. [Android TV, built for a remote…]

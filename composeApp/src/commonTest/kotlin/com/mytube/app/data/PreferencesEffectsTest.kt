@@ -19,12 +19,12 @@ class PreferencesEffectsTest {
 
     @Test
     fun aFreshDeviceDrawsEffects() = runTest {
-        assertTrue(PreferencesRepositoryImpl(MemorySettings()).effects())
+        assertTrue(PreferencesRepositoryImpl(MemorySettings(), autoplaysUnlessTold = false).effects())
     }
 
     @Test
     fun switchedOffStaysOffAndBackOnIsOn() = runTest {
-        val prefs = PreferencesRepositoryImpl(MemorySettings())
+        val prefs = PreferencesRepositoryImpl(MemorySettings(), autoplaysUnlessTold = false)
         prefs.setEffects(false)
         assertFalse(prefs.effects())
         prefs.setEffects(true)

@@ -24,13 +24,16 @@ import com.mytube.app.domain.repository.PreferencesRepository
  */
 class PreferencesRepositoryImpl(
     private val settings: SettingsDataSource,
+    /** What autoplay is until somebody chooses: on for a television, off for a phone. */
+    private val autoplaysUnlessTold: Boolean,
 ) : PreferencesRepository {
 
     override suspend fun narration(): Boolean = read(SettingsKeys.NARRATION)
 
     override suspend fun setNarration(on: Boolean) = write(SettingsKeys.NARRATION, on)
 
-    override suspend fun autoplay(): Boolean = read(SettingsKeys.AUTOPLAY)
+    override suspend fun autoplay(): Boolean =
+        settings.get(SettingsKeys.AUTOPLAY)?.let { it == "true" } ?: autoplaysUnlessTold
 
     override suspend fun setAutoplay(on: Boolean) = write(SettingsKeys.AUTOPLAY, on)
 

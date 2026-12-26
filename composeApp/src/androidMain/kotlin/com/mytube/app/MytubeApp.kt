@@ -1,6 +1,8 @@
 package com.mytube.app
 
+import android.app.UiModeManager
 import android.content.Context
+import android.content.res.Configuration
 import androidx.media3.common.util.UnstableApi
 import com.mytube.app.data.local.AndroidSettingsDataSource
 import com.mytube.app.player.AndroidVideoPlayerFactory
@@ -25,6 +27,15 @@ object MytubeApp {
         instance ?: AppContainer(
             settings = AndroidSettingsDataSource(context),
             playerFactory = AndroidVideoPlayerFactory(context),
+            television = context.isTelevision(),
         ).also { instance = it }
     }
 }
+
+/**
+ * The UI mode, which is what Android itself uses to decide a device is a TV,
+ * not the window's size, which a tablet beats. One APK serves both, so this is
+ * the only line that knows which one it is running on.
+ */
+internal fun Context.isTelevision(): Boolean =
+    getSystemService(UiModeManager::class.java)?.currentModeType == Configuration.UI_MODE_TYPE_TELEVISION

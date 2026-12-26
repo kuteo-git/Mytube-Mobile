@@ -10475,3 +10475,24 @@ video that has shown its picture is never taken away. The web already did this.
   runs of two. Back returned to Home, and an ordinary video played.
 - `WatchRefusedOnOpeningTest`: red without the question, then green. 1,053 tests.
 - Not yet seen on the Chromecast or an iPhone.
+
+## A television plays on to the next video unless told not to (2026-12-26)
+
+Reported from the Chromecast: a video ended and the next did not play. The
+server's log has it: `2LowMTP8ny0` reached its end at 20:44:58 and nothing was
+opened until 20:46:20.
+
+**Autoplay was off, because nobody had chosen.** The switch is a preference that
+starts off, and the television had been installed afresh at 17:08 for the new
+signing key, which forgets every preference. On the emulator a video opened 8 s
+before its end stood still with nothing stored and played on with the switch on,
+so up next and the end of a video were both working.
+
+- **On a television, autoplay is on until somebody switches it off**
+  (`autoplaysUnlessTold`). A choice made is kept, on or off; a phone still starts
+  off. The same loop with the new build: played on with nothing stored, stood
+  still with the switch off.
+- `isTelevision` is asked by the container too, so it moved beside it.
+- `PreferencesAutoplayTest`: red, then green. 1,055 tests.
+- What the Chromecast itself had stored could not be read (a release build), so
+  its switch being off is inferred from the fresh install.

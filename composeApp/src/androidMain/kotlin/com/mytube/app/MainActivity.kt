@@ -1,9 +1,7 @@
 package com.mytube.app
 
 import android.Manifest
-import android.app.UiModeManager
 import android.content.pm.PackageManager
-import android.content.res.Configuration
 import android.os.Build
 import android.os.Bundle
 import android.view.WindowManager
@@ -39,17 +37,9 @@ class MainActivity : ComponentActivity() {
 
 
     /**
-     * Whether this is a television, asked of the platform once.
-     *
-     * The UI mode, which is what Android itself uses to decide a device is a
-     * TV — not the window's size, which a tablet beats. One APK serves both, so
-     * this is the only line that knows which one it is running on.
+     * Whether this is a television, asked of the platform once ([isTelevision]).
      */
     private var television = false
-
-    private fun isTelevision(): Boolean =
-        getSystemService(UiModeManager::class.java)?.currentModeType ==
-            Configuration.UI_MODE_TYPE_TELEVISION
 
     /**
      * The container is built once for the process, not once per Activity.
