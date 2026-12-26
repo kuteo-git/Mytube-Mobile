@@ -572,7 +572,7 @@ Everything on the external volume; `source env.sh` before working.
 /Volumes/Data2/dev/android-sdk/     platforms 35 + 36, cmdline-tools
 /Volumes/Data2/dev/gradle/          GRADLE_USER_HOME
 /Volumes/Data2/dev/konan/           KONAN_DATA_DIR
-/Volumes/Data2/dev/mytube-release.jks   Android release key, named by gitignored keystore.properties
+/Volumes/Data2/mytube-app/mytube-release.jks   Android release key, gitignored, named by keystore.properties, made by tools/android-key.sh; keep a copy off this disk
 ```
 
 - **`env.sh`, not `~/.zshrc`.** A shell profile outlives what it points at. The
@@ -615,7 +615,7 @@ Everything on the external volume; `source env.sh` before working.
   tap, not by remembered coordinates.
 - **When Data2 is not mounted, this project cannot be built.**
 
-## 10. Status (v0.3.28, 2026-12-25)
+## 10. Status (v0.3.29, 2026-12-26)
 
 - **Films** (v0.3.0, server v0.1.22; second round v0.3.1, server v0.1.23):
   the household's Plex as a tab on the phone. Three shelves (Continue
@@ -667,7 +667,7 @@ Everything on the external volume; `source env.sh` before working.
   focus moves, the app's MediaPlayer starts once it rests; installed on the
   Chromecast), the web's popover, the speaker in the caster's voice.
 - **Runs on Android (emulator and phone) and iOS (iPhone 16e simulator and the
-  household's iPhone, release build via AltStore).** 1,031 tests, seven guards.
+  household's iPhone, release build via AltStore).** 1,033 tests, seven guards.
 - **Runs on the household's Chromecast with Google TV** (release build over
   `adb`): rail, shelves, the full-screen player with D-pad seeking, search with
   an on-screen keyboard and voice, the profile question. Released in v0.1.12;
@@ -1153,6 +1153,10 @@ the measurement. Search `docs/changelog.md` for it before arguing with the rule.
 - **`AVAudioSession.setActive` never runs on the main thread**: it waits on
   the hardware (630 ms on the iPhone, 0 on the simulator); one serial queue
   keeps the calls in order. [Four faults from the iPhone…]
+- **Play asked for while a video loads is kept, never dropped**
+  (`handedOver`), and only the last player to go closes the audio session
+  (`holders`, iOS): the new video's player is there before the old one is
+  released. [Play pressed while the video loads was lost]
 - **A player's playing is wanted and heard**, never the engine's word alone
   just after a command: VLC pauses on its own thread. [Four faults from the
   iPhone…]

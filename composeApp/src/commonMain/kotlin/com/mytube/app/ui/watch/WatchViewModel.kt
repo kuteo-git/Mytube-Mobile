@@ -432,6 +432,12 @@ class WatchViewModel(
     private var autoPlay: Boolean = autoPlay
 
     /**
+     * The player has this video. Before the page says so: the device's choices
+     * are read in between, and a play asked for then was lost.
+     */
+    private var handedOver = false
+
+    /**
      * A speaker in the house has this sitting's sound. A video opened then is
      * loaded here but not started: the app sends it to the speaker instead, and
      * two copies of one song from two places is the one thing nobody wants.
@@ -622,9 +628,10 @@ class WatchViewModel(
 
     fun retry() = load()
 
+    /** While the video still loads the button says Play, and pressing it is [play]. */
     fun playPause() {
-        val playing = (_state.value as? WatchState.Playing)?.playback?.isPlaying ?: return
-        if (playing) player.pause() else player.play()
+        val playing = _state.value as? WatchState.Playing ?: return play()
+        if (playing.playback.isPlaying) player.pause() else player.play()
     }
 
     /**
@@ -633,7 +640,7 @@ class WatchViewModel(
      */
     fun play() {
         autoPlay = true
-        if (_state.value is WatchState.Playing && !playsElsewhere) player.play()
+        if (handedOver && !playsElsewhere) player.play()
     }
 
     /**
@@ -1562,6 +1569,7 @@ class WatchViewModel(
         // the video that had already been left.
         loadJob?.cancel()
         loadingId = id
+        handedOver = false
         _state.value = WatchState.Loading(coverOf(id, shown = (_state.value as? WatchState.Playing)?.video))
         loadJob = viewModelScope.launch {
             _state.value = runCatching {
@@ -1607,6 +1615,7 @@ class WatchViewModel(
                             // resuming would run out immediately.
                             startAt,
                         )
+                        handedOver = true
                         if (autoPlay && !playsElsewhere) player.play()
 
                         // The device's own answers, read once the video is

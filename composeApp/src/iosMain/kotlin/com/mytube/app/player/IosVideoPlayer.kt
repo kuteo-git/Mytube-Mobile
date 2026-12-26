@@ -169,6 +169,7 @@ class IosVideoPlayer(engines: IosEngineFactory) : VideoPlayer {
 
     init {
         AVAudioSession.sharedInstance().setCategory(AVAudioSessionCategoryPlayback, null)
+        holders++
         activateSession(true)
     }
 
@@ -189,15 +190,27 @@ class IosVideoPlayer(engines: IosEngineFactory) : VideoPlayer {
     override fun pickAudio(position: Int) = core.pickAudio(position)
     override fun stop() = core.stop()
 
+    private var released = false
+
     override fun release() {
+        if (released) return
+        released = true
         core.release()
         NSNotificationCenter.defaultCenter.removeObserver(interruptions)
         NSNotificationCenter.defaultCenter.removeObserver(headphonesOut)
         NSNotificationCenter.defaultCenter.removeObserver(goneBehind)
         NSNotificationCenter.defaultCenter.removeObserver(backInFront)
-        activateSession(false)
+        if (--holders == 0) activateSession(false)
     }
 }
+
+/**
+ * The players holding the audio session, main thread only. A video opened over
+ * another has its player before the last one lets go, and a session closed then
+ * stops the new video's sound: on the phone the closing takes some 600 ms, so
+ * it landed before or after the new video had begun.
+ */
+private var holders = 0
 
 /**
  * Every activation and deactivation of the audio session, in the order asked.

@@ -10301,3 +10301,43 @@ else is the shared `CoarsePlayer`.
   drawing as the other thread read its transition, by a coroutine exception
   handler that wrote down every thread's stack. Every render test runs on
   Swing's thread now (`onSwing`).
+
+## Play pressed while the video loads was lost (2026-12-25)
+
+Reported on the iPhone: a video resumed shows it is loading, then does not
+play until Play is pressed; some of the time.
+
+- **Cause.** The bar put back at launch draws Play while its video is still
+  loading, and `playPause` did nothing until the page was `Playing`. Between
+  the player being handed the video and the page saying so, the device's
+  choices are read, and `play()` (the bar opened) was lost there too. Whether
+  either happened was a matter of how long the gateway took to answer.
+- **Fixed.** Play is kept while the video loads and given to the player as
+  soon as it holds the video (`handedOver`). Simulator, the stream's answer
+  held 5 s and Play pressed on the bar after one: stood still 3 of 3 before,
+  plays 3 of 3 after.
+- **A second way to the same thing, on the phone only, inferred.** A video
+  opened over another has its player before the last one is released, and the
+  release closed the audio session under it. Apple's header: the session is
+  closed even with sound running. On the iPhone closing takes some 600 ms, on
+  the simulator none, and there it could not be made to stop the video (7
+  delays tried). The session is closed now only by the last player to go
+  (`holders`).
+- **Ruled out**: the interruption iOS sent an app that had been suspended. It
+  gives exactly this symptom, and iOS has not sent it since 16.
+- `idb ui tap` through a companion left from another tool answered 0 and
+  tapped nothing: press a control whose answer is known before trusting a run.
+
+## The Android release key was lost, and a new one signs from v0.3.29 (2026-12-26)
+
+`/Volumes/Data2/dev/mytube-release.jks` was deleted in a clean-up of Data2 and
+the Trash emptied. No snapshot, backup or copy of it was found.
+
+- **Every Android device installs v0.3.29 fresh**: Android refuses an update
+  signed with another key. What the app keeps on the device is chosen again
+  (server address, profile, voice, a film's choices); history, playlists,
+  saved videos and progress are the server's.
+- The new key is `mytube-release.jks` at the root of this repository,
+  gitignored with `keystore.properties`. `tools/android-key.sh` makes it, once,
+  and never over a key that is there.
+- **A copy of both files is kept off this disk.** The lost key had none.
