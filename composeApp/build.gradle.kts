@@ -103,8 +103,8 @@ kotlin {
 /**
  * The release key, or nothing.
  *
- * `keystore.properties` is gitignored and names a file that lives beside the
- * toolchain on Data2 — §9's rule, applied to the one secret this project has.
+ * `keystore.properties` is gitignored and names `mytube-release.jks` at the root
+ * of this repository, gitignored too; `tools/android-key.sh` makes it.
  * A key in the repository is a key anybody who clones it can sign with.
  *
  * **Absent is a supported state.** Another machine, or a fresh clone, still
@@ -159,8 +159,8 @@ android {
         //
         // `versionCode` is the release count and has to rise for Android to
         // accept an install; `versionName` is the tag without its `v`.
-        versionCode = 66
-        versionName = "0.3.28"
+        versionCode = 67
+        versionName = "0.3.29"
         // libVLC's native libraries for the two ABIs anything here runs on:
         // the Chromecast is 32-bit ARM, the phones and the Apple-silicon
         // emulator 64-bit. x86 would add 90 MB for no device in the house.

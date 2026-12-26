@@ -10327,3 +10327,17 @@ play until Play is pressed; some of the time.
   gives exactly this symptom, and iOS has not sent it since 16.
 - `idb ui tap` through a companion left from another tool answered 0 and
   tapped nothing: press a control whose answer is known before trusting a run.
+
+## The Android release key was lost, and a new one signs from v0.3.29 (2026-12-26)
+
+`/Volumes/Data2/dev/mytube-release.jks` was deleted in a clean-up of Data2 and
+the Trash emptied. No snapshot, backup or copy of it was found.
+
+- **Every Android device installs v0.3.29 fresh**: Android refuses an update
+  signed with another key. What the app keeps on the device is chosen again
+  (server address, profile, voice, a film's choices); history, playlists,
+  saved videos and progress are the server's.
+- The new key is `mytube-release.jks` at the root of this repository,
+  gitignored with `keystore.properties`. `tools/android-key.sh` makes it, once,
+  and never over a key that is there.
+- **A copy of both files is kept off this disk.** The lost key had none.

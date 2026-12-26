@@ -572,7 +572,7 @@ Everything on the external volume; `source env.sh` before working.
 /Volumes/Data2/dev/android-sdk/     platforms 35 + 36, cmdline-tools
 /Volumes/Data2/dev/gradle/          GRADLE_USER_HOME
 /Volumes/Data2/dev/konan/           KONAN_DATA_DIR
-/Volumes/Data2/dev/mytube-release.jks   Android release key, named by gitignored keystore.properties
+/Volumes/Data2/mytube-app/mytube-release.jks   Android release key, gitignored, named by keystore.properties, made by tools/android-key.sh; keep a copy off this disk
 ```
 
 - **`env.sh`, not `~/.zshrc`.** A shell profile outlives what it points at. The
@@ -615,7 +615,7 @@ Everything on the external volume; `source env.sh` before working.
   tap, not by remembered coordinates.
 - **When Data2 is not mounted, this project cannot be built.**
 
-## 10. Status (v0.3.28, 2026-12-25)
+## 10. Status (v0.3.29, 2026-12-26)
 
 - **Films** (v0.3.0, server v0.1.22; second round v0.3.1, server v0.1.23):
   the household's Plex as a tab on the phone. Three shelves (Continue
