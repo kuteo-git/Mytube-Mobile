@@ -10341,3 +10341,32 @@ the Trash emptied. No snapshot, backup or copy of it was found.
   gitignored with `keystore.properties`. `tools/android-key.sh` makes it, once,
   and never over a key that is there.
 - **A copy of both files is kept off this disk.** The lost key had none.
+
+## A video that never plays is given up (2026-12-26)
+
+Found in the server's log while reviewing its performance: on 2026-12-22 the
+app opened one video YouTube refused from 10:34 to 12:53, every twenty
+seconds. `CoarsePlayer`'s stall recovery had no limit, on purpose ("the wifi
+coming back an hour later is the case this is for"), and made no difference
+between a stream that broke and one that never started.
+
+Now a video that has not moved since it was loaded is opened again at most six
+times, further and further apart (`recoveryWait`), then given up: the engine
+stopped, "could not play" with Try again. Play, from the lock screen too,
+opens it again at the place it was asked for. A video that has played is
+recovered every five seconds for ever, as before.
+
+Measured on the emulators against a proxy that broke only the streams:
+
+- Never answering, before: opened at 3, 23, 43, 63 and 83 s, a spinner and no
+  word. After, phone and TV: the last request at 169 and 166 s, none in the
+  minute after, the message on both.
+- Try again once the stream was back: playing within 15 s on both.
+- Cut off for 200 s while playing: still asking at 199 s, and playing on from
+  the same second within 14 s of the stream coming back, on both.
+
+What it costs: a video opened while the wifi or the server is away for longer
+than that waits for Try again, where it used to start by itself.
+
+The television's cover also spun for ever behind the message; it no longer
+does (`TvLoadingCover(loading)`).

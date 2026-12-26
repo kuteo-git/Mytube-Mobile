@@ -296,7 +296,7 @@ fun TvWatchContent(
 
     Box(Modifier.fillMaxSize().background(Color.Black)) {
         when (state) {
-            is WatchState.Loading -> TvLoadingCover(mediaBaseUrl, state.cover, shown = true)
+            is WatchState.Loading -> TvLoadingCover(mediaBaseUrl, state.cover, shown = true, loading = true)
 
             // A playback error is shown, with a way to try again in place of
             // the controls — the charter's rule, and on a television the button
@@ -554,6 +554,7 @@ private fun Playing(
             mediaBaseUrl = mediaBaseUrl,
             cover = Cover(state.video.title, state.video.thumbnailPath),
             shown = !state.hasPicture,
+            loading = playback.error.isEmpty(),
         )
 
         // Where focus rests while nothing is drawn over the picture.

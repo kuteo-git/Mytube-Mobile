@@ -48,13 +48,15 @@ import coil3.size.Size as CoilSize
 /**
  * The video being opened, from the press to its first frame: its picture
  * over the whole screen, its name, and [TvSpinner]. Faded away once the
- * frame is there. Without it the stream's two seconds were a black screen.
+ * frame is there. Not [loading], a failure is said over it and nothing
+ * spins. Without it the stream's two seconds were a black screen.
  */
 @Composable
 internal fun TvLoadingCover(
     mediaBaseUrl: String,
     cover: Cover,
     shown: Boolean,
+    loading: Boolean,
     modifier: Modifier = Modifier,
 ) {
     val alpha by animateFloatAsState(if (shown) 1f else 0f, tween(COVER_FADE_MILLIS), label = "loading cover")
@@ -91,7 +93,7 @@ internal fun TvLoadingCover(
             )
             Box(Modifier.fillMaxSize().scrim(COVER_SHADE, ScrimAxis.Down))
         }
-        TvSpinner(Modifier.align(Alignment.Center))
+        if (loading) TvSpinner(Modifier.align(Alignment.Center))
         if (cover.title.isNotEmpty()) {
             Text(
                 cover.title,

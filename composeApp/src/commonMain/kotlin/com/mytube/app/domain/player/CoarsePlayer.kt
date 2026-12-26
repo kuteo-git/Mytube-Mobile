@@ -164,6 +164,13 @@ class CoarsePlayer(
     /** When the last reattach was made, so a dead server is not hammered. */
     private var lastRecovery = 0.0
 
+    /** The picture has moved since [load], however often the stream was opened again after. */
+    private var hasPlayed = false
+
+    /** Tries at a video that has never played, and whether they ran out. */
+    private var openingTries = 0
+    private var gaveUp = false
+
     /**
      * The language wanted, and whether a broadcast's captions have been
      * chosen since it opened: an engine lists a stream's tracks only once it plays.
@@ -222,6 +229,9 @@ class CoarsePlayer(
         isLive = media.isLive
         loaded = media
         lastRecovery = 0.0
+        hasPlayed = false
+        openingTries = 0
+        gaveUp = false
         showSubtitles("")
         _state.update { PlaybackState(isLive = media.isLive) }
         if (media.url.isBlank()) {
@@ -312,8 +322,16 @@ class CoarsePlayer(
 
     override fun play() {
         wantsToPlay = true
-        playEngine()
-        clock.reset()
+        val media = loaded
+        if (gaveUp && media != null) {
+            gaveUp = false
+            openingTries = 0
+            _state.update { it.copy(error = "") }
+            open(media, shownPosition())
+        } else {
+            playEngine()
+            clock.reset()
+        }
         _state.update { it.copy(isBuffering = buffering()) }
         schedule()
     }
@@ -375,7 +393,10 @@ class CoarsePlayer(
 
     private fun tick() {
         val moving = clock.moving
-        if (moving) playedSinceOpen = true
+        if (moving) {
+            playedSinceOpen = true
+            hasPlayed = true
+        }
         val reading = clock.reading
         val a = arrival
         if (a is Arrival.Seeking && a.wentElsewhere(reading, moving)) {
@@ -432,8 +453,8 @@ class CoarsePlayer(
      * go soon after the sound stops, so a broadcast that stalls overnight is
      * the app ending. A reattach rather than a seek: the stream is what failed.
      * A broadcast opens again at its live edge, a recording where the picture
-     * was. No attempt limit: the wifi coming back an hour later is the case
-     * this is for.
+     * was. A video that has played has no attempt limit, one that never has
+     * is given up ([recoveryWait]).
      */
     private fun recoverIfStalled() {
         val media = loaded ?: return
@@ -445,12 +466,26 @@ class CoarsePlayer(
                 opening = !playedSinceOpen,
                 stalledForSeconds = clock.stillFor,
                 sinceLastRecoverySeconds = now - lastRecovery,
+                waitSeconds = recoveryWait(hasPlayed, openingTries),
             )
         ) {
             return
         }
         lastRecovery = now
-        open(media, if (isLive) 0.0 else shownPosition())
+        val at = if (isLive) 0.0 else shownPosition()
+        if (!hasPlayed && openingTries == OPENING_TRIES) return giveUp(at)
+        if (!hasPlayed) openingTries++
+        open(media, at)
+    }
+
+    /** Stops trying and says so. The place is kept for whoever plays it again. */
+    private fun giveUp(at: Double) {
+        gaveUp = true
+        wantsToPlay = false
+        engine.stop()
+        arrive(arrivalFor(at, isLive))
+        refresh()
+        _state.update { it.copy(error = "playback failed") }
     }
 }
 

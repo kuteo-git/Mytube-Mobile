@@ -547,7 +547,7 @@ press bloom is not clipped). They read source at run time, so `jvmTest` declares
   `SpeechEnd`, `loudness`, `wavOf`, `AssistantCues`, `spokenAnswer`, `spokenWords`,
   `SpeechCutter`, `tvAgentStatus`, `answerTravels`, `TightSpeech`, `arranged`,
   `editedQueue`, `queueMeta`, `libraryShelves`, `channelShelves`,
-  `cardCacheKey`, `numberAt`.
+  `cardCacheKey`, `numberAt`, `recoveryWait`.
 - **Regression tests go red on the reported symptom first.** Test bodies for wire
   mapping are copied from the running gateway, not invented.
 - **A `jvm` target exists only to run tests.** It does not contradict "no desktop".
@@ -1176,6 +1176,10 @@ the measurement. Search `docs/changelog.md` for it before arguing with the rule.
 - **AVPlayer waits for ever on a caption segment that is no WebVTT file**,
   captions on or off: YouTube sends one of no bytes while nobody speaks
   (server, `liveCaptions`). [The iPhone plays everything but films on AVPlayer]
+- **A video that has never played is given up after six more tries**
+  (`recoveryWait`, about two to three minutes), with Try again; one that has
+  played is recovered for ever. Without an end, a video YouTube refused was
+  opened every 20 s for two hours. [A video that never plays is given up]
 - **A player is read closely until its clock moves** (`ARRIVING_TICK_SECONDS`),
   on opening and after a seek: the cover and the spinner wait for that read.
   [Android plays everything but films on ExoPlayer]
