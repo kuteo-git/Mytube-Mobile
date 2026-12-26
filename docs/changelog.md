@@ -10409,4 +10409,15 @@ only speaker:
   build).
 - TV emulator: the second of a playlist of 12, up next 3 to 12, then 1.
 
-Not heard on a real speaker.
+- The household's R1 at volume 0, asked each time what it was playing. The
+  gateway before this change: ten songs on the screen, eight on the R1, the
+  fifth another song. After it, from the web: 27 rows, the same 27 on the R1,
+  the first ten played one by one, each the right one; a song's own end, a song
+  taken away, the browser restarted, the cast ended and cast again, all on the
+  same list. From the iPhone app: six songs in turn, the app killed in between.
+- A video several channels made, new to the library: on the R1 and playing.
+- Seen once and not again in 16 tries: Next sent 22 ms after a cast opened, the
+  R1 went idle and the server ended the cast as failed. Next three times in a
+  row while a song played: 6 of 6.
+
+Not listened to: at volume 0 only the speaker's own report says what played.
