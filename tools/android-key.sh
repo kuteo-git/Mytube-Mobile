@@ -23,7 +23,9 @@ value() { sed -n "s/^$1=//p" "$properties" | head -1; }
 [ ! -e "$key" ] || { echo "$key is there already; left as it is." >&2; exit 1; }
 current="$(value storeFile)"
 [ ! -e "$current" ] || { echo "$current is there already; left as it is." >&2; exit 1; }
-git check-ignore -q "$key" "$properties" || { echo "Git would commit the key." >&2; exit 1; }
+for secret in "$key" "$properties"; do
+  git check-ignore -q "$secret" || { echo "Git would commit $secret." >&2; exit 1; }
+done
 
 alias="$(value keyAlias)"
 STORE_PASSWORD="$(value storePassword)"
