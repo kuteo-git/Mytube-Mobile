@@ -86,7 +86,10 @@ browse=$!
 sleep 3
 kill "$browse" 2>/dev/null || true; wait "$browse" 2>/dev/null || true
 port=""
-for name in $(awk '/_adb-tls-connect/ && / Add / {print $NF}' "$found" | sort -u); do
+names=$(sed -n 's/.* Add .*_adb-tls-connect\._tcp\. *//p' "$found" | sort -u)
+IFS='
+'
+for name in $names; do
     dns-sd -L "$name" _adb-tls-connect._tcp local. >"$found" 2>&1 &
     lookup=$!
     sleep 2
@@ -94,8 +97,10 @@ for name in $(awk '/_adb-tls-connect/ && / Add / {print $NF}' "$found" | sort -u
     reached=$(sed -n 's/.*can be reached at \(.*\):\([0-9]*\).*/\1 \2/p' "$found" | head -1)
     [ -n "$reached" ] || continue
     ip=$(dscacheutil -q host -a name "${reached% *}" | awk '/^ip_address/ {print $2; exit}')
-    if [ "$ip" = "$host" ]; then port=${reached#* }; break; fi
+    # A TV can still announce the port it had before: take one that answers.
+    if [ "$ip" = "$host" ] && nc -z -G 2 "$host" "${reached#* }" 2>/dev/null; then port=${reached#* }; break; fi
 done
+unset IFS
 rm -f "$found"
 [ -n "$port" ] || { echo "the TV at $host announces no adb port: is wireless debugging on? (checklist step 1)" >&2; exit 1; }
 serial=$host:$port
