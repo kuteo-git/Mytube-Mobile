@@ -109,6 +109,7 @@ internal class SilentPlayer : VideoPlayer {
     override val rendersSubtitles = false
     var loads = 0
     var plays = 0
+    var stops = 0
     val seeks = mutableListOf<Double>()
     override fun load(media: PlayingMedia, startAtSeconds: Double) { loads++ }
     override fun play() { plays++ }
@@ -118,7 +119,7 @@ internal class SilentPlayer : VideoPlayer {
     override fun setNarrationLevels(voice: Float, duck: Float) {}
     override fun showSubtitles(language: String) {}
     override fun pickAudio(position: Int) {}
-    override fun stop() {}
+    override fun stop() { stops++ }
     override fun release() {}
 }
 

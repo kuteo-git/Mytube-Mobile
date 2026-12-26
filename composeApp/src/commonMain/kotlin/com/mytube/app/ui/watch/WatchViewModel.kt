@@ -54,6 +54,8 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
@@ -571,7 +573,29 @@ class WatchViewModel(
                 advanceIfFinished(playback)
             }
         }
+        viewModelScope.launch {
+            _state.map(::failedOnOpening).distinctUntilChanged().collect { if (it.isNotEmpty()) askWhy(it) }
+        }
         load()
+    }
+
+    /** The video whose opening has failed before it showed anything, or empty. */
+    private fun failedOnOpening(state: WatchState): String =
+        if (state is WatchState.Playing && state.playback.error.isNotEmpty() && !state.hasPicture) state.video.id else ""
+
+    /**
+     * The server learns that YouTube refuses a video from the first request for
+     * its bytes, which comes after its stream was offered. The player hears only
+     * that it failed, and on the television went on trying a private video for 72 s.
+     */
+    private suspend fun askWhy(id: String) {
+        val answer = runCatching { streams.stream(id, maxHeight) }
+            .onFailure { if (it is CancellationException) throw it }
+            .getOrNull() as? Stream.Unavailable ?: return
+        val current = _state.value as? WatchState.Playing ?: return
+        if (failedOnOpening(current) != id) return
+        player.stop()
+        _state.value = WatchState.Unavailable(current.video, answer.reason)
     }
 
     /**

@@ -668,7 +668,7 @@ Everything on the external volume; `source env.sh` before working.
   focus moves, the app's MediaPlayer starts once it rests; installed on the
   Chromecast), the web's popover, the speaker in the caster's voice.
 - **Runs on Android (emulator and phone) and iOS (iPhone 16e simulator and the
-  household's iPhone, release build via AltStore).** 1,050 tests, eight guards.
+  household's iPhone, release build via AltStore).** 1,053 tests, eight guards.
 - **Runs on the household's Chromecast with Google TV** (release build over
   `adb`): rail, shelves, the full-screen player with D-pad seeking, search with
   an on-screen keyboard and voice, the profile question. Released in v0.1.12;
@@ -1182,6 +1182,11 @@ the measurement. Search `docs/changelog.md` for it before arguing with the rule.
   detaches the views after; VLC's text renderer is off, or a first film reads
   every font of the device (46 s on the Chromecast). [The television stood
   still when a film was left as it opened]
+- **An opening that fails is asked about before it is tried on**
+  (`askWhy`): the server learns of YouTube's refusal from the first request
+  for the bytes, after the stream was offered, and the player hears only that
+  it failed. A private video was tried for 72 s with nothing said. [A video
+  YouTube has taken away says so as it opens]
 - **A video that has never played is given up after six more tries**
   (`recoveryWait`, about two to three minutes), with Try again; one that has
   played is recovered for ever. Without an end, a video YouTube refused was

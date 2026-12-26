@@ -10450,3 +10450,28 @@ for: the main thread stood 3.6, 2.1, 2.2 and 1.6 s before, never the 0.5 s that
 Android logs after (3 runs). `VlcGuardTest` holds both, red first. A film's
 picture, subtitles, miniplayer and close, and a YouTube video after a film,
 checked on the emulators. Not yet run on the Chromecast.
+
+## A video YouTube has taken away says so as it opens (2026-12-26)
+
+Two videos opened on the Chromecast did not play, and nothing was said. One had
+been made private, the other was gone. The server's part (a video that is gone is
+told apart from one blocked in this country) is in the server's changelog; this
+is the app's.
+
+**The player tried on for as long as the viewer waited.** A video's stream is
+offered before anybody has asked YouTube for its bytes, so the first request for
+them is where the refusal is met. From the television's log, for the private one:
+409 at 20:32:29, then five more by 20:33:37, 72 s after it was opened, until it
+was left. The server had known why since the first.
+
+**The watch screen asks the server once more when an opening fails** before any
+picture (`askWhy`). Told the video is unavailable, it stops the player and says
+the reason; any other answer, or none, leaves the player trying as before. A
+video that has shown its picture is never taken away. The web already did this.
+
+- On the TV emulator, against a stand-in server that refuses as the real one
+  does: the old build said nothing for 40 s and then only "playback failed"; the
+  new one said "Video này đã bị gỡ khỏi YouTube" about 3 s after the press, two
+  runs of two. Back returned to Home, and an ordinary video played.
+- `WatchRefusedOnOpeningTest`: red without the question, then green. 1,053 tests.
+- Not yet seen on the Chromecast or an iPhone.
