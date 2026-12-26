@@ -137,12 +137,12 @@ class WatchQueueTest {
     }
 
     @Test
-    fun `a long list is drawn a page at a time`() = runTest(dispatcher) {
+    fun `a long list is shown whole, as it plays`() = runTest(dispatcher) {
         val videos = FakeVideos(catalogue = mutableSetOf("first"), rail = listOf("recommended"))
         val model = open(videos, queue = listOf(item("first", inLibrary = true)) + List(60) { item("row$it") })
 
         val state = model.state.value as WatchState.Playing
-        assertEquals(List(UP_NEXT_QUEUE_ROWS) { "row$it" } + "recommended", state.upNext.map { it.id })
+        assertEquals(List(60) { "row$it" } + "recommended", state.upNext.map { it.id })
     }
 
     @Test

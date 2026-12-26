@@ -3,6 +3,9 @@ package com.mytube.app.data.repository
 import com.mytube.app.domain.model.MAX_LEVEL
 import com.mytube.app.data.local.SettingsDataSource
 import com.mytube.app.data.local.SettingsKeys
+import com.mytube.app.data.local.decodeList
+import com.mytube.app.data.local.encodeList
+import com.mytube.app.domain.model.Video
 import com.mytube.app.domain.model.AudioPick
 import com.mytube.app.domain.model.FilmQuality
 import com.mytube.app.domain.model.ChartRegion
@@ -58,6 +61,11 @@ class PreferencesRepositoryImpl(
 
     override suspend fun setLastVideoId(id: String) =
         settings.set(SettingsKeys.LAST_VIDEO, id)
+
+    override suspend fun lastList(): List<Video> = decodeList(settings.get(SettingsKeys.LAST_LIST).orEmpty())
+
+    override suspend fun setLastList(list: List<Video>) =
+        settings.set(SettingsKeys.LAST_LIST, encodeList(list))
 
     override suspend fun effects(): Boolean = settings.get(SettingsKeys.EFFECTS) != "false"
 

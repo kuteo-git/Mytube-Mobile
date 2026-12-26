@@ -98,19 +98,19 @@ class WatchUpNextEditTest {
     @Test
     fun `a speaker is handed up next as it was arranged`() = runTest(dispatcher) {
         val model = open()
-        assertEquals(listOf("first", "a", "b", "c"), model.castQueue())
+        assertEquals(listOf("first", "a", "b", "c"), model.castQueue().map { it.videoId })
         model.moveUpNext(from = 2, to = 0)
         model.removeUpNext(2)
-        assertEquals(listOf("first", "c", "a"), model.castQueue())
+        assertEquals(listOf("first", "c", "a"), model.castQueue().map { it.videoId })
     }
 
     /** Opened from a playlist, a speaker gets the playlist; arranged, it gets what was arranged. */
     @Test
     fun `a speaker is handed the arranged list over the playlist it was opened from`() = runTest(dispatcher) {
         val model = open(openedFrom = listOf("first", "p1", "p2"))
-        assertEquals(listOf("first", "p1", "p2"), model.castQueue())
+        assertEquals(listOf("first", "p1", "p2", "a", "b", "c"), model.castQueue().map { it.videoId })
         model.moveUpNext(from = 1, to = 0)
-        assertEquals(listOf("first", "p2", "p1", "a", "b", "c"), model.castQueue())
+        assertEquals(listOf("first", "p2", "p1", "a", "b", "c"), model.castQueue().map { it.videoId })
     }
 
     @Test

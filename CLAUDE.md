@@ -531,7 +531,8 @@ press bloom is not clipped). They read source at run time, so `jvmTest` declares
   `tasteOf`, `topicPicks`, `topicMix`, `mixed`, `mixedHome`, `withoutRepeats`,
   `shownAtTop`, `SeenCards`, `epochMillisOf`, `channelMeta`, `bannerScale`,
   `rowEntryIndex`, `keptInPlace`, `RowMemoriesSaver`, `Arrival`, `lockScreenStale`, `tapJump`,
-  `castPollMillis`, `castQueueOf`, `VolumeFollower`, `contentBounds`,
+  `castPollMillis`, `castQueueOf`, `playedFrom`, `queueOf`, `libraryQueue`,
+  `VolumeFollower`, `contentBounds`,
   `narratesOnOpen`, `showsReflection`, `pictureArrival`,
   `parkingTarget`, `hasMovedOn`, `swapIsDue`, `opened`, `ticked`,
   `interpolatedPlayhead`, `refusalOf`,
@@ -1235,6 +1236,12 @@ the measurement. Search `docs/changelog.md` for it before arguing with the rule.
   as a press on it would, and every `opens` a screen can cause is collected:
   the video agent's was not. [What the agent opens by itself plays on through
   its answer]
+- **A list is one list wherever it plays**: the row pressed, the ones after
+  it, the ones above it (`playedFrom`), then the suggestions, on the phone, the
+  TV and a speaker, kept on the device as it was left (`player.lastList`). A
+  cast sends up next as it is shown and leaves nothing out for the library's
+  sake: a row not in it goes with what it says (`CastSong`). [A speaker plays
+  the list that was showing]
 - **Up next is the rest of the list a video was opened from, then the rail**
   (`upNextFrom`), and next is its first card. A queue used only for autoplay
   is a list nobody sees. [Up next is the channel's list]

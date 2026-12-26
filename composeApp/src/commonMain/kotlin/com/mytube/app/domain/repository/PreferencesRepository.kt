@@ -1,5 +1,6 @@
 package com.mytube.app.domain.repository
 
+import com.mytube.app.domain.model.Video
 import com.mytube.app.domain.model.FilmChoice
 import com.mytube.app.domain.model.ChartRegion
 
@@ -85,8 +86,8 @@ interface PreferencesRepository {
      *
      * So that reopening the app puts the miniplayer back rather than dropping
      * somebody at the top of the feed with no sign of what they were half way
-     * through. It is deliberately **not** a queue or a history — one id, the
-     * one that was on screen.
+     * through. One id, the one that was on screen; the list it was playing
+     * through is [lastList].
      *
      * Where to resume *from* is not stored beside it: the server already knows,
      * in the video's own user state, and it is written every ten seconds of
@@ -96,6 +97,15 @@ interface PreferencesRepository {
     suspend fun lastVideoId(): String
 
     suspend fun setLastVideoId(id: String)
+
+    /**
+     * The list the last video was playing through, as it was left (dragged,
+     * pruned, or a speaker's), so up next is still it after the app was
+     * killed. Empty for a video opened alone.
+     */
+    suspend fun lastList(): List<Video>
+
+    suspend fun setLastList(list: List<Video>)
 
     /**
      * Whether blur, glass and the picture's reflection are drawn.

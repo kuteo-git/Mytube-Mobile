@@ -135,8 +135,17 @@ class VideoRepositoryImpl(
         gateway.subscriptions(server.requireBaseUrl(), server.profileId())
             .channels.map { it.toDomain() }
 
-    override suspend fun saved(): List<Video> =
-        gateway.saved(server.requireBaseUrl(), server.profileId()).videos.map { it.toDomain() }
+    /** The whole shelf: it plays through, and it showed its first 24 as if they were all. */
+    override suspend fun saved(): List<Video> {
+        val rows = mutableListOf<Video>()
+        var token = ""
+        do {
+            val page = gateway.saved(server.requireBaseUrl(), server.profileId(), token)
+            rows += page.videos.map { it.toDomain() }
+            token = page.nextPageToken.orEmpty().takeIf { it != token }.orEmpty()
+        } while (token.isNotEmpty())
+        return rows.distinctBy { it.id }
+    }
 
     override suspend fun subtitleCues(url: String): List<SubtitleCue> {
         val file = gateway.subtitleFile(url)

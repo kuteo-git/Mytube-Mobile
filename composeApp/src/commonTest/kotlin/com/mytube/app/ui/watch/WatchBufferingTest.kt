@@ -166,6 +166,8 @@ class WatchBufferingTest {
         override suspend fun setDuckLevel(level: Float) {}
         override suspend fun lastVideoId() = ""
         override suspend fun setLastVideoId(id: String) {}
+        override suspend fun lastList() = emptyList<com.mytube.app.domain.model.Video>()
+        override suspend fun setLastList(list: List<com.mytube.app.domain.model.Video>) {}
         override suspend fun effects() = true
         override suspend fun setEffects(on: Boolean) {}
         override suspend fun chartRegion() = ChartRegion.Vietnam

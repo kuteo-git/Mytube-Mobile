@@ -8,6 +8,7 @@ import com.mytube.app.domain.model.CastItem
 import com.mytube.app.domain.model.CastNarration
 import com.mytube.app.domain.model.CastRefusal
 import com.mytube.app.domain.model.CastSession
+import com.mytube.app.domain.model.CastSong
 import com.mytube.app.domain.model.CastState
 import com.mytube.app.domain.model.indexAfterEdit
 import com.mytube.app.domain.model.moved
@@ -102,8 +103,8 @@ class CastStore(
     /** Where the phone keeps narration on or off — the speaker's switch too. */
     private val preferences: PreferencesRepository,
     private val scope: CoroutineScope,
-    /** The ids to play after a video picked on its own, in order. */
-    private val upNext: suspend (String) -> List<String>,
+    /** What plays after a video and its list, in order: the suggestions beside it. */
+    private val upNext: suspend (String) -> List<CastSong>,
 ) {
     private val _state = MutableStateFlow(CastUiState())
     val state: StateFlow<CastUiState> = _state.asStateFlow()
@@ -232,11 +233,11 @@ class CastStore(
      * phone, so the speaker narrates it whatever language it speaks, as the
      * phone did.
      */
-    fun start(device: CastDevice, videoIds: List<String>, positionSeconds: Double, narrateFirst: Boolean) {
+    fun start(device: CastDevice, songs: List<CastSong>, positionSeconds: Double, narrateFirst: Boolean) {
         _state.update { it.copy(pickerOpen = false) }
         scope.launch {
             val position = positionSeconds.roundToInt().coerceAtLeast(0)
-            when (val answer = repository.start(device.id, videoIds, position, narrationWanted(), preferences.ttsVoice())) {
+            when (val answer = repository.start(device.id, songs, position, narrationWanted(), preferences.ttsVoice())) {
                 is CastAnswer.Done -> {
                     var session = answer.value
                     if (narrateFirst) {
@@ -255,21 +256,22 @@ class CastStore(
      *
      * It goes to that speaker and the remote opens on it; the one already
      * playing only opens the remote. False when no speaker plays, and the phone
-     * opens the video itself. A video picked on its own takes its up next with
-     * it, or the speaker would fall silent at the end of one song.
+     * opens the video itself. Its suggestions go after its list, as up next
+     * shows them on the phone, none of them a row of that list ([listed]),
+     * played or not.
      */
-    fun pick(videoIds: List<String>): Boolean {
+    fun pick(songs: List<CastSong>, listed: Set<String>): Boolean {
         val playing = _state.value.speaker ?: return false
-        val picked = videoIds.firstOrNull() ?: return false
+        val picked = songs.firstOrNull()?.videoId ?: return false
         if (playing.current?.videoId == picked) {
             showSpeaker()
             return true
         }
         _state.update { it.copy(pending = picked) }
         scope.launch {
-            val ids = if (videoIds.size > 1) videoIds else videoIds + followers(picked)
+            val all = (songs + followers(picked).filter { it.videoId !in listed }).distinctBy { it.videoId }
             // A new session, narrated as the phone's switch says.
-            when (val answer = repository.start(playing.device.id, ids.distinct(), 0, narrationWanted(), preferences.ttsVoice())) {
+            when (val answer = repository.start(playing.device.id, all, 0, narrationWanted(), preferences.ttsVoice())) {
                 is CastAnswer.Done -> {
                     _state.update {
                         it.copy(remote = CastRemote.Showing(answer.value), running = listOf(answer.value), pending = "")
@@ -282,12 +284,12 @@ class CastStore(
         return true
     }
 
-    private suspend fun followers(videoId: String): List<String> = try {
+    private suspend fun followers(videoId: String): List<CastSong> = try {
         upNext(videoId)
     } catch (e: CancellationException) {
         throw e
     } catch (e: Exception) {
-        // One song is still the song that was picked.
+        // The list is still the list that was picked.
         emptyList()
     }
 

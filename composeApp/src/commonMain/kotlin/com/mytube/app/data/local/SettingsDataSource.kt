@@ -42,6 +42,7 @@ object SettingsKeys {
     const val DUCK_LEVEL = "player.duckLevel"
     const val TTS_VOICE = "player.ttsVoice"
     const val LAST_VIDEO = "player.lastVideoId"
+    const val LAST_LIST = "player.lastList"
     const val EFFECTS = "display.effects"
     const val CHART_REGION = "charts.region"
     const val AGENT_SEARCH = "search.agent"

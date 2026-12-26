@@ -9,6 +9,7 @@ import com.mytube.app.domain.model.CastItem
 import com.mytube.app.domain.model.CastNarration
 import com.mytube.app.domain.model.CastRefusal
 import com.mytube.app.domain.model.CastSession
+import com.mytube.app.domain.model.CastSong
 import com.mytube.app.domain.model.CastState
 import com.mytube.app.domain.repository.CastRepository
 import com.mytube.app.domain.repository.PreferencesRepository
@@ -39,6 +40,8 @@ private fun session(
     narration = narration,
 )
 
+private fun songs(vararg ids: String) = ids.map(CastSong::Held)
+
 private class FakeCast : CastRepository {
     var sessionCalls = 0
     var sessionsCalls = 0
@@ -58,12 +61,12 @@ private class FakeCast : CastRepository {
     }
     override suspend fun start(
         deviceId: String,
-        videoIds: List<String>,
+        songs: List<CastSong>,
         startPositionSeconds: Int,
         narration: Boolean,
         ttsVoice: String,
     ): CastAnswer<CastSession> {
-        sent += "start $deviceId $videoIds $startPositionSeconds" + (if (narration) " narrated" else "") +
+        sent += "start $deviceId ${songs.map { it.videoId }} $startPositionSeconds" + (if (narration) " narrated" else "") +
             if (ttsVoice.isNotEmpty()) " in $ttsVoice" else ""
         return CastAnswer.Done(session(CastState.Loading))
     }
@@ -112,7 +115,9 @@ open class Prefs(var narration: Boolean = false, var ttsVoice: String = "") : Pr
 class CastStoreTest {
 
     private fun TestScope.store(fake: FakeCast, upNext: List<String> = emptyList(), prefs: Prefs = Prefs()) =
-        CastStore(fake, prefs, backgroundScope, upNext = { upNext })
+        CastStore(fake, prefs, backgroundScope, upNext = { upNext.map(CastSong::Held) })
+
+    private fun CastStore.pick(vararg ids: String) = pick(ids.map(CastSong::Held), listed = ids.toSet())
 
     @Test
     fun theRemoteIsAskedEverySecondAndTheListEveryFive() {
@@ -188,7 +193,7 @@ class CastStoreTest {
     fun startingSendsWholeSecondsAndOpensTheRemote() = runTest {
         val fake = FakeCast()
         val store = store(fake)
-        store.start(r1, listOf("a", "b"), 89.6, narrateFirst = false)
+        store.start(r1, songs("a", "b"), 89.6, narrateFirst = false)
         runCurrent()
         assertEquals("start r1-living [a, b] 90", fake.sent.single())
         assertIs<CastRemote.Showing>(store.state.value.remote)
@@ -197,7 +202,7 @@ class CastStoreTest {
     @Test
     fun castingWhileNarratingAsksTheSpeakerToNarrate() = runTest {
         val fake = FakeCast()
-        store(fake, prefs = Prefs(narration = true)).start(r1, listOf("a", "b"), 12.0, narrateFirst = false)
+        store(fake, prefs = Prefs(narration = true)).start(r1, songs("a", "b"), 12.0, narrateFirst = false)
         runCurrent()
         assertEquals("start r1-living [a, b] 12 narrated", fake.sent.single())
     }
@@ -205,7 +210,7 @@ class CastStoreTest {
     @Test
     fun theSpeakerReadsInThePhonesVoice() = runTest {
         val fake = FakeCast()
-        store(fake, prefs = Prefs(narration = true, ttsVoice = "Mai Anh")).start(r1, listOf("a"), 12.0, narrateFirst = false)
+        store(fake, prefs = Prefs(narration = true, ttsVoice = "Mai Anh")).start(r1, songs("a"), 12.0, narrateFirst = false)
         runCurrent()
         assertEquals("start r1-living [a] 12 narrated in Mai Anh", fake.sent.single())
     }
@@ -240,7 +245,7 @@ class CastStoreTest {
     @Test
     fun aVideoPressedOnForIsNarratedOnTheSpeakerToo() = runTest {
         val fake = FakeCast()
-        store(fake, prefs = Prefs(narration = true)).start(r1, listOf("a"), 12.0, narrateFirst = true)
+        store(fake, prefs = Prefs(narration = true)).start(r1, songs("a"), 12.0, narrateFirst = true)
         runCurrent()
         assertEquals(listOf("start r1-living [a] 12 narrated", "narration true"), fake.sent)
     }
@@ -267,7 +272,7 @@ class CastStoreTest {
         val store = store(fake, prefs = Prefs(narration = false))
         store.setForeground(true)
         runCurrent()
-        assertTrue(store.pick(listOf("z", "y")))
+        assertTrue(store.pick("z", "y"))
         runCurrent()
         assertTrue("start r1-living [z, y] 0" in fake.sent, fake.sent.toString())
     }
@@ -298,7 +303,7 @@ class CastStoreTest {
         val store = store(fake, prefs = Prefs(narration = true))
         store.setForeground(true)
         runCurrent()
-        assertTrue(store.pick(listOf("z", "y")))
+        assertTrue(store.pick("z", "y"))
         runCurrent()
         assertTrue("start r1-living [z, y] 0 narrated" in fake.sent, "narration on for the phone, off for the speaker: ${fake.sent}")
     }
@@ -436,7 +441,7 @@ class CastStoreTest {
         runCurrent()
         fake.running = listOf(session())
         advanceTimeBy(5_100)
-        assertTrue(store.pick(listOf("x", "y")), "the speaker took it, so the phone opens nothing")
+        assertTrue(store.pick("x", "y"), "the speaker took it, so the phone opens nothing")
         assertEquals("x", store.state.value.pending, "the speaker still reports the old song until it answers")
         runCurrent()
         assertEquals("", store.state.value.pending)
@@ -451,7 +456,7 @@ class CastStoreTest {
         val fake = FakeCast()
         val store = store(fake)
         runCurrent()
-        store.start(r1, listOf("a"), 0.0, narrateFirst = false)
+        store.start(r1, songs("a"), 0.0, narrateFirst = false)
         runCurrent()
         assertTrue(store.state.value.casting)
 
@@ -459,7 +464,7 @@ class CastStoreTest {
         store.profileChanged()
         runCurrent()
 
-        assertFalse(store.pick(listOf("x")), "profile B's video opens on the phone")
+        assertFalse(store.pick("x"), "profile B's video opens on the phone")
         assertFalse(store.state.value.casting, "B's cast button is not lit by A's speaker")
         assertEquals(CastRemote.Closed, store.state.value.remote)
         assertTrue(fake.sent.none { it.startsWith("start r1-living [x") }, fake.sent.toString())
@@ -472,9 +477,22 @@ class CastStoreTest {
         runCurrent()
         fake.running = listOf(session())
         advanceTimeBy(5_100)
-        store.pick(listOf("x"))
+        store.pick("x")
         runCurrent()
         assertTrue("start r1-living [x, y, z] 0" in fake.sent, fake.sent.toString())
+    }
+
+    /** Up next on the phone is the list, then the suggestions: the speaker's is the same. */
+    @Test
+    fun aListPickedWhileCastingIsFollowedByItsSuggestionsAndNoRowPassedOver() = runTest {
+        val fake = FakeCast()
+        val store = store(fake, upNext = listOf("w", "s1", "y", "s2"))
+        runCurrent()
+        fake.running = listOf(session())
+        advanceTimeBy(5_100)
+        store.pick(songs("x", "y"), listed = setOf("w", "x", "y"))
+        runCurrent()
+        assertTrue("start r1-living [x, y, s1, s2] 0" in fake.sent, fake.sent.toString())
     }
 
     @Test
@@ -484,7 +502,7 @@ class CastStoreTest {
         runCurrent()
         fake.running = listOf(session())
         advanceTimeBy(5_100)
-        assertTrue(store.pick(listOf("a", "b")))
+        assertTrue(store.pick("a", "b"))
         runCurrent()
         assertTrue(fake.sent.none { it.startsWith("start") }, fake.sent.toString())
         assertIs<CastRemote.Showing>(store.state.value.remote)
@@ -495,7 +513,7 @@ class CastStoreTest {
         val fake = FakeCast()
         val store = store(fake)
         runCurrent()
-        assertEquals(false, store.pick(listOf("x")))
+        assertEquals(false, store.pick("x"))
         runCurrent()
         assertTrue(fake.sent.none { it.startsWith("start") }, fake.sent.toString())
         assertEquals(CastRemote.Closed, store.state.value.remote)

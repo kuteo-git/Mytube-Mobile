@@ -1,5 +1,8 @@
 package com.mytube.app.ui.watch
 
+import com.mytube.app.domain.model.CastItem
+import com.mytube.app.domain.model.CastSong
+import com.mytube.app.domain.model.asCastSong
 import com.mytube.app.domain.model.isFilmId
 import com.mytube.app.domain.model.StartAt
 import androidx.lifecycle.ViewModel
@@ -42,6 +45,8 @@ import com.mytube.app.domain.repository.FeedPage
 import com.mytube.app.domain.repository.VideoRepository
 import com.mytube.app.ui.films.markedWatched
 import com.mytube.app.ui.home.imageModel
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
@@ -82,16 +87,10 @@ const val TV_MAX_HEIGHT = 1080
  * the cost of reporting on every tick is four writes a second per viewer for a
  * number that has moved by a quarter of a second.
  */
-/**
- * How many rows of the list a video was opened from up next draws at once.
- *
- * The rail is drawn as one item, so every row is composed with its picture; a
- * long playlist drawn whole is hundreds of thumbnails for a list read from the
- * top. The rest come into view as the list moves on.
- */
-internal const val UP_NEXT_QUEUE_ROWS = 20
-
 private const val PROGRESS_EVERY_SECONDS = 10.0
+
+/** How long a cast waits for up next's suggestions: an unread panel is 0.7 s from the gateway. */
+private const val SUGGESTIONS_WAIT_MILLIS = 5_000L
 
 /**
  * Whether the playhead is far enough from the last report to report again.
@@ -398,6 +397,23 @@ class WatchViewModel(
      * after it.
      */
     private var queue: List<QueueItem> = openedFrom
+        set(value) {
+            field = value
+            keepList()
+        }
+
+    /**
+     * The list played through as it stands now, arranged by hand or not: what
+     * up next follows, and what the device keeps for when the app is killed.
+     */
+    private val played = MutableStateFlow(openedFrom)
+    val list: List<QueueItem> get() = played.value
+
+    private fun keepList() {
+        val playing = _state.value as? WatchState.Playing
+        val edit = playing?.let { edits[it.railChannelOnly] }
+        played.value = if (edit == null) queue else editedQueue(playing.video, arranged(playing.upNext, edit))
+    }
 
     /**
      * The rail's rows as the server gave them, every page so far, and the token
@@ -410,6 +426,10 @@ class WatchViewModel(
 
     /** Up next as dragged and pruned by hand, per chip (true: From X), for this video only. */
     private var edits: Map<Boolean, UpNextEdit> = emptyMap()
+        set(value) {
+            field = value
+            keepList()
+        }
     private var railMore: Job? = null
 
     /**
@@ -535,6 +555,9 @@ class WatchViewModel(
 
     init {
         viewModelScope.launch {
+            played.collect { list -> runCatching { preferences.setLastList(list.map { it.video }) } }
+        }
+        viewModelScope.launch {
             // The player's own state is folded into this screen's, so a
             // composable reads one thing. Collected before loading, or the first
             // buffering report arrives with nowhere to go.
@@ -609,10 +632,13 @@ class WatchViewModel(
         val left = _state.value as? WatchState.Playing
         val edit = left?.let { edits[it.railChannelOnly] }
         if (left != null && edit != null && left.upNext.any { it.id == next }) {
-            queue = editedQueue(left.video, left.upNext, queue, edit.removed)
+            queue = editedQueue(left.video, left.upNext)
         }
         edits = emptyMap()
         videoId = next
+        // Kept here as well as by the app: autoplay moves on with the screen
+        // off, where nothing composed is there to write it.
+        viewModelScope.launch { runCatching { preferences.setLastVideoId(next) } }
         // Advancing means "play me the next thing", so it starts at zero;
         // *choosing* one means "play me this", which resumes where the server
         // says the household left it. The distinction is the caller's, and it is
@@ -653,25 +679,29 @@ class WatchViewModel(
     fun pause() = player.pause()
 
     /**
-     * What a speaker should play: this video, then the rest of the list it was
-     * opened from. A list's rows the library does not hold yet are left out —
-     * the cast service could not describe them, and would drop them anyway.
+     * What a speaker should play: this video, then up next exactly as it is
+     * shown. Suggestions still on their way are waited for, a few seconds at
+     * most, or a cast started at once would go without them.
      */
-    fun castQueue(): List<String> {
-        val playing = _state.value as? WatchState.Playing
-        if (playing != null && edits[playing.railChannelOnly] != null) {
-            // Up next as it was arranged, all of it, as autoplay would play it.
-            val unwritten = queue.filter { !it.inLibrary }.mapTo(HashSet()) { it.id }
-            return (listOf(videoId) + playing.upNext.map { it.id }.filter { it !in unwritten }).distinct()
+    suspend fun castQueue(): List<CastSong> {
+        withTimeoutOrNull(SUGGESTIONS_WAIT_MILLIS) {
+            state.first { (it as? WatchState.Playing)?.loadingUpNext != true }
         }
-        val listed = castQueueOf(videoId, queue)
-        if (listed.size > 1) return listed
-        // Opened on its own: the rail is what autoplay would have played next,
-        // and without it the speaker falls silent at the end of one song. All
-        // of it, suggestions too: the gateway writes the ones it served into
-        // the catalogue before the speaker is handed them.
-        val rail = (_state.value as? WatchState.Playing)?.upNext.orEmpty()
-        return (listed + rail.map { it.id }).distinct()
+        val playing = _state.value as? WatchState.Playing ?: return castQueueOf(videoId, queue)
+        return (listOf(CastSong.Held(videoId)) + playing.upNext.map { it.asCastSong() }).distinctBy { it.videoId }
+    }
+
+    /**
+     * What the speaker plays is what this sitting plays: its queue, arranged
+     * there or started from another device, is up next here once it stops.
+     */
+    fun followList(items: List<CastItem>) {
+        if (edits.isEmpty() && items.map { it.videoId } == queue.map { it.id }) return
+        val current = _state.value as? WatchState.Playing
+        val known = queue.map { it.video } + rail + listOfNotNull(current?.video)
+        edits = emptyMap()
+        queue = queueOf(items, known).distinctBy { it.id }
+        if (current != null) showRail(loading = current.loadingUpNext)
     }
 
     /** Stops here for a speaker to take over, and says where it was. */
@@ -852,9 +882,7 @@ class WatchViewModel(
         val listed = if (here >= 0) queue.drop(here + 1).map { it.video } else emptyList()
         // "From this channel" narrows the list too: a playlist mixing channels
         // would otherwise put the others first, and autoplay would play them.
-        val shown = listed
-            .filter { !channelOnly || it.channel.id == channelId }
-            .take(UP_NEXT_QUEUE_ROWS)
+        val shown = listed.filter { !channelOnly || it.channel.id == channelId }
         // None of the list, played or not: a rail recommending a row already
         // played sends autoplay round the list again.
         val listedIds = queue.mapTo(mutableSetOf()) { it.id } + videoId
@@ -938,6 +966,7 @@ class WatchViewModel(
             nextId = nextId(listed),
             loadingUpNext = true,
         )
+        keepList()
         loadUpNext(if (channelOnly) current.video.channel.id else "")
     }
 
@@ -1999,6 +2028,8 @@ class WatchViewModel(
                 current
             }
         }
+        // An arranged list grows with the rail's pages.
+        keepList()
     }
 
     /**

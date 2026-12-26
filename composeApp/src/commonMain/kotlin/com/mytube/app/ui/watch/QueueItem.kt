@@ -1,6 +1,10 @@
 package com.mytube.app.ui.watch
 
+import com.mytube.app.domain.model.CastItem
+import com.mytube.app.domain.model.CastSong
+import com.mytube.app.domain.model.Channel
 import com.mytube.app.domain.model.Video
+import com.mytube.app.domain.model.asCastSong
 
 /**
  * One row of the list a video was opened from.
@@ -52,13 +56,40 @@ data class QueueItem(
 fun Video.asQueueItem() = QueueItem(this)
 
 /**
- * What a speaker should play for [videoId] opened from [queue]: the video, then
- * the rest of the list after it. Rows the library does not hold yet are left
- * out — the cast service plays what the catalogue has. A video not in the list
- * goes alone, and whoever sends it decides what follows.
+ * The list as it plays when [videoId] is the row pressed in it: that row, the
+ * ones after it, then the ones above it. Whichever row is pressed, the whole
+ * list plays.
  */
-fun castQueueOf(videoId: String, queue: List<QueueItem>): List<String> {
-    val here = queue.indexOfFirst { it.id == videoId }
-    val rest = if (here >= 0) queue.drop(here + 1).filter { it.inLibrary }.map { it.id } else emptyList()
-    return listOf(videoId) + rest
+fun List<QueueItem>.playedFrom(videoId: String): List<QueueItem> {
+    val here = indexOfFirst { it.id == videoId }
+    return if (here > 0) drop(here) + take(here) else this
 }
+
+/**
+ * What a speaker plays for [videoId] in [queue]: the video, then the rest of
+ * the list after it, every row of it. A video not in the list goes alone.
+ */
+fun castQueueOf(videoId: String, queue: List<QueueItem>): List<CastSong> {
+    val here = queue.indexOfFirst { it.id == videoId }
+    val rest = if (here >= 0) queue.drop(here + 1).map { it.video.asCastSong() } else emptyList()
+    return listOf(CastSong.Held(videoId)) + rest
+}
+
+/** A speaker's queue as a list to play through, each row as [known] has it when it does. */
+fun queueOf(items: List<CastItem>, known: List<Video>): List<QueueItem> {
+    val held = known.associateBy { it.id }
+    return items.map { item ->
+        // On a speaker it is in the library: the server writes it in first.
+        (held[item.videoId]?.copy(inLibrary = true) ?: item.asVideo()).asQueueItem()
+    }
+}
+
+private fun CastItem.asVideo() = Video(
+    id = videoId,
+    title = title,
+    channel = Channel(id = "", name = channel, handle = "", avatarPath = ""),
+    durationSeconds = durationSeconds,
+    viewCount = viewCount,
+    publishedAt = publishedAt,
+    thumbnailPath = thumbnailUrl,
+)

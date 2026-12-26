@@ -255,7 +255,9 @@ import com.mytube.app.domain.model.StartAt
 import com.mytube.app.ui.watch.TV_MAX_HEIGHT
 import com.mytube.app.ui.watch.WatchCast
 import com.mytube.app.ui.watch.WatchLayer
+import com.mytube.app.domain.model.asCastSong
 import com.mytube.app.ui.watch.castQueueOf
+import com.mytube.app.ui.watch.playedFrom
 import com.mytube.app.ui.watch.WatchScreen
 import com.mytube.app.ui.watch.WatchState
 import com.mytube.app.ui.watch.refusalOf
@@ -955,7 +957,7 @@ fun App(
             val castScope = rememberCoroutineScope()
             val cast = remember {
                 CastStore(container.castRepository, container.preferencesRepository, castScope, upNext = { id ->
-                    container.videoRepository.upNext(id).videos.map { it.id }
+                    container.videoRepository.upNext(id).videos.map { it.asCastSong() }
                 }) }
             val castState by cast.state.collectAsStateWithLifecycle()
             var castFromWatch: (CastDevice) -> Unit by remember { mutableStateOf({}) }
@@ -1018,7 +1020,7 @@ fun App(
                 watching = open.copy(minimised = false, queue = queue, resumesWhenOpened = false)
                 return true
             }
-            fun openVideo(id: String, queue: List<QueueItem> = emptyList(), start: StartAt) {
+            fun playFrom(id: String, queue: List<QueueItem>, start: StartAt) {
                 // A film plays here, and only here: the speakers are for music,
                 // and the server casts nothing of Plex's. Opening one ends the
                 // phone's casts (`filmOpened`); a television casts nothing.
@@ -1027,13 +1029,17 @@ fun App(
                     if (!playOnIfOpen(id, queue, start)) watching = WatchSession(id, queue = queue, start = start)
                     return
                 }
-                if (!television && !playingHere && cast.pick(castQueueOf(id, queue))) {
+                if (!television && !playingHere && cast.pick(castQueueOf(id, queue), listed = queue.mapTo(HashSet()) { it.id })) {
                     watching = watching?.copy(videoId = id, queue = queue, start = StartAt.Resume, minimised = false)
                         ?: WatchSession(id, queue = queue, autoPlay = false, start = StartAt.Resume)
                     return
                 }
                 if (!playOnIfOpen(id, queue, start)) watching = WatchSession(id, queue = queue, start = start)
             }
+            // Whichever row of a list is pressed, the whole list plays. A
+            // film's is its own: the episodes after it.
+            fun openVideo(id: String, queue: List<QueueItem> = emptyList(), start: StartAt) =
+                playFrom(id, if (isFilmId(id)) queue else queue.playedFrom(id), start)
             var resumeFromSpeaker: (CastHandback) -> Unit by remember {
                 mutableStateOf({ back: CastHandback -> watching = WatchSession(back.videoId, start = StartAt.Resume) })
             }
@@ -1192,7 +1198,10 @@ fun App(
                 val last = container.preferencesRepository.lastVideoId()
                 // Not over a speaker's song, if one was found first.
                 if (last.isNotEmpty() && watching == null) {
-                    watching = WatchSession(last, minimised = true, autoPlay = false, resumesWhenOpened = true, start = StartAt.Resume)
+                    watching = WatchSession(
+                        last, minimised = true, autoPlay = false, resumesWhenOpened = true, start = StartAt.Resume,
+                        queue = container.preferencesRepository.lastList().map { QueueItem(it) },
+                    )
                 }
             }
             // Written whenever what is open changes, and cleared when the
@@ -2310,7 +2319,7 @@ fun App(
                     // that is where leaving it returns to — the rule every other
                     // page here follows: back goes to whatever listed you.
                     onOpenSettings = { navigate(Route.Setup) },
-                    onOpenVideo = { openVideo(it.id, listOf(QueueItem(it)), start = StartAt.Resume) },
+                    onOpenVideo = { id, queue -> openVideo(id, queue, start = StartAt.Resume) },
                     onOpenChannel = openChannel,
                 )
 
@@ -2707,10 +2716,13 @@ fun App(
                         // Narrated as the phone's switch says: the speaker plays
                         // the song as it is until the server has mixed the voice
                         // in, and then moves onto it.
-                        cast.start(
-                            device, watch.castQueue(), watch.handOverToSpeaker(),
-                            narrateFirst = watch.narrationPressedOn,
-                        )
+                        cast.closePicker()
+                        scope.launch {
+                            cast.start(
+                                device, watch.castQueue(), watch.handOverToSpeaker(),
+                                narrateFirst = watch.narrationPressedOn,
+                            )
+                        }
                     }
                     resumeFromSpeaker = { back ->
                         if (back.videoId == watching?.videoId) {
@@ -2718,8 +2730,17 @@ fun App(
                         } else {
                             // Opens from the position the cast service has just
                             // written to history.
-                            watching = WatchSession(back.videoId, start = StartAt.Resume)
+                            watching = WatchSession(back.videoId, queue = watch.list, start = StartAt.Resume)
                         }
+                    }
+                    // The speaker's queue is this sitting's list too: arranged
+                    // there, or found playing as the app opens, it is up next
+                    // here once the cast ends.
+                    LaunchedEffect(watch, castSpeaker?.queue, session.videoId) {
+                        val there = castSpeaker?.queue.orEmpty()
+                        // A video just picked is not in the queue the speaker
+                        // is still answering with.
+                        if (there.any { it.videoId == session.videoId }) watch.followList(there)
                     }
                     LaunchedEffect(watch) { cast.loadDevices() }
                     watch.playsElsewhere = yieldsToSpeaker && !isFilmId(watching?.videoId.orEmpty())
@@ -2795,7 +2816,9 @@ fun App(
                 // a call site forgets.
                 val openFromRail: (String) -> Unit = {
                     if (castSpeaker != null) {
-                        openVideo(it, session.queue, start = StartAt.Resume)
+                        // Pressed further down the same list: the rows
+                        // between are passed over.
+                        playFrom(it, watch.list, start = StartAt.Resume)
                     } else {
                         trail.add(session.videoId)
                         watching = session.copy(videoId = it, start = StartAt.Resume)

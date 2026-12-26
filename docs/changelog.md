@@ -10370,3 +10370,43 @@ than that waits for Try again, where it used to start by itself.
 
 The television's cover also spun for ever behind the message; it no longer
 does (`TvLoadingCover(loading)`).
+
+## A speaker plays the list that was showing (2026-12-26)
+
+Reported from the iPhone with a recording: an agent's playlist, Play all, up
+next right; cast to the speaker, another list.
+
+Two causes. `castQueueOf` left out every row the library did not hold (three of
+that answer's ten), and what followed was the server's to choose, not up next's.
+And only the video's id was kept on the device, so after a kill the list was
+gone.
+
+- **A cast is up next as it is shown**, all of it: the list, then the
+  suggestions. A row not in the library goes with what it says
+  (`CastSong.Upstream`) and the server writes it in first. Suggestions still on
+  their way are waited for, 5 s at most.
+- **Any row of a list plays the whole list** (`playedFrom`): the row pressed,
+  the ones after it, the ones above it, then the suggestions. An agent's
+  answer, playlists, channels and their playlists, charts, Saved; phone and TV.
+  Home, search and history open one video and its suggestions; the TV Library's
+  history shelf, which played through, now does the same (`libraryQueue`). A
+  film keeps its own queue.
+- **A row further down up next passes over the rows between**, as before.
+- **The list is kept on the device** (`player.lastList`), as it was left:
+  dragged, pruned, or arranged on the speaker (`followList`).
+- Saved is read whole; it showed its first 24.
+- Up next's cap of 20 rows is gone: its rows are lazy since it is arranged by
+  hand, and the cap hid what was going to play.
+
+Driven against a gateway that reads the real one, writes nothing and is the
+only speaker:
+
+- iPhone 16e simulator: that answer, its fourth card: 5 to 10, 1 to 3, then 19
+  suggestions; the speaker got the 29. One taken away on the speaker, the app
+  killed twice, the cast ended: cast again, the same 28.
+- Android emulator: the second of a playlist of 140, killed, reopened, cast:
+  159 songs, the 140 first and in order. Scrolling it, 3 % janky frames (debug
+  build).
+- TV emulator: the second of a playlist of 12, up next 3 to 12, then 1.
+
+Not heard on a real speaker.
