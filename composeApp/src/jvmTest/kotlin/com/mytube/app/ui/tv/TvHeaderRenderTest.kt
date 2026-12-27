@@ -12,6 +12,7 @@ import com.mytube.app.ui.i18n.VietnameseStrings
 import com.mytube.app.ui.onSwing
 import com.mytube.app.ui.theme.MytubeTheme
 import kotlin.test.Test
+import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 /**
@@ -39,5 +40,32 @@ class TvHeaderRenderTest {
         } finally {
             scene.close()
         }
+    }
+
+    /** The clock is centred in the header, so a taller date would move the time on a feast. */
+    @Test
+    fun theWordsOnAColourAddNoHeight() = onSwing {
+        fun heightOn(day: Long): Int {
+            var height = 0
+            val scene = ImageComposeScene(width = 400, height = 200, density = Density(1f)) {
+                CompositionLocalProvider(LocalStrings provides VietnameseStrings) {
+                    MytubeTheme {
+                        HeaderClockContent(
+                            clockParts(day * 86_400L, VietnameseStrings),
+                            Modifier.onGloballyPositioned { height = it.size.height },
+                        )
+                    }
+                }
+            }
+            try {
+                scene.render()
+            } finally {
+                scene.close()
+            }
+            return height
+        }
+        val plain = heightOn(20_814)
+        assertEquals(plain, heightOn(20_855), "Tết")
+        assertEquals(plain, heightOn(21_372), "the full moon of a leap month")
     }
 }

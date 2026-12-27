@@ -98,6 +98,8 @@ final class VlcKitEngine: NSObject, IosEngine, VLCMediaPlayerDelegate {
     /// media starts from none.
     var hasFrame: Bool { (player.media?.statistics.displayedPictures ?? 0) > 0 }
 
+    var pictureAspect: Float { aspect(of: player.videoSize) }
+
     func setMuted(muted: Bool) {
         player.audio?.isMuted = muted
     }

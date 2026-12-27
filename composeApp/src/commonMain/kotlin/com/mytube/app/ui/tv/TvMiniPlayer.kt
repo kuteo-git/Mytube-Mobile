@@ -1,12 +1,13 @@
 package com.mytube.app.ui.tv
 
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
@@ -63,21 +64,24 @@ fun TvMiniPlayerContent(
     modifier: Modifier = Modifier,
 ) {
     KeepScreenOn((state as? WatchState.Playing)?.playback?.isPlaying == true)
+    val pictureWidth = MINI_HEIGHT * state.cornerAspect()
+    val width by animateDpAsState(pictureWidth, tween(RESHAPE_MILLIS), label = "corner width")
     Box(
         modifier
             .padding(end = TV_SAFE_HORIZONTAL, bottom = TV_SAFE_VERTICAL)
-            .width(MINI_WIDTH)
-            .aspectRatio(16f / 9f)
+            .size(width, MINI_HEIGHT)
             .clip(RoundedCornerShape(Radius.thumbnail))
             .background(Color.Black),
         contentAlignment = Alignment.Center,
     ) {
         when (state) {
             is WatchState.Loading ->
-                TvLoadingCover(mediaBaseUrl, state.cover.untitled(), shown = true, loading = true)
+                TvLoadingCover(mediaBaseUrl, state.cover.untitled(), shown = true, loading = true, COVER_SIZE)
 
             is WatchState.Playing -> {
-                if (player != null) VideoSurface(player, Modifier.fillMaxSize())
+                // At its last size from the start, the window opening over it:
+                // VLC draws the picture again at every size it is given.
+                if (player != null) VideoSurface(player, Modifier.requiredSize(pictureWidth, MINI_HEIGHT))
                 val playback = state.playback
                 val failed = playback.error.isNotEmpty()
                 TvLoadingCover(
@@ -85,11 +89,12 @@ fun TvMiniPlayerContent(
                     cover = Cover("", state.video.thumbnailPath),
                     shown = !state.hasPicture,
                     loading = !failed,
+                    modifier = COVER_SIZE,
                 )
                 when {
                     failed -> CouldNotPlay()
                     !state.hasPicture -> Unit
-                    playback.isBuffering -> TvSpinner()
+                    playback.isBuffering -> TvSpinner(disc = PAUSED_DISC)
                     !playback.isPlaying -> Paused()
                 }
             }
@@ -107,6 +112,17 @@ internal fun WatchState.fitsTheCorner(): Boolean = when (this) {
     is WatchState.Loading -> true
     is WatchState.Playing -> playback.error.isEmpty() && !playback.hasEnded
     is WatchState.Failed, is WatchState.Unavailable, is WatchState.Upcoming -> false
+}
+
+/**
+ * The shape of the corner's window: the picture's own, so that nothing of it
+ * is cut and no bars are drawn around it. Wide while there is no picture.
+ */
+internal fun WatchState.cornerAspect(): Float {
+    val playing = this as? WatchState.Playing ?: return WIDE
+    val aspect = playing.playback.pictureAspect
+    if (!playing.hasPicture || aspect <= 0f || playing.playback.error.isNotEmpty()) return WIDE
+    return aspect.coerceIn(NARROWEST_CORNER, WIDEST_CORNER)
 }
 
 /** Too small for words: the card it was opened from says which video this is. */
@@ -130,13 +146,25 @@ private fun Paused() = Box(
     Icon(PauseIcon, contentDescription = null, tint = Color.White, modifier = Modifier.size(PAUSED_DISC / 2))
 }
 
-/** A quarter of the television's 960dp, the household's word. */
-private val MINI_WIDTH = 240.dp
+private const val WIDE = 16f / 9f
 
+/** Past any film or phone video: a shape from a broken file does not cover the page. */
+internal const val NARROWEST_CORNER = 0.5f
+internal const val WIDEST_CORNER = 2.8f
+
+/** A 16:9 video is a quarter of the television's 960dp wide, the household's word. */
+private val MINI_HEIGHT = 135.dp
+
+/** Not the window's own size: the cover asks for its picture again at every width it is given. */
+private val COVER_SIZE = Modifier.requiredSize(MINI_HEIGHT * WIDE, MINI_HEIGHT)
+
+private const val RESHAPE_MILLIS = 300
+
+/** Fits the narrowest window. */
 private val PAUSED_DISC = 48.dp
 
 /** How far up from the screen's foot the corner's video reaches: what a list under it ends clear of. */
-val TV_MINI_ROOM = MINI_WIDTH * 9f / 16f + TV_SAFE_VERTICAL
+val TV_MINI_ROOM = MINI_HEIGHT + TV_SAFE_VERTICAL
 
 @Preview(widthDp = 960, heightDp = 540)
 @Composable

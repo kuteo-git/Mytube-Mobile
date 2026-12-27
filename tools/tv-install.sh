@@ -129,5 +129,8 @@ fi
 
 echo "==> compiling ahead of time (about a minute on a Chromecast)"
 "$adb" -s "$serial" shell cmd package compile -m speed -f com.mytube.app
+# Opened while that ran, the app runs uncompiled until it is started again:
+# 55% of its frames were late (2026-12-27).
+"$adb" -s "$serial" shell am force-stop com.mytube.app
 "$adb" -s "$serial" shell dumpsys package com.mytube.app | grep -m2 -E 'versionCode|versionName'
 "$adb" -s "$serial" shell dumpsys package dexopt | grep -A2 '\[com.mytube.app\]' | tail -1

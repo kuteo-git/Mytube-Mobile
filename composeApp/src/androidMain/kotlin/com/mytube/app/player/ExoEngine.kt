@@ -154,6 +154,7 @@ class ExoEngine(private val app: Context) : AndroidEngine {
     override val hasEnded: Boolean get() = player.playbackState == Player.STATE_ENDED
     override val hasFailed: Boolean get() = failed
     override val hasFrame: Boolean get() = framed
+    override val pictureAspect: Float get() = aspect
 
     override fun setMuted(muted: Boolean) {
         this.muted = muted

@@ -117,4 +117,5 @@ class EngineSwitch(private val app: Context) : AndroidEngine {
     override val hasEnded: Boolean get() = engine.hasEnded
     override val hasFailed: Boolean get() = engine.hasFailed
     override val hasFrame: Boolean get() = engine.hasFrame
+    override val pictureAspect: Float get() = engine.pictureAspect
 }

@@ -6,6 +6,7 @@ import com.mytube.app.domain.repository.PlaybackState
 import com.mytube.app.ui.watch.Cover
 import com.mytube.app.ui.watch.WatchState
 import kotlin.test.Test
+import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
@@ -33,5 +34,30 @@ class TvMiniPlayerTest {
         assertFalse(WatchState.Upcoming(video).fitsTheCorner())
         assertFalse(playing(PlaybackState(error = "refused")).fitsTheCorner())
         assertFalse(playing(PlaybackState(hasEnded = true)).fitsTheCorner())
+    }
+
+    private fun shape(playback: PlaybackState, hasPicture: Boolean = true) =
+        WatchState.Playing(video = video, playback = playback, hasPicture = hasPicture).cornerAspect()
+
+    @Test
+    fun theCornerTakesTheShapeOfThePicture() {
+        assertEquals(2.4f, shape(PlaybackState(pictureAspect = 2.4f)))
+        assertEquals(9f / 16f, shape(PlaybackState(pictureAspect = 9f / 16f)))
+    }
+
+    /** The cover, the spinner and the words about a failure are laid out for a wide window. */
+    @Test
+    fun withNoPictureToShowTheCornerIsWide() {
+        assertEquals(16f / 9f, WatchState.Loading(Cover.None).cornerAspect())
+        assertEquals(16f / 9f, WatchState.Failed("").cornerAspect())
+        assertEquals(16f / 9f, shape(PlaybackState(pictureAspect = 2.4f), hasPicture = false))
+        assertEquals(16f / 9f, shape(PlaybackState(pictureAspect = 0f)), "not known yet")
+        assertEquals(16f / 9f, shape(PlaybackState(pictureAspect = 9f / 16f, error = "refused")))
+    }
+
+    @Test
+    fun aShapeNoFilmHasDoesNotCoverThePage() {
+        assertEquals(WIDEST_CORNER, shape(PlaybackState(pictureAspect = 12f)))
+        assertEquals(NARROWEST_CORNER, shape(PlaybackState(pictureAspect = 0.01f)))
     }
 }

@@ -64,6 +64,9 @@ interface CoarseEngine {
      */
     val hasFrame: Boolean
 
+    /** The picture's width over its height, as it is shown. This video's only once it [hasFrame]. */
+    val pictureAspect: Float
+
     /** Silences the engine without touching [setVolume]'s level: used on the way to a resume position. */
     fun setMuted(muted: Boolean)
 
@@ -440,6 +443,7 @@ class CoarsePlayer(
                 isPlaying = playing,
                 isBuffering = buffering(),
                 hasFrame = engine.hasFrame,
+                pictureAspect = engine.pictureAspect,
             )
         }
         val now = _state.value

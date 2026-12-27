@@ -8,7 +8,7 @@ import kotlin.test.assertEquals
 /**
  * The header clock, split into its three sizes.
  *
- * Pure, so the civil-date maths and the twelve-hour conversion are tested
+ * Pure, so the date and the twelve-hour conversion are tested
  * without a screen. The clock reads Vietnam time (UTC+7), the one convention
  * the app already keeps (`vietnamHour`), so a television whose own zone drifts
  * still shows the house's time. The weekday name and the SA/CH word come from
@@ -26,7 +26,7 @@ class ClockPartsTest {
         val c = clockParts(sundayMorning, VietnameseStrings)
         assertEquals("08:09", c.time)
         assertEquals("SA", c.meridiem)
-        assertEquals("Chủ nhật, 27/12", c.date)
+        assertEquals("Chủ nhật, 19/11", c.date)
     }
 
     @Test
@@ -34,7 +34,7 @@ class ClockPartsTest {
         val c = clockParts(sundayMorning, EnglishStrings)
         assertEquals("08:09", c.time)
         assertEquals("AM", c.meridiem)
-        assertEquals("Sunday, 27/12", c.date)
+        assertEquals("Sunday, 19/11", c.date)
     }
 
     @Test
@@ -51,7 +51,7 @@ class ClockPartsTest {
         val c = clockParts(1_798_306_200L, VietnameseStrings)
         assertEquals("12:30", c.time)
         assertEquals("SA", c.meridiem)
-        assertEquals("Chủ nhật, 27/12", c.date)
+        assertEquals("Chủ nhật, 19/11", c.date)
     }
 
     @Test
@@ -63,38 +63,66 @@ class ClockPartsTest {
     }
 
     @Test
-    fun singleDigitDayAndMonthArePadded() {
-        // UTC 2026-01-05 02:07:00 -> VN Monday 09:07, 05/01.
+    fun aMondayInJanuary() {
+        // UTC 2026-01-05 02:07:00 -> VN Monday 09:07, 17/11 by the moon.
         val vi = clockParts(1_767_578_820L, VietnameseStrings)
         assertEquals("09:07", vi.time)
         assertEquals("SA", vi.meridiem)
-        assertEquals("Thứ Hai, 05/01", vi.date)
-        assertEquals("Monday, 05/01", clockParts(1_767_578_820L, EnglishStrings).date)
+        assertEquals("Thứ Hai, 17/11", vi.date)
+        assertEquals("Monday, 17/11", clockParts(1_767_578_820L, EnglishStrings).date)
     }
 
     @Test
-    fun theSevenHourOffsetCanRollIntoTheNewYear() {
+    fun theSevenHourOffsetCanRollIntoTheNextDay() {
         // UTC 2026-12-31 18:00:00 -> VN Friday 2027-01-01 01:00.
         val c = clockParts(1_798_740_000L, VietnameseStrings)
         assertEquals("01:00", c.time)
         assertEquals("SA", c.meridiem)
-        assertEquals("Thứ Sáu, 01/01", c.date)
+        assertEquals("Thứ Sáu, 24/11", c.date)
     }
 
     @Test
-    fun leapDayIsTheTwentyNinth() {
+    fun theLunarDateIsNotPadded() {
         // UTC 2028-02-29 03:00:00 -> VN Tuesday 2028-02-29 10:00.
         val c = clockParts(1_835_406_000L, VietnameseStrings)
         assertEquals("10:00", c.time)
-        assertEquals("Thứ Ba, 29/02", c.date)
+        assertEquals("Thứ Ba, 5/2", c.date)
     }
 
     @Test
-    fun aNonLeapFebruaryRollsToMarchFirst() {
+    fun theDateChangesAtMidnightInVietnam() {
         // UTC 2027-02-28 17:30:00 -> VN Monday 2027-03-01 00:30 -> 12:30 SA.
         val c = clockParts(1_803_835_800L, VietnameseStrings)
         assertEquals("12:30", c.time)
         assertEquals("SA", c.meridiem)
-        assertEquals("Thứ Hai, 01/03", c.date)
+        assertEquals("Thứ Hai, 24/1", c.date)
+    }
+
+    private fun noonOf(day: Long) = clockParts(day * 86_400L + 5 * 3_600L, VietnameseStrings)
+
+    @Test
+    fun tetIsItsFirstThreeDays() {
+        assertEquals(LunarFeast.None, noonOf(20_854).feast, "the last day of the old year")
+        assertEquals("Thứ Bảy, 1/1", noonOf(20_855).date)
+        assertEquals(LunarFeast.Tet, noonOf(20_855).feast)
+        assertEquals(LunarFeast.Tet, noonOf(20_857).feast, "the third")
+        assertEquals(LunarFeast.None, noonOf(20_858).feast, "the fourth")
+    }
+
+    @Test
+    fun theFifteenthIsTheFullMoonOfEveryMonth() {
+        assertEquals("Thứ Tư, 15/11", noonOf(20_810).date)
+        assertEquals(LunarFeast.FullMoon, noonOf(20_810).feast)
+        assertEquals(LunarFeast.FullMoon, noonOf(20_869).feast, "of the first month too")
+        assertEquals(LunarFeast.None, noonOf(20_814).feast)
+    }
+
+    @Test
+    fun aLeapMonthSaysSoAndKeepsItsFullMoon() {
+        assertEquals(false, noonOf(21_357).isLeapMonth)
+        assertEquals("Thứ Sáu, 1/5", noonOf(21_358).date)
+        assertEquals(true, noonOf(21_358).isLeapMonth)
+        assertEquals(true, noonOf(21_372).isLeapMonth)
+        assertEquals(LunarFeast.FullMoon, noonOf(21_372).feast)
     }
 }

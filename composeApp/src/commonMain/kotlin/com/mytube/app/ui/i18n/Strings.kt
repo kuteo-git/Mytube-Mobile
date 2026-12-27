@@ -43,6 +43,13 @@ interface Strings {
     val clockAm: String
     /** After noon: `PM` / `CH`. */
     val clockPm: String
+    /** After a date of the lunar calendar. */
+    val lunarSuffix: String
+    /** A month said twice, on the second. */
+    val lunarLeapMonth: String
+    val lunarTet: String
+    /** The fifteenth. */
+    val lunarFullMoon: String
 
     // --- server setup ------------------------------------------------------
     val appName: String
@@ -565,6 +572,10 @@ object EnglishStrings : Strings {
     override val weekdays = listOf("Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday")
     override val clockAm = "AM"
     override val clockPm = "PM"
+    override val lunarSuffix = "AL"
+    override val lunarLeapMonth = "Leap"
+    override val lunarTet = "Tết"
+    override val lunarFullMoon = "Full moon"
     override val appName = "Mytube"
     override val setupSubtitle = "The address of the Mac at home, on this wifi."
     override val serverAddressLabel = "Server address"
@@ -932,6 +943,10 @@ object VietnameseStrings : Strings {
     override val weekdays = listOf("Chủ nhật", "Thứ Hai", "Thứ Ba", "Thứ Tư", "Thứ Năm", "Thứ Sáu", "Thứ Bảy")
     override val clockAm = "SA"
     override val clockPm = "CH"
+    override val lunarSuffix = "AL"
+    override val lunarLeapMonth = "Nhuận"
+    override val lunarTet = "Tết"
+    override val lunarFullMoon = "Rằm"
     override val appName = "Mytube"
     override val setupSubtitle = "Địa chỉ của máy Mac ở nhà, trong cùng wifi này."
     override val serverAddressLabel = "Địa chỉ máy chủ"

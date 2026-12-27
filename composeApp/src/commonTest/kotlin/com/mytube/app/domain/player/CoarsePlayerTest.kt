@@ -26,6 +26,7 @@ class CoarsePlayerTest {
         override var hasEnded = false
         override var hasFailed = false
         override var hasFrame = false
+        override var pictureAspect = 0f
         override fun open(url: String, audioTrack: Int) {
             opened = url
             openedAudio = audioTrack
@@ -230,6 +231,19 @@ class CoarsePlayerTest {
 
         player.load(media.copy(url = "http://x/next.m3u8"), 0.0)
         assertFalse(player.state.value.hasFrame, "the last video's frame is not the next one's")
+    }
+
+    @Test
+    fun thePicturesShapeIsReported() {
+        val engine = FakeEngine()
+        val host = FakeHost()
+        val player = CoarsePlayer(engine, host)
+        player.load(media, 0.0)
+        player.play()
+        engine.pictureAspect = 2.4f
+        host.clock += 1.0
+        host.tick!!()
+        assertEquals(2.4f, player.state.value.pictureAspect)
     }
 
     @Test
