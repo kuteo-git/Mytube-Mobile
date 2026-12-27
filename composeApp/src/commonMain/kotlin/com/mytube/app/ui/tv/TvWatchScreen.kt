@@ -993,6 +993,7 @@ private fun UpNextRow(
     // card focus comes back to is still composed. It used to go back to the
     // start each time they went: reported as Back and Down after the fifth
     // video landing on the first.
+    // edge-guard: the player has no margins; its row starts on the title's line.
     LazyRow(
         state = memory.scroll,
         // Room above for a focused card's rise. None below: the rise is the

@@ -3,10 +3,8 @@ package com.mytube.app.ui.tv
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -83,10 +81,10 @@ internal fun <T : Any> TvShelfRow(
             memory.focused(moved, memory.lastId)
             rowState.animateScrollToItem(moved)
         }
-        LazyRow(
+        TvEdgeRow(
+            spacing = TV_CARD_GAP,
             state = rowState,
-            contentPadding = PaddingValues(horizontal = FOCUS_MAX_OUTSET, vertical = ROW_PADDING),
-            horizontalArrangement = Arrangement.spacedBy(TV_CARD_GAP),
+            vertical = ROW_PADDING,
             modifier = modifier
                 .onFocusChanged { memory.holding = it.hasFocus }
                 .entersAt(

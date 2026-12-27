@@ -1,6 +1,5 @@
 package com.mytube.app.ui.tv
 
-import com.mytube.app.ui.watch.bleed
 import com.mytube.app.domain.model.withoutCues
 import com.mytube.app.domain.model.AgentAbout
 import com.mytube.app.domain.model.answerMoments
@@ -11,7 +10,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -21,7 +19,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -140,6 +137,7 @@ fun TvAgentOverlay(
             .background(Tokens.bg.copy(alpha = GROUND_ALPHA))
             .tvModal(visible),
     ) {
+        CompositionLocalProvider(LocalPageMargins provides PageMargins(OVERLAY_MARGIN, OVERLAY_MARGIN)) {
         Column(
             Modifier.fillMaxSize().padding(horizontal = OVERLAY_MARGIN, vertical = 36.dp),
             verticalArrangement = Arrangement.spacedBy(Space.lg),
@@ -157,6 +155,7 @@ fun TvAgentOverlay(
                 row.isNotEmpty() -> CardRow(last!!, row, video, mediaBaseUrl, opening, strings, firstCard, onOpenCard)
                 video == null && last == null && state.chips.isNotEmpty() -> Chips(state.chips, onAsk)
             }
+        }
         }
     }
 }
@@ -266,12 +265,7 @@ private fun CardRow(
     firstCard: FocusRequester,
     onOpenCard: (AgentCard, List<AgentCard>) -> Unit,
 ) {
-    LazyRow(
-        // To the screen's edges, the margin inside the scroll.
-        modifier = Modifier.bleed(OVERLAY_MARGIN),
-        contentPadding = PaddingValues(horizontal = OVERLAY_MARGIN + FOCUS_MAX_OUTSET, vertical = FOCUS_MAX_OUTSET),
-        horizontalArrangement = Arrangement.spacedBy(TV_CARD_GAP),
-    ) {
+    TvEdgeRow(TV_CARD_GAP, vertical = FOCUS_MAX_OUTSET) {
         itemsIndexed(row, key = { _, item -> item.key }) { place, item ->
             val modifier = if (place == 0) Modifier.focusRequester(firstCard) else Modifier
             if (item is TvAgentRowItem.Moment) {
@@ -407,11 +401,7 @@ private fun BoxScope.NumberBadge(number: Int) {
 /** Things to ask, before anything has been: each a button, for a household without a voice to spare. */
 @Composable
 private fun Chips(chips: List<String>, onAsk: (String) -> Unit) {
-    LazyRow(
-        modifier = Modifier.bleed(OVERLAY_MARGIN),
-        contentPadding = PaddingValues(horizontal = OVERLAY_MARGIN + FOCUS_MAX_OUTSET, vertical = FOCUS_MAX_OUTSET),
-        horizontalArrangement = Arrangement.spacedBy(Space.md),
-    ) {
+    TvEdgeRow(Space.md, vertical = FOCUS_MAX_OUTSET) {
         itemsIndexed(chips, key = { _, chip -> chip }) { _, chip ->
             GlassButton(label = chip, onClick = { onAsk(chip) })
         }

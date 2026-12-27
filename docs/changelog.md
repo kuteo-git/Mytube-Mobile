@@ -10739,3 +10739,32 @@ Home; the one chosen has a branch at each side.
 - `ClockPartsTest` red first for the season; the header's height is asserted with
   branches taller than the clock. On the TV emulator with its date moved: none on
   22/12, there on 23/12 and 1/1, gone on 8/1.
+
+## A television's rows run off the screen's edge, and Tết Tây (2026-12-27)
+
+Reported: the shelves in Library and on a channel's page are cropped at both
+sides, unlike Home's; look for others.
+
+- **The cause was one**: the page stood in from the screen by the safe margin
+  and the row was laid out inside it, so a card was cut at the margin as if
+  broken off. Measured on 1920 px: Library stopped at 1824, a channel at 96 and
+  1824, a film page's cast, seasons and episodes began at 64, the films a search
+  found stopped at 1824. Home, Films, up next and the agent were right.
+- **`TvEdgeRow` is the television's one sideways row**: it reaches out by the
+  page's margins (`LocalPageMargins`, given by whoever pads) and puts them inside
+  its scroll, so the first and last cards stand where they stood. `EdgeGuardTest`
+  refuses a bare `LazyRow` in `ui/tv`.
+- **The first build still cut a channel's shelves**, its test green: the page was
+  in `TabScaffold`, whose Material `Surface` clips. The test held only the list.
+  It goes through `ChannelContent` now, was red, and the television's channel is
+  out of the scaffold.
+- `TvEdgeRowTest` reads what is left of each card after every clip, red first on
+  all four pages. Seen on the TV emulator, each row at both ends; Back returns
+  to the card.
+- The web's film rows were 4 px short on a phone and 12 on a desktop; its side is
+  in the server's changelog. The phone app's rows were read in the code, not run.
+
+**Tết Tây**, asked for with it: the clock's branches from 31 December to
+3 January and a red "Tết Tây" on the first (`daysFromNewYear`), over the lunar
+date it keeps. `LunarFeast` is `Feast`. Seen on the emulator with its date moved:
+none on 30/12, branches on 31/12, the mark on 1/1, gone on 4/1.

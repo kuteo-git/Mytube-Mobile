@@ -158,6 +158,23 @@ fun ChannelContent(
     Box(Modifier.fillMaxSize().glassSource()) {
     if (state is ChannelState.Missing) {
         EmptyState(strings.channelMissing, strings.channelMissingDetail)
+    } else if (state is ChannelState.Ready && LocalTelevision.current) {
+        // Not in the scaffold: its `Surface` clips, and the shelves run past
+        // the page's margins to the screen's edges.
+        TvChannel(
+            ready = state,
+            playlistsState = playlistsState,
+            mediaBaseUrl = mediaBaseUrl,
+            opening = opening,
+            openFailed = openFailed,
+            onOpenVideo = onOpenVideo,
+            onOpenPlaylist = onOpenPlaylist,
+            onToggleSubscribed = onToggleSubscribed,
+            onSelectSort = onSelectSort,
+            onLoadMore = onLoadMore,
+            onSelectTab = onSelectTab,
+            onLoadMorePlaylists = onLoadMorePlaylists,
+        )
     } else TabScaffold(
         loading = state is ChannelState.Loading,
         needsServer = state is ChannelState.NeedsServer,
@@ -175,49 +192,6 @@ fun ChannelContent(
         // card: it is the same list for every row, and rebuilding it inside
         // `items` would allocate one per visible thumbnail on every scroll frame.
         val queue = remember(ready.videos) { ready.videos.map { it.asQueueItem() } }
-
-        // A grid of Home's cards on a television, as the other pages of
-        // videos are — see `TvGrid`. The same header, sorts, skeleton and
-        // next-page rule; the cards are what change.
-        //
-        // No Playlists tab on the television: browsing a channel's playlists is
-        // a phone act, and a focusable tab row in the grid's heading is a focus
-        // problem of its own, left for when the set needs it.
-        if (LocalTelevision.current) {
-            // The playlists are a shelf of their own here, asked for with the page.
-            LaunchedEffect(Unit) { onSelectTab(ChannelTab.Playlists) }
-            TvShelfPage(
-                shelves = channelShelves(ready, playlistsState, strings),
-                mediaBaseUrl = mediaBaseUrl,
-                strings = strings,
-                opening = opening,
-                onOpenVideo = { video, _ -> onOpenVideo(video, queue) },
-                onOpenLink = { link ->
-                    (playlistsState as? PlaylistsState.Ready)?.playlists?.firstOrNull { it.id == link.id }?.let(onOpenPlaylist)
-                },
-                onShelfEnd = { shelf -> if (shelf is PageShelf.Links) onLoadMorePlaylists() else onLoadMore() },
-                linkPlaceholder = PlaylistIcon,
-            ) {
-                TvChannelHeader(
-                    channel = ready.channel,
-                    meta = channelMeta(ready.channel, ready.videoCount, strings),
-                    mediaBaseUrl = mediaBaseUrl,
-                ) { SubscribeButton(ready.channel.subscribed, onToggleSubscribed) }
-                if (ready.sortOptions.isNotEmpty()) {
-                    SortRow(ready.sortOptions, ready.sortIndex, onSelectSort)
-                }
-                if (ready.sorting) TvGridSkeleton(rows = 1)
-                if (openFailed) {
-                    Text(
-                        text = strings.youtubeUnreachable,
-                        color = Tokens.text2,
-                        fontSize = 13.sp,
-                        modifier = Modifier.padding(horizontal = Space.lg, vertical = Space.sm),
-                    )
-                }
-            }
-            return@TabScaffold
-        }
 
         // The phone draws the header, then a two-tab strip over a pager the two
         // lists swipe between. The header collapses as the list scrolls and the
@@ -270,6 +244,58 @@ fun ChannelContent(
     // bar and no tab bar, so without it a channel that would not load is a dead
     // end — and Android's system back leaves the app entirely, while iOS has no
     // system back at all. The way out has to be on the screen.
+    }
+}
+
+/** The channel on a television: its videos and its playlists as shelves, as Home's are. */
+@Composable
+private fun TvChannel(
+    ready: ChannelState.Ready,
+    playlistsState: PlaylistsState,
+    mediaBaseUrl: String,
+    opening: String,
+    openFailed: Boolean,
+    onOpenVideo: (Video, List<QueueItem>) -> Unit,
+    onOpenPlaylist: (ChannelPlaylist) -> Unit,
+    onToggleSubscribed: () -> Unit,
+    onSelectSort: (SortOption) -> Unit,
+    onLoadMore: () -> Unit,
+    onSelectTab: (ChannelTab) -> Unit,
+    onLoadMorePlaylists: () -> Unit,
+) {
+    val strings = LocalStrings.current
+    val queue = remember(ready.videos) { ready.videos.map { it.asQueueItem() } }
+    // The playlists are a shelf of their own here, asked for with the page.
+    LaunchedEffect(Unit) { onSelectTab(ChannelTab.Playlists) }
+    TvShelfPage(
+        shelves = channelShelves(ready, playlistsState, strings),
+        mediaBaseUrl = mediaBaseUrl,
+        strings = strings,
+        opening = opening,
+        onOpenVideo = { video, _ -> onOpenVideo(video, queue) },
+        onOpenLink = { link ->
+            (playlistsState as? PlaylistsState.Ready)?.playlists?.firstOrNull { it.id == link.id }?.let(onOpenPlaylist)
+        },
+        onShelfEnd = { shelf -> if (shelf is PageShelf.Links) onLoadMorePlaylists() else onLoadMore() },
+        linkPlaceholder = PlaylistIcon,
+    ) {
+        TvChannelHeader(
+            channel = ready.channel,
+            meta = channelMeta(ready.channel, ready.videoCount, strings),
+            mediaBaseUrl = mediaBaseUrl,
+        ) { SubscribeButton(ready.channel.subscribed, onToggleSubscribed) }
+        if (ready.sortOptions.isNotEmpty()) {
+            SortRow(ready.sortOptions, ready.sortIndex, onSelectSort)
+        }
+        if (ready.sorting) TvGridSkeleton(rows = 1)
+        if (openFailed) {
+            Text(
+                text = strings.youtubeUnreachable,
+                color = Tokens.text2,
+                fontSize = 13.sp,
+                modifier = Modifier.padding(horizontal = Space.lg, vertical = Space.sm),
+            )
+        }
     }
 }
 
