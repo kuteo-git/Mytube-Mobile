@@ -128,6 +128,8 @@ final class AvEngine: NSObject, IosEngine {
         return framed
     }
 
+    var pictureAspect: Float { aspect(of: player.currentItem?.presentationSize ?? .zero) }
+
     func setMuted(muted: Bool) { player.isMuted = muted }
 
     func setVolume(level: Float) { player.volume = max(0, min(1, level)) }
@@ -228,6 +230,11 @@ private final class PictureView: UIView {
         picture?.frame = bounds
         CATransaction.commit()
     }
+}
+
+/// Width over height, or 0 while there is no size.
+func aspect(of video: CGSize) -> Float {
+    video.width > 0 && video.height > 0 ? Float(video.width / video.height) : 0
 }
 
 /// How much a video fitted in a box is scaled to fill it, `fill` of the way.

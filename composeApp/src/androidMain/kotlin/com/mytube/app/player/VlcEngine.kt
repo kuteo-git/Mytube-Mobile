@@ -221,6 +221,7 @@ class VlcAndroidEngine(context: Context) : AndroidEngine {
     override val hasFailed: Boolean get() = failed
 
     override val hasFrame: Boolean get() = framed
+    override val pictureAspect: Float get() = aspect
 
     override fun setMuted(muted: Boolean) {
         this.muted = muted

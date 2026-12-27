@@ -164,6 +164,8 @@ data class PlaybackState(
      * for a keyframe, and the surface keeps showing what it last held.
      */
     val hasFrame: Boolean = false,
+    /** The picture's width over its height, as it is shown. This video's only once it [hasFrame]. */
+    val pictureAspect: Float = 0f,
     val positionSeconds: Double = 0.0,
     /** Zero until the player knows, which is a moment after loading. */
     val durationSeconds: Double = 0.0,

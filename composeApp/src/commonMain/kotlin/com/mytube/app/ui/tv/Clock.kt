@@ -1,11 +1,16 @@
 package com.mytube.app.ui.tv
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -13,32 +18,49 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.mytube.app.domain.model.LunarDate
+import com.mytube.app.domain.model.lunarDateOf
+import com.mytube.app.ui.i18n.EnglishStrings
 import com.mytube.app.ui.i18n.LocalStrings
 import com.mytube.app.ui.i18n.Strings
+import com.mytube.app.ui.i18n.VietnameseStrings
+import com.mytube.app.ui.theme.MytubeTheme
 import com.mytube.app.ui.theme.Tokens
 import kotlin.time.Clock
 import kotlinx.coroutines.delay
+import org.jetbrains.compose.ui.tooling.preview.Preview
 
 /** Vietnam keeps UTC+7 the year round, and the app has no timezone database. */
 private const val VN_OFFSET_SECONDS = 7 * 3_600L
 
 /**
- * The clock in three pieces, so the header can draw the time large and the
- * date small. The weekday name and the SA/CH word belong to the language and
- * come from [Strings].
+ * The clock in pieces, so the header can draw the time large, the date small
+ * and the words about it on a colour. The weekday name and the SA/CH word
+ * belong to the language and come from [Strings].
  */
-data class ClockParts(val time: String, val meridiem: String, val date: String)
+data class ClockParts(
+    val time: String,
+    val meridiem: String,
+    /** By the lunar calendar. */
+    val date: String,
+    val isLeapMonth: Boolean,
+    val feast: LunarFeast,
+)
+
+/** The days of the lunar calendar the household keeps. */
+enum class LunarFeast { None, Tet, FullMoon }
 
 /**
- * `08:09` · `SA` · `Chủ nhật, 27/12` from a Unix second, in Vietnam time.
+ * `08:09` · `SA` · `Chủ nhật, 19/11` from a Unix second, in Vietnam time.
  *
- * Civil date from the day count by Howard Hinnant's algorithm, the weekday by
- * counting from the Thursday that was 1970-01-01. Twelve-hour, so midnight and
- * noon both read twelve. No year: the header has no room for one and the day
- * and month answer "what is today".
+ * The weekday by counting from the Thursday that was 1970-01-01. Twelve-hour,
+ * so midnight and noon both read twelve. No year: the header has no room for
+ * one and the day and month answer "what is today".
  */
 fun clockParts(epochSeconds: Long, strings: Strings): ClockParts {
     val local = epochSeconds + VN_OFFSET_SECONDS
@@ -46,15 +68,7 @@ fun clockParts(epochSeconds: Long, strings: Strings): ClockParts {
     val secondOfDay = local - days * 86_400L
 
     val weekday = ((days % 7L) + 4L).toInt() % 7 // 0 = Sunday
-
-    val z = days + 719_468L
-    val era = z / 146_097L
-    val doe = z - era * 146_097L
-    val yoe = (doe - doe / 1_460L + doe / 36_524L - doe / 146_096L) / 365L
-    val dayOfYear = doe - (365L * yoe + yoe / 4L - yoe / 100L)
-    val mp = (5L * dayOfYear + 2L) / 153L
-    val day = (dayOfYear - (153L * mp + 2L) / 5L + 1L).toInt()
-    val month = (if (mp < 10L) mp + 3L else mp - 9L).toInt()
+    val lunar = lunarDateOf(days)
 
     val hour24 = (secondOfDay / 3_600L).toInt()
     val minute = ((secondOfDay % 3_600L) / 60L).toInt()
@@ -63,8 +77,16 @@ fun clockParts(epochSeconds: Long, strings: Strings): ClockParts {
     return ClockParts(
         time = "${two(hour12)}:${two(minute)}",
         meridiem = if (hour24 < 12) strings.clockAm else strings.clockPm,
-        date = "${strings.weekdays[weekday]}, ${two(day)}/${two(month)}",
+        date = "${strings.weekdays[weekday]}, ${lunar.day}/${lunar.month}",
+        isLeapMonth = lunar.isLeapMonth,
+        feast = feastOf(lunar),
     )
+}
+
+private fun feastOf(date: LunarDate): LunarFeast = when {
+    date.month == 1 && !date.isLeapMonth && date.day <= 3 -> LunarFeast.Tet
+    date.day == 15 -> LunarFeast.FullMoon
+    else -> LunarFeast.None
 }
 
 private fun two(n: Int): String = if (n < 10) "0$n" else n.toString()
@@ -86,7 +108,12 @@ internal fun HeaderClock(modifier: Modifier = Modifier) {
             epoch = Clock.System.now().epochSeconds
         }
     }
-    val parts = clockParts(epoch, strings)
+    HeaderClockContent(clockParts(epoch, strings), modifier)
+}
+
+@Composable
+internal fun HeaderClockContent(parts: ClockParts, modifier: Modifier = Modifier) {
+    val strings = LocalStrings.current
     Column(modifier, horizontalAlignment = Alignment.End) {
         Row {
             Text(
@@ -107,6 +134,59 @@ internal fun HeaderClock(modifier: Modifier = Modifier) {
                 modifier = Modifier.alignByBaseline(),
             )
         }
-        Text(parts.date, color = Tokens.text2, fontSize = 15.sp, lineHeight = 18.sp)
+        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            DateText(parts.date)
+            if (parts.isLeapMonth) DateMark(strings.lunarLeapMonth, LEAP_MONTH, Color.White)
+            DateText(strings.lunarSuffix)
+            when (parts.feast) {
+                LunarFeast.None -> Unit
+                LunarFeast.Tet -> DateMark(strings.lunarTet, TET, Color.White)
+                LunarFeast.FullMoon -> DateMark(strings.lunarFullMoon, FULL_MOON, Tokens.invertText)
+            }
+        }
+    }
+}
+
+@Composable
+private fun DateText(text: String) =
+    Text(text, color = Tokens.text2, fontSize = 15.sp, lineHeight = DATE_LINE, maxLines = 1)
+
+/** A word on its own colour, no taller than the date it follows: the header keeps its height. */
+@Composable
+private fun DateMark(text: String, ground: Color, ink: Color) = Text(
+    text,
+    color = ink,
+    fontSize = 13.sp,
+    lineHeight = DATE_LINE,
+    fontWeight = FontWeight.Medium,
+    maxLines = 1,
+    modifier = Modifier
+        .clip(RoundedCornerShape(percent = 50))
+        .background(ground)
+        .padding(horizontal = 7.dp),
+)
+
+private val DATE_LINE = 18.sp
+
+private val TET = Color(0xFFD32F2F)
+private val FULL_MOON = Color(0xFFFFC93C)
+private val LEAP_MONTH = Color(0xFF1C62B9)
+
+@Preview(widthDp = 400, heightDp = 80)
+@Composable
+private fun HeaderClockTetPreview() = clockPreview(VietnameseStrings, 20_855)
+
+@Preview(widthDp = 400, heightDp = 80)
+@Composable
+private fun HeaderClockFullMoonPreview() = clockPreview(EnglishStrings, 20_810)
+
+@Preview(widthDp = 400, heightDp = 80)
+@Composable
+private fun HeaderClockLeapFullMoonPreview() = clockPreview(VietnameseStrings, 21_372)
+
+@Composable
+private fun clockPreview(strings: Strings, day: Long) = MytubeTheme {
+    CompositionLocalProvider(LocalStrings provides strings) {
+        HeaderClockContent(clockParts(day * 86_400L, strings))
     }
 }
