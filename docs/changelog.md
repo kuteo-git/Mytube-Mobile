@@ -10706,3 +10706,16 @@ goes both ways.
   film (VLC), playing and paused, over the picture, on Play, on up next and in
   the Settings panel, a five-second hold (once, no bouncing back), and the
   switch off. Not yet tried on the household's Chromecast.
+
+## The clock on the television's player (2026-12-27)
+
+Asked for: the clock in the watch page, as far from the right edge as the title
+is from the left.
+
+- The header's own `HeaderClock`, beside the title and coming and going with the
+  controls. Home and Films keep theirs. A long title wraps before it.
+- **The date is white there and the dark band reaches below it.** In the page's
+  grey it was lost over a bright scene (measured on a screenshot: contrast 1.6
+  to 1): the band ended with the title and was already clear by the date's line.
+  The band is its own layer now, 150dp, and no longer the title's background.
+- `TvPlayerClockTest`, red first: no clock was found.

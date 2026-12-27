@@ -79,7 +79,7 @@ internal fun TvPageHeader(
             Text(strings.search, color = Tokens.text2, fontSize = 16.sp, lineHeight = 20.sp)
         }
         Spacer(Modifier.weight(1f))
-        HeaderClock()
+        HeaderClock(dateColor = Tokens.text2)
     }
 }
 

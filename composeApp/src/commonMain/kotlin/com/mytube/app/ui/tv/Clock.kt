@@ -98,7 +98,11 @@ private fun two(n: Int): String = if (n < 10) "0$n" else n.toString()
  * second a loop. It takes no press, as the mark did not.
  */
 @Composable
-internal fun HeaderClock(modifier: Modifier = Modifier) {
+internal fun HeaderClock(
+    /** Grey on a page; over a picture, white: grey was lost on a bright one. */
+    dateColor: Color,
+    modifier: Modifier = Modifier,
+) {
     val strings = LocalStrings.current
     var epoch by remember { mutableStateOf(Clock.System.now().epochSeconds) }
     LaunchedEffect(Unit) {
@@ -108,11 +112,11 @@ internal fun HeaderClock(modifier: Modifier = Modifier) {
             epoch = Clock.System.now().epochSeconds
         }
     }
-    HeaderClockContent(clockParts(epoch, strings), modifier)
+    HeaderClockContent(clockParts(epoch, strings), dateColor, modifier)
 }
 
 @Composable
-internal fun HeaderClockContent(parts: ClockParts, modifier: Modifier = Modifier) {
+internal fun HeaderClockContent(parts: ClockParts, dateColor: Color, modifier: Modifier = Modifier) {
     val strings = LocalStrings.current
     Column(modifier, horizontalAlignment = Alignment.End) {
         Row {
@@ -135,9 +139,9 @@ internal fun HeaderClockContent(parts: ClockParts, modifier: Modifier = Modifier
             )
         }
         Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            DateText(parts.date)
+            DateText(parts.date, dateColor)
             if (parts.isLeapMonth) DateMark(strings.lunarLeapMonth, LEAP_MONTH, Color.White)
-            DateText(strings.lunarSuffix)
+            DateText(strings.lunarSuffix, dateColor)
             when (parts.feast) {
                 LunarFeast.None -> Unit
                 LunarFeast.Tet -> DateMark(strings.lunarTet, TET, Color.White)
@@ -148,8 +152,8 @@ internal fun HeaderClockContent(parts: ClockParts, modifier: Modifier = Modifier
 }
 
 @Composable
-private fun DateText(text: String) =
-    Text(text, color = Tokens.text2, fontSize = 15.sp, lineHeight = DATE_LINE, maxLines = 1)
+private fun DateText(text: String, color: Color) =
+    Text(text, color = color, fontSize = 15.sp, lineHeight = DATE_LINE, maxLines = 1)
 
 /** A word on its own colour, no taller than the date it follows: the header keeps its height. */
 @Composable
@@ -187,6 +191,6 @@ private fun HeaderClockLeapFullMoonPreview() = clockPreview(VietnameseStrings, 2
 @Composable
 private fun clockPreview(strings: Strings, day: Long) = MytubeTheme {
     CompositionLocalProvider(LocalStrings provides strings) {
-        HeaderClockContent(clockParts(day * 86_400L, strings))
+        HeaderClockContent(clockParts(day * 86_400L, strings), Tokens.text2)
     }
 }

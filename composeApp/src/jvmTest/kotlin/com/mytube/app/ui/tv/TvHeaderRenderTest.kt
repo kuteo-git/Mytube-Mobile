@@ -11,6 +11,7 @@ import com.mytube.app.ui.i18n.LocalStrings
 import com.mytube.app.ui.i18n.VietnameseStrings
 import com.mytube.app.ui.onSwing
 import com.mytube.app.ui.theme.MytubeTheme
+import com.mytube.app.ui.theme.Tokens
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -30,7 +31,7 @@ class TvHeaderRenderTest {
         val scene = ImageComposeScene(width = 400, height = 200, density = Density(1f)) {
             CompositionLocalProvider(LocalStrings provides VietnameseStrings) {
                 MytubeTheme {
-                    HeaderClock(Modifier.onGloballyPositioned { height = it.size.height })
+                    HeaderClock(Tokens.text2, Modifier.onGloballyPositioned { height = it.size.height })
                 }
             }
         }
@@ -52,6 +53,7 @@ class TvHeaderRenderTest {
                     MytubeTheme {
                         HeaderClockContent(
                             clockParts(day * 86_400L, VietnameseStrings),
+                            Tokens.text2,
                             Modifier.onGloballyPositioned { height = it.size.height },
                         )
                     }

@@ -660,6 +660,9 @@ private fun Playing(
                 .focusProperties { onEnter = { if (!controls) cancelFocusChange() } }
                 .focusGroup(),
         ) {
+            // Behind the title and the clock, and reaching below them: ending
+            // with the title it was clear by the date, lost on a bright picture.
+            Box(Modifier.fillMaxWidth().height(TOP_SCRIM_HEIGHT).scrim(TOP_SCRIM, ScrimAxis.Down))
             Controls(
                 state = state,
                 live = live,
@@ -789,32 +792,35 @@ private fun Controls(
     // a two-line title over the controls left its titles one line each, and
     // a seek's preview pushed the row off the screen.
     Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.SpaceBetween) {
-        Column(
+        Row(
             Modifier
                 .weight(1f, fill = false)
                 .fillMaxWidth()
-                .scrim(TOP_SCRIM, ScrimAxis.Down)
                 // Only the top is a screen edge. The safe margin under it too
                 // was what a two-line title cost the channel's name.
                 .padding(start = TV_SAFE_HORIZONTAL, end = TV_SAFE_HORIZONTAL, top = TV_SAFE_VERTICAL, bottom = Space.sm),
+            horizontalArrangement = Arrangement.spacedBy(Space.xl),
         ) {
-            Text(
-                text = video.title,
-                color = Tokens.text,
-                fontSize = 22.sp,
-                lineHeight = 28.sp,
-                fontWeight = FontWeight.Medium,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-            )
-            Spacer(Modifier.height(Space.xs))
-            Text(
-                text = video.channel.name,
-                color = Tokens.text2,
-                fontSize = 15.sp,
-                lineHeight = 20.sp,
-                maxLines = 1,
-            )
+            Column(Modifier.weight(1f)) {
+                Text(
+                    text = video.title,
+                    color = Tokens.text,
+                    fontSize = 22.sp,
+                    lineHeight = 28.sp,
+                    fontWeight = FontWeight.Medium,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Spacer(Modifier.height(Space.xs))
+                Text(
+                    text = video.channel.name,
+                    color = Tokens.text2,
+                    fontSize = 15.sp,
+                    lineHeight = 20.sp,
+                    maxLines = 1,
+                )
+            }
+            HeaderClock(dateColor = Tokens.text)
         }
 
         Column(
@@ -1568,8 +1574,10 @@ private val TRACK = 4.dp
 /** Thicker while focused, so it says "left and right move this". */
 private val TRACK_FOCUSED = 8.dp
 
+private val TOP_SCRIM_HEIGHT = 150.dp
 private val TOP_SCRIM = Brush.verticalGradient(
-    0f to Color.Black.copy(alpha = 0.75f),
+    0f to Color.Black.copy(alpha = 0.8f),
+    0.55f to Color.Black.copy(alpha = 0.6f),
     1f to Color.Transparent,
 )
 private val BOTTOM_SCRIM = Brush.verticalGradient(
