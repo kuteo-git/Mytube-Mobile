@@ -3,6 +3,11 @@ package com.mytube.app.ui.watch
 import com.mytube.app.domain.model.StartAt
 import com.mytube.app.domain.repository.FeedPage
 import com.mytube.app.StubVideoRepository
+import com.mytube.app.data.local.decodeList
+import com.mytube.app.data.local.encodeList
+import com.mytube.app.data.remote.toBody
+import com.mytube.app.domain.model.CastItem
+import com.mytube.app.domain.model.CastSong
 import com.mytube.app.domain.model.Channel
 import com.mytube.app.domain.model.Video
 import com.mytube.app.domain.repository.PlaybackState
@@ -41,9 +46,9 @@ class WatchCastTest {
     @Test
     fun `a speaker gets the rest of the list a video was opened from`() {
         val queue = listOf(item("a"), item("b"), item("c", inLibrary = false), item("d"))
-        assertEquals(listOf("b", "d"), castQueueOf("b", queue))
-        assertEquals(listOf("x"), castQueueOf("x", queue), "a video not in the list goes alone")
-        assertEquals(listOf("d"), castQueueOf("d", queue))
+        assertEquals(listOf("b", "c", "d"), castQueueOf("b", queue).map { it.videoId }, "new to the library or not")
+        assertEquals(listOf("x"), castQueueOf("x", queue).map { it.videoId }, "a video not in the list goes alone")
+        assertEquals(listOf("d"), castQueueOf("d", queue).map { it.videoId })
     }
 
     @Test
@@ -51,7 +56,98 @@ class WatchCastTest {
         val model = open(RailVideos(rail = listOf("r1", "r2")))
         // The suggestion the library lacks goes too: the gateway writes what it
         // served into the catalogue before the speaker is handed it.
-        assertEquals(listOf("first", "r1", "r2", "upstream"), model.castQueue())
+        assertEquals(listOf("first", "r1", "r2", "upstream"), model.castQueue().map { it.videoId })
+    }
+
+    /**
+     * The household's recording, 2026-12-26: an agent's playlist of ten, all
+     * played on the phone, and the speaker got seven. The fifth, seventh and
+     * eighth had never been in the library.
+     */
+    @Test
+    fun `a speaker is handed up next as it is shown, songs new to the library too`() = runTest(dispatcher) {
+        val fresh = setOf("s5", "s7", "s8")
+        val songs = listOf("first") + (2..10).map { "s$it" }
+        val model = open(RailVideos(rail = listOf("r1", "r2")), openedFrom = songs.map { item(it, inLibrary = it !in fresh) })
+        val shown = (model.state.value as WatchState.Playing).upNext.map { it.id }
+        assertEquals(songs.drop(1) + listOf("r1", "r2", "upstream"), shown)
+        assertEquals(listOf("first") + shown, model.castQueue().map { it.videoId })
+    }
+
+    @Test
+    fun `a song new to the library goes to the speaker with what its row says`() = runTest(dispatcher) {
+        val model = open(RailVideos(rail = emptyList()), openedFrom = listOf(item("first"), item("s2", inLibrary = false), item("s3")))
+        val sent = model.castQueue().associateBy { it.videoId }
+        assertEquals("s2", (sent.getValue("s2") as CastSong.Upstream).video.title)
+        assertEquals(CastSong.Held("s3"), sent["s3"])
+    }
+
+    /** "bấm bất kì 1 item trong collection": the fourth of ten pressed plays 4 to 10, then 1 to 3. */
+    @Test
+    fun `any row of a list pressed plays the whole list`() {
+        val list = (1..10).map { item("$it") }
+        assertEquals((4..10).map { "$it" } + listOf("1", "2", "3"), list.playedFrom("4").map { it.id })
+        assertEquals(list, list.playedFrom("1"))
+        assertEquals(list, list.playedFrom("elsewhere"))
+    }
+
+    /** A row further down up next passes over the ones between, and the wrap is not dealt again. */
+    @Test
+    fun `a row pressed in up next goes on from there`() = runTest(dispatcher) {
+        val model = open(RailVideos(rail = listOf("r1", "5")), openedFrom = listOf("first", "5", "6", "7", "1").map { item(it) })
+        model.advanceTo("7", start = StartAt.Resume)
+        advanceUntilIdle()
+        assertEquals(listOf("1", "r1", "upstream"), shown(model), "5 was passed over, and no suggestion brings it back")
+    }
+
+    /** Dragged or pruned at the speaker, or started from another phone: up next here is the speaker's queue. */
+    @Test
+    fun `the speaker's queue becomes this sitting's list`() = runTest(dispatcher) {
+        val prefs = ListPrefs()
+        val model = open(RailVideos(rail = listOf("r1")), openedFrom = listOf("first", "a", "b").map { item(it) }, prefs = prefs)
+        model.moveUpNext(from = 1, to = 0)
+        model.followList(listOf("first", "b", "z").map { CastItem(it, "Song $it", "Chan", "", 200, 7, "") })
+        advanceUntilIdle()
+        assertEquals(listOf("b", "z", "r1", "upstream"), shown(model))
+        assertEquals("Song z", (model.state.value as WatchState.Playing).upNext[1].title)
+        assertEquals(listOf("first", "b", "z"), prefs.list.map { it.id }, "kept for when the app is killed")
+        assertEquals(listOf("first", "b", "z", "r1", "upstream"), model.castQueue().map { it.videoId })
+    }
+
+    /** "tính luôn case tắt app": what is kept opens as the same up next, and casts as it. */
+    @Test
+    fun `the list is kept as it was left, and a killed app opens it again`() = runTest(dispatcher) {
+        val prefs = ListPrefs()
+        val rail = RailVideos(rail = listOf("r1"))
+        val model = open(rail, openedFrom = listOf(item("first"), item("a"), item("b", inLibrary = false), item("c")), prefs = prefs)
+        assertEquals(listOf("first", "a", "b", "c"), prefs.list.map { it.id })
+        model.moveUpNext(from = 1, to = 0)
+        model.removeUpNext(1)
+        advanceUntilIdle()
+        val left = shown(model)
+        assertEquals(listOf("b", "c", "r1", "upstream"), left)
+
+        val again = open(rail, openedFrom = decodeList(encodeList(prefs.list)).map { it.asQueueItem() }, prefs = prefs)
+        assertEquals(left, shown(again))
+        assertEquals(model.castQueue().map { it.toBody() }, again.castQueue().map { it.toBody() }, "the speaker is told the same")
+    }
+
+    @Test
+    fun `autoplay in the background is remembered as the video being watched`() = runTest(dispatcher) {
+        val prefs = ListPrefs()
+        val model = open(RailVideos(rail = emptyList()), openedFrom = listOf(item("first"), item("a")), prefs = prefs)
+        model.advanceTo("a", start = StartAt.Beginning)
+        advanceUntilIdle()
+        assertEquals("a", prefs.last)
+    }
+
+    private fun shown(model: WatchViewModel) = (model.state.value as WatchState.Playing).upNext.map { it.id }
+
+    private class ListPrefs : Prefs() {
+        var list: List<Video> = emptyList()
+        var last = ""
+        override suspend fun setLastList(list: List<Video>) { this.list = list }
+        override suspend fun setLastVideoId(id: String) { last = id }
     }
 
     /**
@@ -127,6 +223,7 @@ class WatchCastTest {
         players: SilentPlayers = SilentPlayers(),
         prefs: PreferencesRepository = InstantPreferences,
         narration: NarrationRepository = IdleNarration,
+        openedFrom: List<QueueItem> = emptyList(),
     ): WatchViewModel {
         val model = WatchViewModel(
             videoId = "first",
@@ -140,7 +237,7 @@ class WatchCastTest {
             narration = narration,
             films = NoFilms,
             preferences = prefs,
-            openedFrom = emptyList(),
+            openedFrom = openedFrom,
             maxHeight = PHONE_MAX_HEIGHT,
             playerFactory = players,
         )

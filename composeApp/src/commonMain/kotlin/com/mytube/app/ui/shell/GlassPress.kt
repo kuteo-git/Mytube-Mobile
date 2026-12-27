@@ -262,6 +262,7 @@ internal fun Modifier.pressBloom(press: GlassPress, rimShape: Shape? = null, und
             val pressed = when (under) {
                 PressUnder.Bloom -> minOf(byWidth, byHeight).coerceIn(1f, 1.5f)
                 PressUnder.Settle -> 1f - (1f - CARD_PRESS_SCALE) * press.fraction
+                PressUnder.Still -> 1f
             }
             // Focus does not grow anything: it is the rim alone, as on
             // YouTube's TV app (measured on the Chromecast, 2026-12-23: a 4dp
@@ -490,32 +491,10 @@ fun Modifier.pressable(
     rimShape: Shape? = null,
     /**
      * A long press — of a finger, or of a remote's OK, which `combinedClickable`
-     * times the same way. On a television it is the one way to a card's menu:
-     * a card there has no dots to aim at. Null for none.
+     * times the same way. Null for none.
      */
     onLongClick: (() -> Unit)? = null,
-    onClick: () -> Unit,
-): Modifier = pressableAs(PressUnder.Bloom, enabled, rimShape, onLongClick, onClick)
-
-/**
- * [pressable] for a picture or a row of one: a film's poster, an episode. It
- * settles under a finger as a video row does ([CARD_PRESS_SCALE]) instead of
- * blooming like a button: held, a poster grew while a YouTube row beside it
- * shrank ("bấm giữ vào item của movie/tv show thì nó to ra"). Focus on a
- * television wears the same rise and rim as any control.
- */
-@Composable
-fun Modifier.pressableCard(
-    onLongClick: (() -> Unit)?,
-    onClick: () -> Unit,
-): Modifier = pressableAs(PressUnder.Settle, true, null, onLongClick, onClick)
-
-@Composable
-private fun Modifier.pressableAs(
-    under: PressUnder,
-    enabled: Boolean,
-    rimShape: Shape?,
-    onLongClick: (() -> Unit)?,
+    under: PressUnder = PressUnder.Bloom,
     onClick: () -> Unit,
 ): Modifier {
     // A container above may have claimed the bloom — see [LocalPressHost].
@@ -560,8 +539,25 @@ private fun Modifier.pressableAs(
         .pressBloom(press, rimShape, under)
 }
 
-/** What a press does to what is pressed: a button blooms, a picture settles. */
-enum class PressUnder { Bloom, Settle }
+/**
+ * [pressable] for a picture or a row of one: a film's poster, an episode. It
+ * settles under a finger as a video row does ([CARD_PRESS_SCALE]) instead of
+ * blooming like a button: held, a poster grew while a YouTube row beside it
+ * shrank ("bấm giữ vào item của movie/tv show thì nó to ra"). Focus on a
+ * television wears the same rise and rim as any control.
+ */
+@Composable
+fun Modifier.pressableCard(
+    onLongClick: (() -> Unit)?,
+    onClick: () -> Unit,
+): Modifier = pressable(onLongClick = onLongClick, under = PressUnder.Settle, onClick = onClick)
+
+/**
+ * What a press does to what is pressed: a button blooms, a picture settles
+ * under a finger, and a television's card is still: its rim says where OK
+ * lands, and growing while OK is held read as the card opening.
+ */
+enum class PressUnder { Bloom, Settle, Still }
 
 /**
  * How far a card settles under a finger. Measured against the YouTube app:

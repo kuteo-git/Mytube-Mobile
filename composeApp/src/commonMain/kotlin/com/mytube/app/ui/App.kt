@@ -209,7 +209,7 @@ import com.mytube.app.ui.shell.AppShell
 import com.mytube.app.ui.shell.GlassMenu
 import com.mytube.app.ui.shell.LocalBackdrop
 import com.mytube.app.ui.shell.LocalGlassSourceActive
-import com.mytube.app.ui.shell.LocalMiniPlayerShowing
+import com.mytube.app.ui.shell.LocalMiniPlayerRoom
 import com.mytube.app.ui.shell.LocalNativeGlass
 import com.mytube.app.ui.shell.FocusMemory
 import com.mytube.app.ui.shell.LocalFocusMemory
@@ -219,6 +219,7 @@ import com.mytube.app.ui.shell.TV_SAFE_VERTICAL
 import com.mytube.app.ui.shell.NativeGlassBridge
 import com.mytube.app.ui.shell.NativeGlassRegistry
 import com.mytube.app.ui.shell.Tab
+import com.mytube.app.ui.shell.MenuHost
 import com.mytube.app.ui.shell.dismissMenuOnOutsidePress
 import com.mytube.app.ui.shell.TabTopBar
 import com.mytube.app.ui.shell.seekBack
@@ -244,6 +245,14 @@ import com.mytube.app.ui.tv.TvLibraryViewModel
 import com.mytube.app.ui.tv.TvHomeViewModel
 import com.mytube.app.ui.tv.TvSearchScreen
 import com.mytube.app.ui.tv.TvShell
+import com.mytube.app.ui.tv.HeldOk
+import com.mytube.app.ui.tv.LocalHeldOk
+import com.mytube.app.ui.tv.TV_MINI_ROOM
+import com.mytube.app.ui.tv.TvCornerVideo
+import com.mytube.app.ui.tv.TvMiniPlayer
+import com.mytube.app.ui.tv.hearsHeldOk
+import com.mytube.app.ui.tv.onHeldOk
+import com.mytube.app.ui.tv.fitsTheCorner
 import com.mytube.app.ui.tv.TvWatchScreen
 import com.mytube.app.ui.tv.WhoIsWatchingScreen
 import com.mytube.app.ui.tv.asksWhoIsWatching
@@ -255,7 +264,9 @@ import com.mytube.app.domain.model.StartAt
 import com.mytube.app.ui.watch.TV_MAX_HEIGHT
 import com.mytube.app.ui.watch.WatchCast
 import com.mytube.app.ui.watch.WatchLayer
+import com.mytube.app.domain.model.asCastSong
 import com.mytube.app.ui.watch.castQueueOf
+import com.mytube.app.ui.watch.playedFrom
 import com.mytube.app.ui.watch.WatchScreen
 import com.mytube.app.ui.watch.WatchState
 import com.mytube.app.ui.watch.refusalOf
@@ -392,6 +403,13 @@ private data class WatchSession(
      */
     val queue: List<QueueItem> = emptyList(),
 )
+
+private val WatchSession?.place: VideoPlace
+    get() = when {
+        this == null -> VideoPlace.None
+        minimised -> VideoPlace.Small
+        else -> VideoPlace.Full
+    }
 
 /**
  * How long a screen takes to arrive, in milliseconds.
@@ -620,6 +638,9 @@ fun App(
             // Whether search is the agent on this device: the agent until turned off.
             var agentSearch by remember { mutableStateOf(true) }
             LaunchedEffect(Unit) { agentSearch = container.preferencesRepository.agentSearch() }
+            // Whether Back on a television keeps the video in the corner.
+            var tvMiniPlayer by remember { mutableStateOf(true) }
+            LaunchedEffect(Unit) { tvMiniPlayer = container.preferencesRepository.tvMiniPlayer() }
             val openSaveSheet: (SaveTarget) -> Unit = { target ->
                 savingTarget = target
                 sheetOpen = true
@@ -752,6 +773,23 @@ fun App(
                 bars.reveal()
                 watching = open.copy(minimised = true)
             }
+            // The close button's act, for the television's back. Held here
+            // rather than in the handler because the ViewModel is built further
+            // down and this has to reach it: see `stopWatch`, set where it is.
+            var stopWatch: () -> Unit by remember { mutableStateOf({}) }
+            fun closeWatch() {
+                stopWatch()
+                watching = null
+                trail.clear()
+            }
+            // The video playing on the television, for its agent and its Back;
+            // null with none.
+            var playingOnTv: TvPlaying? by remember { mutableStateOf(null) }
+            // The television's player off the whole screen: into the corner,
+            // or closed where Settings or the video itself keeps nothing there.
+            fun putTvPlayerDown() {
+                if (tvMiniPlayer && playingOnTv?.fitsTheCorner() == true) collapseWatch() else closeWatch()
+            }
             // A page sliding over the expanded watch screen, or off it, as iOS
             // pushes onto a player: the pages are drawn above the watch layer
             // while it happens, and the route under the video ([coverRoute])
@@ -779,6 +817,10 @@ fun App(
             // The one way to open a page: where it was opened from is kept, the
             // video expanded over it included.
             fun navigate(to: Route) {
+                // A page over the television's player puts it down first: there
+                // is no page sliding over a video there, and back from the page
+                // is the one it was opened from, the video still in the corner.
+                if (television && watching.place == VideoPlace.Full) putTvPlayerDown()
                 val expanded = watching?.takeIf { !it.minimised }
                 if (to == route && expanded == null) return
                 goingBack = false
@@ -936,17 +978,11 @@ fun App(
                     }
                 }
             }
-            // The close button's act, for the television's back. Held here
-            // rather than in the handler because the ViewModel is built further
-            // down and this has to reach it: see `stopWatch`, set where it is.
-            var stopWatch: () -> Unit by remember { mutableStateOf({}) }
             // The voice picker's two reaches into the playing video, set the
             // same way: a sample pauses it, and a chosen voice reads it again.
             var pauseWatch: () -> Unit by remember { mutableStateOf({}) }
             // The playing sitting's `openAgain`, false when nothing plays here.
             var openWatchAgain: (List<QueueItem>, StartAt) -> Boolean by remember { mutableStateOf({ _, _ -> false }) }
-            // The video playing on the television, for its agent; null with none.
-            var playingOnTv: TvPlaying? by remember { mutableStateOf(null) }
             var voiceToWatch: (String) -> Unit by remember { mutableStateOf({}) }
             // The household's speakers. The store outlives every screen — a
             // speaker plays on whatever page is open — and stops asking while
@@ -955,7 +991,7 @@ fun App(
             val castScope = rememberCoroutineScope()
             val cast = remember {
                 CastStore(container.castRepository, container.preferencesRepository, castScope, upNext = { id ->
-                    container.videoRepository.upNext(id).videos.map { it.id }
+                    container.videoRepository.upNext(id).videos.map { it.asCastSong() }
                 }) }
             val castState by cast.state.collectAsStateWithLifecycle()
             var castFromWatch: (CastDevice) -> Unit by remember { mutableStateOf({}) }
@@ -1018,7 +1054,7 @@ fun App(
                 watching = open.copy(minimised = false, queue = queue, resumesWhenOpened = false)
                 return true
             }
-            fun openVideo(id: String, queue: List<QueueItem> = emptyList(), start: StartAt) {
+            fun playFrom(id: String, queue: List<QueueItem>, start: StartAt) {
                 // A film plays here, and only here: the speakers are for music,
                 // and the server casts nothing of Plex's. Opening one ends the
                 // phone's casts (`filmOpened`); a television casts nothing.
@@ -1027,13 +1063,17 @@ fun App(
                     if (!playOnIfOpen(id, queue, start)) watching = WatchSession(id, queue = queue, start = start)
                     return
                 }
-                if (!television && !playingHere && cast.pick(castQueueOf(id, queue))) {
+                if (!television && !playingHere && cast.pick(castQueueOf(id, queue), listed = queue.mapTo(HashSet()) { it.id })) {
                     watching = watching?.copy(videoId = id, queue = queue, start = StartAt.Resume, minimised = false)
                         ?: WatchSession(id, queue = queue, autoPlay = false, start = StartAt.Resume)
                     return
                 }
                 if (!playOnIfOpen(id, queue, start)) watching = WatchSession(id, queue = queue, start = start)
             }
+            // Whichever row of a list is pressed, the whole list plays. A
+            // film's is its own: the episodes after it.
+            fun openVideo(id: String, queue: List<QueueItem> = emptyList(), start: StartAt) =
+                playFrom(id, if (isFilmId(id)) queue else queue.playedFrom(id), start)
             var resumeFromSpeaker: (CastHandback) -> Unit by remember {
                 mutableStateOf({ back: CastHandback -> watching = WatchSession(back.videoId, start = StartAt.Resume) })
             }
@@ -1052,11 +1092,6 @@ fun App(
             // The television player's half of back: takes away what is over the
             // picture and says whether there was anything. See `TvWatchContent`.
             var tvWatchBackStep: () -> Boolean by remember { mutableStateOf({ false }) }
-            fun closeWatch() {
-                stopWatch()
-                watching = null
-                trail.clear()
-            }
             // Focus handed back to the page the player was opened from, on a
             // television. Marked as the player opens — before anything in it
             // takes focus — and restored once it has gone and the page under it
@@ -1066,8 +1101,7 @@ fun App(
             // The television's player is up. One predicate for every rule that
             // depends on it — the page under it hidden, nothing under it
             // focusable, focus marked and handed back — so they cannot disagree.
-            // A television never minimises, so "expanded" is "open" there.
-            val tvPlayerUp = television && watching?.minimised == false
+            val tvPlayerUp = television && watching.place == VideoPlace.Full
             var playerMark by remember { mutableStateOf(FocusTrail.None) }
             LaunchedEffect(tvPlayerUp) {
                 if (focusMemory == null) return@LaunchedEffect
@@ -1095,7 +1129,12 @@ fun App(
                 if (focusMemory == null) return@LaunchedEffect
                 val from = lastRoute
                 lastRoute = route
-                if (from is Route.Home && route !is Route.Home) tabsMark = focusMemory.mark()
+                if (from is Route.Home && route !is Route.Home) {
+                    // Opened from the player, the last controls focused were
+                    // the player's, gone with it: the tab's are the ones the
+                    // player was opened over.
+                    tabsMark = playerMark.takeIf { it !== FocusTrail.None } ?: focusMemory.mark()
+                }
                 awaitPlaced()
                 when {
                     // Off the covered tabs at once, and onto the page when it
@@ -1185,14 +1224,16 @@ fun App(
             // address is re-read — somebody who closed the bar deliberately
             // would find it back a moment later.
             LaunchedEffect(Unit) {
-                // Not on a television. There is no miniplayer there to put it
-                // back into, and a video restored *expanded* on launch is the
-                // sound-starting-on-its-own nobody wants, with a picture.
+                // Not on a television: its corner is for a video somebody has
+                // just put down, and one there at launch was put down by nobody.
                 if (television) return@LaunchedEffect
                 val last = container.preferencesRepository.lastVideoId()
                 // Not over a speaker's song, if one was found first.
                 if (last.isNotEmpty() && watching == null) {
-                    watching = WatchSession(last, minimised = true, autoPlay = false, resumesWhenOpened = true, start = StartAt.Resume)
+                    watching = WatchSession(
+                        last, minimised = true, autoPlay = false, resumesWhenOpened = true, start = StartAt.Resume,
+                        queue = container.preferencesRepository.lastList().map { QueueItem(it) },
+                    )
                 }
             }
             // Written whenever what is open changes, and cleared when the
@@ -1240,25 +1281,47 @@ fun App(
                 if (watching == null || watching?.minimised == true) videoAgentOpen = false
             }
             val dictation = if (television) null else rememberDictation(chosen.code)
+            // Opened over a playing video, the television's overlay pauses it
+            // while it listens and speaks, and plays it on as it closes.
+            var resumeUnderTvAgent by remember { mutableStateOf(false) }
+            fun closeAgent(resume: Boolean) {
+                agentOpen = false
+                if (resume && resumeUnderTvAgent) playingOnTv?.play()
+                resumeUnderTvAgent = false
+            }
+            // The corner's video, on the whole screen again: false with none.
+            fun expandCorner(): Boolean {
+                if (watching.place != VideoPlace.Small) return false
+                closeAgent(resume = true)
+                watching = watching?.copy(minimised = false)
+                return true
+            }
+            val heldOk = remember { HeldOk() }
+            val cornerVideo = remember { TvCornerVideo(expand = { expandCorner() }, turnOff = { closeWatch() }) }
             // A card opens where any of its kind opens: a YouTube row written
             // into the library first, a film by the rule its poster follows.
             // The overlay goes once the video is on its way.
             fun openAgentCard(card: AgentCard, cards: List<AgentCard>, continuing: Boolean) {
                 when (card) {
                     is AgentCard.OfFilm -> {
-                        agentOpen = false
                         val beside = cards.filterIsInstance<AgentCard.OfFilm>().map { it.film }
                         when (val press = posterPress(card.film, beside, continuing)) {
-                            is PosterPress.Play -> openVideo(press.id, press.queue, start = StartAt.Resume)
-                            is PosterPress.OpenPage -> navigate(Route.Film(press.id))
+                            is PosterPress.Play -> {
+                                closeAgent(resume = false)
+                                openVideo(press.id, press.queue, start = StartAt.Resume)
+                            }
+                            is PosterPress.OpenPage -> {
+                                closeAgent(resume = true)
+                                navigate(Route.Film(press.id))
+                            }
                         }
                     }
                     is AgentCard.OfChannel -> {
-                        agentOpen = false
+                        closeAgent(resume = true)
                         navigate(Route.Channel(card.channel.id))
                     }
                     is AgentCard.OfVideo -> agent.openVideo(card.video, cards) { id, queue ->
-                        agentOpen = false
+                        closeAgent(resume = false)
                         // A passage found in the captions opens where it is said.
                         openVideo(id, queue, card.start)
                     }
@@ -1297,11 +1360,10 @@ fun App(
             val cues = remember(clipPlayer, speechOut, assistantSounds) {
                 if (speechOut == null || assistantSounds == null) null else AssistantCues(clipPlayer, speechOut, assistantSounds)
             }
-            // Opened over a playing video, the overlay asks about it (the
-            // gateway still finds anything else asked), the video paused
-            // while it listens and speaks and played on as it closes.
+            // Opened over the full-screen video, the overlay asks about it (the
+            // gateway still finds anything else asked). With the video in the
+            // corner somebody is looking for something else.
             var tvAgentOverVideo by remember { mutableStateOf(false) }
-            var resumeUnderTvAgent by remember { mutableStateOf(false) }
             fun tvAbout(): AgentAbout = playingOnTv?.takeIf { tvAgentOverVideo }?.about?.invoke() ?: AgentAbout.Anything
             fun listenOnTv() {
                 val listener = remoteListener ?: return
@@ -1319,7 +1381,7 @@ fun App(
                 // A press while it is open listens again, about what it was opened over.
                 if (!agentOpen) {
                     val playing = playingOnTv
-                    tvAgentOverVideo = playing != null
+                    tvAgentOverVideo = playing != null && tvPlayerUp
                     resumeUnderTvAgent = playing?.isPlaying() == true
                 }
                 val about = tvAbout()
@@ -1327,11 +1389,6 @@ fun App(
                 agent.opened(about)
                 agentOpen = true
                 listenOnTv()
-            }
-            fun closeTvAgent(resume: Boolean) {
-                agentOpen = false
-                if (resume && resumeUnderTvAgent) playingOnTv?.play()
-                resumeUnderTvAgent = false
             }
             // Over the shelves, the overlay hands focus back to the card it
             // covered, as the player does. Left to the focus search, it went
@@ -1550,18 +1607,18 @@ fun App(
             // that swallows back on Home would trap the app open, and leaving it
             // to the system is what makes the gesture close it as every other
             // app does.
-            // A *collapsed* video is deliberately not counted. The miniplayer
-            // survives changing tabs and is closed by its own X; back closing it
-            // would make the one control that means "stop" ambiguous. And every
-            // condition here must have a branch below — enabling the handler
-            // with nothing to do swallows the gesture, which traps the app open.
-            // Measured: it did, for one build.
+            // Enabled and answered by the same [backAct]: enabled with nothing
+            // to do, the handler swallowed the gesture and trapped the app
+            // open, for one build.
+            fun nextBack(): BackAct? = backAct(
+                video = watching.place,
+                onPage = history.places.isNotEmpty() || (route !is Route.Home && route !is Route.WhoIsWatching),
+                onHomeTab = tab == Tab.Home,
+                television = television,
+            )
             val backable = offersBack(
-                watchExpanded = watching?.minimised == false && !television,
-                somewhereToGo = watching?.minimised == false ||
-                    history.places.isNotEmpty() ||
-                    (route !is Route.Home && route !is Route.WhoIsWatching) ||
-                    tab != Tab.Home,
+                watchExpanded = watching.place == VideoPlace.Full && !television,
+                somewhereToGo = nextBack() != null,
                 edgeSwipeIsBack = edgeSwipeIsBack,
             )
             // The glass over the picture, pushed to the same platform layer
@@ -1576,27 +1633,17 @@ fun App(
             LaunchedEffect(panes) { NativeGlassBridge.onPanes?.invoke(panes) }
 
             BackHandler(backable) {
-                val session = watching
-                when {
-                    // On a television, back is the close button. There is no
-                    // miniplayer to collapse into, so "keep playing somewhere
-                    // smaller" has nowhere to go — the decision recorded for
-                    // the TV, and the stop is what cancels narration.
-                    television && session != null && !session.minimised -> {
-                        // The player first, one layer at a time; closed only
-                        // with nothing left over the picture.
-                        if (!tvWatchBackStep()) closeWatch()
+                when (nextBack()) {
+                    // A television's player first gives up what is over the
+                    // picture, one layer at a time.
+                    BackAct.PutVideoDown -> when {
+                        !television -> collapseWatch()
+                        !tvWatchBackStep() -> putTvPlayerDown()
                     }
-
-                    // Expanded video: collapse it rather than close it. The
-                    // sound carries on, which is what the drag down does too.
-                    session != null && !session.minimised -> collapseWatch()
-
-                    // A page: the place it was opened from.
-                    history.places.isNotEmpty() || route !is Route.Home -> goBack()
-
-                    // A tab other than the first.
-                    tab != Tab.Home -> tab = Tab.Home
+                    BackAct.PreviousPage -> goBack()
+                    BackAct.HomeTab -> tab = Tab.Home
+                    BackAct.CloseVideo -> closeWatch()
+                    null -> Unit
                 }
             }
 
@@ -1640,14 +1687,17 @@ fun App(
 
             val filmLabels = LocalStrings.current.let { FilmMenuLabels(it.filmMarkWatched, it.filmMarkUnwatched, it.filmDelete) }
             CompositionLocalProvider(
-                LocalMiniPlayerShowing provides (watching?.minimised == true),
+                LocalMiniPlayerRoom provides when {
+                    watching.place != VideoPlace.Small -> 0.dp
+                    television -> TV_MINI_ROOM
+                    else -> Size.miniPlayer
+                },
+                LocalHeldOk provides heldOk,
                 LocalBackdrop provides backdrop,
-                // On a television a film is marked watched or not from a held
-                // OK, and never deleted: one press of a remote is too near.
-                LocalFilmMenus provides if (television) {
-                    FilmMenus { id, title, _ -> filmMenu(id, title, false, filmLabels, filmEdits) }
-                } else {
-                    FilmMenus { id, title, deletable -> filmMenu(id, title, deletable, filmLabels, filmEdits) }
+                LocalFilmMenus provides FilmMenus { id, title, deletable ->
+                    // No card on a television has a menu: a held OK is the
+                    // way to the video in the corner (`HeldOk`).
+                    if (television) emptyList() else filmMenu(id, title, deletable, filmLabels, filmEdits)
                 },
                 LocalFilmDelete provides if (television) null else filmEdits::askDelete,
             ) {
@@ -1712,6 +1762,12 @@ fun App(
                                 agentSearch = it
                                 scope.launch { container.preferencesRepository.setAgentSearch(it) }
                             },
+                            miniPlayer = if (television) tvMiniPlayer else null,
+                            onMiniPlayerChange = {
+                                tvMiniPlayer = it
+                                if (!it && watching.place == VideoPlace.Small) closeWatch()
+                                scope.launch { container.preferencesRepository.setTvMiniPlayer(it) }
+                            },
                         )
                     }
 
@@ -1725,13 +1781,13 @@ fun App(
                             )
                         }
                         // Home stays composed under the player, so what was
-                        // just watched is asked again as the player goes:
-                        // Continue watching only, since Home is mixed only
-                        // when somebody asks for a fresh one.
-                        var playerWasUp by remember { mutableStateOf(false) }
-                        LaunchedEffect(tvPlayerUp) {
-                            if (playerWasUp && !tvPlayerUp) tvHome.catchUp()
-                            playerWasUp = tvPlayerUp
+                        // just watched is asked again as the video is put in
+                        // the corner or closed: Continue watching only, since
+                        // Home is mixed only when somebody asks for a fresh one.
+                        var videoWas by remember { mutableStateOf(VideoPlace.None) }
+                        LaunchedEffect(watching.place) {
+                            if (watching.place < videoWas) tvHome.catchUp()
+                            videoWas = watching.place
                         }
                         TvShell(
                             current = tab,
@@ -1740,6 +1796,7 @@ fun App(
                             onSearch = openSearch,
                             profileName = currentProfile?.name.orEmpty(),
                             onOpenProfile = { navigate(Route.Profile) },
+                            corner = cornerVideo.takeIf { watching.place == VideoPlace.Small },
                         ) {
                             when (tab) {
                                 Tab.Home -> TvHomeScreen(
@@ -1748,9 +1805,6 @@ fun App(
                                     onOpenVideo = { id, queue -> openVideo(id, queue, start = StartAt.Resume) },
                                     onOpenChannel = openChannel,
                                     onOpenSettings = { navigate(Route.Setup) },
-                                    onSaveToPlaylist = {
-                                        openSaveSheet(saveTargetOf(it))
-                                    },
                                     onListen = openSearch,
                                     onSearch = { navigate(Route.Search) },
                                 )
@@ -1773,7 +1827,6 @@ fun App(
                                             onOpenPlaylists = { navigate(Route.Playlists) },
                                             onOpenPlaylist = { navigate(Route.Playlist(it)) },
                                             onOpenVideo = { id, queue -> openVideo(id, queue, start = StartAt.Resume) },
-                                            onSaveToPlaylist = { openSaveSheet(saveTargetOf(it)) },
                                         ),
                                     )
                                 }
@@ -1788,7 +1841,6 @@ fun App(
                                         onOpenSettings = { navigate(Route.Setup) },
                                         onOpenChannel = openChannel,
                                         onOpenVideo = { id, queue -> openVideo(id, queue, start = StartAt.Resume) },
-                                        onSaveToPlaylist = { openSaveSheet(saveTargetOf(it)) },
                                     )
                                 }
 
@@ -1798,7 +1850,7 @@ fun App(
 
                                 Tab.Films -> {
                                     // Continue watching has the film just put away.
-                                    LaunchedEffect(tvPlayerUp) { if (!tvPlayerUp) films.reread() }
+                                    LaunchedEffect(watching.place) { if (!tvPlayerUp) films.reread() }
                                     TvFilmsScreen(
                                         viewModel = films,
                                         mediaBaseUrl = baseUrl,
@@ -2004,9 +2056,14 @@ fun App(
                     }
             }
 
+            // Not under a menu or the voice sheet, which would be left open
+            // over the player.
+            val heldOkAnywhere = if (!television) Modifier else Modifier
+                .hearsHeldOk(heldOk)
+                .onHeldOk(heldOk) { !MenuHost.open && !voicePickerOpen && expandCorner() }
             // The one place a touch can be seen before anything acts on it, which
             // is what closing a menu without swallowing the gesture needs.
-            Box(Modifier.fillMaxSize().dismissMenuOnOutsidePress()) {
+            Box(Modifier.fillMaxSize().dismissMenuOnOutsidePress().then(heldOkAnywhere)) {
                 // Screens arrive and leave the way they do on the platforms this
                 // runs on: a page pushed on slides in from the right over the one
                 // it covers, and the one underneath drifts a little to the left
@@ -2259,7 +2316,6 @@ fun App(
                         onOpenSettings = { navigate(Route.Setup) },
                         onOpenChannel = openChannel,
                         onOpenVideo = { id, queue -> openVideo(id, queue, start = StartAt.Resume) },
-                        onSaveToPlaylist = { openSaveSheet(saveTargetOf(it)) },
                     )
 
                     is Route.Playlist -> PlaylistScreen(
@@ -2310,7 +2366,7 @@ fun App(
                     // that is where leaving it returns to — the rule every other
                     // page here follows: back goes to whatever listed you.
                     onOpenSettings = { navigate(Route.Setup) },
-                    onOpenVideo = { openVideo(it.id, listOf(QueueItem(it)), start = StartAt.Resume) },
+                    onOpenVideo = { id, queue -> openVideo(id, queue, start = StartAt.Resume) },
                     onOpenChannel = openChannel,
                 )
 
@@ -2409,7 +2465,6 @@ fun App(
                         languageCode = chosen.code,
                         onOpenVideo = { id, queue -> openVideo(id, queue, start = StartAt.Resume) },
                         onOpenChannel = openChannel,
-                        onSaveToPlaylist = openSaveSheet,
                         onOpenFilm = { card, beside ->
                             when (val press = posterPress(card, beside, continuing = false)) {
                                 is PosterPress.Play -> openVideo(press.id, press.queue, start = StartAt.Resume)
@@ -2686,6 +2741,7 @@ fun App(
                                 val now by watch.state.collectAsStateWithLifecycle()
                                 (now as? WatchState.Playing)?.let { MomentStill(it.storyboard, it.video, seconds, baseUrl, modifier) }
                             },
+                            fitsTheCorner = { watch.state.value.fitsTheCorner() },
                         )
                     }
                     DisposableEffect(tvPlaying) {
@@ -2707,10 +2763,13 @@ fun App(
                         // Narrated as the phone's switch says: the speaker plays
                         // the song as it is until the server has mixed the voice
                         // in, and then moves onto it.
-                        cast.start(
-                            device, watch.castQueue(), watch.handOverToSpeaker(),
-                            narrateFirst = watch.narrationPressedOn,
-                        )
+                        cast.closePicker()
+                        scope.launch {
+                            cast.start(
+                                device, watch.castQueue(), watch.handOverToSpeaker(),
+                                narrateFirst = watch.narrationPressedOn,
+                            )
+                        }
                     }
                     resumeFromSpeaker = { back ->
                         if (back.videoId == watching?.videoId) {
@@ -2718,8 +2777,17 @@ fun App(
                         } else {
                             // Opens from the position the cast service has just
                             // written to history.
-                            watching = WatchSession(back.videoId, start = StartAt.Resume)
+                            watching = WatchSession(back.videoId, queue = watch.list, start = StartAt.Resume)
                         }
+                    }
+                    // The speaker's queue is this sitting's list too: arranged
+                    // there, or found playing as the app opens, it is up next
+                    // here once the cast ends.
+                    LaunchedEffect(watch, castSpeaker?.queue, session.videoId) {
+                        val there = castSpeaker?.queue.orEmpty()
+                        // A video just picked is not in the queue the speaker
+                        // is still answering with.
+                        if (there.any { it.videoId == session.videoId }) watch.followList(there)
                     }
                     LaunchedEffect(watch) { cast.loadDevices() }
                     watch.playsElsewhere = yieldsToSpeaker && !isFilmId(watching?.videoId.orEmpty())
@@ -2795,7 +2863,9 @@ fun App(
                 // a call site forgets.
                 val openFromRail: (String) -> Unit = {
                     if (castSpeaker != null) {
-                        openVideo(it, session.queue, start = StartAt.Resume)
+                        // Pressed further down the same list: the rows
+                        // between are passed over.
+                        playFrom(it, watch.list, start = StartAt.Resume)
                     } else {
                         trail.add(session.videoId)
                         watching = session.copy(videoId = it, start = StartAt.Resume)
@@ -2812,7 +2882,9 @@ fun App(
                     }
                 }
 
-                if (television && browsing) {
+                if (television && browsing && session.minimised) {
+                    TvMiniPlayer(watch, baseUrl, Modifier.align(Alignment.BottomEnd))
+                } else if (television && browsing) {
                     // The whole screen, always, and nothing to drag: see
                     // `TvWatchScreen`. Drawn over the route, which stays
                     // composed underneath so closing returns to the card that
@@ -2824,18 +2896,11 @@ fun App(
                         onAdvanceTo = advanceTo,
                         onPlayPrevious = playPrevious,
                         hasPrevious = trail.isNotEmpty(),
-                        // A channel is a page, and a television has nowhere to
-                        // keep a video playing while it is read: opening one is
-                        // closing the player, as YouTube's TV app does.
-                        onOpenChannel = {
-                            closeWatch()
-                            openChannel(it)
-                        },
+                        onOpenChannel = openChannel,
                         onSaveToPlaylist = { saved ->
                             openSaveSheet(SaveTarget(session.videoId, saved = saved))
                             savedSink = watch::markSaved
                         },
-                        onSaveVideo = { openSaveSheet(saveTargetOf(it)) },
                         onBackStep = { tvWatchBackStep = it },
                         covered = agentOpen,
                     )
@@ -3333,7 +3398,7 @@ fun App(
                     mediaBaseUrl = baseUrl,
                     video = overVideo?.let { playing ->
                         TvAgentVideo(still = playing.still) { seconds ->
-                            closeTvAgent(resume = false)
+                            closeAgent(resume = false)
                             playing.playFrom(seconds)
                         }
                     },
@@ -3341,15 +3406,12 @@ fun App(
                     onListen = if (remoteListener != null) ({ listenOnTv() }) else null,
                     onAsk = { agent.ask(it, tvAbout()) },
                     onType = {
-                        closeTvAgent(resume = false)
+                        closeAgent(resume = true)
                         navigate(Route.Search)
                     },
                     onRetry = { agent.retry(it, tvAbout()) },
-                    onOpenCard = { card, cards ->
-                        resumeUnderTvAgent = false
-                        openAgentCard(card, cards, continuing = false)
-                    },
-                    onDismiss = { closeTvAgent(resume = true) },
+                    onOpenCard = { card, cards -> openAgentCard(card, cards, continuing = false) },
+                    onDismiss = { closeAgent(resume = true) },
                 )
             }
             // The search agent, drawn with the sheets for their reason: its

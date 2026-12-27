@@ -255,7 +255,7 @@ fun GlassBackdrop(
  * What the bars sample, or null where nothing publishes one.
  *
  * A composition local rather than a parameter for the reason
- * [LocalMiniPlayerShowing] is one: it is an ambient fact about the shell, three
+ * [LocalMiniPlayerRoom] is one: it is an ambient fact about the shell, three
  * different places read it, and threading it through every screen signature is
  * how the next one to pin something forgets.
  */

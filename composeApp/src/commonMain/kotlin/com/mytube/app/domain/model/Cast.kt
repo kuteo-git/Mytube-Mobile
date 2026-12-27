@@ -57,6 +57,22 @@ data class CastItem(
     val hasPublishedDate: Boolean get() = publishedAt.isNotEmpty()
 }
 
+/**
+ * A song handed to a speaker. The library may not hold it (a list read off
+ * YouTube), and then the server needs what its row says to write it in first:
+ * named by id alone, it was left out of the speaker's queue.
+ */
+sealed interface CastSong {
+    val videoId: String
+
+    data class Held(override val videoId: String) : CastSong
+    data class Upstream(val video: Video) : CastSong {
+        override val videoId: String get() = video.id
+    }
+}
+
+fun Video.asCastSong(): CastSong = if (inLibrary) CastSong.Held(id) else CastSong.Upstream(this)
+
 data class CastSession(
     val id: String,
     val device: CastDevice,

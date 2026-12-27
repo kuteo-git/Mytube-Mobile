@@ -10341,3 +10341,247 @@ the Trash emptied. No snapshot, backup or copy of it was found.
   gitignored with `keystore.properties`. `tools/android-key.sh` makes it, once,
   and never over a key that is there.
 - **A copy of both files is kept off this disk.** The lost key had none.
+
+## A video that never plays is given up (2026-12-26)
+
+Found in the server's log while reviewing its performance: on 2026-12-22 the
+app opened one video YouTube refused from 10:34 to 12:53, every twenty
+seconds. `CoarsePlayer`'s stall recovery had no limit, on purpose ("the wifi
+coming back an hour later is the case this is for"), and made no difference
+between a stream that broke and one that never started.
+
+Now a video that has not moved since it was loaded is opened again at most six
+times, further and further apart (`recoveryWait`), then given up: the engine
+stopped, "could not play" with Try again. Play, from the lock screen too,
+opens it again at the place it was asked for. A video that has played is
+recovered every five seconds for ever, as before.
+
+Measured on the emulators against a proxy that broke only the streams:
+
+- Never answering, before: opened at 3, 23, 43, 63 and 83 s, a spinner and no
+  word. After, phone and TV: the last request at 169 and 166 s, none in the
+  minute after, the message on both.
+- Try again once the stream was back: playing within 15 s on both.
+- Cut off for 200 s while playing: still asking at 199 s, and playing on from
+  the same second within 14 s of the stream coming back, on both.
+
+What it costs: a video opened while the wifi or the server is away for longer
+than that waits for Try again, where it used to start by itself.
+
+The television's cover also spun for ever behind the message; it no longer
+does (`TvLoadingCover(loading)`).
+
+## A speaker plays the list that was showing (2026-12-26)
+
+Reported from the iPhone with a recording: an agent's playlist, Play all, up
+next right; cast to the speaker, another list.
+
+Two causes. `castQueueOf` left out every row the library did not hold (three of
+that answer's ten), and what followed was the server's to choose, not up next's.
+And only the video's id was kept on the device, so after a kill the list was
+gone.
+
+- **A cast is up next as it is shown**, all of it: the list, then the
+  suggestions. A row not in the library goes with what it says
+  (`CastSong.Upstream`) and the server writes it in first. Suggestions still on
+  their way are waited for, 5 s at most.
+- **Any row of a list plays the whole list** (`playedFrom`): the row pressed,
+  the ones after it, the ones above it, then the suggestions. An agent's
+  answer, playlists, channels and their playlists, charts, Saved; phone and TV.
+  Home, search and history open one video and its suggestions; the TV Library's
+  history shelf, which played through, now does the same (`libraryQueue`). A
+  film keeps its own queue.
+- **A row further down up next passes over the rows between**, as before.
+- **The list is kept on the device** (`player.lastList`), as it was left:
+  dragged, pruned, or arranged on the speaker (`followList`).
+- Saved is read whole; it showed its first 24.
+- Up next's cap of 20 rows is gone: its rows are lazy since it is arranged by
+  hand, and the cap hid what was going to play.
+
+Driven against a gateway that reads the real one, writes nothing and is the
+only speaker:
+
+- iPhone 16e simulator: that answer, its fourth card: 5 to 10, 1 to 3, then 19
+  suggestions; the speaker got the 29. One taken away on the speaker, the app
+  killed twice, the cast ended: cast again, the same 28.
+- Android emulator: the second of a playlist of 140, killed, reopened, cast:
+  159 songs, the 140 first and in order. Scrolling it, 3 % janky frames (debug
+  build).
+- TV emulator: the second of a playlist of 12, up next 3 to 12, then 1.
+
+- The household's R1 at volume 0, asked each time what it was playing. The
+  gateway before this change: ten songs on the screen, eight on the R1, the
+  fifth another song. After it, from the web: 27 rows, the same 27 on the R1,
+  the first ten played one by one, each the right one; a song's own end, a song
+  taken away, the browser restarted, the cast ended and cast again, all on the
+  same list. From the iPhone app: six songs in turn, the app killed in between.
+- A video several channels made, new to the library: on the R1 and playing.
+- Seen once and not again in 16 tries: Next sent 22 ms after a cast opened, the
+  R1 went idle and the server ended the cast as failed. Next three times in a
+  row while a song played: 6 of 6.
+
+Not listened to: at volume 0 only the speaker's own report says what played.
+
+## The television stood still when a film was left as it opened (2026-12-26)
+
+Reported from the Chromecast: the app froze, then was gone. Android's own record
+(`dumpsys dropbox --print data_app_anr`) has it at 20:02:34, "not responding,
+waited 5000ms for KeyEvent":
+
+- 20:02:02 a film is opened. VLC loads its text renderer, whose fontconfig reads
+  every font of the device: 201 files, 73 MB, 30 s of CPU by the time of the
+  trace, the cache written at 20:02:48.
+- 20:02:23 and :29, Back. `CoarsePlayer.release` stops VLC on its own thread,
+  which holds the player's input lock until the film has finished opening.
+  `dispose()` then called `detachViews()` on the main thread, which wants the
+  same lock.
+
+The cache lives in the app's data, so it is made once per install. The
+Chromecast had been installed afresh at 17:08 for the new signing key, and this
+was its first film. Any first film there cost 46 s before its picture.
+
+- **`--text-renderer=none`**: VLC writes nothing here. A film's subtitles are
+  the app's overlay, and a broadcast plays on ExoPlayer.
+- **`dispose()` stops first, on VLC's thread, and detaches after.** The picture
+  leaves the screen at once, its texture kept until VLC has stopped.
+
+On the TV emulator, no font cache, Back 0.8 to 2.2 s after the film was asked
+for: the main thread stood 3.6, 2.1, 2.2 and 1.6 s before, never the 0.5 s that
+Android logs after (3 runs). `VlcGuardTest` holds both, red first. A film's
+picture, subtitles, miniplayer and close, and a YouTube video after a film,
+checked on the emulators. Not yet run on the Chromecast.
+
+## A video YouTube has taken away says so as it opens (2026-12-26)
+
+Two videos opened on the Chromecast did not play, and nothing was said. One had
+been made private, the other was gone. The server's part (a video that is gone is
+told apart from one blocked in this country) is in the server's changelog; this
+is the app's.
+
+**The player tried on for as long as the viewer waited.** A video's stream is
+offered before anybody has asked YouTube for its bytes, so the first request for
+them is where the refusal is met. From the television's log, for the private one:
+409 at 20:32:29, then five more by 20:33:37, 72 s after it was opened, until it
+was left. The server had known why since the first.
+
+**The watch screen asks the server once more when an opening fails** before any
+picture (`askWhy`). Told the video is unavailable, it stops the player and says
+the reason; any other answer, or none, leaves the player trying as before. A
+video that has shown its picture is never taken away. The web already did this.
+
+- On the TV emulator, against a stand-in server that refuses as the real one
+  does: the old build said nothing for 40 s and then only "playback failed"; the
+  new one said "Video này đã bị gỡ khỏi YouTube" about 3 s after the press, two
+  runs of two. Back returned to Home, and an ordinary video played.
+- `WatchRefusedOnOpeningTest`: red without the question, then green. 1,053 tests.
+- Not yet seen on the Chromecast or an iPhone.
+
+## A television plays on to the next video unless told not to (2026-12-26)
+
+Reported from the Chromecast: a video ended and the next did not play. The
+server's log has it: `2LowMTP8ny0` reached its end at 20:44:58 and nothing was
+opened until 20:46:20.
+
+**Autoplay was off, because nobody had chosen.** The switch is a preference that
+starts off, and the television had been installed afresh at 17:08 for the new
+signing key, which forgets every preference. On the emulator a video opened 8 s
+before its end stood still with nothing stored and played on with the switch on,
+so up next and the end of a video were both working.
+
+- **On a television, autoplay is on until somebody switches it off**
+  (`autoplaysUnlessTold`). A choice made is kept, on or off; a phone still starts
+  off. The same loop with the new build: played on with nothing stored, stood
+  still with the switch off.
+- `isTelevision` is asked by the container too, so it moved beside it.
+- `PreferencesAutoplayTest`: red, then green. 1,055 tests.
+- What the Chromecast itself had stored could not be read (a release build), so
+  its switch being off is inferred from the fresh install.
+
+## A video plays on in the television's corner (2026-12-27)
+
+Asked for by the household: the web's mini player, on the television, reached
+with a remote. The rules are in the charter ("The video in the corner"). It is
+never focused because a control floating over a list is one the D-pad cannot
+leave; the rail's row and a held OK reach it instead. That took the held OK
+from the cards' menu, which is gone from the television: marking one episode
+watched and "Not interested" are the phone's now, Save is in the player.
+
+What Back does is one function (`backAct`), asked both to enable the handler
+and to answer it. Found on the way, each by driving the app:
+
+- **The menu pressed itself.** "Turn video off" opened under a held OK and took
+  the rest of the hold as its press. The first loop was green for the wrong
+  reason: `adb shell input keyevent --duration` does not hold the key. A key
+  device made with `uinput` does, and showed it.
+- **Down past the last search result went to the Search key**, on the other side
+  of the page, once the list ended higher to clear the corner. A short answer
+  did the same before.
+- **Back from a channel opened in the player landed on the microphone**, not the
+  card. The page marked the player's own buttons, which had gone; it now takes
+  the mark made as the player opened. An older fault.
+
+Measured on the household's Chromecast, release builds compiled ahead of time,
+the same 16 keys over Home, three passes each, ranges over the passes:
+
+| | p50 | p90 | p99 | janky |
+|---|---|---|---|---|
+| before, no video | 21-23 ms | 36-38 ms | 48-61 ms | 5% |
+| now, no video | 22-34 ms | 38-40 ms | 61-65 ms | 6% |
+| now, a video in the corner | 23-31 ms | 42-48 ms | 69-97 ms | 16-18% |
+
+A first set taken straight after the install was three to four times worse at
+p90, with and without a video, and is not counted; why was not looked into.
+Expanding has two frames of about 100 ms, shrinking none over 57. The GPU's time
+did not change, so the cost with a video is most likely the app drawing each of
+its frames through the TextureView.
+
+A film (VLC) and a real held OK were tried on the Chromecast too. A video card
+of the agent's pressed over the corner was not tried; a film's was, and opens
+its page. The Xiaomi TV has not got this build.
+
+## The television's header shows the clock (2026-12-27)
+
+Home and Films had the Mytube mark at the right of their header. It is the time
+now, with the weekday and date under it, in Vietnam time whatever the
+television's own zone is, twelve-hour with SA/CH or AM/PM by the app's language
+(`clockParts`, `HeaderClock`). The microphone, the search pill and the clock
+share the header's centre line, which put the pill 10dp higher than before; the
+header's height and the shelves under it have not moved.
+
+`ClockPartsTest` covers noon, midnight, the new year and leap days;
+`TvHeaderRenderTest` that two lines fit the 80dp. Seen on the TV emulator with a
+video in the corner, then on the household's Chromecast, where Home scrolled as
+it did without the clock (three passes: p50 22 ms, p90 38 ms, 7% janky; with a
+video in the corner 24-32 ms, 46-53 ms, 18-19%). 1,079 tests.
+
+## OK held anywhere, and a card that keeps its size (2026-12-27)
+
+Two reports from the household on the video in the corner. "Khi hold nút giữa
+thì cái ô video item nó tự phóng to, bỏ nó đi": the card grew while OK was held.
+"Rê vào channel or search thì ko kích hoạt": the hold did nothing off the video
+cards.
+
+- **The card.** `TvThumbnail` asked for `pressable`, a button's bloom of 6dp an
+  edge. Measured on the TV emulator, a real key held and the rim read frame by
+  frame: 719 px at rest, 747 held; now 719 throughout. A third kind of press,
+  `PressUnder.Still`, on the video, film, playlist and channel cards, the
+  Library's tiles and the Refresh card. `TvHeldCardTest`.
+- **The hold** was each card's own long press, so everything else had none, and
+  letting go pressed it. It is heard once now, at the app's root: a second OK
+  down without an up is the hold. The rail's "Now playing" answers first with
+  its menu. It does nothing under a menu or the voice sheet, which would stay
+  open over the player. An OK whose letting go was lost is forgotten at the next
+  key. `HeldOkTest`, `TvCornerRailTest`.
+- **Back from it** gave the rail's current tab the focus instead of the row held.
+  Only a move into the rail is redirected now, as rows already did.
+
+On the TV emulator with a held key: the header, a channel, the rail, films,
+Library, Settings, the keyboard search and the agent all bring the video back
+playing, and Back returns to the control held. Tried there too, missing from the
+entry above: the agent's video card pressed over the corner opens full screen,
+and its "Type instead" opens the search with the corner playing. 1,084 tests.
+
+On the household's Chromecast, the same held key: a card, the header, a shelf
+further down, a channel and the rail each bring the video back and take focus
+again on Back. Recorded with nothing in the corner, the screen drew nothing new
+between the press and the letting go, so the card did not move.

@@ -24,7 +24,6 @@ import com.mytube.app.ui.home.Space
 import com.mytube.app.ui.home.imageModel
 import com.mytube.app.ui.home.metaLine
 import com.mytube.app.ui.i18n.Strings
-import com.mytube.app.ui.shell.MenuAction
 import com.mytube.app.ui.theme.Tokens
 
 /**
@@ -54,8 +53,6 @@ fun TvVideoCard(
      * page a default would forget.
      */
     opening: Boolean,
-    /** See [TvThumbnail]. */
-    menu: List<MenuAction>,
     /** See [TvThumbnail]. **No default**: the shelf that ranks is the one a default would forget. */
     rank: Int,
     modifier: Modifier = Modifier,
@@ -70,7 +67,6 @@ fun TvVideoCard(
     watchedFraction = video.watchedFraction,
     opening = opening,
     onClick = onClick,
-    menu = menu,
     withMeta = withMeta,
     modifier = modifier,
     width = width,
@@ -93,8 +89,6 @@ fun TvCard(
     /** See [TvThumbnail]. */
     opening: Boolean,
     onClick: () -> Unit,
-    /** See [TvThumbnail]. */
-    menu: List<MenuAction>,
     /**
      * Whether the channel and the views are drawn under the title.
      *
@@ -132,7 +126,6 @@ fun TvCard(
             watchedFraction = watchedFraction,
             opening = opening,
             onClick = onClick,
-            menu = menu,
             modifier = Modifier.fillMaxWidth(),
             placeholder = placeholder,
             rank = rank,

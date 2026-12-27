@@ -113,6 +113,9 @@ fun SettingsScreen(
     /** Whether search is the agent, on this device; null on a television, which has no agent yet: no row. */
     agentSearch: Boolean?,
     onAgentSearchChange: (Boolean) -> Unit,
+    /** Whether Back keeps the video playing in the corner; null on a phone, whose miniplayer has no switch: no row. */
+    miniPlayer: Boolean?,
+    onMiniPlayerChange: (Boolean) -> Unit,
     /** This device's TTS voice, or empty for the household's default. */
     voice: String = "",
     /** Who this device is watching as, or empty before the server has answered. */
@@ -143,6 +146,14 @@ fun SettingsScreen(
                 SettingEntry.Switch(
                     "agent-search", strings.settingsAgentSearch, strings.settingsAgentSearchDetail,
                     checked = agentSearch, enabled = true, onToggle = { onAgentSearchChange(!agentSearch) },
+                ),
+            )
+        }
+        if (miniPlayer != null) {
+            add(
+                SettingEntry.Switch(
+                    "mini-player", strings.settingsMiniPlayer, strings.settingsMiniPlayerDetail,
+                    checked = miniPlayer, enabled = true, onToggle = { onMiniPlayerChange(!miniPlayer) },
                 ),
             )
         }
@@ -383,6 +394,8 @@ private fun SettingsPreview() {
             onEffectsChange = {},
             agentSearch = true,
             onAgentSearchChange = {},
+            miniPlayer = null,
+            onMiniPlayerChange = {},
         )
     }
 }
@@ -407,6 +420,8 @@ private fun SettingsUnconfiguredPreview() {
             onEffectsChange = {},
             agentSearch = true,
             onAgentSearchChange = {},
+            miniPlayer = null,
+            onMiniPlayerChange = {},
         )
     }
 }
@@ -431,6 +446,8 @@ private fun SettingsVietnamesePreview() {
                 onEffectsChange = {},
                 agentSearch = true,
                 onAgentSearchChange = {},
+                miniPlayer = null,
+                onMiniPlayerChange = {},
             )
         }
     }
@@ -457,6 +474,8 @@ private fun SettingsEffectsUnavailablePreview() {
             onEffectsChange = {},
             agentSearch = true,
             onAgentSearchChange = {},
+            miniPlayer = null,
+            onMiniPlayerChange = {},
         )
     }
 }
@@ -482,6 +501,8 @@ private fun SettingsTelevisionPreview() {
                 onEffectsChange = {},
                 agentSearch = null,
                 onAgentSearchChange = {},
+                miniPlayer = true,
+                onMiniPlayerChange = {},
             )
         }
     }

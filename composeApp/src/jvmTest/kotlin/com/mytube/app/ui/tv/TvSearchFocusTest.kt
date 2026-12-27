@@ -4,10 +4,14 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.ImageComposeScene
+import androidx.compose.ui.focus.FocusDirection
+import androidx.compose.ui.focus.FocusManager
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
@@ -31,7 +35,7 @@ import kotlin.test.assertTrue
 @OptIn(ExperimentalComposeUiApi::class)
 class TvSearchFocusTest {
 
-    private fun rows(prefix: String) = List(12) {
+    private fun rows(prefix: String, count: Int = 12) = List(count) {
         Video(
             id = "$prefix$it", title = "$prefix row $it",
             channel = Channel(id = "c", name = "Channel", handle = "", avatarPath = ""),
@@ -39,54 +43,95 @@ class TvSearchFocusTest {
         )
     }
 
-    @Test
-    fun focusStaysInTheListWhenTheAnswerReplacesIt() = onSwing {
+    private var state by mutableStateOf<SearchState>(SearchState.Idle)
+
+    /** The page with focus sent to its list, as Search on the keyboard does. */
+    private fun fromTheList(keyboard: KeyboardLayout = KeyboardLayout.Latin, test: Page.() -> Unit) = onSwing {
         coilReady
-        val width = 1920
-        var state by mutableStateOf<SearchState>(SearchState.Idle)
-        val scene = ImageComposeScene(width = width, height = 1080, density = Density(2f)) {
+        lateinit var focus: FocusManager
+        val scene = ImageComposeScene(width = WIDTH, height = 1080, density = Density(2f)) {
             CompositionLocalProvider(LocalTelevision provides true) {
                 MytubeTheme {
+                    focus = LocalFocusManager.current
                     TvSearchContent(
                         query = "iphone", state = state, suggestions = rows("suggested"), asking = true,
-                        opening = "", openFailed = false, mediaBaseUrl = "", startLayout = KeyboardLayout.Latin, voice = null,
-                        onType = {}, onRetry = {}, onOpen = {}, onMore = {}, onNotInterested = {},
-                        onSaveToPlaylist = {},
+                        opening = "", openFailed = false, mediaBaseUrl = "", startLayout = keyboard, voice = null,
+                        onType = {}, onRetry = {}, onOpen = {}, onMore = {},
                         films = com.mytube.app.ui.search.FilmMatches.None,
                         onOpenFilm = { _, _ -> },
                     )
                 }
             }
         }
-        var t = 0L
-        fun frames(n: Int) = repeat(n) { scene.render(t); t += 16_000_000L }
-        fun nodes() = scene.semanticsOwners.flatMap { it.unmergedRootSemanticsNode.descendants() }
-        fun focusInList() = nodes().any {
-            it.config.getOrNull(SemanticsProperties.Focused) == true && it.boundsInRoot.left > width / 2f
-        }
         try {
+            Page(scene) { focus }.apply { pressSearch() }.test()
+        } finally {
+            Snapshot.sendApplyNotifications()
+            scene.close()
+        }
+    }
+
+    @Test
+    fun focusStaysInTheListWhenTheAnswerReplacesIt() = fromTheList {
+        assertTrue(focusInList(), "Search sends focus to the suggestions")
+
+        state = SearchState.Ready("iphone", rows("answer"))
+        frames(10)
+        assertTrue(focusInList(), "the answer replaced the suggestions and focus left the list")
+
+        state = SearchState.Ready("iphone 17", rows("refined"))
+        frames(10)
+        assertTrue(focusInList(), "a refined answer replaced the first and focus left the list")
+    }
+
+    /**
+     * A short answer, or any with a video in the corner to end clear of, stops
+     * above the keyboard's last keys, and "below" the last row was Search.
+     */
+    @Test
+    fun downAtTheEndOfTheListStaysInIt() = fromTheList(KeyboardLayout.Vietnamese) {
+        state = SearchState.Ready("iphone", rows("answer", count = 2))
+        frames(10)
+        repeat(3) { down() }
+        assertTrue(focusInList(), "down past the last row went to the keyboard")
+    }
+
+    private inner class Page(private val scene: ImageComposeScene, private val focus: () -> FocusManager) {
+        private var t = 0L
+
+        fun frames(n: Int) = repeat(n) {
+            Snapshot.sendApplyNotifications()
+            scene.render(t)
+            t += 16_000_000L
+        }
+
+        private fun nodes() = scene.semanticsOwners.flatMap { it.unmergedRootSemanticsNode.descendants() }
+
+        fun focusInList() = nodes().any {
+            it.config.getOrNull(SemanticsProperties.Focused) == true && it.boundsInRoot.left > WIDTH / 2f
+        }
+
+        fun down() {
+            focus().moveFocus(FocusDirection.Down)
+            frames(20)
+        }
+
+        fun pressSearch() {
             frames(5)
             val search = nodes().first { node ->
                 node.config.getOrNull(SemanticsProperties.Text)?.any { it.text == "Search" } == true
             }.boundsInRoot.center
-            scene.sendPointerEvent(PointerEventType.Press, Offset(search.x, search.y), timeMillis = t / 1_000_000)
-            frames(1)
-            scene.sendPointerEvent(PointerEventType.Release, Offset(search.x, search.y), timeMillis = t / 1_000_000)
-            frames(5)
-            assertTrue(focusInList(), "Search sends focus to the suggestions")
-
-            state = SearchState.Ready("iphone", rows("answer"))
-            frames(10)
-            assertTrue(focusInList(), "the answer replaced the suggestions and focus left the list")
-
-            state = SearchState.Ready("iphone 17", rows("refined"))
-            frames(10)
-            assertTrue(focusInList(), "a refined answer replaced the first and focus left the list")
-        } finally {
-            scene.close()
+            for (type in listOf(PointerEventType.Press, PointerEventType.Release)) {
+                scene.sendPointerEvent(type, Offset(search.x, search.y), timeMillis = t / 1_000_000)
+                frames(5)
+            }
         }
     }
 
     private fun SemanticsNode.descendants(): List<SemanticsNode> =
         listOf(this) + children.flatMap { it.descendants() }
+
+    private companion object {
+        const val WIDTH = 1920
+    }
 }

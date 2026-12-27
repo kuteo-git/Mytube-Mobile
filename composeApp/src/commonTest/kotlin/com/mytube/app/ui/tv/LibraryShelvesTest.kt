@@ -51,4 +51,19 @@ class LibraryShelvesTest {
 
         assertEquals(ShelfLink("p", "http://mac:8180/media/thumbnails/a.jpg", "List p", "3 video"), shelf.links.single())
     }
+
+    @Test
+    fun aSavedVideoPlaysItsShelfAndAWatchedOneGoesAlone() {
+        val shelf = listOf(video("a"), video("b"), video("c"))
+        assertEquals(
+            listOf("a", "b", "c"),
+            libraryQueue(shelf[1], PageShelf.Videos(SAVED_KEY, "", shelf)).map { it.id },
+            "Saved is a list somebody made",
+        )
+        assertEquals(
+            listOf("b"),
+            libraryQueue(shelf[1], PageShelf.Videos(HISTORY_KEY, "", shelf)).map { it.id },
+            "what was watched is not a list to play through, as on the History page",
+        )
+    }
 }

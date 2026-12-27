@@ -67,6 +67,7 @@ class AppContainer(
      * mentioned.
      */
     val playerFactory: VideoPlayerFactory,
+    television: Boolean,
 ) {
 
     /**
@@ -121,7 +122,7 @@ class AppContainer(
     /** The household's Plex, through the gateway's film routes. */
     val filmRepository: FilmRepository = FilmRepositoryImpl(gateway, serverRepository, appLanguage)
 
-    val preferencesRepository: PreferencesRepository = PreferencesRepositoryImpl(settings)
+    val preferencesRepository: PreferencesRepository = PreferencesRepositoryImpl(settings, autoplaysUnlessTold = television)
     val seenCardsRepository: SeenCardsRepository = SeenCardsRepositoryImpl(settings)
 
     /** The television remote's microphone button, pressed (Mytube as its assistant). */

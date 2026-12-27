@@ -1,7 +1,6 @@
 package com.mytube.app.ui.tv
 
 import androidx.compose.ui.unit.Dp
-import com.mytube.app.ui.shell.MenuAction
 import com.mytube.app.ui.i18n.Strings
 import com.mytube.app.domain.model.Video
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -31,6 +30,7 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.unit.dp
 import com.mytube.app.ui.home.Space
+import com.mytube.app.ui.shell.LocalMiniPlayerRoom
 import com.mytube.app.ui.shell.FOCUS_MAX_OUTSET
 
 /**
@@ -69,7 +69,12 @@ fun TvGrid(
         // card, and the grid's saved scroll already shows it.
         modifier = modifier.focusRequester(focus).focusRestorer(),
         state = state,
-        contentPadding = PaddingValues(FOCUS_MAX_OUTSET),
+        contentPadding = PaddingValues(
+            start = FOCUS_MAX_OUTSET,
+            top = FOCUS_MAX_OUTSET,
+            end = FOCUS_MAX_OUTSET,
+            bottom = FOCUS_MAX_OUTSET + LocalMiniPlayerRoom.current,
+        ),
         horizontalArrangement = Arrangement.spacedBy(TV_CARD_GAP),
         verticalArrangement = Arrangement.spacedBy(Space.lg),
         content = content,
@@ -129,8 +134,6 @@ fun TvGridCard(
     onClick: () -> Unit,
     /** See [TvVideoCard]. */
     opening: Boolean,
-    /** See [TvThumbnail]. */
-    menu: List<MenuAction>,
 ) = TvVideoCard(
     video = video,
     mediaBaseUrl = mediaBaseUrl,
@@ -139,7 +142,6 @@ fun TvGridCard(
     withMeta = true,
     opening = opening,
     rank = NO_RANK,
-    menu = menu,
     width = Dp.Unspecified,
 )
 

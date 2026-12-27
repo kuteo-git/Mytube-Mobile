@@ -11,6 +11,8 @@ class CoarsePlayerTest {
 
     private class FakeEngine : CoarseEngine {
         var opened = ""
+        var opens = 0
+        var failsToOpen = false
         var openedAudio = -2
         var picked = mutableListOf<Int>()
         var seeks = mutableListOf<Double>()
@@ -24,7 +26,14 @@ class CoarsePlayerTest {
         override var hasEnded = false
         override var hasFailed = false
         override var hasFrame = false
-        override fun open(url: String, audioTrack: Int) { opened = url; openedAudio = audioTrack; hasFrame = false }
+        override fun open(url: String, audioTrack: Int) {
+            opened = url
+            openedAudio = audioTrack
+            hasFrame = false
+            opens++
+            hasFailed = failsToOpen
+            reportedSeconds = 0.0
+        }
         override fun play() { isPlaying = true }
 
         // VLC pauses on its own thread: still playing when read straight after.
@@ -300,5 +309,91 @@ class CoarsePlayerTest {
         assertEquals("en", engine.captions)
         player.load(media.copy(url = "http://next", isLive = true), 0.0)
         assertEquals("", engine.captions)
+    }
+
+    /** Ticks as the platform would, a second at a time, until nothing ticks. */
+    private fun FakeHost.pass(seconds: Int) = repeat(seconds) {
+        clock += 1.0
+        tick?.invoke()
+    }
+
+    // On 2026-12-22 a video YouTube refused was opened again every twenty
+    // seconds for two hours and twenty minutes, YouTube asked each time.
+    @Test
+    fun aVideoThatNeverPlaysIsGivenUpAndSaysSo() {
+        for (refused in listOf(true, false)) {
+            val engine = FakeEngine().apply { failsToOpen = refused }
+            val host = FakeHost()
+            val player = CoarsePlayer(engine, host)
+            player.load(media, 0.0)
+            player.play()
+            host.pass(100)
+            assertTrue(host.tick != null, "still trying after 100 s: a server restarting is back by then")
+            host.pass(3500)
+            assertEquals(7, engine.opens, "opened in an hour, refused=$refused")
+            assertTrue(player.state.value.failed, "the page offers Try again, refused=$refused")
+            assertEquals(null, host.tick, "nothing left running")
+        }
+    }
+
+    @Test
+    fun aVideoGivenUpOpensAgainWhereItWasWhenPlayed() {
+        val engine = FakeEngine().apply { failsToOpen = true }
+        val host = FakeHost()
+        val player = CoarsePlayer(engine, host)
+        player.load(media, 120.0)
+        player.play()
+        host.pass(3600)
+        val before = engine.opens
+
+        engine.failsToOpen = false
+        player.play()
+        assertEquals(before + 1, engine.opens)
+        assertEquals(120.0, engine.seeks.last())
+        assertFalse(player.state.value.hasError)
+        host.clock += 1.0
+        engine.reportedSeconds = 121.0
+        host.tick!!()
+        assertTrue(player.state.value.isPlaying)
+    }
+
+    @Test
+    fun aBroadcastGivenUpKeepsItsCaptionsWhenPlayedAgain() {
+        val engine = FakeEngine().apply { failsToOpen = true }
+        val host = FakeHost()
+        val player = CoarsePlayer(engine, host)
+        player.load(media.copy(isLive = true), 0.0)
+        player.showSubtitles("en")
+        player.play()
+        host.pass(3600)
+
+        engine.failsToOpen = false
+        player.play()
+        assertEquals("en", engine.captions)
+    }
+
+    // The wifi coming back an hour later is the case recovery is for.
+    @Test
+    fun aVideoThatHasPlayedIsRecoveredForAsLongAsItTakes() {
+        val engine = FakeEngine()
+        val host = FakeHost()
+        val player = CoarsePlayer(engine, host)
+        player.load(media, 0.0)
+        player.play()
+        host.clock += 1.0
+        engine.reportedSeconds = 1.0
+        host.tick!!()
+
+        engine.failsToOpen = true
+        engine.hasFailed = true
+        host.pass(3600)
+        assertTrue(engine.opens in 700..722, "every five seconds, as before: ${engine.opens}")
+
+        engine.failsToOpen = false
+        host.pass(6)
+        engine.reportedSeconds = 2.0
+        host.pass(1)
+        assertTrue(player.state.value.isPlaying)
+        assertFalse(player.state.value.hasError)
     }
 }

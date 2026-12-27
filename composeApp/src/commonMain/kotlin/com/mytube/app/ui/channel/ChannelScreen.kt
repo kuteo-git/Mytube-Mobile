@@ -195,7 +195,6 @@ fun ChannelContent(
                 onOpenLink = { link ->
                     (playlistsState as? PlaylistsState.Ready)?.playlists?.firstOrNull { it.id == link.id }?.let(onOpenPlaylist)
                 },
-                onSaveToPlaylist = onSaveVideo,
                 onShelfEnd = { shelf -> if (shelf is PageShelf.Links) onLoadMorePlaylists() else onLoadMore() },
                 linkPlaceholder = PlaylistIcon,
             ) {

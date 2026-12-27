@@ -36,6 +36,14 @@ import androidx.compose.runtime.compositionLocalOf
  */
 interface Strings {
 
+    // --- television clock --------------------------------------------------
+    /** Seven weekday names, Sunday first. */
+    val weekdays: List<String>
+    /** Before noon: `AM` / `SA`. */
+    val clockAm: String
+    /** After noon: `PM` / `CH`. */
+    val clockPm: String
+
     // --- server setup ------------------------------------------------------
     val appName: String
     val setupSubtitle: String
@@ -423,7 +431,7 @@ interface Strings {
     val castVolume: String
     val castHandoff: String
     val castQueue: String
-    val castNowPlaying: String
+    val nowPlaying: String
     fun queueReorder(title: String): String
     fun queueRemove(title: String): String
     val castClose: String
@@ -533,6 +541,10 @@ interface Strings {
     val videoChapters: String
     val settingsAgentSearch: String
     val settingsAgentSearchDetail: String
+    val settingsMiniPlayer: String
+    val settingsMiniPlayerDetail: String
+    /** The rail's menu on the video in the television's corner. */
+    val turnVideoOff: String
     val tvAgentHint: String
     val tvAgentHearing: String
     val tvAgentNotHeard: String
@@ -550,6 +562,9 @@ enum class TimeUnit(val seconds: Long) {
 }
 
 object EnglishStrings : Strings {
+    override val weekdays = listOf("Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday")
+    override val clockAm = "AM"
+    override val clockPm = "PM"
     override val appName = "Mytube"
     override val setupSubtitle = "The address of the Mac at home, on this wifi."
     override val serverAddressLabel = "Server address"
@@ -807,7 +822,7 @@ object EnglishStrings : Strings {
     override val castVolume = "Volume"
     override val castHandoff = "Stop casting"
     override val castQueue = "Up next on the speaker"
-    override val castNowPlaying = "Now playing"
+    override val nowPlaying = "Now playing"
     override fun queueReorder(title: String) = "Drag $title to another place"
     override fun queueRemove(title: String) = "Remove $title"
     override val castClose = "Close"
@@ -908,9 +923,15 @@ object EnglishStrings : Strings {
     override val videoChapters = "Chapters"
     override val settingsAgentSearch = "Search agent"
     override val settingsAgentSearchDetail = "Ask in your own words. Off: the plain search page"
+    override val settingsMiniPlayer = "Mini player"
+    override val settingsMiniPlayerDetail = "Back keeps the video playing in the corner. Off: Back stops it"
+    override val turnVideoOff = "Turn video off"
 }
 
 object VietnameseStrings : Strings {
+    override val weekdays = listOf("Chủ nhật", "Thứ Hai", "Thứ Ba", "Thứ Tư", "Thứ Năm", "Thứ Sáu", "Thứ Bảy")
+    override val clockAm = "SA"
+    override val clockPm = "CH"
     override val appName = "Mytube"
     override val setupSubtitle = "Địa chỉ của máy Mac ở nhà, trong cùng wifi này."
     override val serverAddressLabel = "Địa chỉ máy chủ"
@@ -1170,7 +1191,7 @@ object VietnameseStrings : Strings {
     override val castVolume = "Âm lượng"
     override val castHandoff = "Ngắt cast"
     override val castQueue = "Sắp phát trên loa"
-    override val castNowPlaying = "Đang phát"
+    override val nowPlaying = "Đang phát"
     override fun queueReorder(title: String) = "Kéo $title sang chỗ khác"
     override fun queueRemove(title: String) = "Xoá $title"
     override val castClose = "Đóng"
@@ -1271,6 +1292,9 @@ object VietnameseStrings : Strings {
     override val videoChapters = "Chương"
     override val settingsAgentSearch = "Trợ lý tìm kiếm"
     override val settingsAgentSearchDetail = "Hỏi bằng lời của bạn. Tắt: trang tìm kiếm như cũ"
+    override val settingsMiniPlayer = "Thu nhỏ video"
+    override val settingsMiniPlayerDetail = "Nút Back cho video chạy tiếp ở góc màn hình. Tắt: Back dừng hẳn video"
+    override val turnVideoOff = "Tắt video"
 }
 
 enum class Language(val code: String) {

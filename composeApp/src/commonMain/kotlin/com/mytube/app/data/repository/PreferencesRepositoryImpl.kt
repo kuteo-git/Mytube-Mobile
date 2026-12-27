@@ -3,6 +3,9 @@ package com.mytube.app.data.repository
 import com.mytube.app.domain.model.MAX_LEVEL
 import com.mytube.app.data.local.SettingsDataSource
 import com.mytube.app.data.local.SettingsKeys
+import com.mytube.app.data.local.decodeList
+import com.mytube.app.data.local.encodeList
+import com.mytube.app.domain.model.Video
 import com.mytube.app.domain.model.AudioPick
 import com.mytube.app.domain.model.FilmQuality
 import com.mytube.app.domain.model.ChartRegion
@@ -21,13 +24,16 @@ import com.mytube.app.domain.repository.PreferencesRepository
  */
 class PreferencesRepositoryImpl(
     private val settings: SettingsDataSource,
+    /** What autoplay is until somebody chooses: on for a television, off for a phone. */
+    private val autoplaysUnlessTold: Boolean,
 ) : PreferencesRepository {
 
     override suspend fun narration(): Boolean = read(SettingsKeys.NARRATION)
 
     override suspend fun setNarration(on: Boolean) = write(SettingsKeys.NARRATION, on)
 
-    override suspend fun autoplay(): Boolean = read(SettingsKeys.AUTOPLAY)
+    override suspend fun autoplay(): Boolean =
+        settings.get(SettingsKeys.AUTOPLAY)?.let { it == "true" } ?: autoplaysUnlessTold
 
     override suspend fun setAutoplay(on: Boolean) = write(SettingsKeys.AUTOPLAY, on)
 
@@ -59,6 +65,11 @@ class PreferencesRepositoryImpl(
     override suspend fun setLastVideoId(id: String) =
         settings.set(SettingsKeys.LAST_VIDEO, id)
 
+    override suspend fun lastList(): List<Video> = decodeList(settings.get(SettingsKeys.LAST_LIST).orEmpty())
+
+    override suspend fun setLastList(list: List<Video>) =
+        settings.set(SettingsKeys.LAST_LIST, encodeList(list))
+
     override suspend fun effects(): Boolean = settings.get(SettingsKeys.EFFECTS) != "false"
 
     override suspend fun setEffects(on: Boolean) = write(SettingsKeys.EFFECTS, on)
@@ -66,6 +77,10 @@ class PreferencesRepositoryImpl(
     override suspend fun agentSearch(): Boolean = settings.get(SettingsKeys.AGENT_SEARCH) != "false"
 
     override suspend fun setAgentSearch(on: Boolean) = write(SettingsKeys.AGENT_SEARCH, on)
+
+    override suspend fun tvMiniPlayer(): Boolean = settings.get(SettingsKeys.TV_MINI_PLAYER) != "false"
+
+    override suspend fun setTvMiniPlayer(on: Boolean) = write(SettingsKeys.TV_MINI_PLAYER, on)
 
     override suspend fun filmChoice(id: String): FilmChoice =
         decodeFilmChoice(settings.get(SettingsKeys.FILM_CHOICE + id).orEmpty())

@@ -31,6 +31,24 @@ const val OPENING_STALL_SECONDS = 20.0
 const val RECOVERY_INTERVAL_SECONDS = 5.0
 
 /**
+ * How long after the last try a video that has never played may be opened
+ * again, for each try in turn. After the last of them it is given up.
+ *
+ * About two minutes for a video refused at once, and under three for one that
+ * only spins: long enough for the server to restart, and an end to it. On
+ * 2026-12-22 a video YouTube refused was opened every twenty seconds for two
+ * hours and twenty minutes.
+ */
+private val OPENING_WAITS = listOf(0.0, 5.0, 10.0, 20.0, 30.0, 30.0)
+
+/** After this many tries at a video that has never played, the next is giving up. */
+val OPENING_TRIES = OPENING_WAITS.size
+
+/** A video that has played is recovered for ever: the wifi coming back an hour later is the case. */
+fun recoveryWait(hasPlayed: Boolean, tries: Int): Double =
+    if (hasPlayed) RECOVERY_INTERVAL_SECONDS else OPENING_WAITS.getOrElse(tries) { OPENING_WAITS.last() }
+
+/**
  * Whether a player whose picture has stopped should be started again.
  *
  * A named function rather than a chain of early returns inside the platform
@@ -61,6 +79,7 @@ const val RECOVERY_INTERVAL_SECONDS = 5.0
  *   is not going to start again on its own.
  * @param opening the picture has not moved since the video was opened, so it
  *   is given [OPENING_STALL_SECONDS] rather than [STALL_SECONDS].
+ * @param waitSeconds the least time between two tries, from [recoveryWait].
  */
 fun shouldRecoverStall(
     wantsToPlay: Boolean,
@@ -69,10 +88,11 @@ fun shouldRecoverStall(
     opening: Boolean,
     stalledForSeconds: Double,
     sinceLastRecoverySeconds: Double,
+    waitSeconds: Double,
 ): Boolean {
     if (!wantsToPlay) return false
     if (hasEnded) return false
     val allowed = if (opening) OPENING_STALL_SECONDS else STALL_SECONDS
     if (!itemFailed && stalledForSeconds < allowed) return false
-    return sinceLastRecoverySeconds >= RECOVERY_INTERVAL_SECONDS
+    return sinceLastRecoverySeconds >= waitSeconds
 }

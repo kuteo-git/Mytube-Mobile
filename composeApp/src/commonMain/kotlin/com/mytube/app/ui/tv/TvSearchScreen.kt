@@ -1,12 +1,10 @@
 package com.mytube.app.ui.tv
 
 import com.mytube.app.ui.watch.QueueItem
+import com.mytube.app.ui.shell.LocalMiniPlayerRoom
 import com.mytube.app.ui.shell.LocalPageEntry
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.getValue
-import com.mytube.app.ui.playlist.SaveTarget
-import com.mytube.app.ui.playlist.saveTargetOf
-import com.mytube.app.ui.home.videoMenu
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -38,7 +36,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -95,7 +95,6 @@ fun TvSearchScreen(
     /** A video, queued as it was written: see [SearchViewModel.open]. */
     onOpenVideo: (String, List<QueueItem>) -> Unit,
     onOpenChannel: (String) -> Unit,
-    onSaveToPlaylist: (SaveTarget) -> Unit,
     /** A poster from the library's rows, and the row it was in, for its up next. */
     onOpenFilm: (FilmCard, List<FilmCard>) -> Unit,
 ) {
@@ -130,8 +129,6 @@ fun TvSearchScreen(
         onRetry = viewModel::retry,
         onOpen = { viewModel.open(it, onOpenVideo) },
         onMore = viewModel::loadMore,
-        onNotInterested = viewModel::notInterested,
-        onSaveToPlaylist = onSaveToPlaylist,
         films = films,
         onOpenFilm = onOpenFilm,
     )
@@ -157,9 +154,6 @@ fun TvSearchContent(
     onRetry: () -> Unit,
     onOpen: (Video) -> Unit,
     onMore: () -> Unit,
-    onNotInterested: (Video) -> Unit,
-    /** A long press of OK on a row — see `TvThumbnail`. */
-    onSaveToPlaylist: (SaveTarget) -> Unit,
     /** The library's films for the question, drawn above YouTube's answer. */
     films: FilmMatches,
     onOpenFilm: (FilmCard, List<FilmCard>) -> Unit,
@@ -259,9 +253,12 @@ fun TvSearchContent(
                     }
                 }
                 .then(if (inAnswer && entry != null) Modifier.focusRequester(entry) else Modifier)
+                // The list can end above the keyboard's last keys, and "below"
+                // its last row was then Search, on the other side of the page.
+                .focusProperties { onExit = { if (requestedFocusDirection == FocusDirection.Down) cancelFocusChange() } }
                 .focusRestorer(),
             state = listState,
-            contentPadding = PaddingValues(top = Space.sm, bottom = Space.xl),
+            contentPadding = PaddingValues(top = Space.sm, bottom = Space.xl + LocalMiniPlayerRoom.current),
         ) {
             val found = (state as? SearchState.Ready)?.videos.orEmpty()
             // The household's own first, a row each, then YouTube's under a
@@ -278,16 +275,6 @@ fun TvSearchContent(
                         strings = strings,
                         opening = opening.isNotEmpty() && opening == video.sourceUrl,
                         onClick = { onOpen(video) },
-                        // Remembered: every key of the keyboard recomposes this
-                        // list. A result may have no id yet; the sheet writes the
-                        // row from the address on Save, as the phone's search does.
-                        menu = remember(video, strings, suggested) {
-                            videoMenu(
-                                strings,
-                                onSave = { onSaveToPlaylist(saveTargetOf(video)) },
-                                onNotInterested = if (suggested) ({ onNotInterested(video) }) else null,
-                            )
-                        },
                         modifier = if (index == 0 && (suggested || !showsFilms)) Modifier.focusRequester(results) else Modifier,
                     )
                 }
@@ -487,8 +474,6 @@ private fun preview(
                 onRetry = {},
                 onOpen = {},
                 onMore = {},
-                onNotInterested = {},
-                onSaveToPlaylist = {},
                 films = if (query.isBlank()) FilmMatches.None else FilmMatches(
                     movies = listOf(FilmCard.Movie("plex-1", "Blades of the Guardians", 2026, "", 0f, "", 7555)),
                     shows = listOf(FilmCard.Show("plex-9", "Game of Thrones", 2011, "", 7, 73, 61)),

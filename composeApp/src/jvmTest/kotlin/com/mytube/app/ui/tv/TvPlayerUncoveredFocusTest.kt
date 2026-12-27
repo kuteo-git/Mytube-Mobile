@@ -72,7 +72,7 @@ class TvPlayerUncoveredFocusTest {
                             onPlayPause = {}, onSeek = {}, onRetry = {}, onReact = {}, onToggleSaved = {},
                             onToggleNarration = {}, onToggleAutoplay = {}, onSelectSubtitles = {},
                             onPlayNext = {}, onPlayPrevious = {}, onLoadComments = {}, onMoreComments = {}, onOpenVideo = {},
-                            onOpenChannel = {}, onSaveVideo = {}, onMoreUpNext = {},
+                            onOpenChannel = {}, onMoreUpNext = {},
                             onBackStep = { backStep = it },
                             onPickFilmQuality = {}, onPickFilmAudio = {},
                             covered = overlay,

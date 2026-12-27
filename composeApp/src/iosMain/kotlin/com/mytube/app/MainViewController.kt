@@ -57,5 +57,6 @@ private val container: AppContainer by lazy {
     AppContainer(
         settings = IosSettingsDataSource(),
         playerFactory = IosVideoPlayerFactory(playerEngines),
+        television = false,
     )
 }

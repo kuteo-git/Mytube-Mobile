@@ -1,5 +1,6 @@
 package com.mytube.app.data.remote
 
+import com.mytube.app.domain.model.CastSong
 import com.mytube.app.data.remote.dto.ChartDto
 import com.mytube.app.data.remote.dto.FilmDetailDto
 import com.mytube.app.data.remote.dto.FilmHomeDto
@@ -256,8 +257,13 @@ class GatewayDataSource(private val client: HttpClient) {
      * from it — and settled on sending the *viewer's* answer under the older
      * name. The rename happens at the mapper, not here.
      */
-    suspend fun saved(baseUrl: String, userId: String): FeedDto =
-        client.get("${baseUrl.trimEnd('/')}/api/pinned") { identify(userId) }.orThrow().body()
+    suspend fun saved(baseUrl: String, userId: String, pageToken: String): FeedDto =
+        client.get("${baseUrl.trimEnd('/')}/api/pinned") {
+            identify(userId)
+            // The most the catalogue gives in one page.
+            parameter("pageSize", 100)
+            if (pageToken.isNotEmpty()) parameter("pageToken", pageToken)
+        }.orThrow().body()
 
     suspend fun history(baseUrl: String, userId: String, limit: Int): FeedDto =
         client.get("${baseUrl.trimEnd('/')}/api/history") {
@@ -929,10 +935,35 @@ class GatewayRefusal(val error: String) : Exception("gateway refused: $error")
 @kotlinx.serialization.Serializable
 data class CastIdBody(@kotlinx.serialization.SerialName("video_id") val videoId: String)
 
+/** A song, and what its row says when the library may not hold it. */
+@kotlinx.serialization.Serializable
+data class CastSongBody(
+    @kotlinx.serialization.SerialName("video_id") val videoId: String,
+    val title: String? = null,
+    @kotlinx.serialization.SerialName("channel_id") val channelId: String? = null,
+    val channel: String? = null,
+    @kotlinx.serialization.SerialName("duration_s") val durationSeconds: Int? = null,
+    @kotlinx.serialization.SerialName("view_count") val viewCount: Long? = null,
+    @kotlinx.serialization.SerialName("published_at") val publishedAt: String? = null,
+)
+
+internal fun CastSong.toBody(): CastSongBody = when (this) {
+    is CastSong.Held -> CastSongBody(videoId)
+    is CastSong.Upstream -> CastSongBody(
+        videoId = videoId,
+        title = video.title,
+        channelId = video.channel.id,
+        channel = video.channel.name,
+        durationSeconds = video.durationSeconds,
+        viewCount = video.viewCount,
+        publishedAt = video.publishedAt,
+    )
+}
+
 @kotlinx.serialization.Serializable
 data class StartCastBody(
     @kotlinx.serialization.SerialName("device_id") val deviceId: String,
-    val items: List<CastIdBody>,
+    val items: List<CastSongBody>,
     @kotlinx.serialization.SerialName("start_index") val startIndex: Int,
     @kotlinx.serialization.SerialName("start_position_s") val startPositionSeconds: Int,
     val narration: Boolean,

@@ -32,16 +32,6 @@ fun UpNextEdit?.removing(shown: List<Video>, index: Int): UpNextEdit {
     return UpNextEdit(shown - gone, this?.removed.orEmpty() + gone.id)
 }
 
-/**
- * The queue a video opened from an edited up next plays on: the video being
- * left, then the list as it was arranged, then whatever of the list it was
- * opened from up next had not shown. Up next shows a window of that list, and
- * a long playlist keeps going after the window.
- */
-fun editedQueue(current: Video, shown: List<Video>, queue: List<QueueItem>, removed: Set<String>): List<QueueItem> {
-    val here = queue.indexOfFirst { it.id == current.id }
-    val held = shown.mapTo(HashSet()) { it.id } + current.id
-    val after = if (here >= 0) queue.drop(here + 1) else emptyList()
-    val rest = after.filter { it.id !in held && it.id !in removed }
-    return (listOf(current) + shown).map { it.asQueueItem() } + rest
-}
+/** The queue a video opened from an edited up next plays on: the video being left, then the list as it was arranged. */
+fun editedQueue(current: Video, shown: List<Video>): List<QueueItem> =
+    (listOf(current) + shown).map { it.asQueueItem() }

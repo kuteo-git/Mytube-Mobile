@@ -22,14 +22,12 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.mytube.app.domain.model.FilmCard
 import com.mytube.app.domain.model.FilmGenre
 import com.mytube.app.domain.model.genreRows
 import com.mytube.app.domain.model.FilmShelf
 import com.mytube.app.domain.model.FilmShelfKind
-import com.mytube.app.ui.home.Size
 import com.mytube.app.ui.home.Space
 import com.mytube.app.ui.i18n.LocalStrings
 import com.mytube.app.ui.i18n.Strings
@@ -38,7 +36,7 @@ import com.mytube.app.ui.search.SEARCH_FIELD_ROW
 import com.mytube.app.ui.search.SearchField
 import com.mytube.app.ui.shell.EmptyState
 import com.mytube.app.ui.shell.arrowlessTopPadding
-import com.mytube.app.ui.shell.LocalMiniPlayerShowing
+import com.mytube.app.ui.shell.LocalMiniPlayerRoom
 import com.mytube.app.ui.shell.ScreenTitle
 import com.mytube.app.ui.shell.TabScaffold
 import com.mytube.app.ui.shell.glassSource
@@ -56,7 +54,7 @@ private fun gridPadding() = PaddingValues(
     end = Space.lg,
     top = arrowlessTopPadding(),
     bottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() + SEARCH_FIELD_ROW +
-        (if (LocalMiniPlayerShowing.current) Size.miniPlayer else 0.dp) + Space.md,
+        LocalMiniPlayerRoom.current + Space.md,
 )
 
 internal fun LazyGridScope.posters(

@@ -31,6 +31,7 @@ class StallRecoveryTest {
                 // stopped and it is never going to move again on its own.
                 stalledForSeconds = 60.0,
                 sinceLastRecoverySeconds = 60.0,
+                waitSeconds = RECOVERY_INTERVAL_SECONDS,
             ),
         )
     }
@@ -47,6 +48,7 @@ class StallRecoveryTest {
                 opening = false,
                 stalledForSeconds = 7.0,
                 sinceLastRecoverySeconds = 30.0,
+                waitSeconds = RECOVERY_INTERVAL_SECONDS,
             ),
         )
     }
@@ -61,6 +63,7 @@ class StallRecoveryTest {
                 opening = false,
                 stalledForSeconds = 600.0,
                 sinceLastRecoverySeconds = 600.0,
+                waitSeconds = RECOVERY_INTERVAL_SECONDS,
             ),
         )
     }
@@ -75,6 +78,7 @@ class StallRecoveryTest {
                 opening = false,
                 stalledForSeconds = 2.0,
                 sinceLastRecoverySeconds = 600.0,
+                waitSeconds = RECOVERY_INTERVAL_SECONDS,
             ),
         )
     }
@@ -89,6 +93,7 @@ class StallRecoveryTest {
                 opening = false,
                 stalledForSeconds = 0.0,
                 sinceLastRecoverySeconds = 600.0,
+                waitSeconds = RECOVERY_INTERVAL_SECONDS,
             ),
         )
     }
@@ -103,6 +108,7 @@ class StallRecoveryTest {
                 opening = false,
                 stalledForSeconds = 60.0,
                 sinceLastRecoverySeconds = 1.0,
+                waitSeconds = RECOVERY_INTERVAL_SECONDS,
             ),
         )
     }
@@ -119,6 +125,7 @@ class StallRecoveryTest {
                 opening = true,
                 stalledForSeconds = 9.0,
                 sinceLastRecoverySeconds = 600.0,
+                waitSeconds = RECOVERY_INTERVAL_SECONDS,
             ),
         )
         assertTrue(
@@ -129,6 +136,7 @@ class StallRecoveryTest {
                 opening = true,
                 stalledForSeconds = 21.0,
                 sinceLastRecoverySeconds = 600.0,
+                waitSeconds = RECOVERY_INTERVAL_SECONDS,
             ),
         )
     }

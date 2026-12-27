@@ -5,7 +5,6 @@ import com.mytube.app.ui.shell.LocalFocusMemory
 import com.mytube.app.ui.shell.awaitPlaced
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.getValue
-import com.mytube.app.ui.home.videoMenu
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -193,8 +192,6 @@ fun TvWatchScreen(
     hasPrevious: Boolean,
     onOpenChannel: (String) -> Unit,
     onSaveToPlaylist: (saved: Boolean) -> Unit,
-    /** A video in up next, from a long press of OK on its card. */
-    onSaveVideo: (Video) -> Unit,
     /** See [TvWatchContent]'s parameter of the same name. */
     onBackStep: (step: () -> Boolean) -> Unit,
     /** See [TvWatchContent]'s parameter of the same name. */
@@ -228,7 +225,6 @@ fun TvWatchScreen(
         onMoreUpNext = viewModel::loadMoreUpNext,
         onOpenVideo = onOpenVideo,
         onOpenChannel = onOpenChannel,
-        onSaveVideo = onSaveVideo,
         onBackStep = onBackStep,
         onPickFilmQuality = viewModel::pickFilmQuality,
         onPickFilmAudio = viewModel::pickFilmAudio,
@@ -262,7 +258,6 @@ fun TvWatchContent(
     onMoreComments: () -> Unit,
     onOpenVideo: (String) -> Unit,
     onOpenChannel: (String) -> Unit,
-    onSaveVideo: (Video) -> Unit,
     /** The up-next row is nearly at its end: its next page, if it has one. */
     onMoreUpNext: () -> Unit,
     /**
@@ -296,7 +291,7 @@ fun TvWatchContent(
 
     Box(Modifier.fillMaxSize().background(Color.Black)) {
         when (state) {
-            is WatchState.Loading -> TvLoadingCover(mediaBaseUrl, state.cover, shown = true)
+            is WatchState.Loading -> TvLoadingCover(mediaBaseUrl, state.cover, shown = true, loading = true)
 
             // A playback error is shown, with a way to try again in place of
             // the controls — the charter's rule, and on a television the button
@@ -344,7 +339,6 @@ fun TvWatchContent(
                 onMoreComments = onMoreComments,
                 onOpenVideo = onOpenVideo,
                 onOpenChannel = onOpenChannel,
-                onSaveVideo = onSaveVideo,
                 onMoreUpNext = onMoreUpNext,
                 onBackStep = onBackStep,
                 covered = covered,
@@ -376,7 +370,6 @@ private fun Playing(
     onMoreComments: () -> Unit,
     onOpenVideo: (String) -> Unit,
     onOpenChannel: (String) -> Unit,
-    onSaveVideo: (Video) -> Unit,
     onMoreUpNext: () -> Unit,
     onBackStep: (step: () -> Boolean) -> Unit,
     covered: Boolean,
@@ -392,9 +385,9 @@ private fun Playing(
     // Bumped by every key, so the timer below starts again: controls leave
     // once the remote has been put down, not while somebody is reading them.
     var touched by remember { mutableIntStateOf(0) }
-    // Whether focus is in here at all. A sheet opened from the controls — the
-    // save sheet, from a long press in up next — holds it outside, and the
-    // controls stay while it does: hidden under it, the card it was opened
+    // Whether focus is in here at all. The save sheet, opened from the
+    // controls, holds it outside, and the
+    // controls stay while it does: hidden under it, the button it was opened
     // from would be gone, and focus would have nowhere to come back to.
     var holdsFocus by remember { mutableStateOf(true) }
 
@@ -554,6 +547,7 @@ private fun Playing(
             mediaBaseUrl = mediaBaseUrl,
             cover = Cover(state.video.title, state.video.thumbnailPath),
             shown = !state.hasPicture,
+            loading = playback.error.isEmpty(),
         )
 
         // Where focus rests while nothing is drawn over the picture.
@@ -673,7 +667,6 @@ private fun Playing(
                 },
                 onOpenVideo = onOpenVideo,
                 onOpenChannel = onOpenChannel,
-                onSaveVideo = onSaveVideo,
                 onMoreUpNext = onMoreUpNext,
             )
         }
@@ -760,7 +753,6 @@ private fun Controls(
     onOpenPanel: (TvPanel) -> Unit,
     onOpenVideo: (String) -> Unit,
     onOpenChannel: (String) -> Unit,
-    onSaveVideo: (Video) -> Unit,
     onMoreUpNext: () -> Unit,
 ) {
     val video = state.video
@@ -937,7 +929,6 @@ private fun Controls(
                     memory = upNextMemory,
                     onFocused = { focusedLabel = "" },
                     onOpenVideo = onOpenVideo,
-                    onSaveVideo = onSaveVideo,
                     onNearEnd = onMoreUpNext,
                 )
             }
@@ -957,7 +948,6 @@ private fun UpNextRow(
     memory: RowMemory,
     onFocused: () -> Unit,
     onOpenVideo: (String) -> Unit,
-    onSaveVideo: (Video) -> Unit,
     /** The remote is a few cards from the end: the next page, if there is one. */
     onNearEnd: () -> Unit,
 ) {
@@ -1027,7 +1017,6 @@ private fun UpNextRow(
                     rank = NO_RANK,
                     // Remembered: a new list each time is a card that can
                     // never skip.
-                    menu = remember(next, strings) { videoMenu(strings, onSave = { onSaveVideo(next) }) },
                     // Smaller than a shelf's: the row shares the
                     // screen with the controls above it.
                     width = UP_NEXT_CARD_WIDTH,
@@ -1599,7 +1588,7 @@ private fun preview(state: WatchState, vietnamese: Boolean = false) = MytubeThem
         LocalTelevision provides true,
         LocalStrings provides if (vietnamese) VietnameseStrings else LocalStrings.current,
     ) {
-        TvWatchContent(state, null, "", false, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, covered = false)
+        TvWatchContent(state, null, "", false, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, covered = false)
     }
 }
 

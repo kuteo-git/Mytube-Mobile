@@ -431,7 +431,7 @@ fun LazyListScope.castQueueItems(
         QueueVideoRow(
             facts = QueueRowFacts(
                 title = item.title,
-                subtitle = if (current) strings.castNowPlaying else item.channel,
+                subtitle = if (current) strings.nowPlaying else item.channel,
                 meta = queueMeta(item.viewCount, item.publishedAt, item.hasPublishedDate, strings),
                 durationSeconds = item.durationSeconds,
                 current = current,

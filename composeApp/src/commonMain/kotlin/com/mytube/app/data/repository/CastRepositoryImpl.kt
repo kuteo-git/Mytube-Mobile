@@ -8,11 +8,13 @@ import com.mytube.app.data.remote.GatewayException
 import com.mytube.app.data.remote.StartCastBody
 import com.mytube.app.data.remote.dto.CastSessionDto
 import com.mytube.app.data.remote.dto.toDomain
+import com.mytube.app.data.remote.toBody
 import com.mytube.app.domain.model.CastAnswer
 import com.mytube.app.domain.model.CastDevice
 import com.mytube.app.domain.model.CastHandback
 import com.mytube.app.domain.model.CastRefusal
 import com.mytube.app.domain.model.CastSession
+import com.mytube.app.domain.model.CastSong
 import com.mytube.app.domain.repository.CastRepository
 import com.mytube.app.domain.repository.ServerRepository
 import kotlinx.coroutines.CancellationException
@@ -36,7 +38,7 @@ class CastRepositoryImpl(
 
     override suspend fun start(
         deviceId: String,
-        videoIds: List<String>,
+        songs: List<CastSong>,
         startPositionSeconds: Int,
         narration: Boolean,
         ttsVoice: String,
@@ -45,7 +47,7 @@ class CastRepositoryImpl(
             gateway.startCast(
                 server.baseUrl(), server.profileId(),
                 StartCastBody(
-                    deviceId, videoIds.map(::CastIdBody), startIndex = 0, startPositionSeconds.coerceAtLeast(0),
+                    deviceId, songs.map { it.toBody() }, startIndex = 0, startPositionSeconds.coerceAtLeast(0),
                     narration = narration, voice = ttsVoice,
                 ),
             )

@@ -79,12 +79,16 @@ internal object InstantPreferences : PreferencesRepository {
     override suspend fun setDuckLevel(level: Float) {}
     override suspend fun lastVideoId() = ""
     override suspend fun setLastVideoId(id: String) {}
+    override suspend fun lastList() = emptyList<com.mytube.app.domain.model.Video>()
+    override suspend fun setLastList(list: List<com.mytube.app.domain.model.Video>) {}
     override suspend fun effects() = true
     override suspend fun setEffects(on: Boolean) {}
     override suspend fun chartRegion() = ChartRegion.Vietnam
     override suspend fun setChartRegion(region: ChartRegion) {}
     override suspend fun agentSearch() = true
     override suspend fun setAgentSearch(on: Boolean) {}
+    override suspend fun tvMiniPlayer() = true
+    override suspend fun setTvMiniPlayer(on: Boolean) {}
     override suspend fun filmChoice(id: String): com.mytube.app.domain.model.FilmChoice =
         com.mytube.app.domain.model.FilmChoice.Unchosen
     override suspend fun setFilmChoice(id: String, choice: com.mytube.app.domain.model.FilmChoice.Chosen) {}
@@ -107,6 +111,7 @@ internal class SilentPlayer : VideoPlayer {
     override val rendersSubtitles = false
     var loads = 0
     var plays = 0
+    var stops = 0
     val seeks = mutableListOf<Double>()
     override fun load(media: PlayingMedia, startAtSeconds: Double) { loads++ }
     override fun play() { plays++ }
@@ -116,7 +121,7 @@ internal class SilentPlayer : VideoPlayer {
     override fun setNarrationLevels(voice: Float, duck: Float) {}
     override fun showSubtitles(language: String) {}
     override fun pickAudio(position: Int) {}
-    override fun stop() {}
+    override fun stop() { stops++ }
     override fun release() {}
 }
 

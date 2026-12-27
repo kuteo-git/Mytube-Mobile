@@ -4,6 +4,7 @@ import com.mytube.app.domain.model.CastAnswer
 import com.mytube.app.domain.model.CastDevice
 import com.mytube.app.domain.model.CastHandback
 import com.mytube.app.domain.model.CastSession
+import com.mytube.app.domain.model.CastSong
 
 /** The household's speakers and the sessions on them, through the gateway. */
 interface CastRepository {
@@ -18,7 +19,7 @@ interface CastRepository {
 
     suspend fun start(
         deviceId: String,
-        videoIds: List<String>,
+        songs: List<CastSong>,
         startPositionSeconds: Int,
         narration: Boolean,
         ttsVoice: String,

@@ -1,0 +1,43 @@
+package com.mytube.app.ui.tv
+
+import androidx.compose.foundation.layout.Box
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.ExperimentalComposeUiApi
+import androidx.compose.ui.ImageComposeScene
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.unit.Density
+import com.mytube.app.ui.i18n.LocalStrings
+import com.mytube.app.ui.i18n.VietnameseStrings
+import com.mytube.app.ui.onSwing
+import com.mytube.app.ui.theme.MytubeTheme
+import kotlin.test.Test
+import kotlin.test.assertTrue
+
+/**
+ * The clock that replaced the Mytube mark has to stay inside the 80dp header
+ * ("nó ko thay đổi layout hiện tại"): two lines, the time large, and still no
+ * taller than the band the shelves are cut at. Measured at density 1, so a
+ * pixel is a dp.
+ */
+@OptIn(ExperimentalComposeUiApi::class)
+class TvHeaderRenderTest {
+
+    @Test
+    fun theTwoLineClockFitsTheHeaderBand() = onSwing {
+        var height = 0
+        val scene = ImageComposeScene(width = 400, height = 200, density = Density(1f)) {
+            CompositionLocalProvider(LocalStrings provides VietnameseStrings) {
+                MytubeTheme {
+                    HeaderClock(Modifier.onGloballyPositioned { height = it.size.height })
+                }
+            }
+        }
+        try {
+            scene.render()
+            assertTrue(height in 48..80, "clock is two lines and within the 80dp header, was ${height}dp")
+        } finally {
+            scene.close()
+        }
+    }
+}

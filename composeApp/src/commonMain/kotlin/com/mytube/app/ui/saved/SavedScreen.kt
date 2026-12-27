@@ -1,7 +1,8 @@
 package com.mytube.app.ui.saved
 
 import androidx.compose.runtime.remember
-import com.mytube.app.ui.home.videoMenu
+import com.mytube.app.ui.watch.QueueItem
+import com.mytube.app.ui.watch.asQueueItem
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.WindowInsets
@@ -44,8 +45,8 @@ fun SavedScreen(
     viewModel: SavedViewModel,
     mediaBaseUrl: String,
     onOpenSettings: () -> Unit,
-    /** The row pressed, which the player shows while it loads. */
-    onOpenVideo: (Video) -> Unit,
+    /** The row pressed, and the shelf it is on, which plays through. */
+    onOpenVideo: (String, List<QueueItem>) -> Unit,
     onOpenChannel: (String) -> Unit,
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -66,8 +67,8 @@ fun SavedContent(
     state: SavedState,
     mediaBaseUrl: String,
     onOpenSettings: () -> Unit,
-    /** The row pressed, which the player shows while it loads. */
-    onOpenVideo: (Video) -> Unit,
+    /** The row pressed, and the shelf it is on, which plays through. */
+    onOpenVideo: (String, List<QueueItem>) -> Unit,
     onOpenChannel: (String) -> Unit,
     onRetry: () -> Unit,
     onUnsave: (Video) -> Unit,
@@ -88,10 +89,10 @@ fun SavedContent(
         onRetry = onRetry,
     ) {
         val ready = state as? SavedState.Ready ?: return@TabScaffold
+        val queue = remember(ready.videos) { ready.videos.map { it.asQueueItem() } }
 
         // A grid of Home's cards on a television, as the playlists beside it —
-        // see `TvGrid`. "Remove from saved" stays the phone's, for the reason
-        // the playlist page gives.
+        // see `TvGrid`. Taken off the shelf from the player's save sheet, there.
         if (LocalTelevision.current) {
             TvGrid(Modifier.fillMaxSize()) {
                 headingItem(key = "title") { ScreenTitle(strings.savedTitle) }
@@ -103,15 +104,8 @@ fun SavedContent(
                         video = video,
                         mediaBaseUrl = mediaBaseUrl,
                         strings = strings,
-                        onClick = { onOpenVideo(video) },
+                        onClick = { onOpenVideo(video.id, queue) },
                         opening = false,
-                        menu = remember(video, strings) {
-                            videoMenu(
-                                strings,
-                                onSave = { onUnsave(video) },
-                                saveLabel = strings.removeFromSaved,
-                            )
-                        },
                     )
                 }
             }
@@ -132,7 +126,7 @@ fun SavedContent(
                     video = video,
                     mediaBaseUrl = mediaBaseUrl,
                     strings = strings,
-                    onClick = { onOpenVideo(video) },
+                    onClick = { onOpenVideo(video.id, queue) },
                     // The menu's only action here is taking it off the shelf.
                     // "Not interested" belongs to a feed, and this list is not
                     // one — every video on it was put here deliberately.

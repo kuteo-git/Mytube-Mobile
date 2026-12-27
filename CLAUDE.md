@@ -393,14 +393,14 @@ On the TV, laid out as YouTube's TV app is (2026-12-23): a rail instead of
 the tab bar, the profile at its top (opening Profile), then Search · Home ·
 Films · Subscriptions · Library · Settings (`shellTabs(filmsShown,
 television)`; History lives in Library, under a Playlist and a Saved tile);
-Home and Films under a fixed header (microphone, a Search pill, the Mytube
-mark), their shelves cut under it; the focused card wears a 4dp white ring
+Home and Films under a fixed header (microphone, a Search pill, the
+clock, `HeaderClock`), their shelves cut under it; the focused card wears a 4dp white ring
 and never grows, and stays at its row's start (`StartAnchored`); the player
-always full screen with no miniplayer, opening on the pressed row's
-picture with a spinner on a dark disc until the first frame (`TvLoadingCover`) (Back closes it, after taking away
-whatever is over the picture); the search agent (the remote's microphone or
+always opened full screen, on the pressed row's
+picture with a spinner on a dark disc until the first frame (`TvLoadingCover`) (Back takes away
+whatever is over the picture, then puts the video in the corner, below); the search agent (the remote's microphone or
 Search, listening; Type instead opens the keyboard search); Home's button
-pauses; a held OK opens a card's menu; the rail's current tab picked again
+pauses; no card has a menu; the rail's current tab picked again
 goes to its top. A channel's page has its banner beside its name
 (`TvChannelHeader`), the TV only, over shelves: its videos in the chosen
 sort, then its playlists (`channelShelves`). Library is three coloured
@@ -409,6 +409,18 @@ both are a `TvShelfPage`. Subscriptions and Settings are two columns, a
 list on the left entered at its first line, and on the right the focused
 channel's latest videos (`TvSubscriptions`) or what the focused line is
 set to (`TvSettings`).
+
+**The video in the corner** (2026-12-27, `TvMiniPlayer`): bottom right, a
+quarter of the width, over every page, watched and never focused. "Now
+playing" on the rail, there only while it is, puts it back on the whole
+screen, held it opens "Turn video off"; OK held anywhere else, on a card or
+not, does the same as the rail's press, and is a press with nothing in the
+corner (`HeldOk`, heard at the app's root). Its
+own card expands it, another opens full screen. Autoplay goes on in the
+corner, which closes when nothing is left to play; Back at Home closes it. A
+video that failed or ended is closed by Back, not kept (`fitsTheCorner`). The
+search agent over it is the general one, the video paused until it closes. A
+switch in Settings, on by default, per television; off, Back stops the video.
 
 **Home's shelves**, all asked for at once: Continue watching · Missed · a
 topic · Channels you watch most (30 days, 12 at most, a dot on one with new
@@ -509,7 +521,7 @@ Guards, each **proven to fail** before it was believed: `ArchitectureGuardTest`
 `PressGuardTest` (every `clickable(` answers a finger, or says `press-guard:
 <reason>`; and is felt, or says `haptic-guard: <reason>`), `SkeletonGuardTest` (`skeletonShade()` only inside a `*Skeleton`), `FocusGuardTest` (every pointer gesture has a key handler, or says
 `focus-guard: <reason>`), `ManifestGuardTest` (`MainActivity` is
-`singleTask`), `ScrollRoomGuardTest` (a horizontal scroll row carries padding so a
+`singleTask`), `VlcGuardTest` (VLC is stopped before its views are taken), `ScrollRoomGuardTest` (a horizontal scroll row carries padding so a
 press bloom is not clipped). They read source at run time, so `jvmTest` declares
 `src` as a task input — otherwise Gradle calls them up to date. Guards count
 **lines of code**, not comments.
@@ -531,7 +543,8 @@ press bloom is not clipped). They read source at run time, so `jvmTest` declares
   `tasteOf`, `topicPicks`, `topicMix`, `mixed`, `mixedHome`, `withoutRepeats`,
   `shownAtTop`, `SeenCards`, `epochMillisOf`, `channelMeta`, `bannerScale`,
   `rowEntryIndex`, `keptInPlace`, `RowMemoriesSaver`, `Arrival`, `lockScreenStale`, `tapJump`,
-  `castPollMillis`, `castQueueOf`, `VolumeFollower`, `contentBounds`,
+  `castPollMillis`, `castQueueOf`, `playedFrom`, `queueOf`, `libraryQueue`,
+  `VolumeFollower`, `contentBounds`,
   `narratesOnOpen`, `showsReflection`, `pictureArrival`,
   `parkingTarget`, `hasMovedOn`, `swapIsDue`, `opened`, `ticked`,
   `interpolatedPlayhead`, `refusalOf`,
@@ -547,7 +560,8 @@ press bloom is not clipped). They read source at run time, so `jvmTest` declares
   `SpeechEnd`, `loudness`, `wavOf`, `AssistantCues`, `spokenAnswer`, `spokenWords`,
   `SpeechCutter`, `tvAgentStatus`, `answerTravels`, `TightSpeech`, `arranged`,
   `editedQueue`, `queueMeta`, `libraryShelves`, `channelShelves`,
-  `cardCacheKey`, `numberAt`.
+  `cardCacheKey`, `numberAt`, `recoveryWait`, `backAct`, `HeldOk`,
+  `fitsTheCorner`, `clockParts`.
 - **Regression tests go red on the reported symptom first.** Test bodies for wire
   mapping are copied from the running gateway, not invented.
 - **A `jvm` target exists only to run tests.** It does not contradict "no desktop".
@@ -637,8 +651,7 @@ Everything on the external volume; `source env.sh` before working.
   every video's menu (no three dots anywhere); a film's row says its year
   or episode, never views.
   On the TV (v0.3.5; v0.3.7 on the household's Chromecast): Films on
-  the rail while Plex answers, shelves of posters, a held OK marks watched
-  (never deletes), films in search, quality and audio in the player's
+  the rail while Plex answers, shelves of posters, films in search, quality and audio in the player's
   panel. A movie's and a show's page laid out for a remote
   (`TvFilmPageScreen`): OK on a movie or a show opens it, Continue watching
   plays at once (`posterPress`); a film wears no channel button
@@ -667,7 +680,7 @@ Everything on the external volume; `source env.sh` before working.
   focus moves, the app's MediaPlayer starts once it rests; installed on the
   Chromecast), the web's popover, the speaker in the caster's voice.
 - **Runs on Android (emulator and phone) and iOS (iPhone 16e simulator and the
-  household's iPhone, release build via AltStore).** 1,033 tests, seven guards.
+  household's iPhone, release build via AltStore).** 1,055 tests, eight guards.
 - **Runs on the household's Chromecast with Google TV** (release build over
   `adb`): rail, shelves, the full-screen player with D-pad seeking, search with
   an on-screen keyboard and voice, the profile question. Released in v0.1.12;
@@ -1176,6 +1189,20 @@ the measurement. Search `docs/changelog.md` for it before arguing with the rule.
 - **AVPlayer waits for ever on a caption segment that is no WebVTT file**,
   captions on or off: YouTube sends one of no bytes while nobody speaks
   (server, `liveCaptions`). [The iPhone plays everything but films on AVPlayer]
+- **The main thread never waits for a VLC that is stopping**: it holds its lock
+  until the film has finished opening. `dispose()` stops on VLC's thread and
+  detaches the views after; VLC's text renderer is off, or a first film reads
+  every font of the device (46 s on the Chromecast). [The television stood
+  still when a film was left as it opened]
+- **An opening that fails is asked about before it is tried on**
+  (`askWhy`): the server learns of YouTube's refusal from the first request
+  for the bytes, after the stream was offered, and the player hears only that
+  it failed. A private video was tried for 72 s with nothing said. [A video
+  YouTube has taken away says so as it opens]
+- **A video that has never played is given up after six more tries**
+  (`recoveryWait`, about two to three minutes), with Try again; one that has
+  played is recovered for ever. Without an end, a video YouTube refused was
+  opened every 20 s for two hours. [A video that never plays is given up]
 - **A player is read closely until its clock moves** (`ARRIVING_TICK_SECONDS`),
   on opening and after a seek: the cover and the spinner wait for that read.
   [Android plays everything but films on ExoPlayer]
@@ -1231,6 +1258,12 @@ the measurement. Search `docs/changelog.md` for it before arguing with the rule.
   as a press on it would, and every `opens` a screen can cause is collected:
   the video agent's was not. [What the agent opens by itself plays on through
   its answer]
+- **A list is one list wherever it plays**: the row pressed, the ones after
+  it, the ones above it (`playedFrom`), then the suggestions, on the phone, the
+  TV and a speaker, kept on the device as it was left (`player.lastList`). A
+  cast sends up next as it is shown and leaves nothing out for the library's
+  sake: a row not in it goes with what it says (`CastSong`). [A speaker plays
+  the list that was showing]
 - **Up next is the rest of the list a video was opened from, then the rail**
   (`upNextFrom`), and next is its first card. A queue used only for autoplay
   is a list nobody sees. [Up next is the channel's list]
@@ -1271,6 +1304,9 @@ the measurement. Search `docs/changelog.md` for it before arguing with the rule.
   away**: the film page's buttons are entered on Play from below, not on
   Mark as watched; a restorer forgets once the row scrolls out of the list.
   [The film page laid out for a remote]
+- **A television autoplays until told not to** (`autoplaysUnlessTold`): a
+  preference that starts off is a fault again after every fresh install.
+  [A television plays on to the next video unless told not to]
 - **The focus target sits between the lift and the bloom** (`pressLift` →
   target → `pressBloom`). Inside the scale it reports grown bounds and the list
   scrolls to fit them on every key. [Android TV, built for a remote…]
@@ -1366,6 +1402,22 @@ the measurement. Search `docs/changelog.md` for it before arguing with the rule.
   opens, louder than a voice, and every question not begun within 1.8 s
   was cut off as "not heard". Nothing in the first 600 ms is the question.
   [Every question at the remote was "not heard"]
+- **What a held OK opens does not hear the rest of the hold** (`HeldOk.spend`,
+  dropped at the app's root, the letting go too): the remote repeats the key, the player took it
+  as pause and a menu as a press of its first line. `adb input` cannot hold a
+  key; a `uinput` device does. [A video plays on in the television's corner]
+- **A television's card is still under OK** (`PressUnder.Still`): the ring
+  says where a press lands, and a button's bloom under a held OK read as the
+  card opening. [OK held anywhere, and a card that keeps its size]
+- **Focus handed back is never redirected** (`requestedFocusDirection` is
+  `Enter`): only a move into the rail or a row goes to its own choice. [OK held
+  anywhere, and a card that keeps its size]
+- **A page opened from the player marks what the player was opened over**, not
+  the player's own controls, gone with it. [A video plays on in the
+  television's corner]
+- **A list beside a taller control does not let go on Down**: ending above the
+  keyboard's last keys, the TV's search answer sent focus to Search. [A video
+  plays on in the television's corner]
 - **Every pointer gesture has a key, or `focus-guard:` says why not.**
 - **A rim must read on a white surface** — white rim, dark hairline inside.
   Nothing grows under focus (2026-12-23, YouTube's TV app measured): a

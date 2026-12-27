@@ -44,17 +44,8 @@ class UpNextEditTest {
     /** "C, A, B: play C, then A, B, then C's suggestions." */
     @Test
     fun `the edited list becomes the queue, after the video it leaves`() {
-        val queue = editedQueue(current = video("now"), shown = videos("c", "a", "b"), queue = emptyList(), removed = emptySet())
+        val queue = editedQueue(current = video("now"), shown = videos("c", "a", "b"))
         assertEquals(ids("now", "c", "a", "b"), queue.map { it.id })
-    }
-
-    @Test
-    fun `the opening list's rows past what up next showed still follow`() {
-        val opened = videos("now", "p1", "p2", "p3").map { it.asQueueItem() }
-        val queue = editedQueue(current = video("now"), shown = videos("p2", "p1", "r1"), queue = opened, removed = setOf("p3x"))
-        assertEquals(ids("now", "p2", "p1", "r1", "p3"), queue.map { it.id })
-        val without = editedQueue(current = video("now"), shown = videos("p2", "p1"), queue = opened, removed = setOf("p3"))
-        assertEquals(ids("now", "p2", "p1"), without.map { it.id }, "a row taken away is not played from the list either")
     }
 
     private fun List<Video>.ids() = map { it.id }

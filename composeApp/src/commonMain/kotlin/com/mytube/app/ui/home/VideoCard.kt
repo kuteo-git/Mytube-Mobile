@@ -302,9 +302,8 @@ object Radius {
 }
 
 /**
- * What a video's menu offers: the phone card's dots, and on a television a
- * long press of OK on the card — the same actions in the same order, from one
- * list, so the two cannot drift.
+ * What a held video's menu offers, one list for every page of the phone. A
+ * television's cards have none: OK held there is `HeldOk`'s.
  */
 internal fun videoMenu(
     strings: Strings,

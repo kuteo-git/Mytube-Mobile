@@ -37,7 +37,7 @@ private class Speaker : CastRepository {
     override suspend fun devices() = listOf(speaker)
     override suspend fun sessions(): CastAnswer<List<CastSession>> = CastAnswer.Done(live)
     override suspend fun session(id: String): CastAnswer<CastSession> = CastAnswer.Done(running())
-    override suspend fun start(deviceId: String, videoIds: List<String>, startPositionSeconds: Int, narration: Boolean, ttsVoice: String): CastAnswer<CastSession> {
+    override suspend fun start(deviceId: String, songs: List<com.mytube.app.domain.model.CastSong>, startPositionSeconds: Int, narration: Boolean, ttsVoice: String): CastAnswer<CastSession> {
         sent += "start"; return CastAnswer.Done(running(CastState.Loading))
     }
     private fun cmd(name: String): CastAnswer<CastSession> { sent += name; return CastAnswer.Done(running()) }
