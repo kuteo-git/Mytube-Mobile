@@ -1127,7 +1127,12 @@ fun App(
                 if (focusMemory == null) return@LaunchedEffect
                 val from = lastRoute
                 lastRoute = route
-                if (from is Route.Home && route !is Route.Home) tabsMark = focusMemory.mark()
+                if (from is Route.Home && route !is Route.Home) {
+                    // Opened from the player, the last controls focused were
+                    // the player's, gone with it: the tab's are the ones the
+                    // player was opened over.
+                    tabsMark = playerMark.takeIf { it !== FocusTrail.None } ?: focusMemory.mark()
+                }
                 awaitPlaced()
                 when {
                     // Off the covered tabs at once, and onto the page when it

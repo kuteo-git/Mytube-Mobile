@@ -10496,3 +10496,45 @@ so up next and the end of a video were both working.
 - `PreferencesAutoplayTest`: red, then green. 1,055 tests.
 - What the Chromecast itself had stored could not be read (a release build), so
   its switch being off is inferred from the fresh install.
+
+## A video plays on in the television's corner (2026-12-27)
+
+Asked for by the household: the web's mini player, on the television, reached
+with a remote. The rules are in the charter ("The video in the corner"). It is
+never focused because a control floating over a list is one the D-pad cannot
+leave; the rail's row and a held OK reach it instead. That took the held OK
+from the cards' menu, which is gone from the television: marking one episode
+watched and "Not interested" are the phone's now, Save is in the player.
+
+What Back does is one function (`backAct`), asked both to enable the handler
+and to answer it. Found on the way, each by driving the app:
+
+- **The menu pressed itself.** "Turn video off" opened under a held OK and took
+  the rest of the hold as its press. The first loop was green for the wrong
+  reason: `adb shell input keyevent --duration` does not hold the key. A key
+  device made with `uinput` does, and showed it.
+- **Down past the last search result went to the Search key**, on the other side
+  of the page, once the list ended higher to clear the corner. A short answer
+  did the same before.
+- **Back from a channel opened in the player landed on the microphone**, not the
+  card. The page marked the player's own buttons, which had gone; it now takes
+  the mark made as the player opened. An older fault.
+
+Measured on the household's Chromecast, release builds compiled ahead of time,
+the same 16 keys over Home, three passes each, ranges over the passes:
+
+| | p50 | p90 | p99 | janky |
+|---|---|---|---|---|
+| before, no video | 21-23 ms | 36-38 ms | 48-61 ms | 5% |
+| now, no video | 22-34 ms | 38-40 ms | 61-65 ms | 6% |
+| now, a video in the corner | 23-31 ms | 42-48 ms | 69-97 ms | 16-18% |
+
+A first set taken straight after the install was three to four times worse at
+p90, with and without a video, and is not counted; why was not looked into.
+Expanding has two frames of about 100 ms, shrinking none over 57. The GPU's time
+did not change, so the cost with a video is most likely the app drawing each of
+its frames through the TextureView.
+
+A film (VLC) and a real held OK were tried on the Chromecast too. A video card
+of the agent's pressed over the corner was not tried; a film's was, and opens
+its page. The Xiaomi TV has not got this build.

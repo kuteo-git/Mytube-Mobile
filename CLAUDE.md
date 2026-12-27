@@ -396,11 +396,11 @@ television)`; History lives in Library, under a Playlist and a Saved tile);
 Home and Films under a fixed header (microphone, a Search pill, the Mytube
 mark), their shelves cut under it; the focused card wears a 4dp white ring
 and never grows, and stays at its row's start (`StartAnchored`); the player
-always full screen with no miniplayer, opening on the pressed row's
-picture with a spinner on a dark disc until the first frame (`TvLoadingCover`) (Back closes it, after taking away
-whatever is over the picture); the search agent (the remote's microphone or
+always opened full screen, on the pressed row's
+picture with a spinner on a dark disc until the first frame (`TvLoadingCover`) (Back takes away
+whatever is over the picture, then puts the video in the corner, below); the search agent (the remote's microphone or
 Search, listening; Type instead opens the keyboard search); Home's button
-pauses; a held OK opens a card's menu; the rail's current tab picked again
+pauses; no card has a menu; the rail's current tab picked again
 goes to its top. A channel's page has its banner beside its name
 (`TvChannelHeader`), the TV only, over shelves: its videos in the chosen
 sort, then its playlists (`channelShelves`). Library is three coloured
@@ -409,6 +409,17 @@ both are a `TvShelfPage`. Subscriptions and Settings are two columns, a
 list on the left entered at its first line, and on the right the focused
 channel's latest videos (`TvSubscriptions`) or what the focused line is
 set to (`TvSettings`).
+
+**The video in the corner** (2026-12-27, `TvMiniPlayer`): bottom right, a
+quarter of the width, over every page, watched and never focused. "Now
+playing" on the rail, there only while it is, puts it back on the whole
+screen, held it opens "Turn video off"; OK held on any card does the same as
+the rail's press, and is a press with nothing in the corner (`HeldOk`). Its
+own card expands it, another opens full screen. Autoplay goes on in the
+corner, which closes when nothing is left to play; Back at Home closes it. A
+video that failed or ended is closed by Back, not kept (`fitsTheCorner`). The
+search agent over it is the general one, the video paused until it closes. A
+switch in Settings, on by default, per television; off, Back stops the video.
 
 **Home's shelves**, all asked for at once: Continue watching · Missed · a
 topic · Channels you watch most (30 days, 12 at most, a dot on one with new
@@ -548,7 +559,8 @@ press bloom is not clipped). They read source at run time, so `jvmTest` declares
   `SpeechEnd`, `loudness`, `wavOf`, `AssistantCues`, `spokenAnswer`, `spokenWords`,
   `SpeechCutter`, `tvAgentStatus`, `answerTravels`, `TightSpeech`, `arranged`,
   `editedQueue`, `queueMeta`, `libraryShelves`, `channelShelves`,
-  `cardCacheKey`, `numberAt`, `recoveryWait`.
+  `cardCacheKey`, `numberAt`, `recoveryWait`, `backAct`, `HeldOk`,
+  `fitsTheCorner`.
 - **Regression tests go red on the reported symptom first.** Test bodies for wire
   mapping are copied from the running gateway, not invented.
 - **A `jvm` target exists only to run tests.** It does not contradict "no desktop".
@@ -638,8 +650,7 @@ Everything on the external volume; `source env.sh` before working.
   every video's menu (no three dots anywhere); a film's row says its year
   or episode, never views.
   On the TV (v0.3.5; v0.3.7 on the household's Chromecast): Films on
-  the rail while Plex answers, shelves of posters, a held OK marks watched
-  (never deletes), films in search, quality and audio in the player's
+  the rail while Plex answers, shelves of posters, films in search, quality and audio in the player's
   panel. A movie's and a show's page laid out for a remote
   (`TvFilmPageScreen`): OK on a movie or a show opens it, Continue watching
   plays at once (`posterPress`); a film wears no channel button
@@ -1390,6 +1401,16 @@ the measurement. Search `docs/changelog.md` for it before arguing with the rule.
   opens, louder than a voice, and every question not begun within 1.8 s
   was cut off as "not heard". Nothing in the first 600 ms is the question.
   [Every question at the remote was "not heard"]
+- **What a held OK opens does not hear the rest of the hold** (`HeldOk.spend`,
+  dropped at the app's root): the remote repeats the key, the player took it
+  as pause and a menu as a press of its first line. `adb input` cannot hold a
+  key; a `uinput` device does. [A video plays on in the television's corner]
+- **A page opened from the player marks what the player was opened over**, not
+  the player's own controls, gone with it. [A video plays on in the
+  television's corner]
+- **A list beside a taller control does not let go on Down**: ending above the
+  keyboard's last keys, the TV's search answer sent focus to Search. [A video
+  plays on in the television's corner]
 - **Every pointer gesture has a key, or `focus-guard:` says why not.**
 - **A rim must read on a white surface** — white rim, dark hairline inside.
   Nothing grows under focus (2026-12-23, YouTube's TV app measured): a
