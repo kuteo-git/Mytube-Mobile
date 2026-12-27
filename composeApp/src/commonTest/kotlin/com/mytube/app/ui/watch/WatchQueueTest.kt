@@ -23,6 +23,7 @@ import com.mytube.app.domain.repository.StoryboardRepository
 import com.mytube.app.domain.repository.StreamRepository
 import com.mytube.app.domain.repository.VideoPlayer
 import com.mytube.app.domain.repository.VideoPlayerFactory
+import com.mytube.app.domain.repository.VideoRefused
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
@@ -443,6 +444,21 @@ class WatchQueueTest {
         assertEquals(1, videos.ensured.size, "the write was attempted once")
     }
 
+    /** The alert read "gateway answered 500" over a video YouTube had refused, 2026-12-27. */
+    @Test
+    fun `a video YouTube refuses as it is written in says so`() = runTest(dispatcher) {
+        val videos = FakeVideos(catalogue = mutableSetOf("first"), refusedAs = "unavailable")
+        val model = open(videos, queue = listOf(item("first", inLibrary = true), item("second")))
+
+        model.advanceTo("second", start = StartAt.Beginning)
+        advanceUntilIdle()
+
+        val state = model.state.value
+        assertTrue(state is WatchState.Unavailable, "expected a refusal, was $state")
+        assertEquals("second", state.video.id)
+        assertEquals("unavailable", state.reason)
+    }
+
     /**
      * A load already running is the one the viewer is waiting on.
      *
@@ -744,6 +760,8 @@ class WatchQueueTest {
          */
         private val railPages: ((videoId: String, token: String) -> FeedPage)? = null,
         private val railDelayMillis: (String) -> Long = { 0 },
+        /** YouTube's reason for refusing every video written in; empty refuses none. */
+        private val refusedAs: String = "",
     ) : StubVideoRepository() {
         val ensured = mutableListOf<String>()
         val railAsked = mutableListOf<String>()
@@ -781,6 +799,7 @@ class WatchQueueTest {
         override suspend fun ensureExternal(sourceUrl: String): String {
             ensured += sourceUrl
             if (ensureDelayMillis > 0) delay(ensureDelayMillis)
+            if (refusedAs.isNotEmpty()) throw VideoRefused(refusedAs)
             val id = writesAs(sourceUrl.substringAfterLast('='))
             if (id.isNotEmpty()) catalogue += id
             return id

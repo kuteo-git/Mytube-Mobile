@@ -47,6 +47,7 @@ import com.mytube.app.data.remote.dto.VideoChaptersDto
 import com.mytube.app.data.remote.dto.AgentRequestDto
 import com.mytube.app.data.remote.dto.AgentHeardDto
 import com.mytube.app.data.remote.dto.AgentSuggestionsDto
+import com.mytube.app.data.remote.dto.UnavailableDto
 import io.ktor.client.HttpClient
 import io.ktor.client.request.preparePost
 import io.ktor.client.statement.bodyAsChannel
@@ -223,12 +224,16 @@ class GatewayDataSource(private val client: HttpClient) {
             setBody(wav)
         }.orThrow().body()
 
-    suspend fun ensureExternal(baseUrl: String, userId: String, sourceUrl: String): String =
-        client.post("${baseUrl.trimEnd('/')}/api/videos/external") {
+    /** The row's id; a 409 is YouTube refusing the video, and says why. */
+    suspend fun ensureExternal(baseUrl: String, userId: String, sourceUrl: String): String {
+        val response = client.post("${baseUrl.trimEnd('/')}/api/videos/external") {
             identify(userId)
             contentType(ContentType.Application.Json)
             setBody(EnsureExternalRequest(url = sourceUrl))
-        }.orThrow().body<EnsureExternalDto>().videoId
+        }
+        if (response.status.value == 409) throw GatewayRefusal(response.body<UnavailableDto>().reason.orEmpty())
+        return response.orThrow().body<EnsureExternalDto>().videoId
+    }
 
     /**
      * Which channel a pasted address names, or empty.

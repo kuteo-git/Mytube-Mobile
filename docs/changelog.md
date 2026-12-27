@@ -10671,3 +10671,16 @@ video in the corner.
   the corner, not with this change.
 - **Accepted, the household to say otherwise**: a vertical video shows black at
   its sides for the 0.2 s the window closes on it.
+
+## A video YouTube refuses as it is written in says so (2026-12-27)
+
+"Nghỉ hè nghe gì?" opened to an alert reading "gateway answered 500". YouTube
+had refused it to the server's yt-dlp, four months old, while it played on
+YouTube; the server's side is in its own changelog (yt-dlp 2026.12.12).
+
+- A row that is not in the library yet is written in before it is loaded, and a
+  refusal there reached the alert as a status code. The gateway now answers 409
+  with YouTube's reason, `ensureExternal` throws `VideoRefused`, and the watch
+  page shows `Unavailable`, the same as a refusal of the stream.
+- An app older than this one reads the 409 as "gateway answered 409".
+- `WatchQueueTest`, red first: `Failed` instead of `Unavailable`.

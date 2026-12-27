@@ -88,6 +88,8 @@ interface VideoRepository {
      * play it, exactly as for any other video. Nothing can open an upstream
      * result without this — the watch screen loads by id, and there is no row to
      * load until somebody asks for one.
+     *
+     * Throws [VideoRefused] when YouTube will not hand the video over.
      */
     suspend fun ensureExternal(sourceUrl: String): String
 
@@ -393,6 +395,9 @@ data class PlaylistVideosPage(
  * day upstream adds a fourth.
  */
 data class SortOption(val label: String, val token: String)
+
+/** YouTube will not hand this video over; [reason] is `Stream.Unavailable`'s word for why. */
+class VideoRefused(val reason: String) : Exception("YouTube refused the video: $reason")
 
 /**
  * The channel asked about does not exist upstream — removed, terminated, or an
