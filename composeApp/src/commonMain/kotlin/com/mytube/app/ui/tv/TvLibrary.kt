@@ -41,6 +41,7 @@ import com.mytube.app.ui.playlist.PlaylistIcon
 import com.mytube.app.ui.shell.FOCUS_MAX_OUTSET
 import com.mytube.app.ui.shell.ScreenTitle
 import com.mytube.app.ui.shell.Tab
+import com.mytube.app.ui.shell.PressUnder
 import com.mytube.app.ui.shell.pressable
 import com.mytube.app.ui.shell.tabIcon
 import com.mytube.app.ui.theme.MytubeTheme
@@ -177,7 +178,7 @@ private fun LibraryTile(label: String, icon: ImageVector, tint: Color, onClick: 
     Box(
         Modifier
             .size(TILE_WIDTH, TILE_HEIGHT)
-            .pressable(onClick = onClick)
+            .pressable(under = PressUnder.Still, onClick = onClick)
             .clip(RoundedCornerShape(12.dp))
             .background(Tokens.surface)
             .padding(Space.md),

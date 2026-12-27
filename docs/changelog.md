@@ -10551,3 +10551,30 @@ header's height and the shelves under it have not moved.
 `ClockPartsTest` covers noon, midnight, the new year and leap days;
 `TvHeaderRenderTest` that two lines fit the 80dp. Seen on the TV emulator with a
 video in the corner. 1,079 tests. Not yet on a real television.
+
+## OK held anywhere, and a card that keeps its size (2026-12-27)
+
+Two reports from the household on the video in the corner. "Khi hold nút giữa
+thì cái ô video item nó tự phóng to, bỏ nó đi": the card grew while OK was held.
+"Rê vào channel or search thì ko kích hoạt": the hold did nothing off the video
+cards.
+
+- **The card.** `TvThumbnail` asked for `pressable`, a button's bloom of 6dp an
+  edge. Measured on the TV emulator, a real key held and the rim read frame by
+  frame: 719 px at rest, 747 held; now 719 throughout. A third kind of press,
+  `PressUnder.Still`, on the video, film, playlist and channel cards, the
+  Library's tiles and the Refresh card. `TvHeldCardTest`.
+- **The hold** was each card's own long press, so everything else had none, and
+  letting go pressed it. It is heard once now, at the app's root: a second OK
+  down without an up is the hold. The rail's "Now playing" answers first with
+  its menu. It does nothing under a menu or the voice sheet, which would stay
+  open over the player. An OK whose letting go was lost is forgotten at the next
+  key. `HeldOkTest`, `TvCornerRailTest`.
+- **Back from it** gave the rail's current tab the focus instead of the row held.
+  Only a move into the rail is redirected now, as rows already did.
+
+On the TV emulator with a held key: the header, a channel, the rail, films,
+Library, Settings, the keyboard search and the agent all bring the video back
+playing, and Back returns to the control held. Tried there too, missing from the
+entry above: the agent's video card pressed over the corner opens full screen,
+and its "Type instead" opens the search with the corner playing. 1,084 tests.

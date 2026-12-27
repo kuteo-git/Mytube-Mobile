@@ -179,8 +179,11 @@ fun TvShell(
                 // pressed. `focusRestorer` with a fallback was tried first and
                 // measured on the television — with nothing to restore it let
                 // the nearest row win, and moving left from a shelf landed on
-                // Search.
-                .focusProperties { onEnter = { requesters.getValue(current).requestFocus() } }
+                // Search. Only a move is redirected: focus handed back as the
+                // player closes goes to the row it was opened from.
+                .focusProperties {
+                    onEnter = { if (requestedFocusDirection != FocusDirection.Enter) requesters.getValue(current).requestFocus() }
+                }
                 .focusGroup(),
             // Apart by more than a rim's width: the focused row's rim and the
             // selected row's white pill touched at YouTube's own pitch, and two
@@ -205,11 +208,10 @@ fun TvShell(
                     selected = false,
                     open = open,
                     onClick = corner.expand,
-                    onLongClick = {
-                        heldOk.spend()
+                    modifier = anchor.onHeldOk(heldOk) {
                         show(listOf(MenuAction(strings.turnVideoOff, checked = false, corner.turnOff)))
+                        true
                     },
-                    modifier = anchor,
                 ) { tint -> Icon(PlayIcon, null, tint = tint, modifier = Modifier.size(GLYPH)) }
             }
 
@@ -299,7 +301,6 @@ private fun RailItem(
     open: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
-    onLongClick: (() -> Unit)? = null,
     glyph: @Composable (tint: Color) -> Unit,
 ) {
     val ink = if (selected) Tokens.invertText else Tokens.text
@@ -309,7 +310,7 @@ private fun RailItem(
             .fillMaxWidth()
             // Before the clip, so what rises is the painted pill and its rim is
             // drawn outside the clip rather than shaved by it.
-            .pressable(onLongClick = onLongClick, onClick = onClick)
+            .pressable(onClick = onClick)
             .clip(RoundedCornerShape(percent = 50))
             .background(if (selected) Tokens.invertBg else Color.Transparent),
         verticalAlignment = Alignment.CenterVertically,

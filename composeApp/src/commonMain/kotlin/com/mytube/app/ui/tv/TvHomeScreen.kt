@@ -72,6 +72,7 @@ import com.mytube.app.ui.shell.LocalTelevision
 import com.mytube.app.ui.shell.SkeletonLine
 import com.mytube.app.ui.shell.TV_SAFE_VERTICAL
 import com.mytube.app.ui.shell.awaitPlaced
+import com.mytube.app.ui.shell.PressUnder
 import com.mytube.app.ui.shell.pressable
 import com.mytube.app.ui.shell.skeletonShade
 import com.mytube.app.ui.theme.MytubeTheme
@@ -468,7 +469,7 @@ internal fun ChannelCircle(
             mediaBaseUrl = mediaBaseUrl,
             path = channel.avatarPath,
             size = CHANNEL_AVATAR,
-            modifier = modifier.pressable(rimShape = CircleShape, onClick = onClick),
+            modifier = modifier.pressable(rimShape = CircleShape, under = PressUnder.Still, onClick = onClick),
         )
         Spacer(Modifier.height(TITLE_GAP))
         // Every cell as tall as the fullest one: a row is as tall as its
@@ -542,7 +543,7 @@ private fun RefreshCard(label: String, onClick: () -> Unit, modifier: Modifier) 
             Modifier
                 .width(TV_CARD_WIDTH)
                 .aspectRatio(16f / 9f)
-                .pressable(rimShape = shape, onClick = onClick)
+                .pressable(rimShape = shape, under = PressUnder.Still, onClick = onClick)
                 .clip(shape)
                 .background(Tokens.surface),
         ) {

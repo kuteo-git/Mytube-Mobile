@@ -1,37 +1,38 @@
 package com.mytube.app.ui.tv
 
-import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.KeyEventType.Companion.KeyDown
+import androidx.compose.ui.input.key.KeyEventType.Companion.KeyUp
 import kotlin.test.Test
-import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 class HeldOkTest {
-    private var pressed = 0
+    private val ok = HeldOk()
 
     @Test
-    fun heldOverACardItOpensThePlayingVideoAndNotTheCard() {
-        HeldOk { true }.held { pressed++ }
-        assertEquals(0, pressed)
+    fun aRepeatWithoutLettingGoIsAHoldAndTwoPressesAreNot() {
+        ok.hears(KeyDown); assertFalse(ok.held)
+        ok.hears(KeyUp); assertFalse(ok.held)
+        ok.hears(KeyDown); assertFalse(ok.held)
+        ok.hears(KeyDown); assertTrue(ok.held)
+    }
+
+    /** A held key repeats about twenty times a second, and the player reads each OK as pause or play. */
+    @Test
+    fun theRestOfAnAnsweredHoldReachesNothingAndTheNextPressDoes() {
+        ok.hears(KeyDown)
+        assertFalse(ok.hears(KeyDown))
+        ok.spend()
+        repeat(3) { assertTrue(ok.hears(KeyDown)) }
+        assertTrue(ok.hears(KeyUp), "letting go is a click to the control under it")
+        assertFalse(ok.hears(KeyDown))
+        assertFalse(ok.hears(KeyUp))
     }
 
     @Test
-    fun withNoVideoInTheCornerItIsAPress() {
-        HeldOk { false }.held { pressed++ }
-        assertEquals(1, pressed)
-    }
-
-    /**
-     * A held key repeats about twenty times a second, and the full-screen
-     * player reads each OK as pause or play.
-     */
-    @Test
-    fun theRestOfTheHoldReachesNothingAndTheNextPressDoes() {
-        val ok = HeldOk { true }
-        assertFalse(ok.isSpent(KeyEventType.KeyDown))
-        ok.held {}
-        repeat(3) { assertTrue(ok.isSpent(KeyEventType.KeyDown)) }
-        ok.isSpent(KeyEventType.KeyUp)
-        assertFalse(ok.isSpent(KeyEventType.KeyDown))
+    fun aHoldNobodyAnswersIsAPress() {
+        ok.hears(KeyDown)
+        assertFalse(ok.hears(KeyDown))
+        assertFalse(ok.hears(KeyUp))
     }
 }

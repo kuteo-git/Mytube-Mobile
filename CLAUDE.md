@@ -413,8 +413,9 @@ set to (`TvSettings`).
 **The video in the corner** (2026-12-27, `TvMiniPlayer`): bottom right, a
 quarter of the width, over every page, watched and never focused. "Now
 playing" on the rail, there only while it is, puts it back on the whole
-screen, held it opens "Turn video off"; OK held on any card does the same as
-the rail's press, and is a press with nothing in the corner (`HeldOk`). Its
+screen, held it opens "Turn video off"; OK held anywhere else, on a card or
+not, does the same as the rail's press, and is a press with nothing in the
+corner (`HeldOk`, heard at the app's root). Its
 own card expands it, another opens full screen. Autoplay goes on in the
 corner, which closes when nothing is left to play; Back at Home closes it. A
 video that failed or ended is closed by Back, not kept (`fitsTheCorner`). The
@@ -1402,9 +1403,15 @@ the measurement. Search `docs/changelog.md` for it before arguing with the rule.
   was cut off as "not heard". Nothing in the first 600 ms is the question.
   [Every question at the remote was "not heard"]
 - **What a held OK opens does not hear the rest of the hold** (`HeldOk.spend`,
-  dropped at the app's root): the remote repeats the key, the player took it
+  dropped at the app's root, the letting go too): the remote repeats the key, the player took it
   as pause and a menu as a press of its first line. `adb input` cannot hold a
   key; a `uinput` device does. [A video plays on in the television's corner]
+- **A television's card is still under OK** (`PressUnder.Still`): the ring
+  says where a press lands, and a button's bloom under a held OK read as the
+  card opening. [OK held anywhere, and a card that keeps its size]
+- **Focus handed back is never redirected** (`requestedFocusDirection` is
+  `Enter`): only a move into the rail or a row goes to its own choice. [OK held
+  anywhere, and a card that keeps its size]
 - **A page opened from the player marks what the player was opened over**, not
   the player's own controls, gone with it. [A video plays on in the
   television's corner]

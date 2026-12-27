@@ -23,14 +23,16 @@ import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEvent
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.platform.LocalFocusManager
-import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import com.mytube.app.ui.onSwing
+import com.mytube.app.ui.shell.FocusMemory
+import com.mytube.app.ui.shell.LocalFocusMemory
 import com.mytube.app.ui.shell.LocalTelevision
+import com.mytube.app.ui.shell.MenuHost
 import com.mytube.app.ui.shell.Tab
 import com.mytube.app.ui.shell.shellTabs
 import com.mytube.app.ui.theme.MytubeTheme
@@ -44,22 +46,25 @@ import kotlin.test.assertTrue
 class TvCornerRailTest {
     private var corner by mutableStateOf<TvCornerVideo?>(null)
     private var expanded = 0
-    private val ok = HeldOk { false }
+    private var pressed = 0
+    private var searched = 0
+    private val ok = HeldOk()
+    private val memory = FocusMemory()
 
     private fun shell(test: Remote.() -> Unit) = onSwing {
         lateinit var focus: FocusManager
         val scene = ImageComposeScene(width = 1920, height = 1080, density = Density(2f)) {
-            CompositionLocalProvider(LocalTelevision provides true, LocalHeldOk provides ok) {
+            CompositionLocalProvider(LocalTelevision provides true, LocalHeldOk provides ok, LocalFocusMemory provides memory) {
                 MytubeTheme {
                     focus = LocalFocusManager.current
-                    TvShell(
-                        Tab.Home, shellTabs(filmsShown = true, television = true), {}, {},
+                    Box(Modifier.hearsHeldOk(ok).onHeldOk(ok) { corner?.expand?.invoke() != null }) { TvShell(
+                        Tab.Home, shellTabs(filmsShown = true, television = true), {}, { searched++ },
                         profileName = "", onOpenProfile = {}, corner = corner,
                     ) {
                         val card = remember { FocusRequester() }
-                        Box(Modifier.size(200.dp).focusRequester(card).clickable {}) { Text(CARD) }
+                        Box(Modifier.size(200.dp).focusRequester(card).clickable { pressed++ }) { Text(CARD) }
                         LaunchedEffect(Unit) { card.requestFocus() }
-                    }
+                    } }
                 }
             }
         }
@@ -101,13 +106,67 @@ class TvCornerRailTest {
         assertEquals(CARD, focused())
     }
 
-    /** Let go over the menu it opened, OK pressed "Turn video off" by itself. */
+    /** The rail's row answers before the app, and let go over the menu, OK pressed "Turn video off" by itself. */
     @Test
-    fun theHoldThatOpensTheMenuDoesNotPressIt() = shell {
-        corner = TvCornerVideo({}, {})
+    fun heldOnItsRowTheVideoIsOfferedToBeTurnedOff() = shell {
+        var turnedOff = 0
+        corner = TvCornerVideo({ expanded++ }, { turnedOff++ })
         frames()
-        hold()
-        assertTrue(ok.isSpent(KeyEventType.KeyDown))
+        move(FocusDirection.Left)
+        move(FocusDirection.Up)
+        move(FocusDirection.Up)
+        assertEquals(NOW_PLAYING, focused())
+        holdOk()
+        assertTrue(MenuHost.open)
+        MenuHost.dismiss()
+        assertEquals(0 to 0, expanded to turnedOff)
+    }
+
+    /** It worked on the video cards alone: "rê vào channel or search thì ko kích hoạt". */
+    @Test
+    fun okHeldAnywhereBringsTheVideoBackAndPressesNothing() = shell {
+        corner = TvCornerVideo({ expanded++ }, {})
+        frames()
+        assertEquals(CARD, focused())
+        holdOk()
+        assertEquals(1, expanded)
+        move(FocusDirection.Left)
+        move(FocusDirection.Up)
+        assertEquals("Search", focused())
+        holdOk()
+        assertEquals(2, expanded)
+        assertEquals(0 to 0, pressed to searched)
+    }
+
+    /** The player closing hands focus back; only a move into the rail goes to the tab somebody is on. */
+    @Test
+    fun aRailRowTheVideoWasBroughtBackFromHasFocusAgain() = shell {
+        move(FocusDirection.Left)
+        move(FocusDirection.Up)
+        val covered = memory.mark()
+        move(FocusDirection.Right)
+        assertEquals(CARD, focused())
+        covered.restore()
+        frames()
+        assertEquals("Search", focused())
+    }
+
+    /** A keyboard opening takes the letting go with it, and the next press read as a hold. */
+    @Test
+    fun anOkNeverLetGoIsForgottenAtTheNextKey() = shell {
+        corner = TvCornerVideo({ expanded++ }, {})
+        frames()
+        key(Key.Enter, KeyEventType.KeyDown)
+        key(Key.DirectionRight, KeyEventType.KeyDown)
+        key(Key.DirectionRight, KeyEventType.KeyUp)
+        key(Key.Enter, KeyEventType.KeyDown)
+        assertEquals(0, expanded)
+    }
+
+    @Test
+    fun okHeldWithNothingInTheCornerIsOnePress() = shell {
+        holdOk()
+        assertEquals(1, pressed)
     }
 
     private class Remote(private val scene: ImageComposeScene, private val focus: () -> FocusManager) {
@@ -131,15 +190,18 @@ class TvCornerRailTest {
             frames()
         }
 
+        fun key(key: Key, type: KeyEventType) = scene.sendKeyEvent(KeyEvent(key, type))
+
+        /** As a remote holds it: down again and again, then up. */
+        fun holdOk() {
+            repeat(5) { scene.sendKeyEvent(KeyEvent(Key.Enter, KeyEventType.KeyDown)) }
+            scene.sendKeyEvent(KeyEvent(Key.Enter, KeyEventType.KeyUp))
+            frames()
+        }
+
         private fun nodes() = scene.semanticsOwners.flatMap { it.rootSemanticsNode.descendants() }
         private fun SemanticsNode.descendants(): List<SemanticsNode> = listOf(this) + children.flatMap { it.descendants() }
         private fun SemanticsNode.text() = config.getOrNull(SemanticsProperties.Text)?.joinToString { it.text }
-
-        /** Holds the one control that answers a hold. */
-        fun hold() {
-            nodes().firstNotNullOf { it.config.getOrNull(SemanticsActions.OnLongClick) }.action!!()
-            frames()
-        }
 
         fun texts() = nodes().mapNotNull { it.text() }
         fun focused() = nodes().firstOrNull { it.config.getOrNull(SemanticsProperties.Focused) == true }?.text()

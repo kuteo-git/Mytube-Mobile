@@ -36,6 +36,7 @@ import com.mytube.app.ui.home.OpeningOverlay
 import com.mytube.app.ui.home.Radius
 import com.mytube.app.ui.home.Space
 import com.mytube.app.ui.home.formatDuration
+import com.mytube.app.ui.shell.PressUnder
 import com.mytube.app.ui.shell.pressable
 import com.mytube.app.ui.theme.Tokens
 
@@ -70,7 +71,6 @@ fun TvThumbnail(
     /** Drawn over the picture, filling it: a moment's still from the storyboard. */
     cover: (@Composable (Modifier) -> Unit)? = null,
 ) {
-    val heldOk = LocalHeldOk.current
     val decodeWidth = with(LocalDensity.current) { thumbnailDecodeWidth(aspectRatio).roundToPx() }
     val context = LocalPlatformContext.current
     // Dropped for the URL it came as when YouTube has no 1280x720 picture.
@@ -85,12 +85,11 @@ fun TvThumbnail(
     Box(
         modifier
             .aspectRatio(aspectRatio)
-            // Before the clip, so the rise is the picture's and the rim is not
-            // shaved by the corner it follows.
+            // Before the clip, so the rim is not shaved by the corner it follows.
             .pressable(
                 enabled = !opening,
                 rimShape = RoundedCornerShape(Radius.thumbnail),
-                onLongClick = { heldOk.held(onClick) },
+                under = PressUnder.Still,
                 onClick = onClick,
             )
             .clip(RoundedCornerShape(Radius.thumbnail))

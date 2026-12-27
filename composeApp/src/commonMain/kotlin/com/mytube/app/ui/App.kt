@@ -219,6 +219,7 @@ import com.mytube.app.ui.shell.TV_SAFE_VERTICAL
 import com.mytube.app.ui.shell.NativeGlassBridge
 import com.mytube.app.ui.shell.NativeGlassRegistry
 import com.mytube.app.ui.shell.Tab
+import com.mytube.app.ui.shell.MenuHost
 import com.mytube.app.ui.shell.dismissMenuOnOutsidePress
 import com.mytube.app.ui.shell.TabTopBar
 import com.mytube.app.ui.shell.seekBack
@@ -249,7 +250,8 @@ import com.mytube.app.ui.tv.LocalHeldOk
 import com.mytube.app.ui.tv.TV_MINI_ROOM
 import com.mytube.app.ui.tv.TvCornerVideo
 import com.mytube.app.ui.tv.TvMiniPlayer
-import com.mytube.app.ui.tv.dropsHeldOk
+import com.mytube.app.ui.tv.hearsHeldOk
+import com.mytube.app.ui.tv.onHeldOk
 import com.mytube.app.ui.tv.fitsTheCorner
 import com.mytube.app.ui.tv.TvWatchScreen
 import com.mytube.app.ui.tv.WhoIsWatchingScreen
@@ -1294,7 +1296,7 @@ fun App(
                 watching = watching?.copy(minimised = false)
                 return true
             }
-            val heldOk = remember { HeldOk { expandCorner() } }
+            val heldOk = remember { HeldOk() }
             val cornerVideo = remember { TvCornerVideo(expand = { expandCorner() }, turnOff = { closeWatch() }) }
             // A card opens where any of its kind opens: a YouTube row written
             // into the library first, a film by the rule its poster follows.
@@ -2054,9 +2056,14 @@ fun App(
                     }
             }
 
+            // Not under a menu or the voice sheet, which would be left open
+            // over the player.
+            val heldOkAnywhere = if (!television) Modifier else Modifier
+                .hearsHeldOk(heldOk)
+                .onHeldOk(heldOk) { !MenuHost.open && !voicePickerOpen && expandCorner() }
             // The one place a touch can be seen before anything acts on it, which
             // is what closing a menu without swallowing the gesture needs.
-            Box(Modifier.fillMaxSize().dismissMenuOnOutsidePress().then(if (television) Modifier.dropsHeldOk(heldOk) else Modifier)) {
+            Box(Modifier.fillMaxSize().dismissMenuOnOutsidePress().then(heldOkAnywhere)) {
                 // Screens arrive and leave the way they do on the platforms this
                 // runs on: a page pushed on slides in from the right over the one
                 // it covers, and the one underneath drifts a little to the left
