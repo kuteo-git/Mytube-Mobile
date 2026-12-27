@@ -21,7 +21,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
-import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
@@ -421,10 +420,10 @@ private fun ChannelShelf(
     Column(Modifier.fillMaxWidth().onFocusChanged { if (it.hasFocus) onCurrent() }) {
         ShelfHeading(title)
         CompositionLocalProvider(LocalBringIntoViewSpec provides spec) {
-        LazyRow(
+        TvEdgeRow(
+            spacing = TV_CARD_GAP,
             state = rowState,
-            contentPadding = PaddingValues(horizontal = FOCUS_MAX_OUTSET, vertical = ROW_PADDING),
-            horizontalArrangement = Arrangement.spacedBy(TV_CARD_GAP),
+            vertical = ROW_PADDING,
             modifier = modifier
                 .onFocusChanged { memory.holding = it.hasFocus }
                 .entersAt(

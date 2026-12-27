@@ -47,7 +47,8 @@ import org.jetbrains.compose.ui.tooling.preview.Preview
  *
  * Something to watch and nothing to press: a control floating over a list is
  * one the D-pad cannot find its way out of. It is reached from the rail's
- * [TvCornerVideo] item, and from anywhere by holding OK ([HeldOk]).
+ * [TvCornerVideo] item, and from anywhere by holding OK ([HeldOk]), which over
+ * the player is also what puts the video here.
  */
 @Composable
 fun TvMiniPlayer(viewModel: WatchViewModel, mediaBaseUrl: String, modifier: Modifier = Modifier) {

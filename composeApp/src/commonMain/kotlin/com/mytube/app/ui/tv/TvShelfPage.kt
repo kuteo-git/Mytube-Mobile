@@ -32,6 +32,7 @@ import com.mytube.app.domain.model.Video
 import com.mytube.app.ui.i18n.Strings
 import com.mytube.app.ui.shell.FOCUS_MAX_OUTSET
 import com.mytube.app.ui.shell.TV_SAFE_VERTICAL
+import com.mytube.app.ui.watch.bleed
 
 /** Something a shelf opens that is not a video: a playlist. */
 data class ShelfLink(val id: String, val thumbnail: String, val title: String, val meta: String)
@@ -81,7 +82,8 @@ internal fun TvShelfPage(
     val focus = remember { FocusRequester() }
     LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
 
-    val start = with(LocalDensity.current) { FOCUS_MAX_OUTSET.toPx() }
+    val margins = LocalPageMargins.current
+    val start = with(LocalDensity.current) { (margins.start + FOCUS_MAX_OUTSET).toPx() }
     val rowSpec = remember(start) { StartAnchored(start) }
     CompositionLocalProvider(LocalBringIntoViewSpec provides OnlyIntoSight) {
         BoxWithConstraints(modifier.fillMaxSize()) {
@@ -90,9 +92,10 @@ internal fun TvShelfPage(
             LazyColumn(
                 // The margin outside the list, so the list cuts there: inside
                 // it, the foot of the shelf above showed over the one on top.
-                Modifier.fillMaxSize().padding(top = TV_SAFE_VERTICAL).focusRequester(focus).focusRestorer(),
+                // Out to the sides, for its rows to run off them.
+                Modifier.fillMaxSize().bleed(margins.start, margins.end).padding(top = TV_SAFE_VERTICAL).focusRequester(focus).focusRestorer(),
                 state = columnState,
-                contentPadding = PaddingValues(bottom = belowLast),
+                contentPadding = PaddingValues(start = margins.start, end = margins.end, bottom = belowLast),
                 verticalArrangement = Arrangement.spacedBy(SHELF_GAP),
             ) {
                 item(key = "heading") {

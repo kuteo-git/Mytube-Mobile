@@ -24,6 +24,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.mytube.app.domain.model.LunarDate
+import com.mytube.app.domain.model.daysFromNewYear
 import com.mytube.app.domain.model.lunarDateOf
 import com.mytube.app.ui.i18n.EnglishStrings
 import com.mytube.app.ui.i18n.LocalStrings
@@ -49,11 +50,13 @@ data class ClockParts(
     /** By the lunar calendar. */
     val date: String,
     val isLeapMonth: Boolean,
-    val feast: LunarFeast,
+    val feast: Feast,
+    /** Around Tết, from the day the Kitchen Gods leave to the seventh, and around New Year's Day. */
+    val isFlowerSeason: Boolean,
 )
 
-/** The days of the lunar calendar the household keeps. */
-enum class LunarFeast { None, Tet, FullMoon }
+/** The days the household keeps: New Year's by the sun, the others by the moon. */
+enum class Feast { None, NewYear, Tet, FullMoon }
 
 /**
  * `08:09` · `SA` · `Chủ nhật, 19/11` from a Unix second, in Vietnam time.
@@ -79,15 +82,20 @@ fun clockParts(epochSeconds: Long, strings: Strings): ClockParts {
         meridiem = if (hour24 < 12) strings.clockAm else strings.clockPm,
         date = "${strings.weekdays[weekday]}, ${lunar.day}/${lunar.month}",
         isLeapMonth = lunar.isLeapMonth,
-        feast = feastOf(lunar),
+        feast = feastOf(days, lunar),
+        isFlowerSeason = isFlowerSeason(days, lunar),
     )
 }
 
-private fun feastOf(date: LunarDate): LunarFeast = when {
-    date.month == 1 && !date.isLeapMonth && date.day <= 3 -> LunarFeast.Tet
-    date.day == 15 -> LunarFeast.FullMoon
-    else -> LunarFeast.None
+private fun feastOf(day: Long, date: LunarDate): Feast = when {
+    daysFromNewYear(day) == 0 -> Feast.NewYear
+    date.month == 1 && !date.isLeapMonth && date.day <= 3 -> Feast.Tet
+    date.day == 15 -> Feast.FullMoon
+    else -> Feast.None
 }
+
+private fun isFlowerSeason(day: Long, date: LunarDate): Boolean = daysFromNewYear(day) in -1..2 ||
+    (!date.isLeapMonth && ((date.month == 12 && date.day >= 23) || (date.month == 1 && date.day <= 7)))
 
 private fun two(n: Int): String = if (n < 10) "0$n" else n.toString()
 
@@ -98,7 +106,11 @@ private fun two(n: Int): String = if (n < 10) "0$n" else n.toString()
  * second a loop. It takes no press, as the mark did not.
  */
 @Composable
-internal fun HeaderClock(modifier: Modifier = Modifier) {
+internal fun HeaderClock(
+    /** Grey on a page; over a picture, white: grey was lost on a bright one. */
+    dateColor: Color,
+    modifier: Modifier = Modifier,
+) {
     val strings = LocalStrings.current
     var epoch by remember { mutableStateOf(Clock.System.now().epochSeconds) }
     LaunchedEffect(Unit) {
@@ -108,13 +120,20 @@ internal fun HeaderClock(modifier: Modifier = Modifier) {
             epoch = Clock.System.now().epochSeconds
         }
     }
-    HeaderClockContent(clockParts(epoch, strings), modifier)
+    val parts = clockParts(epoch, strings)
+    HeaderClockContent(parts, dateColor, if (parts.isFlowerSeason) rememberTetFlowers() else null, modifier)
 }
 
 @Composable
-internal fun HeaderClockContent(parts: ClockParts, modifier: Modifier = Modifier) {
+internal fun HeaderClockContent(
+    parts: ClockParts,
+    dateColor: Color,
+    flowers: TetFlowers?,
+    modifier: Modifier = Modifier,
+) {
     val strings = LocalStrings.current
-    Column(modifier, horizontalAlignment = Alignment.End) {
+    val dressed = if (flowers == null) modifier else modifier.padding(start = PEACH_ROOM).tetFlowers(flowers)
+    Column(dressed, horizontalAlignment = Alignment.End) {
         Row {
             Text(
                 parts.time,
@@ -135,21 +154,22 @@ internal fun HeaderClockContent(parts: ClockParts, modifier: Modifier = Modifier
             )
         }
         Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            DateText(parts.date)
+            DateText(parts.date, dateColor)
             if (parts.isLeapMonth) DateMark(strings.lunarLeapMonth, LEAP_MONTH, Color.White)
-            DateText(strings.lunarSuffix)
+            DateText(strings.lunarSuffix, dateColor)
             when (parts.feast) {
-                LunarFeast.None -> Unit
-                LunarFeast.Tet -> DateMark(strings.lunarTet, TET, Color.White)
-                LunarFeast.FullMoon -> DateMark(strings.lunarFullMoon, FULL_MOON, Tokens.invertText)
+                Feast.None -> Unit
+                Feast.NewYear -> DateMark(strings.newYear, TET, Color.White)
+                Feast.Tet -> DateMark(strings.lunarTet, TET, Color.White)
+                Feast.FullMoon -> DateMark(strings.lunarFullMoon, FULL_MOON, Tokens.invertText)
             }
         }
     }
 }
 
 @Composable
-private fun DateText(text: String) =
-    Text(text, color = Tokens.text2, fontSize = 15.sp, lineHeight = DATE_LINE, maxLines = 1)
+private fun DateText(text: String, color: Color) =
+    Text(text, color = color, fontSize = 15.sp, lineHeight = DATE_LINE, maxLines = 1)
 
 /** A word on its own colour, no taller than the date it follows: the header keeps its height. */
 @Composable
@@ -187,6 +207,8 @@ private fun HeaderClockLeapFullMoonPreview() = clockPreview(VietnameseStrings, 2
 @Composable
 private fun clockPreview(strings: Strings, day: Long) = MytubeTheme {
     CompositionLocalProvider(LocalStrings provides strings) {
-        HeaderClockContent(clockParts(day * 86_400L, strings))
+        clockParts(day * 86_400L, strings).let {
+            HeaderClockContent(it, Tokens.text2, if (it.isFlowerSeason) rememberTetFlowers() else null)
+        }
     }
 }

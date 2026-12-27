@@ -48,6 +48,8 @@ interface Strings {
     /** A month said twice, on the second. */
     val lunarLeapMonth: String
     val lunarTet: String
+    /** The first of January. */
+    val newYear: String
     /** The fifteenth. */
     val lunarFullMoon: String
 
@@ -575,6 +577,7 @@ object EnglishStrings : Strings {
     override val lunarSuffix = "AL"
     override val lunarLeapMonth = "Leap"
     override val lunarTet = "Tết"
+    override val newYear = "New Year"
     override val lunarFullMoon = "Full moon"
     override val appName = "Mytube"
     override val setupSubtitle = "The address of the Mac at home, on this wifi."
@@ -935,7 +938,7 @@ object EnglishStrings : Strings {
     override val settingsAgentSearch = "Search agent"
     override val settingsAgentSearchDetail = "Ask in your own words. Off: the plain search page"
     override val settingsMiniPlayer = "Mini player"
-    override val settingsMiniPlayerDetail = "Back keeps the video playing in the corner. Off: Back stops it"
+    override val settingsMiniPlayerDetail = "Back, or OK held, keeps the video playing in the corner. Off: Back stops it"
     override val turnVideoOff = "Turn video off"
 }
 
@@ -946,6 +949,7 @@ object VietnameseStrings : Strings {
     override val lunarSuffix = "AL"
     override val lunarLeapMonth = "Nhuận"
     override val lunarTet = "Tết"
+    override val newYear = "Tết Tây"
     override val lunarFullMoon = "Rằm"
     override val appName = "Mytube"
     override val setupSubtitle = "Địa chỉ của máy Mac ở nhà, trong cùng wifi này."
@@ -1308,7 +1312,7 @@ object VietnameseStrings : Strings {
     override val settingsAgentSearch = "Trợ lý tìm kiếm"
     override val settingsAgentSearchDetail = "Hỏi bằng lời của bạn. Tắt: trang tìm kiếm như cũ"
     override val settingsMiniPlayer = "Thu nhỏ video"
-    override val settingsMiniPlayerDetail = "Nút Back cho video chạy tiếp ở góc màn hình. Tắt: Back dừng hẳn video"
+    override val settingsMiniPlayerDetail = "Nút Back, hoặc giữ OK, cho video chạy tiếp ở góc màn hình. Tắt: Back dừng hẳn video"
     override val turnVideoOff = "Tắt video"
 }
 

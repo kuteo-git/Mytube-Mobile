@@ -77,6 +77,7 @@ fun WhoIsWatchingScreen(
             fontWeight = FontWeight.Medium,
         )
         Spacer(Modifier.height(Space.xxl))
+        // edge-guard: centred on a page with no margins.
         LazyRow(
             // Room for a focused avatar's rise on every side, or the row's clip
             // shaves it.

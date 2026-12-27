@@ -10684,3 +10684,87 @@ YouTube; the server's side is in its own changelog (yt-dlp 2026.12.12).
   page shows `Unavailable`, the same as a refusal of the stream.
 - An app older than this one reads the 409 as "gateway answered 409".
 - `WatchQueueTest`, red first: `Failed` instead of `Unavailable`.
+
+## OK held on the player puts the video in the corner (2026-12-27)
+
+Asked for: holding OK while watching should show the mini player. Held on a
+page it already brought the video back to the whole screen; now the same hold
+goes both ways.
+
+- **The player answers its own hold** (`TvWatchContent.onHeldOk`), over the
+  picture, on a control and in a side panel. The save sheet and the search
+  agent lie beside it, not inside, so a hold there is theirs.
+- **OK pauses on the way up now.** It paused on the way down, and each repeat of
+  the held key then paused or played again. A short press is acted on when the
+  finger lifts, as every button's is.
+- With the mini player off in Settings, or a video that has ended or failed, a
+  hold is one press. It never closes the video; only Back does that.
+- A place being chosen on the seek bar is sent before the video leaves.
+- `TvPlayerHeldOkTest`, red first: a hold over the picture gave `[pause, pause]`
+  instead of `[corner]`.
+- On the TV emulator with a real repeating key (`uinput`): a YouTube video and a
+  film (VLC), playing and paused, over the picture, on Play, on up next and in
+  the Settings panel, a five-second hold (once, no bouncing back), and the
+  switch off. Not yet tried on the household's Chromecast.
+
+## The clock on the television's player (2026-12-27)
+
+Asked for: the clock in the watch page, as far from the right edge as the title
+is from the left.
+
+- The header's own `HeaderClock`, beside the title and coming and going with the
+  controls. Home and Films keep theirs. A long title wraps before it.
+- **The date is white there and the dark band reaches below it.** In the page's
+  grey it was lost over a bright scene (measured on a screenshot: contrast 1.6
+  to 1): the band ended with the title and was already clear by the date's line.
+  The band is its own layer now, 150dp, and no longer the title's background.
+- `TvPlayerClockTest`, red first: no clock was found.
+
+## Flowers at the clock's sides around Tết (2026-12-27)
+
+Asked for: at Tết, the household's picture of peach and apricot branches behind
+the clock, the way HTV dresses its logo. Three ways were drawn over the real
+Home; the one chosen has a branch at each side.
+
+- From 23 tháng Chạp to mùng 7 (`isTetSeason`), wherever the clock is: Home,
+  Films and the player. The "Tết" mark keeps its three days.
+- The picture was cut in two and scaled to the size it is drawn at
+  (`drawable-xhdpi/tet_peach.webp`, `tet_apricot.webp`, 68 KB together), carried
+  by the app: nothing is fetched. iOS has no television and carries neither.
+- **They are drawn, not laid out** (`Modifier.tetFlowers`): taller than the
+  clock, they would have grown the header. Only the peach branch's width is laid
+  out, so a long title on the player stops before it.
+- The first build let a petal under each end of the date, and its first letter
+  was lost on the yellow. They stop at the letters now.
+- `ClockPartsTest` red first for the season; the header's height is asserted with
+  branches taller than the clock. On the TV emulator with its date moved: none on
+  22/12, there on 23/12 and 1/1, gone on 8/1.
+
+## A television's rows run off the screen's edge, and Tết Tây (2026-12-27)
+
+Reported: the shelves in Library and on a channel's page are cropped at both
+sides, unlike Home's; look for others.
+
+- **The cause was one**: the page stood in from the screen by the safe margin
+  and the row was laid out inside it, so a card was cut at the margin as if
+  broken off. Measured on 1920 px: Library stopped at 1824, a channel at 96 and
+  1824, a film page's cast, seasons and episodes began at 64, the films a search
+  found stopped at 1824. Home, Films, up next and the agent were right.
+- **`TvEdgeRow` is the television's one sideways row**: it reaches out by the
+  page's margins (`LocalPageMargins`, given by whoever pads) and puts them inside
+  its scroll, so the first and last cards stand where they stood. `EdgeGuardTest`
+  refuses a bare `LazyRow` in `ui/tv`.
+- **The first build still cut a channel's shelves**, its test green: the page was
+  in `TabScaffold`, whose Material `Surface` clips. The test held only the list.
+  It goes through `ChannelContent` now, was red, and the television's channel is
+  out of the scaffold.
+- `TvEdgeRowTest` reads what is left of each card after every clip, red first on
+  all four pages. Seen on the TV emulator, each row at both ends; Back returns
+  to the card.
+- The web's film rows were 4 px short on a phone and 12 on a desktop; its side is
+  in the server's changelog. The phone app's rows were read in the code, not run.
+
+**Tết Tây**, asked for with it: the clock's branches from 31 December to
+3 January and a red "Tết Tây" on the first (`daysFromNewYear`), over the lunar
+date it keeps. `LunarFeast` is `Feast`. Seen on the emulator with its date moved:
+none on 30/12, branches on 31/12, the mark on 1/1, gone on 4/1.

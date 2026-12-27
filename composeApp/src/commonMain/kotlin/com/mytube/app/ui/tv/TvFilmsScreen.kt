@@ -21,7 +21,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.Text
@@ -218,11 +217,9 @@ private fun PosterRow(
     val cards by rememberUpdatedState(shelf.cards)
     Column(Modifier.fillMaxWidth().onFocusChanged { if (it.hasFocus) onCurrent() }) {
         Box(Modifier.padding(top = Space.sm)) { TvSectionTitle(title) }
-        LazyRow(
+        TvEdgeRow(
+            spacing = TV_CARD_GAP,
             state = memory.scroll,
-            // The rise of a focused poster, on every side — see Home's rows.
-            contentPadding = PaddingValues(horizontal = FOCUS_MAX_OUTSET, vertical = FOCUS_MAX_OUTSET / 2),
-            horizontalArrangement = Arrangement.spacedBy(TV_CARD_GAP),
             modifier = modifier
                 .onFocusChanged { memory.holding = it.hasFocus }
                 .entersAt(

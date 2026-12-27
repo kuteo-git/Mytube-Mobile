@@ -19,7 +19,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
@@ -161,7 +160,7 @@ private fun Page(
         Backdrop(detail, mediaBaseUrl)
         Box(Modifier.fillMaxSize().graphicsLayer { alpha = dim }.background(Tokens.bg))
         val rowSpec = LocalBringIntoViewSpec.current
-        CompositionLocalProvider(LocalBringIntoViewSpec provides OnlyIntoSight) {
+        CompositionLocalProvider(LocalBringIntoViewSpec provides OnlyIntoSight, LocalPageMargins provides MARGINS) {
             BoxWithConstraints(Modifier.fillMaxSize()) {
                 // Room under the last section to bring it to the top too.
                 val belowLast = (maxHeight - TV_SAFE_VERTICAL).coerceAtLeast(TV_SAFE_VERTICAL)
@@ -171,7 +170,7 @@ private fun Page(
                     // The gap wider than the top: a section at the top hides the
                     // one before it rather than show a sliver of its buttons.
                     contentPadding = PaddingValues(
-                        start = TV_SAFE_HORIZONTAL - FOCUS_MAX_OUTSET,
+                        start = MARGINS.start,
                         top = Space.lg,
                         bottom = belowLast,
                     ),
@@ -350,8 +349,8 @@ private fun Seasons(seasons: List<FilmSeason>, shown: FilmSeason, strings: Strin
     val selected = remember { FocusRequester() }
     Column {
         TvSectionTitle(strings.filmSeasons(seasons.size))
-        LazyRow(
-            contentPadding = PaddingValues(horizontal = FOCUS_MAX_OUTSET, vertical = FOCUS_MAX_OUTSET / 2),
+        TvEdgeRow(
+            spacing = Space.sm,
             modifier = Modifier
                 .focusProperties {
                     onEnter = {
@@ -361,7 +360,6 @@ private fun Seasons(seasons: List<FilmSeason>, shown: FilmSeason, strings: Strin
                     }
                 }
                 .focusGroup(),
-            horizontalArrangement = Arrangement.spacedBy(Space.sm),
         ) {
             items(seasons, key = { it.id }) { season ->
                 val isShown = season.number == shown.number
@@ -390,11 +388,7 @@ private fun Episodes(
     strings: Strings,
     onPlay: (String) -> Unit,
 ) {
-    LazyRow(
-        state = rememberLazyListState(initialFirstVisibleItemIndex = first),
-        contentPadding = PaddingValues(horizontal = FOCUS_MAX_OUTSET, vertical = FOCUS_MAX_OUTSET / 2),
-        horizontalArrangement = Arrangement.spacedBy(TV_CARD_GAP),
-    ) {
+    TvEdgeRow(TV_CARD_GAP, state = rememberLazyListState(initialFirstVisibleItemIndex = first)) {
         items(episodes, key = { it.id }) { episode ->
             EpisodeCard(episode, mediaBaseUrl, strings, onPlay = { onPlay(episode.id) })
         }
@@ -434,10 +428,7 @@ private fun EpisodeCard(episode: FilmEpisode, mediaBaseUrl: String, strings: Str
 private fun Cast(cast: List<FilmPerson>, strings: Strings) {
     Column {
         TvSectionTitle(strings.filmCast)
-        LazyRow(
-            contentPadding = PaddingValues(horizontal = FOCUS_MAX_OUTSET, vertical = FOCUS_MAX_OUTSET / 2),
-            horizontalArrangement = Arrangement.spacedBy(Space.lg),
-        ) {
+        TvEdgeRow(Space.lg) {
             items(cast, key = { "${it.name}-${it.role}" }) { Person(it) }
         }
     }
@@ -538,6 +529,8 @@ private fun TvFilmPageSkeleton() {
 private const val BACKDROP_WIDTH = 0.7f
 private const val BACKDROP_DIM = 0.7f
 private const val SUMMARY_LINES = 4
+/** The words start at the safe margin, a ring's room in from the list's. */
+private val MARGINS = PageMargins(start = TV_SAFE_HORIZONTAL - FOCUS_MAX_OUTSET, end = 0.dp)
 private val HEAD_WIDTH = 520.dp
 private val EPISODE_WIDTH = 240.dp
 private val PERSON_WIDTH = 96.dp

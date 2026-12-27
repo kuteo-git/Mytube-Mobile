@@ -197,6 +197,8 @@ import com.mytube.app.ui.settings.VoiceSheet
 import com.mytube.app.ui.settings.VoicePickerViewModel
 import com.mytube.app.ui.settings.rememberClipPlayer
 import kotlinx.coroutines.flow.collectLatest
+import com.mytube.app.ui.tv.LocalPageMargins
+import com.mytube.app.ui.tv.PageMargins
 import com.mytube.app.ui.tv.AssistantCues
 import com.mytube.app.ui.tv.rememberAssistantSounds
 import com.mytube.app.ui.tv.TightSpeech
@@ -787,10 +789,16 @@ fun App(
             // The video playing on the television, for its agent and its Back;
             // null with none.
             var playingOnTv: TvPlaying? by remember { mutableStateOf(null) }
-            // The television's player off the whole screen: into the corner,
-            // or closed where Settings or the video itself keeps nothing there.
+            // The television's player into the corner; false where Settings or
+            // the video itself keeps nothing there.
+            fun shrinkToCorner(): Boolean {
+                val fits = tvMiniPlayer && playingOnTv?.fitsTheCorner() == true
+                if (fits) collapseWatch()
+                return fits
+            }
+            // Off the whole screen, closed where it has no corner to go to.
             fun putTvPlayerDown() {
-                if (tvMiniPlayer && playingOnTv?.fitsTheCorner() == true) collapseWatch() else closeWatch()
+                if (!shrinkToCorner()) closeWatch()
             }
             // A page sliding over the expanded watch screen, or off it, as iOS
             // pushes onto a player: the pages are drawn above the watch layer
@@ -1835,21 +1843,20 @@ fun App(
                                 // Never on the rail: History is inside Library there.
                                 Tab.History -> {}
 
-                                Tab.Library -> Box(Modifier.padding(end = TV_SAFE_HORIZONTAL)) {
-                                    TvLibraryScreen(
-                                        viewModel = viewModel(key = "library-$baseUrl-$profileId") {
-                                            TvLibraryViewModel(container.videoRepository)
-                                        },
-                                        mediaBaseUrl = baseUrl,
-                                        actions = TvLibraryActions(
-                                            onOpenHistory = { navigate(Route.History) },
-                                            onOpenSaved = { navigate(Route.Saved) },
-                                            onOpenPlaylists = { navigate(Route.Playlists) },
-                                            onOpenPlaylist = { navigate(Route.Playlist(it)) },
-                                            onOpenVideo = { id, queue -> openVideo(id, queue, start = StartAt.Resume) },
-                                        ),
-                                    )
-                                }
+                                // Its shelves run off the screen's edge, as Home's do.
+                                Tab.Library -> TvLibraryScreen(
+                                    viewModel = viewModel(key = "library-$baseUrl-$profileId") {
+                                        TvLibraryViewModel(container.videoRepository)
+                                    },
+                                    mediaBaseUrl = baseUrl,
+                                    actions = TvLibraryActions(
+                                        onOpenHistory = { navigate(Route.History) },
+                                        onOpenSaved = { navigate(Route.Saved) },
+                                        onOpenPlaylists = { navigate(Route.Playlists) },
+                                        onOpenPlaylist = { navigate(Route.Playlist(it)) },
+                                        onOpenVideo = { id, queue -> openVideo(id, queue, start = StartAt.Resume) },
+                                    ),
+                                )
 
                                 Tab.Subscriptions -> Box(Modifier.padding(end = TV_SAFE_HORIZONTAL)) {
                                     SubscriptionsScreen(
@@ -2167,9 +2174,15 @@ fun App(
                 // Home sampling nothing, flat grey for good. Withdrawing the
                 // leaving page's recording as the transition starts puts its
                 // detach before the arriving page is placed.
+                val margins = if (television && depth(current) > 0 && current !is Route.Film) {
+                    PageMargins(TV_SAFE_HORIZONTAL, TV_SAFE_HORIZONTAL)
+                } else {
+                    PageMargins.None
+                }
                 CompositionLocalProvider(
                     LocalGlassSourceActive provides (current == route),
                     LocalPageEntry provides (if (television && current == route) pageEntry else null),
+                    LocalPageMargins provides margins,
                 ) {
                 // Back only on the screens that *have* a back. On Home the swipe
                 // would be a gesture that does nothing, which is worse than none:
@@ -2190,11 +2203,11 @@ fun App(
                         // cut short above the screen's edge. Home, the
                         // profile question and a film's page (its picture
                         // runs to the edges) lay out their own margins.
-                        television -> if (depth(current) > 0 && current !is Route.Film) {
+                        television -> if (margins != PageMargins.None) {
                             Modifier
                                 .fillMaxSize()
                                 .background(Tokens.bg)
-                                .padding(start = TV_SAFE_HORIZONTAL, end = TV_SAFE_HORIZONTAL, top = TV_SAFE_VERTICAL)
+                                .padding(start = margins.start, end = margins.end, top = TV_SAFE_VERTICAL)
                         } else {
                             Modifier.fillMaxSize()
                         }
@@ -2897,6 +2910,7 @@ fun App(
                             savedSink = watch::markSaved
                         },
                         onBackStep = { tvWatchBackStep = it },
+                        onHeldOk = ::shrinkToCorner,
                         covered = agentOpen,
                     )
                 } else if (browsing) {

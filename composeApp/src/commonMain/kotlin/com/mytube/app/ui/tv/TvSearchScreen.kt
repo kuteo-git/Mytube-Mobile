@@ -21,7 +21,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import com.mytube.app.ui.search.FilmMatches
 import com.mytube.app.domain.model.FilmCard
-import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -68,6 +67,7 @@ import com.mytube.app.ui.shell.LocalTelevision
 import com.mytube.app.ui.shell.pressableGlassControl
 import com.mytube.app.ui.theme.MytubeTheme
 import com.mytube.app.ui.theme.Tokens
+import com.mytube.app.ui.watch.bleed
 import com.mytube.app.ui.home.stroke
 import org.jetbrains.compose.ui.tooling.preview.Preview
 
@@ -202,6 +202,8 @@ fun TvSearchContent(
     // below the screen, and walking down the keyboard scrolled the query out of
     // sight — measured on the television, typing a tone with no way to see
     // what it had been put on.
+    // The keyboard is on the list's left: only the right is the page's edge.
+    val margins = LocalPageMargins.current.copy(start = 0.dp)
     Row(Modifier.fillMaxSize()) {
         Column(
             Modifier
@@ -242,9 +244,11 @@ fun TvSearchContent(
             )
         }
         Spacer(Modifier.width(Space.xl))
+        CompositionLocalProvider(LocalPageMargins provides margins) {
         LazyColumn(
             Modifier
                 .weight(1f)
+                .bleed(margins.start, margins.end)
                 .fillMaxHeight()
                 .onFocusChanged {
                     if (it.hasFocus) {
@@ -258,7 +262,7 @@ fun TvSearchContent(
                 .focusProperties { onExit = { if (requestedFocusDirection == FocusDirection.Down) cancelFocusChange() } }
                 .focusRestorer(),
             state = listState,
-            contentPadding = PaddingValues(top = Space.sm, bottom = Space.xl + LocalMiniPlayerRoom.current),
+            contentPadding = PaddingValues(end = margins.end, top = Space.sm, bottom = Space.xl + LocalMiniPlayerRoom.current),
         ) {
             val found = (state as? SearchState.Ready)?.videos.orEmpty()
             // The household's own first, a row each, then YouTube's under a
@@ -286,11 +290,7 @@ fun TvSearchContent(
                     item(key = key) {
                         Column {
                             TvSectionTitle(if (cards === films.movies) strings.filmsMovies else strings.filmsShows)
-                            LazyRow(
-                                Modifier.focusRestorer(),
-                                contentPadding = PaddingValues(horizontal = FOCUS_MAX_OUTSET, vertical = FOCUS_MAX_OUTSET / 2),
-                                horizontalArrangement = Arrangement.spacedBy(TV_CARD_GAP),
-                            ) {
+                            TvEdgeRow(TV_CARD_GAP, Modifier.focusRestorer()) {
                                 itemsIndexed(cards, key = { _, card -> card.id }) { index, card ->
                                     TvPosterCard(
                                         card = card,
@@ -329,6 +329,7 @@ fun TvSearchContent(
                 item(key = "suggested-title") { TvSectionTitle(strings.suggestedVideos) }
                 row(suggestions, "suggested-", true)
             }
+        }
         }
     }
 }

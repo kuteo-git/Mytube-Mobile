@@ -102,19 +102,41 @@ class ClockPartsTest {
 
     @Test
     fun tetIsItsFirstThreeDays() {
-        assertEquals(LunarFeast.None, noonOf(20_854).feast, "the last day of the old year")
+        assertEquals(Feast.None, noonOf(20_854).feast, "the last day of the old year")
         assertEquals("Thứ Bảy, 1/1", noonOf(20_855).date)
-        assertEquals(LunarFeast.Tet, noonOf(20_855).feast)
-        assertEquals(LunarFeast.Tet, noonOf(20_857).feast, "the third")
-        assertEquals(LunarFeast.None, noonOf(20_858).feast, "the fourth")
+        assertEquals(Feast.Tet, noonOf(20_855).feast)
+        assertEquals(Feast.Tet, noonOf(20_857).feast, "the third")
+        assertEquals(Feast.None, noonOf(20_858).feast, "the fourth")
+    }
+
+    @Test
+    fun theFlowersComeWithTheKitchenGodsAndGoAfterTheSeventh() {
+        assertEquals("Thứ Sáu, 22/12", noonOf(20_847).date)
+        assertEquals(false, noonOf(20_847).isFlowerSeason)
+        assertEquals("Thứ Bảy, 23/12", noonOf(20_848).date)
+        assertEquals("Thứ Sáu, 7/1", noonOf(20_861).date)
+        (20_848L..20_861L).forEach { assertEquals(true, noonOf(it).isFlowerSeason, noonOf(it).date) }
+        assertEquals(false, noonOf(20_862).isFlowerSeason, "the eighth")
+    }
+
+    @Test
+    fun newYearsDayByTheSunHasFlowersFromItsEve() {
+        assertEquals(false, noonOf(20_817).isFlowerSeason, "2026-12-30")
+        assertEquals(Feast.None, noonOf(20_818).feast, "the eve")
+        assertEquals(Feast.NewYear, noonOf(20_819).feast, "2027-01-01")
+        assertEquals(Feast.None, noonOf(20_820).feast, "the second")
+        (20_818L..20_821L).forEach { assertEquals(true, noonOf(it).isFlowerSeason, "day $it") }
+        assertEquals(false, noonOf(20_822).isFlowerSeason, "2027-01-04")
+        assertEquals(Feast.NewYear, noonOf(21_184).feast, "2028-01-01")
+        assertEquals(Feast.NewYear, noonOf(21_550).feast, "2029-01-01, after a leap year")
     }
 
     @Test
     fun theFifteenthIsTheFullMoonOfEveryMonth() {
         assertEquals("Thứ Tư, 15/11", noonOf(20_810).date)
-        assertEquals(LunarFeast.FullMoon, noonOf(20_810).feast)
-        assertEquals(LunarFeast.FullMoon, noonOf(20_869).feast, "of the first month too")
-        assertEquals(LunarFeast.None, noonOf(20_814).feast)
+        assertEquals(Feast.FullMoon, noonOf(20_810).feast)
+        assertEquals(Feast.FullMoon, noonOf(20_869).feast, "of the first month too")
+        assertEquals(Feast.None, noonOf(20_814).feast)
     }
 
     @Test
@@ -123,6 +145,6 @@ class ClockPartsTest {
         assertEquals("Thứ Sáu, 1/5", noonOf(21_358).date)
         assertEquals(true, noonOf(21_358).isLeapMonth)
         assertEquals(true, noonOf(21_372).isLeapMonth)
-        assertEquals(LunarFeast.FullMoon, noonOf(21_372).feast)
+        assertEquals(Feast.FullMoon, noonOf(21_372).feast)
     }
 }

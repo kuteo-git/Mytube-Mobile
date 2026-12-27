@@ -395,7 +395,10 @@ Films · Subscriptions · Library · Settings (`shellTabs(filmsShown,
 television)`; History lives in Library, under a Playlist and a Saved tile);
 Home and Films under a fixed header (microphone, a Search pill, the
 clock, `HeaderClock`, its date the lunar one: "19/11 AL", with Tết, Rằm and
-Nhuận on a colour), their shelves cut under it; the focused card wears a 4dp white ring
+Nhuận on a colour, peach and apricot branches at its sides from 23 tháng Chạp
+to mùng 7 and from 31 December to 3 January, `isFlowerSeason`, 1 January
+marked "Tết Tây"; the player wears the same clock beside its title,
+with its controls), their shelves cut under it; the focused card wears a 4dp white ring
 and never grows, and stays at its row's start (`StartAnchored`); the player
 always opened full screen, on the pressed row's
 picture with a spinner on a dark disc until the first frame (`TvLoadingCover`) (Back takes away
@@ -417,7 +420,8 @@ screen for 16:9), over every page, watched and never focused. "Now
 playing" on the rail, there only while it is, puts it back on the whole
 screen, held it opens "Turn video off"; OK held anywhere else, on a card or
 not, does the same as the rail's press, and is a press with nothing in the
-corner (`HeldOk`, heard at the app's root). Its
+corner (`HeldOk`, heard at the app's root). Held on the player, its controls
+or a panel, OK puts the video in the corner, as Back does, never closing it. Its
 own card expands it, another opens full screen. Autoplay goes on in the
 corner, which closes when nothing is left to play; Back at Home closes it. A
 video that failed or ended is closed by Back, not kept (`fitsTheCorner`). The
@@ -524,7 +528,8 @@ Guards, each **proven to fail** before it was believed: `ArchitectureGuardTest`
 <reason>`; and is felt, or says `haptic-guard: <reason>`), `SkeletonGuardTest` (`skeletonShade()` only inside a `*Skeleton`), `FocusGuardTest` (every pointer gesture has a key handler, or says
 `focus-guard: <reason>`), `ManifestGuardTest` (`MainActivity` is
 `singleTask`), `VlcGuardTest` (VLC is stopped before its views are taken), `ScrollRoomGuardTest` (a horizontal scroll row carries padding so a
-press bloom is not clipped). They read source at run time, so `jvmTest` declares
+press bloom is not clipped), `EdgeGuardTest` (a sideways row on the TV is
+`TvEdgeRow`, or says `edge-guard: <reason>`). They read source at run time, so `jvmTest` declares
 `src` as a task input — otherwise Gradle calls them up to date. Guards count
 **lines of code**, not comments.
 
@@ -632,7 +637,7 @@ Everything on the external volume; `source env.sh` before working.
   tap, not by remembered coordinates.
 - **When Data2 is not mounted, this project cannot be built.**
 
-## 10. Status (v0.3.29, 2026-12-26)
+## 10. Status (v0.3.30, 2026-12-27)
 
 - **Films** (v0.3.0, server v0.1.22; second round v0.3.1, server v0.1.23):
   the household's Plex as a tab on the phone. Three shelves (Continue
@@ -683,7 +688,7 @@ Everything on the external volume; `source env.sh` before working.
   focus moves, the app's MediaPlayer starts once it rests; installed on the
   Chromecast), the web's popover, the speaker in the caster's voice.
 - **Runs on Android (emulator and phone) and iOS (iPhone 16e simulator and the
-  household's iPhone, release build via AltStore).** 1,102 tests, eight guards.
+  household's iPhone, release build via AltStore).** 1,118 tests, nine guards.
 - **Runs on the household's Chromecast with Google TV** (release build over
   `adb`): rail, shelves, the full-screen player with D-pad seeking, search with
   an on-screen keyboard and voice, the profile question. Released in v0.1.12;
@@ -812,6 +817,14 @@ Everything on the external volume; `source env.sh` before working.
   ExoPlayer" and "The iPhone plays everything but films on AVPlayer".
 - Background audio, the lock screen and narration have been heard on real
   phones.
+- **A video plays on in the television's corner** (v0.3.30, server v0.1.70):
+  Back or OK held on the player puts it there, "Now playing" on the rail or
+  OK held brings it back. With it the clock on Home, Films and the player,
+  its lunar date, branches at Tết and Tết Tây; rows of cards run to the
+  screen's edge on every page; a speaker plays the list that was showing; a
+  video YouTube refuses says why. Tried on the Chromecast up to the lunar
+  date; holding OK on the player, the player's clock, the branches and the
+  rows on the TV emulator only.
 - **Known open items**: an iOS-only one-frame flicker of the watch layer during
   the drag (changelog 2026-09-21, unconfirmed fixed); `X-User-Id` attached by hand
   at each call site; defaulted flags
@@ -1110,8 +1123,12 @@ the measurement. Search `docs/changelog.md` for it before arguing with the rule.
   scroll inside a padded column is cut short by the padding on both sides,
   and it was reported three times in one day (the voice sheet, the audio
   chips, the genre chips' rows). **Checklist for every new screen or
-  sheet:** scroll each list and row to both ends on the simulator and look
-  at its edges before calling it done. [Sheets, the cast row, a movie's
+  sheet, on the phone, the TV and the web:** scroll each list and row to
+  both ends on the running app and look at its edges before calling it done;
+  a card is only ever cut by the screen's edge (or the rail's). On the TV
+  every row is `TvEdgeRow`, and the list holding it takes the page's margin as
+  `contentPadding`. A Material `Surface` clips, and so does `TabScaffold`: a
+  test of the list alone passed while the channel page still cut it. [Sheets, the cast row, a movie's
   page and genre chips]
 - **A lazy `stickyHeader` sticks at the list's edge, not after its
   `contentPadding`**: under a bar that floats over the list it hides under
@@ -1417,6 +1434,13 @@ the measurement. Search `docs/changelog.md` for it before arguing with the rule.
   dropped at the app's root, the letting go too): the remote repeats the key, the player took it
   as pause and a menu as a press of its first line. `adb input` cannot hold a
   key; a `uinput` device does. [A video plays on in the television's corner]
+- **What a hold can also mean is not done on the way down**: OK over the
+  picture paused as it went down, so holding it stopped the video on its way to
+  the corner. It pauses on the way up, and only for a press that began there.
+  [OK held on the player puts the video in the corner]
+- **Words over a picture are white and wholly on the dark band**: grey past
+  the band's end read at 1.6 to 1 over a bright scene. [The clock on the
+  television's player]
 - **A television's card is still under OK** (`PressUnder.Still`): the ring
   says where a press lands, and a button's bloom under a held OK read as the
   card opening. [OK held anywhere, and a card that keeps its size]

@@ -12,7 +12,8 @@ import androidx.compose.ui.input.key.type
 
 /**
  * OK held on a television, wherever the remote is: the video playing in the
- * corner takes the whole screen. With none there, it is a press.
+ * corner takes the whole screen, and the one on the whole screen goes to the
+ * corner. With neither, it is a press.
  *
  * A remote repeats OK for as long as it is held, the first time after a long
  * press's wait, so the second key down without an up is the hold. It is heard
@@ -68,4 +69,4 @@ fun Modifier.onHeldOk(ok: HeldOk, answer: () -> Boolean): Modifier = onKeyEvent 
     answered
 }
 
-private val KeyEvent.isOk get() = key == Key.DirectionCenter || key == Key.Enter || key == Key.NumPadEnter
+internal val KeyEvent.isOk get() = key == Key.DirectionCenter || key == Key.Enter || key == Key.NumPadEnter

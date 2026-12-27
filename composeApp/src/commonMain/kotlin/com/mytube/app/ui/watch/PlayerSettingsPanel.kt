@@ -275,13 +275,13 @@ private fun ChipSection(title: String, chips: @Composable () -> Unit) {
 }
 
 /**
- * Wider than its column by [margin] on each side, so a row that scrolls
+ * Wider than its column by [start] and [end], so a row that scrolls
  * sideways reaches the sheet's edges past the column's padding. It takes the
  * column's width plus both margins, whatever it holds.
  */
-internal fun Modifier.bleed(margin: Dp) = layout { measurable, constraints ->
-    val side = margin.roundToPx()
-    val width = constraints.maxWidth + 2 * side
+internal fun Modifier.bleed(start: Dp, end: Dp = start) = layout { measurable, constraints ->
+    val side = start.roundToPx()
+    val width = constraints.maxWidth + side + end.roundToPx()
     val placeable = measurable.measure(constraints.copy(minWidth = width, maxWidth = width))
     layout(constraints.maxWidth, placeable.height) { placeable.place(-side, 0) }
 }
