@@ -1382,12 +1382,16 @@ class WatchViewModel(
      * different things. Disposal must **not** stop: opening another video
      * composes the new ViewModel — which loads and plays — *before* the old
      * one's `onDispose` runs, so a stop there would kill the video that had just
-     * started. Only somebody pressing the close button means stop.
+     * started. Only somebody closing it, or handing the app to another member
+     * of the household, means stop.
+     *
+     * Returns the last place on its way to the server, for [switchProfile].
      */
-    fun stop() {
+    fun stop(): Job? {
         report(force = true)
         stopNarrationPass()
         player.stop()
+        return reporting
     }
 
     /**
@@ -1467,6 +1471,9 @@ class WatchViewModel(
         report(force = false)
     }
 
+    /** The last place on its way to the server, or there. */
+    private var reporting: Job? = null
+
     private fun report(force: Boolean) {
         // A speaker is playing and the cast service records its position. The
         // player here sits paused where it handed over, and reporting that as
@@ -1492,7 +1499,7 @@ class WatchViewModel(
         // Deliberately not awaited and deliberately swallowing failures: a
         // report that does not arrive costs a stale Continue watching entry,
         // and there is nothing a viewer could do about it if told.
-        viewModelScope.launch {
+        reporting = viewModelScope.launch {
             runCatching { videos.recordProgress(current.video.id, position, fraction) }
         }
     }
