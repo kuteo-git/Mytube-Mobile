@@ -74,6 +74,7 @@ class TvPlayerUncoveredFocusTest {
                             onPlayNext = {}, onPlayPrevious = {}, onLoadComments = {}, onMoreComments = {}, onOpenVideo = {},
                             onOpenChannel = {}, onMoreUpNext = {},
                             onBackStep = { backStep = it },
+                            onHeldOk = { false },
                             onPickFilmQuality = {}, onPickFilmAudio = {},
                             covered = overlay,
                         )

@@ -417,7 +417,8 @@ screen for 16:9), over every page, watched and never focused. "Now
 playing" on the rail, there only while it is, puts it back on the whole
 screen, held it opens "Turn video off"; OK held anywhere else, on a card or
 not, does the same as the rail's press, and is a press with nothing in the
-corner (`HeldOk`, heard at the app's root). Its
+corner (`HeldOk`, heard at the app's root). Held on the player, its controls
+or a panel, OK puts the video in the corner, as Back does, never closing it. Its
 own card expands it, another opens full screen. Autoplay goes on in the
 corner, which closes when nothing is left to play; Back at Home closes it. A
 video that failed or ended is closed by Back, not kept (`fitsTheCorner`). The
@@ -1417,6 +1418,10 @@ the measurement. Search `docs/changelog.md` for it before arguing with the rule.
   dropped at the app's root, the letting go too): the remote repeats the key, the player took it
   as pause and a menu as a press of its first line. `adb input` cannot hold a
   key; a `uinput` device does. [A video plays on in the television's corner]
+- **What a hold can also mean is not done on the way down**: OK over the
+  picture paused as it went down, so holding it stopped the video on its way to
+  the corner. It pauses on the way up, and only for a press that began there.
+  [OK held on the player puts the video in the corner]
 - **A television's card is still under OK** (`PressUnder.Still`): the ring
   says where a press lands, and a button's bloom under a held OK read as the
   card opening. [OK held anywhere, and a card that keeps its size]

@@ -787,10 +787,16 @@ fun App(
             // The video playing on the television, for its agent and its Back;
             // null with none.
             var playingOnTv: TvPlaying? by remember { mutableStateOf(null) }
-            // The television's player off the whole screen: into the corner,
-            // or closed where Settings or the video itself keeps nothing there.
+            // The television's player into the corner; false where Settings or
+            // the video itself keeps nothing there.
+            fun shrinkToCorner(): Boolean {
+                val fits = tvMiniPlayer && playingOnTv?.fitsTheCorner() == true
+                if (fits) collapseWatch()
+                return fits
+            }
+            // Off the whole screen, closed where it has no corner to go to.
             fun putTvPlayerDown() {
-                if (tvMiniPlayer && playingOnTv?.fitsTheCorner() == true) collapseWatch() else closeWatch()
+                if (!shrinkToCorner()) closeWatch()
             }
             // A page sliding over the expanded watch screen, or off it, as iOS
             // pushes onto a player: the pages are drawn above the watch layer
@@ -2897,6 +2903,7 @@ fun App(
                             savedSink = watch::markSaved
                         },
                         onBackStep = { tvWatchBackStep = it },
+                        onHeldOk = ::shrinkToCorner,
                         covered = agentOpen,
                     )
                 } else if (browsing) {

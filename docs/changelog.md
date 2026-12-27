@@ -10684,3 +10684,25 @@ YouTube; the server's side is in its own changelog (yt-dlp 2026.12.12).
   page shows `Unavailable`, the same as a refusal of the stream.
 - An app older than this one reads the 409 as "gateway answered 409".
 - `WatchQueueTest`, red first: `Failed` instead of `Unavailable`.
+
+## OK held on the player puts the video in the corner (2026-12-27)
+
+Asked for: holding OK while watching should show the mini player. Held on a
+page it already brought the video back to the whole screen; now the same hold
+goes both ways.
+
+- **The player answers its own hold** (`TvWatchContent.onHeldOk`), over the
+  picture, on a control and in a side panel. The save sheet and the search
+  agent lie beside it, not inside, so a hold there is theirs.
+- **OK pauses on the way up now.** It paused on the way down, and each repeat of
+  the held key then paused or played again. A short press is acted on when the
+  finger lifts, as every button's is.
+- With the mini player off in Settings, or a video that has ended or failed, a
+  hold is one press. It never closes the video; only Back does that.
+- A place being chosen on the seek bar is sent before the video leaves.
+- `TvPlayerHeldOkTest`, red first: a hold over the picture gave `[pause, pause]`
+  instead of `[corner]`.
+- On the TV emulator with a real repeating key (`uinput`): a YouTube video and a
+  film (VLC), playing and paused, over the picture, on Play, on up next and in
+  the Settings panel, a five-second hold (once, no bouncing back), and the
+  switch off. Not yet tried on the household's Chromecast.

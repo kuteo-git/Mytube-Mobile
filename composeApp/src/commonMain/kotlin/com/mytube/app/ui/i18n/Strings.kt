@@ -935,7 +935,7 @@ object EnglishStrings : Strings {
     override val settingsAgentSearch = "Search agent"
     override val settingsAgentSearchDetail = "Ask in your own words. Off: the plain search page"
     override val settingsMiniPlayer = "Mini player"
-    override val settingsMiniPlayerDetail = "Back keeps the video playing in the corner. Off: Back stops it"
+    override val settingsMiniPlayerDetail = "Back, or OK held, keeps the video playing in the corner. Off: Back stops it"
     override val turnVideoOff = "Turn video off"
 }
 
@@ -1308,7 +1308,7 @@ object VietnameseStrings : Strings {
     override val settingsAgentSearch = "Trợ lý tìm kiếm"
     override val settingsAgentSearchDetail = "Hỏi bằng lời của bạn. Tắt: trang tìm kiếm như cũ"
     override val settingsMiniPlayer = "Thu nhỏ video"
-    override val settingsMiniPlayerDetail = "Nút Back cho video chạy tiếp ở góc màn hình. Tắt: Back dừng hẳn video"
+    override val settingsMiniPlayerDetail = "Nút Back, hoặc giữ OK, cho video chạy tiếp ở góc màn hình. Tắt: Back dừng hẳn video"
     override val turnVideoOff = "Tắt video"
 }
 

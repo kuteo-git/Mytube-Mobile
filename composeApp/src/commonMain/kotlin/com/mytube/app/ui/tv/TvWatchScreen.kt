@@ -195,6 +195,8 @@ fun TvWatchScreen(
     /** See [TvWatchContent]'s parameter of the same name. */
     onBackStep: (step: () -> Boolean) -> Unit,
     /** See [TvWatchContent]'s parameter of the same name. */
+    onHeldOk: () -> Boolean,
+    /** See [TvWatchContent]'s parameter of the same name. */
     covered: Boolean,
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -226,6 +228,7 @@ fun TvWatchScreen(
         onOpenVideo = onOpenVideo,
         onOpenChannel = onOpenChannel,
         onBackStep = onBackStep,
+        onHeldOk = onHeldOk,
         onPickFilmQuality = viewModel::pickFilmQuality,
         onPickFilmAudio = viewModel::pickFilmAudio,
         covered = covered,
@@ -272,6 +275,8 @@ fun TvWatchContent(
      * for exactly this.
      */
     onBackStep: (step: () -> Boolean) -> Unit,
+    /** OK held on the player, its controls or a panel: false when it does nothing, and the hold is a press. */
+    onHeldOk: () -> Boolean,
     /** A film's quality and audio track, from the Settings panel. */
     onPickFilmQuality: (FilmQuality) -> Unit,
     onPickFilmAudio: (position: Int) -> Unit,
@@ -289,7 +294,7 @@ fun TvWatchContent(
     // different picture. Playing rather than open, as on the phone.
     KeepScreenOn((state as? WatchState.Playing)?.playback?.isPlaying == true)
 
-    Box(Modifier.fillMaxSize().background(Color.Black)) {
+    Box(Modifier.fillMaxSize().background(Color.Black).onHeldOk(LocalHeldOk.current, onHeldOk)) {
         when (state) {
             is WatchState.Loading -> TvLoadingCover(mediaBaseUrl, state.cover, shown = true, loading = true)
 
@@ -390,6 +395,10 @@ private fun Playing(
     // controls stay while it does: hidden under it, the button it was opened
     // from would be gone, and focus would have nowhere to come back to.
     var holdsFocus by remember { mutableStateOf(true) }
+    val heldOk = LocalHeldOk.current
+    // OK went down over the bare picture. It pauses on the way up: done on the
+    // way down, a hold stopped the video it was putting in the corner.
+    var okOnPicture by remember { mutableStateOf(false) }
 
     val focusManager = LocalFocusManager.current
     val surfaceFocus = remember { FocusRequester() }
@@ -500,6 +509,12 @@ private fun Playing(
             .fillMaxSize()
             .onFocusChanged { holdsFocus = it.hasFocus }
             .onPreviewKeyEvent { event ->
+                if (event.type == KeyEventType.KeyUp && event.isOk && okOnPicture) {
+                    okOnPicture = false
+                    onPlayPause()
+                    showControls(ControlsEntry.Play)
+                    return@onPreviewKeyEvent true
+                }
                 if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
                 // Only while the controls are up is there a timer to put off;
                 // with them away, bumping it would recompose the player on
@@ -513,13 +528,14 @@ private fun Playing(
                     else -> when (event.key) {
                         Key.DirectionLeft -> { seekPress(-1); true }
                         Key.DirectionRight -> { seekPress(+1); true }
-                        Key.DirectionCenter, Key.Enter, Key.NumPadEnter -> {
+                        Key.DirectionCenter, Key.Enter, Key.NumPadEnter -> when {
                             // OK during a run sends it now rather than pausing:
                             // somebody who has found the place presses OK to
                             // say "there".
-                            if (draft.active) commitDraft() else onPlayPause()
-                            showControls(ControlsEntry.Play)
-                            true
+                            draft.active -> { commitDraft(); showControls(ControlsEntry.Play); true }
+                            // Left for [onHeldOk], outside.
+                            heldOk.held -> false
+                            else -> { okOnPicture = true; true }
                         }
                         Key.DirectionUp -> { showControls(ControlsEntry.Play); true }
                         Key.DirectionDown -> { showControls(ControlsEntry.UpNext); true }
@@ -1588,7 +1604,7 @@ private fun preview(state: WatchState, vietnamese: Boolean = false) = MytubeThem
         LocalTelevision provides true,
         LocalStrings provides if (vietnamese) VietnameseStrings else LocalStrings.current,
     ) {
-        TvWatchContent(state, null, "", false, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, covered = false)
+        TvWatchContent(state, null, "", false, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, onHeldOk = { false }, onPickFilmQuality = {}, onPickFilmAudio = {}, covered = false)
     }
 }
 
