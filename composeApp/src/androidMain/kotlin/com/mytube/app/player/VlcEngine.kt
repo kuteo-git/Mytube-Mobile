@@ -150,7 +150,10 @@ class VlcAndroidEngine(context: Context) : AndroidEngine {
             val media = it.media
             val shown = media?.stats?.displayedPictures ?: 0
             media?.release()
-            if (shown > 0) main.post { if (asked == opened) framed = true }
+            if (shown == 0) return@onVlc
+            // Before the frame is told of: the shape is the last film's until then.
+            learnAspect(it)
+            main.post { if (asked == opened) framed = true }
         }
     }
 

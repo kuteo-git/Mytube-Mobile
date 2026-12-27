@@ -76,7 +76,7 @@ fun TvMiniPlayerContent(
     ) {
         when (state) {
             is WatchState.Loading ->
-                TvLoadingCover(mediaBaseUrl, state.cover.untitled(), shown = true, loading = true)
+                TvLoadingCover(mediaBaseUrl, state.cover.untitled(), shown = true, loading = true, COVER_SIZE)
 
             is WatchState.Playing -> {
                 // At its last size from the start, the window opening over it:
@@ -89,11 +89,12 @@ fun TvMiniPlayerContent(
                     cover = Cover("", state.video.thumbnailPath),
                     shown = !state.hasPicture,
                     loading = !failed,
+                    modifier = COVER_SIZE,
                 )
                 when {
                     failed -> CouldNotPlay()
                     !state.hasPicture -> Unit
-                    playback.isBuffering -> TvSpinner()
+                    playback.isBuffering -> TvSpinner(disc = PAUSED_DISC)
                     !playback.isPlaying -> Paused()
                 }
             }
@@ -154,8 +155,12 @@ internal const val WIDEST_CORNER = 2.8f
 /** A 16:9 video is a quarter of the television's 960dp wide, the household's word. */
 private val MINI_HEIGHT = 135.dp
 
+/** Not the window's own size: the cover asks for its picture again at every width it is given. */
+private val COVER_SIZE = Modifier.requiredSize(MINI_HEIGHT * WIDE, MINI_HEIGHT)
+
 private const val RESHAPE_MILLIS = 300
 
+/** Fits the narrowest window. */
 private val PAUSED_DISC = 48.dp
 
 /** How far up from the screen's foot the corner's video reaches: what a list under it ends clear of. */

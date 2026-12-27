@@ -4,6 +4,7 @@ import com.mytube.app.domain.model.LunarDate
 import com.mytube.app.domain.model.lunarDateOf
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 
 /** Days are counted from 1970-01-01, as [lunarDateOf] takes them. */
 class LunarDateTest {
@@ -44,6 +45,27 @@ class LunarDateTest {
                     day++
                 }
             }
+        }
+    }
+
+    /**
+     * With nobody else's calendar: Apple's says "0/4" for 2054-05-07, where the
+     * moon is new minutes after midnight, and so did this one.
+     */
+    @Test
+    fun everyDayFollowsTheOneBefore() {
+        assertEquals(LunarDate(30, 3, isLeapMonth = false), lunarDateOf(30_807), "2054-05-07")
+        var before = lunarDateOf(0)
+        for (day in 1L..84_000L) {
+            val date = lunarDateOf(day)
+            if (date.day == 1) {
+                assertTrue(before.day in 29..30, "day $day begins a month after $before")
+                val next = if (date.isLeapMonth) before.month else before.month % 12 + 1
+                assertEquals(next, date.month, "day $day after $before")
+            } else {
+                assertEquals(before.copy(day = before.day + 1), date, "day $day")
+            }
+            before = date
         }
     }
 

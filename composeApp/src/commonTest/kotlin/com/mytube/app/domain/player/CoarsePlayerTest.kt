@@ -234,7 +234,7 @@ class CoarsePlayerTest {
     }
 
     @Test
-    fun thePicturesShapeIsReportedAndNotKeptForTheNextVideo() {
+    fun thePicturesShapeIsReported() {
         val engine = FakeEngine()
         val host = FakeHost()
         val player = CoarsePlayer(engine, host)
@@ -244,9 +244,6 @@ class CoarsePlayerTest {
         host.clock += 1.0
         host.tick!!()
         assertEquals(2.4f, player.state.value.pictureAspect)
-
-        player.load(media.copy(url = "http://x/next.m3u8"), 0.0)
-        assertEquals(0f, player.state.value.pictureAspect)
     }
 
     @Test

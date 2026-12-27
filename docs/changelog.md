@@ -10622,3 +10622,38 @@ p50 21-24 ms with no video, 29-30 ms with one in the corner. No crash.
 - **Seen, not changed**: with YouTube refusing this address ("Sign in to
   confirm you're not a bot"), the comments say "No comments yet": the first
   read ignores the gateway's `unavailable`. On the phone's code path too.
+
+## The lunar date, and the corner in the video's shape (2026-12-27)
+
+Asked for: the date on the television's Home by the lunar calendar with "AL"
+after it, a colour behind Tết, Rằm and Nhuận, and no black bars around the
+video in the corner.
+
+- **The date**: "Chủ nhật, 19/11 AL" in place of "Chủ nhật, 27/12", in English
+  too. Tết is the first three days of the first month (red), Rằm the
+  fifteenth of every month (gold), Nhuận the whole of a leap month (blue,
+  "1/5 Nhuận AL", next on 2028-06-23). The words add no height to the header.
+- **Worked out in the app** (`lunarDateOf`): Ho Ngoc Duc's method, by Hanoi's
+  midnight. Compared with the Vietnamese calendar in macOS 27 for every day of
+  1970-2100: 1986 to March 2062 agree, 1984-85 and a few months after
+  differ. The comparison hid one fault: both said "0/4" on 2054-05-07, where
+  the moon is new just after midnight. The review found it; the test now walks
+  every day from 1970 for 230 years and asks that each follows the last.
+- **The corner** keeps its 135dp and takes the width of the picture
+  (`cornerAspect`): 324dp for a 2.4:1 film, 202dp for a 3:2 video, 76dp for a
+  vertical one. The full screen keeps its bars. A video with bars inside its
+  own file keeps them.
+- **The shape comes from the engine** (`pictureAspect`), known with the first
+  frame, so the window is 16:9 until then and opens or closes to the picture
+  over 0.3 s. The picture is laid out at its last size from the start and the
+  window moves over it: VLC draws the picture again at every size it is given.
+- **The review's other findings, fixed before it was merged**: the cover, sized
+  by the moving window, asked for its picture again on every frame of the
+  way; VLC could tell of a film's first frame before its shape, leaving the
+  last film's; the spinner was wider than a vertical video's window.
+- **"Sao lag thế", on the first install**: the app had been opened again at
+  10:34:42, while the Chromecast was still compiling it (done at 10:36:08), and
+  a process keeps the code it started with: 55% of frames late and the main
+  thread still for up to a second. Opened after the compile, 12% in the
+  household's own use of it (not the same presses). `tools/tv-install.sh` now
+  closes the app once it is compiled.

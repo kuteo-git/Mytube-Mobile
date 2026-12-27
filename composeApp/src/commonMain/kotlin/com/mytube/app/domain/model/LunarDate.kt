@@ -18,8 +18,9 @@ data class LunarDate(val day: Int, val month: Int, val isLeapMonth: Boolean)
  */
 fun lunarDateOf(epochDay: Long): LunarDate {
     val today = epochDay + EPOCH_JULIAN_DAY
-    val guess = floor((today - FIRST_NEW_MOON) / LUNAR_MONTH_DAYS).toInt()
-    val moon = if (newMoonDay(guess + 1) <= today) guess + 1 else guess
+    // From the mean moon, which the true one can be half a day either side of.
+    var moon = floor((today - FIRST_NEW_MOON) / LUNAR_MONTH_DAYS).toInt() + 1
+    while (newMoonDay(moon) > today) moon--
 
     var eleventh = moon
     while (!holdsSolstice(eleventh)) eleventh--

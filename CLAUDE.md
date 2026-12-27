@@ -394,7 +394,8 @@ the tab bar, the profile at its top (opening Profile), then Search · Home ·
 Films · Subscriptions · Library · Settings (`shellTabs(filmsShown,
 television)`; History lives in Library, under a Playlist and a Saved tile);
 Home and Films under a fixed header (microphone, a Search pill, the
-clock, `HeaderClock`), their shelves cut under it; the focused card wears a 4dp white ring
+clock, `HeaderClock`, its date the lunar one: "19/11 AL", with Tết, Rằm and
+Nhuận on a colour), their shelves cut under it; the focused card wears a 4dp white ring
 and never grows, and stays at its row's start (`StartAnchored`); the player
 always opened full screen, on the pressed row's
 picture with a spinner on a dark disc until the first frame (`TvLoadingCover`) (Back takes away
@@ -410,8 +411,9 @@ list on the left entered at its first line, and on the right the focused
 channel's latest videos (`TvSubscriptions`) or what the focused line is
 set to (`TvSettings`).
 
-**The video in the corner** (2026-12-27, `TvMiniPlayer`): bottom right, a
-quarter of the width, over every page, watched and never focused. "Now
+**The video in the corner** (2026-12-27, `TvMiniPlayer`): bottom right,
+135dp high and as wide as the picture's shape makes it (a quarter of the
+screen for 16:9), over every page, watched and never focused. "Now
 playing" on the rail, there only while it is, puts it back on the whole
 screen, held it opens "Turn video off"; OK held anywhere else, on a card or
 not, does the same as the rail's press, and is a press with nothing in the
@@ -561,7 +563,7 @@ press bloom is not clipped). They read source at run time, so `jvmTest` declares
   `SpeechCutter`, `tvAgentStatus`, `answerTravels`, `TightSpeech`, `arranged`,
   `editedQueue`, `queueMeta`, `libraryShelves`, `channelShelves`,
   `cardCacheKey`, `numberAt`, `recoveryWait`, `backAct`, `HeldOk`,
-  `fitsTheCorner`, `clockParts`, `switchProfile`.
+  `fitsTheCorner`, `clockParts`, `switchProfile`, `lunarDateOf`, `cornerAspect`.
 - **Regression tests go red on the reported symptom first.** Test bodies for wire
   mapping are copied from the running gateway, not invented.
 - **A `jvm` target exists only to run tests.** It does not contradict "no desktop".
@@ -599,7 +601,8 @@ Everything on the external volume; `source env.sh` before working.
   an R8 build measured slower on the TV (p50 48ms vs 22ms, changelog 2026-10-25).
 - **The television is installed with `tools/tv-install.sh [apk]`**, which
   compiles ahead of time: a sideloaded APK runs interpreted until the TV's
-  nightly maintenance, and that was half of its jank. Its header is the
+  nightly maintenance, and that was half of its jank. It closes the app after:
+  one opened during the compile stays uncompiled until it is started again. Its header is the
   checklist: wireless debugging on at the TV (10.25.113.114, the Mac already
   paired); the connect port changes every time and is found over mDNS
   (`_adb-tls-connect._tcp`); its own adb server on 5038, since the Mac's on
@@ -680,7 +683,7 @@ Everything on the external volume; `source env.sh` before working.
   focus moves, the app's MediaPlayer starts once it rests; installed on the
   Chromecast), the web's popover, the speaker in the caster's voice.
 - **Runs on Android (emulator and phone) and iOS (iPhone 16e simulator and the
-  household's iPhone, release build via AltStore).** 1,086 tests, eight guards.
+  household's iPhone, release build via AltStore).** 1,101 tests, eight guards.
 - **Runs on the household's Chromecast with Google TV** (release build over
   `adb`): rail, shelves, the full-screen player with D-pad seeking, search with
   an on-screen keyboard and voice, the profile question. Released in v0.1.12;
@@ -1413,6 +1416,11 @@ the measurement. Search `docs/changelog.md` for it before arguing with the rule.
 - **A television's card is still under OK** (`PressUnder.Still`): the ring
   says where a press lands, and a button's bloom under a held OK read as the
   card opening. [OK held anywhere, and a card that keeps its size]
+- **A window that changes size holds things that do not**: the picture is laid
+  out at its last size (VLC draws again at every size it is given) and the
+  cover at one size (it asks for its picture again at every width), and only
+  the window over them moves. [The lunar date, and the corner in the video's
+  shape]
 - **Focus handed back is never redirected** (`requestedFocusDirection` is
   `Enter`): only a move into the rail or a row goes to its own choice. [OK held
   anywhere, and a card that keeps its size]
@@ -1471,6 +1479,10 @@ the measurement. Search `docs/changelog.md` for it before arguing with the rule.
 
 ### Measuring
 
+- **A reference can have the fault too**: the lunar date matched Apple's
+  calendar day for day and both said "0/4" on one of them. Beside the
+  comparison, test what must hold by itself. [The lunar date, and the corner
+  in the video's shape]
 - **A loop that is green for the wrong reason is worse than a red one.** Assert
   the other half of the state too; a signal absent in two situations cannot tell
   them apart. Use a cold trigger (an untouched up-next video) for loading states.

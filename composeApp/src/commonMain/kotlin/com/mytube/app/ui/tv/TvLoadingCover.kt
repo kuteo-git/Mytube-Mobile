@@ -34,6 +34,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil3.compose.LocalPlatformContext
@@ -117,15 +118,15 @@ internal fun TvLoadingCover(
  * as well as a black one. A bare white arc vanished into a bright picture.
  */
 @Composable
-internal fun TvSpinner(modifier: Modifier = Modifier) {
+internal fun TvSpinner(modifier: Modifier = Modifier, disc: Dp = SPINNER_DISC) {
     Box(
         modifier
-            .size(SPINNER_DISC)
+            .size(disc)
             .clip(CircleShape)
             .background(Color.Black.copy(alpha = 0.6f)),
         contentAlignment = Alignment.Center,
     ) {
-        CircularProgressIndicator(color = Color.White, strokeWidth = 4.dp, modifier = Modifier.size(48.dp))
+        CircularProgressIndicator(color = Color.White, strokeWidth = disc / 22, modifier = Modifier.size(disc * 6 / 11))
     }
 }
 
