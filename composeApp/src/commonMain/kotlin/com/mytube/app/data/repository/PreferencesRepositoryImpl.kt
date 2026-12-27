@@ -78,6 +78,10 @@ class PreferencesRepositoryImpl(
 
     override suspend fun setAgentSearch(on: Boolean) = write(SettingsKeys.AGENT_SEARCH, on)
 
+    override suspend fun tvMiniPlayer(): Boolean = settings.get(SettingsKeys.TV_MINI_PLAYER) != "false"
+
+    override suspend fun setTvMiniPlayer(on: Boolean) = write(SettingsKeys.TV_MINI_PLAYER, on)
+
     override suspend fun filmChoice(id: String): FilmChoice =
         decodeFilmChoice(settings.get(SettingsKeys.FILM_CHOICE + id).orEmpty())
 

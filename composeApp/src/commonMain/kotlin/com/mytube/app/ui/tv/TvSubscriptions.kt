@@ -44,7 +44,6 @@ import com.mytube.app.domain.model.Video
 import com.mytube.app.ui.home.ChannelAvatar
 import com.mytube.app.ui.shell.EmptyState
 import com.mytube.app.ui.home.Space
-import com.mytube.app.ui.home.videoMenu
 import com.mytube.app.ui.i18n.LocalStrings
 import com.mytube.app.ui.shell.FOCUS_MAX_OUTSET
 import com.mytube.app.ui.shell.ScreenTitle
@@ -70,7 +69,6 @@ internal fun TvSubscriptions(
     onOpenChannel: (String) -> Unit,
     /** A video, with the rest of the preview as up next. */
     onOpenVideo: (Video, List<Video>) -> Unit,
-    onSaveToPlaylist: (Video) -> Unit,
 ) {
     val strings = LocalStrings.current
     val list = remember { FocusRequester() }
@@ -114,7 +112,6 @@ internal fun TvSubscriptions(
                                 strings = strings,
                                 onClick = { onOpenVideo(video, preview.videos) },
                                 opening = opening == video.id,
-                                menu = remember(video, strings) { videoMenu(strings, onSave = { onSaveToPlaylist(video) }) },
                             )
                         }
                     }
@@ -183,7 +180,7 @@ private val previewVideos = listOf("Thanh giáo đã tạo nên nước Mỹ", "
 @Composable
 private fun preview(preview: ChannelPreview, strings: Strings = EnglishStrings) = MytubeTheme {
     CompositionLocalProvider(LocalStrings provides strings) {
-        TvSubscriptions(previewChannels, preview, "", "", {}, {}, { _, _ -> }, {})
+        TvSubscriptions(previewChannels, preview, "", "", {}, {}, { _, _ -> })
     }
 }
 

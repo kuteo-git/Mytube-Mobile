@@ -19,7 +19,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
@@ -30,7 +29,6 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import com.mytube.app.domain.model.Video
-import com.mytube.app.ui.home.videoMenu
 import com.mytube.app.ui.i18n.Strings
 import com.mytube.app.ui.shell.FOCUS_MAX_OUTSET
 import com.mytube.app.ui.shell.TV_SAFE_VERTICAL
@@ -64,7 +62,6 @@ internal fun TvShelfPage(
     opening: String,
     onOpenVideo: (Video, PageShelf.Videos) -> Unit,
     onOpenLink: (ShelfLink) -> Unit,
-    onSaveToPlaylist: (Video) -> Unit,
     /** A row is near its end: its next page, where there is one. */
     onShelfEnd: (PageShelf) -> Unit,
     /** What a link card shows while it has no picture. */
@@ -83,7 +80,6 @@ internal fun TvShelfPage(
     LaunchedEffect(current) { columnState.animateScrollToItem(if (current == NO_SHELF) 0 else current + 1) }
     val focus = remember { FocusRequester() }
     LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
-    val save by rememberUpdatedState(onSaveToPlaylist)
 
     val start = with(LocalDensity.current) { FOCUS_MAX_OUTSET.toPx() }
     val rowSpec = remember(start) { StartAnchored(start) }
@@ -117,7 +113,6 @@ internal fun TvShelfPage(
                                 onEnd = { onShelfEnd(shelf) },
                                 modifier = Modifier,
                             ) { video, cardModifier ->
-                                val menu = remember(video, strings) { videoMenu(strings, onSave = { save(video) }) }
                                 TvVideoCard(
                                     video = video,
                                     mediaBaseUrl = mediaBaseUrl,
@@ -125,7 +120,6 @@ internal fun TvShelfPage(
                                     onClick = { onOpenVideo(video, shelf) },
                                     withMeta = true,
                                     opening = opening == video.id,
-                                    menu = menu,
                                     rank = NO_RANK,
                                     width = width,
                                     modifier = cardModifier,
@@ -150,7 +144,6 @@ internal fun TvShelfPage(
                                     watchedFraction = 0.0,
                                     opening = false,
                                     onClick = { onOpenLink(link) },
-                                    menu = emptyList(),
                                     withMeta = true,
                                     modifier = cardModifier,
                                     width = width,

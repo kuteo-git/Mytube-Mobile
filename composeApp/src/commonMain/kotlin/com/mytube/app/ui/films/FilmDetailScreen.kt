@@ -60,14 +60,13 @@ import com.mytube.app.ui.i18n.VietnameseStrings
 import com.mytube.app.ui.settings.TickIcon
 import com.mytube.app.ui.shell.EmptyState
 import com.mytube.app.ui.shell.GlassButton
-import com.mytube.app.ui.shell.LocalMiniPlayerShowing
+import com.mytube.app.ui.shell.LocalMiniPlayerRoom
 import com.mytube.app.ui.shell.PRESS_INSET
 import com.mytube.app.ui.shell.TabScaffold
 import com.mytube.app.ui.shell.glassSource
 import com.mytube.app.ui.shell.pressable
 import com.mytube.app.ui.shell.pressableCard
 import com.mytube.app.ui.shell.rememberMenuAnchor
-import com.mytube.app.ui.home.Size
 import com.mytube.app.ui.theme.MytubeTheme
 import com.mytube.app.ui.theme.Tokens
 import org.jetbrains.compose.ui.tooling.preview.Preview
@@ -137,7 +136,7 @@ private fun Detail(
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(
             bottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() +
-                (if (LocalMiniPlayerShowing.current) Size.miniPlayer else 0.dp) + Space.xl,
+                LocalMiniPlayerRoom.current + Space.xl,
         ),
     ) {
         item(key = "backdrop") { Backdrop(detail, mediaBaseUrl) }

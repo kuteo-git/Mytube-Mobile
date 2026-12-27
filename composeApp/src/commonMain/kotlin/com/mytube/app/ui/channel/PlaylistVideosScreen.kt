@@ -27,7 +27,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.mytube.app.domain.model.Video
 import com.mytube.app.ui.home.Space
 import com.mytube.app.ui.home.VideoCard
-import com.mytube.app.ui.home.videoMenu
 import com.mytube.app.ui.shell.LocalTelevision
 import com.mytube.app.ui.shell.ScreenTitle
 import com.mytube.app.ui.tv.TvGrid
@@ -123,7 +122,7 @@ fun PlaylistVideosContent(
             val queue = remember(ready.videos) { ready.videos.map { it.asQueueItem() } }
 
             if (LocalTelevision.current) {
-                TvPlaylistVideos(ready, queue, mediaBaseUrl, opening, openFailed, onOpenVideo, onLoadMore, onSaveVideo)
+                TvPlaylistVideos(ready, queue, mediaBaseUrl, opening, openFailed, onOpenVideo, onLoadMore)
                 return@TabScaffold
             }
 
@@ -195,7 +194,6 @@ private fun TvPlaylistVideos(
     openFailed: Boolean,
     onOpenVideo: (Video, List<QueueItem>) -> Unit,
     onLoadMore: () -> Unit,
-    onSaveVideo: (Video) -> Unit,
 ) {
     val strings = LocalStrings.current
     val gridState = rememberLazyGridState()
@@ -225,7 +223,6 @@ private fun TvPlaylistVideos(
                 strings = strings,
                 onClick = { onOpenVideo(video, queue) },
                 opening = opening == video.id,
-                menu = remember(video, strings) { videoMenu(strings, onSave = { onSaveVideo(video) }) },
             )
         }
         if (ready.loadingMore) {

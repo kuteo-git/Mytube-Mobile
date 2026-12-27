@@ -85,7 +85,7 @@ class Screenshots {
         for ((name, strings) in listOf("tv-films" to EnglishStrings, "tv-films-vi" to VietnameseStrings)) {
             tv.render(name, strings) {
                 CompositionLocalProvider(LocalTelevision provides true) {
-                    TvShell(Tab.Films, shellTabs(filmsShown = true, television = true), {}, {}, profileName = "KuTeo", onOpenProfile = {}) {
+                    TvShell(Tab.Films, shellTabs(filmsShown = true, television = true), {}, {}, profileName = "KuTeo", onOpenProfile = {}, corner = null) {
                         TvFilmsContent(FilmsState.Ready(shelves), "", {}, {}, {}, {}, onListen = {}, onSearch = {})
                     }
                 }
@@ -168,7 +168,6 @@ class Screenshots {
                             query = query, state = state, suggestions = feed(), asking = asking,
                             opening = "", openFailed = false, mediaBaseUrl = mediaBase, startLayout = KeyboardLayout.Latin,
                             voice = {}, onType = {}, onRetry = {}, onOpen = {}, onMore = {},
-                            onNotInterested = {}, onSaveToPlaylist = {},
                             films = if (name == "results") FilmMatches(
                                 movies = listOf(FilmCard.Movie("plex-1", "Blades of the Guardians", 2026, "", 0f, "", 7555)),
                                 shows = listOf(FilmCard.Show("plex-9", "Game of Thrones", 2011, "", 7, 73, 61)),

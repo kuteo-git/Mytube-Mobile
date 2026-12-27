@@ -87,6 +87,8 @@ internal object InstantPreferences : PreferencesRepository {
     override suspend fun setChartRegion(region: ChartRegion) {}
     override suspend fun agentSearch() = true
     override suspend fun setAgentSearch(on: Boolean) {}
+    override suspend fun tvMiniPlayer() = true
+    override suspend fun setTvMiniPlayer(on: Boolean) {}
     override suspend fun filmChoice(id: String): com.mytube.app.domain.model.FilmChoice =
         com.mytube.app.domain.model.FilmChoice.Unchosen
     override suspend fun setFilmChoice(id: String, choice: com.mytube.app.domain.model.FilmChoice.Chosen) {}

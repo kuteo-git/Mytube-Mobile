@@ -75,7 +75,6 @@ fun SubscriptionsScreen(
     onOpenChannel: (String) -> Unit,
     /** The television's preview: a video opened, with the rest of the channel's as up next. */
     onOpenVideo: (String, List<QueueItem>) -> Unit,
-    onSaveToPlaylist: (Video) -> Unit,
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val query by viewModel.query.collectAsStateWithLifecycle()
@@ -97,7 +96,6 @@ fun SubscriptionsScreen(
         onOpenVideo = { video, rest ->
             viewModel.openVideo(video, rest.map { it.asQueueItem() }, onOpenVideo)
         },
-        onSaveToPlaylist = onSaveToPlaylist,
     )
 }
 
@@ -117,7 +115,6 @@ fun SubscriptionsContent(
     opening: String = "",
     onPreview: (String) -> Unit = {},
     onOpenVideo: (Video, List<Video>) -> Unit = { _, _ -> },
-    onSaveToPlaylist: (Video) -> Unit = {},
 ) {
     val strings = LocalStrings.current
 
@@ -155,7 +152,6 @@ fun SubscriptionsContent(
                     onPreview = onPreview,
                     onOpenChannel = onOpenChannel,
                     onOpenVideo = onOpenVideo,
-                    onSaveToPlaylist = onSaveToPlaylist,
                 )
             }
             return@TabScaffold

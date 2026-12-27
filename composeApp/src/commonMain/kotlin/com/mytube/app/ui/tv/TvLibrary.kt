@@ -131,7 +131,6 @@ class TvLibraryActions(
     val onOpenPlaylist: (String) -> Unit,
     /** A video, and what plays through with it ([libraryQueue]). */
     val onOpenVideo: (String, List<QueueItem>) -> Unit,
-    val onSaveToPlaylist: (Video) -> Unit,
 )
 
 @Composable
@@ -151,7 +150,6 @@ fun TvLibraryContent(state: TvLibraryState, mediaBaseUrl: String, actions: TvLib
         opening = "",
         onOpenVideo = { video, shelf -> actions.onOpenVideo(video.id, libraryQueue(video, shelf)) },
         onOpenLink = { actions.onOpenPlaylist(it.id) },
-        onSaveToPlaylist = actions.onSaveToPlaylist,
         onShelfEnd = {},
         linkPlaceholder = PlaylistIcon,
     ) {
@@ -219,7 +217,7 @@ private fun previewVideo(id: String, title: String) = Video(
     durationSeconds = 420, viewCount = 12_000, publishedAt = "", thumbnailPath = "", inLibrary = true,
 )
 
-private val previewActions = TvLibraryActions({}, {}, {}, {}, { _, _ -> }, {})
+private val previewActions = TvLibraryActions({}, {}, {}, {}, { _, _ -> })
 
 private val previewReady = TvLibraryState.Ready(
     history = listOf(previewVideo("a", "Cách nấu bún bò Huế"), previewVideo("b", "UFC 2026")),

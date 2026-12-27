@@ -56,6 +56,7 @@ import com.mytube.app.ui.home.Space
 import com.mytube.app.ui.i18n.LocalStrings
 import com.mytube.app.ui.i18n.VietnameseStrings
 import com.mytube.app.ui.shell.LocalTelevision
+import com.mytube.app.ui.shell.MenuAction
 import com.mytube.app.ui.shell.SearchIcon
 import com.mytube.app.ui.shell.TV_SAFE_VERTICAL
 import com.mytube.app.ui.shell.Tab
@@ -64,8 +65,10 @@ import com.mytube.app.ui.shell.TabGlyph
 import com.mytube.app.ui.shell.tabLabel
 import com.mytube.app.ui.shell.awaitPlaced
 import com.mytube.app.ui.shell.pressable
+import com.mytube.app.ui.shell.rememberMenuAnchor
 import com.mytube.app.ui.theme.MytubeTheme
 import com.mytube.app.ui.theme.Tokens
+import com.mytube.app.ui.watch.PlayIcon
 import org.jetbrains.compose.ui.tooling.preview.Preview
 
 /**
@@ -99,6 +102,8 @@ fun TvShell(
     /** Who is watching, at the rail's top as YouTube's TV app shows the account; empty draws no row. */
     profileName: String,
     onOpenProfile: () -> Unit,
+    /** The video in the corner; null draws no row. */
+    corner: TvCornerVideo?,
     content: @Composable () -> Unit,
 ) {
     var open by remember { mutableStateOf(false) }
@@ -192,6 +197,22 @@ fun TvShell(
                 ) { _ -> ChannelAvatar(name = profileName, mediaBaseUrl = "", path = "", size = AVATAR) }
             }
 
+            if (corner != null) {
+                val (anchor, show) = rememberMenuAnchor()
+                val heldOk = LocalHeldOk.current
+                RailItem(
+                    label = strings.nowPlaying,
+                    selected = false,
+                    open = open,
+                    onClick = corner.expand,
+                    onLongClick = {
+                        heldOk.spend()
+                        show(listOf(MenuAction(strings.turnVideoOff, checked = false, corner.turnOff)))
+                    },
+                    modifier = anchor,
+                ) { tint -> Icon(PlayIcon, null, tint = tint, modifier = Modifier.size(GLYPH)) }
+            }
+
             RailItem(
                 label = strings.search,
                 selected = false,
@@ -221,6 +242,12 @@ fun TvShell(
         }
     }
 }
+
+/**
+ * The video in the television's corner, as the rail reaches it: pressed, it
+ * takes the whole screen; held, a menu turns it off.
+ */
+class TvCornerVideo(val expand: () -> Unit, val turnOff: () -> Unit)
 
 /**
  * The rail's tab picked again while it is showing.
@@ -272,6 +299,7 @@ private fun RailItem(
     open: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    onLongClick: (() -> Unit)? = null,
     glyph: @Composable (tint: Color) -> Unit,
 ) {
     val ink = if (selected) Tokens.invertText else Tokens.text
@@ -281,7 +309,7 @@ private fun RailItem(
             .fillMaxWidth()
             // Before the clip, so what rises is the painted pill and its rim is
             // drawn outside the clip rather than shaved by it.
-            .pressable(onClick = onClick)
+            .pressable(onLongClick = onLongClick, onClick = onClick)
             .clip(RoundedCornerShape(percent = 50))
             .background(if (selected) Tokens.invertBg else Color.Transparent),
         verticalAlignment = Alignment.CenterVertically,
@@ -338,7 +366,7 @@ private const val RAIL_MILLIS = 200
 @Composable
 private fun TvShellPreview() = MytubeTheme {
     CompositionLocalProvider(LocalTelevision provides true) {
-        TvShell(Tab.Home, shellTabs(filmsShown = true, television = true), {}, {}, profileName = "KuTeo", onOpenProfile = {}) { Box(Modifier.fillMaxSize()) }
+        TvShell(Tab.Home, shellTabs(filmsShown = true, television = true), {}, {}, profileName = "KuTeo", onOpenProfile = {}, corner = null) { Box(Modifier.fillMaxSize()) }
     }
 }
 
@@ -349,6 +377,6 @@ private fun TvShellVietnamesePreview() = MytubeTheme {
         LocalTelevision provides true,
         LocalStrings provides VietnameseStrings,
     ) {
-        TvShell(Tab.Settings, shellTabs(filmsShown = true, television = true), {}, {}, profileName = "Lượm", onOpenProfile = {}) { Box(Modifier.fillMaxSize()) }
+        TvShell(Tab.Settings, shellTabs(filmsShown = true, television = true), {}, {}, profileName = "Lượm", onOpenProfile = {}, corner = TvCornerVideo({}, {})) { Box(Modifier.fillMaxSize()) }
     }
 }

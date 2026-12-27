@@ -51,7 +51,6 @@ import com.mytube.app.domain.model.FilmShelfKind
 import com.mytube.app.ui.watch.QueueItem
 import com.mytube.app.ui.films.FilmsState
 import com.mytube.app.ui.films.FilmsViewModel
-import com.mytube.app.ui.films.LocalFilmMenus
 import com.mytube.app.ui.films.PosterPress
 import com.mytube.app.ui.films.posterPress
 import com.mytube.app.ui.films.posterProgress
@@ -258,8 +257,7 @@ private fun PosterRow(
 
 /**
  * A poster on a television shelf, its title and one line under it. The rise,
- * the rim and the held menu are [TvThumbnail]'s, like every card on the TV.
- * The held menu marks a film watched or not; nothing is deleted from a remote.
+ * the rim and the held OK are [TvThumbnail]'s, like every card on the TV.
  */
 @Composable
 internal fun TvPosterCard(
@@ -270,7 +268,6 @@ internal fun TvPosterCard(
     width: Dp,
     modifier: Modifier = Modifier,
 ) {
-    val menu = LocalFilmMenus.current.of(card.id, card.title, false)
     Column(modifier.width(width)) {
         TvThumbnail(
             thumbnail = imageModel(mediaBaseUrl, card.posterPath),
@@ -279,7 +276,6 @@ internal fun TvPosterCard(
             watchedFraction = posterProgress(card).toDouble(),
             opening = false,
             onClick = onClick,
-            menu = menu,
             modifier = Modifier.fillMaxWidth(),
             aspectRatio = 2f / 3f,
         )

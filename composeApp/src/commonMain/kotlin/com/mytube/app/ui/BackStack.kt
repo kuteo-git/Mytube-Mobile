@@ -65,3 +65,24 @@ internal sealed interface PageSwipe {
  */
 internal fun offersBack(watchExpanded: Boolean, somewhereToGo: Boolean, edgeSwipeIsBack: Boolean): Boolean =
     if (watchExpanded) !edgeSwipeIsBack else somewhereToGo
+
+/** Where the video being watched is: the phone's miniplayer and the television's corner are both [Small]. */
+internal enum class VideoPlace { None, Small, Full }
+
+/** What Back does; see [backAct]. */
+internal enum class BackAct { PutVideoDown, PreviousPage, HomeTab, CloseVideo }
+
+/**
+ * Back's one step from here, from the most recently opened thing outwards, or
+ * null to leave it to the system, which closes the app.
+ *
+ * The small video is closed by Back on a television only, where it has no
+ * button of its own; the phone's has its X, and plays on as the app is left.
+ */
+internal fun backAct(video: VideoPlace, onPage: Boolean, onHomeTab: Boolean, television: Boolean): BackAct? = when {
+    video == VideoPlace.Full -> BackAct.PutVideoDown
+    onPage -> BackAct.PreviousPage
+    !onHomeTab -> BackAct.HomeTab
+    television && video == VideoPlace.Small -> BackAct.CloseVideo
+    else -> null
+}

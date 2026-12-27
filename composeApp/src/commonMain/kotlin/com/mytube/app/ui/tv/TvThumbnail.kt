@@ -36,9 +36,7 @@ import com.mytube.app.ui.home.OpeningOverlay
 import com.mytube.app.ui.home.Radius
 import com.mytube.app.ui.home.Space
 import com.mytube.app.ui.home.formatDuration
-import com.mytube.app.ui.shell.MenuAction
 import com.mytube.app.ui.shell.pressable
-import com.mytube.app.ui.shell.rememberMenuAnchor
 import com.mytube.app.ui.theme.Tokens
 
 /**
@@ -62,12 +60,6 @@ fun TvThumbnail(
     /** Being written into the catalogue: the picture says so and takes no press. */
     opening: Boolean,
     onClick: () -> Unit,
-    /**
-     * What a long press of OK offers — the phone card's dots, which a remote
-     * has no way to aim at. Empty for no menu. **No default**: a card that
-     * forgets it is a video nobody can save from the sofa.
-     */
-    menu: List<MenuAction>,
     modifier: Modifier = Modifier,
     /** Drawn in the middle when there is no picture — a playlist with nothing in it. */
     placeholder: ImageVector? = null,
@@ -78,7 +70,7 @@ fun TvThumbnail(
     /** Drawn over the picture, filling it: a moment's still from the storyboard. */
     cover: (@Composable (Modifier) -> Unit)? = null,
 ) {
-    val (anchor, show) = rememberMenuAnchor()
+    val heldOk = LocalHeldOk.current
     val decodeWidth = with(LocalDensity.current) { thumbnailDecodeWidth(aspectRatio).roundToPx() }
     val context = LocalPlatformContext.current
     // Dropped for the URL it came as when YouTube has no 1280x720 picture.
@@ -93,13 +85,12 @@ fun TvThumbnail(
     Box(
         modifier
             .aspectRatio(aspectRatio)
-            .then(if (menu.isEmpty()) Modifier else anchor)
             // Before the clip, so the rise is the picture's and the rim is not
             // shaved by the corner it follows.
             .pressable(
                 enabled = !opening,
                 rimShape = RoundedCornerShape(Radius.thumbnail),
-                onLongClick = if (menu.isEmpty()) null else ({ show(menu) }),
+                onLongClick = { heldOk.held(onClick) },
                 onClick = onClick,
             )
             .clip(RoundedCornerShape(Radius.thumbnail))

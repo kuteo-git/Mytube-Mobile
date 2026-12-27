@@ -1,8 +1,6 @@
 package com.mytube.app.ui.history
 
 
-import androidx.compose.runtime.remember
-import com.mytube.app.ui.home.videoMenu
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
@@ -166,7 +164,6 @@ fun HistoryContent(
                             strings = strings,
                             onClick = { onOpenVideo(video) },
                             opening = false,
-                            menu = remember(video, strings) { videoMenu(strings, onSave = { onSaveVideo(video) }) },
                         )
                     }
                 }

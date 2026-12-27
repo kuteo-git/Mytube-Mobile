@@ -285,7 +285,6 @@ private fun CardRow(
                     watchedFraction = 0.0,
                     opening = false,
                     onClick = { video?.onMoment?.invoke(item.seconds) },
-                    menu = emptyList(),
                     withMeta = false,
                     modifier = modifier,
                     width = TV_CARD_WIDTH,
@@ -304,7 +303,6 @@ private fun CardRow(
                         onClick = open,
                         withMeta = true,
                         opening = opening.isNotEmpty() && opening == card.video.id,
-                        menu = emptyList(),
                         rank = NO_RANK,
                         modifier = modifier,
                     )
@@ -325,7 +323,6 @@ private fun CardRow(
                         watchedFraction = 0.0,
                         opening = false,
                         onClick = open,
-                        menu = emptyList(),
                         withMeta = true,
                         modifier = modifier,
                         width = TV_CARD_WIDTH,
@@ -345,7 +342,7 @@ private fun CardRow(
 internal fun answerTravels(exchange: AgentExchange, overVideo: Boolean): Boolean =
     exchange.cards.isNotEmpty() || (overVideo && answerMoments(exchange.answer, exchange.cards.size).isNotEmpty())
 
-/** The video playing on the television, as its agent reaches it. */
+/** The video playing on the television, as its agent and its Back reach it. */
 class TvPlaying(
     /** The video and the second it has reached, read at each press. */
     val about: () -> AgentAbout.Video,
@@ -354,6 +351,8 @@ class TvPlaying(
     val seekTo: (seconds: Int) -> Unit,
     val playFrom: (seconds: Int) -> Unit,
     val still: @Composable (seconds: Int, modifier: Modifier) -> Unit,
+    /** See [WatchState.fitsTheCorner]. */
+    val fitsTheCorner: () -> Boolean,
 )
 
 /** The video the overlay was opened over: a still of a moment, and where picking one goes. */

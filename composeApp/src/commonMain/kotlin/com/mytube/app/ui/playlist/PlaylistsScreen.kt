@@ -1,7 +1,6 @@
 package com.mytube.app.ui.playlist
 
 import androidx.compose.runtime.remember
-
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -183,7 +182,6 @@ fun PlaylistsContent(
                             withMeta = false,
                             opening = false,
                             // A shelf, not a video: nothing to save it to.
-                            menu = emptyList(),
                             modifier = Modifier,
                             width = Dp.Unspecified,
                             placeholder = BookmarkIcon,
@@ -203,7 +201,6 @@ fun PlaylistsContent(
                             withMeta = true,
                             opening = false,
                             // Renamed and deleted from inside it, as on a phone.
-                            menu = emptyList(),
                             modifier = Modifier,
                             width = Dp.Unspecified,
                             placeholder = PlaylistIcon,

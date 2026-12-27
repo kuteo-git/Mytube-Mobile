@@ -138,4 +138,11 @@ interface PreferencesRepository {
      */
     suspend fun agentSearch(): Boolean
     suspend fun setAgentSearch(on: Boolean)
+
+    /**
+     * Whether Back from a television's full-screen video keeps it playing in
+     * the corner, or stops it. In the corner until somebody turns it off.
+     */
+    suspend fun tvMiniPlayer(): Boolean
+    suspend fun setTvMiniPlayer(on: Boolean)
 }

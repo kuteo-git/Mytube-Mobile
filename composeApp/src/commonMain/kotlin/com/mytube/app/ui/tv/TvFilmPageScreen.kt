@@ -67,7 +67,6 @@ import com.mytube.app.domain.model.FilmTracks
 import com.mytube.app.domain.model.RatingSource
 import com.mytube.app.ui.films.FilmDetailViewModel
 import com.mytube.app.ui.films.FilmsState
-import com.mytube.app.ui.films.LocalFilmMenus
 import com.mytube.app.ui.films.detailFacts
 import com.mytube.app.ui.films.playLabel
 import com.mytube.app.ui.films.ratingSourceLabel
@@ -406,7 +405,6 @@ private fun Episodes(
 @Composable
 private fun EpisodeCard(episode: FilmEpisode, mediaBaseUrl: String, strings: Strings, onPlay: () -> Unit) {
     // Marked from a remote, never deleted: see [TvPosterCard].
-    val menu = LocalFilmMenus.current.of(episode.id, episode.title, false)
     Column(Modifier.width(EPISODE_WIDTH)) {
         TvThumbnail(
             thumbnail = if (episode.stillPath.isEmpty()) "" else imageModel(mediaBaseUrl, episode.stillPath),
@@ -415,7 +413,6 @@ private fun EpisodeCard(episode: FilmEpisode, mediaBaseUrl: String, strings: Str
             watchedFraction = episode.progress.toDouble(),
             opening = false,
             onClick = onPlay,
-            menu = menu,
             modifier = Modifier.fillMaxWidth(),
         )
         Spacer(Modifier.height(Space.sm))

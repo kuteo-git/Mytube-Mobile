@@ -423,7 +423,7 @@ interface Strings {
     val castVolume: String
     val castHandoff: String
     val castQueue: String
-    val castNowPlaying: String
+    val nowPlaying: String
     fun queueReorder(title: String): String
     fun queueRemove(title: String): String
     val castClose: String
@@ -533,6 +533,10 @@ interface Strings {
     val videoChapters: String
     val settingsAgentSearch: String
     val settingsAgentSearchDetail: String
+    val settingsMiniPlayer: String
+    val settingsMiniPlayerDetail: String
+    /** The rail's menu on the video in the television's corner. */
+    val turnVideoOff: String
     val tvAgentHint: String
     val tvAgentHearing: String
     val tvAgentNotHeard: String
@@ -807,7 +811,7 @@ object EnglishStrings : Strings {
     override val castVolume = "Volume"
     override val castHandoff = "Stop casting"
     override val castQueue = "Up next on the speaker"
-    override val castNowPlaying = "Now playing"
+    override val nowPlaying = "Now playing"
     override fun queueReorder(title: String) = "Drag $title to another place"
     override fun queueRemove(title: String) = "Remove $title"
     override val castClose = "Close"
@@ -908,6 +912,9 @@ object EnglishStrings : Strings {
     override val videoChapters = "Chapters"
     override val settingsAgentSearch = "Search agent"
     override val settingsAgentSearchDetail = "Ask in your own words. Off: the plain search page"
+    override val settingsMiniPlayer = "Mini player"
+    override val settingsMiniPlayerDetail = "Back keeps the video playing in the corner. Off: Back stops it"
+    override val turnVideoOff = "Turn video off"
 }
 
 object VietnameseStrings : Strings {
@@ -1170,7 +1177,7 @@ object VietnameseStrings : Strings {
     override val castVolume = "Âm lượng"
     override val castHandoff = "Ngắt cast"
     override val castQueue = "Sắp phát trên loa"
-    override val castNowPlaying = "Đang phát"
+    override val nowPlaying = "Đang phát"
     override fun queueReorder(title: String) = "Kéo $title sang chỗ khác"
     override fun queueRemove(title: String) = "Xoá $title"
     override val castClose = "Đóng"
@@ -1271,6 +1278,9 @@ object VietnameseStrings : Strings {
     override val videoChapters = "Chương"
     override val settingsAgentSearch = "Trợ lý tìm kiếm"
     override val settingsAgentSearchDetail = "Hỏi bằng lời của bạn. Tắt: trang tìm kiếm như cũ"
+    override val settingsMiniPlayer = "Thu nhỏ video"
+    override val settingsMiniPlayerDetail = "Nút Back cho video chạy tiếp ở góc màn hình. Tắt: Back dừng hẳn video"
+    override val turnVideoOff = "Tắt video"
 }
 
 enum class Language(val code: String) {

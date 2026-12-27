@@ -490,8 +490,7 @@ fun Modifier.pressable(
     rimShape: Shape? = null,
     /**
      * A long press — of a finger, or of a remote's OK, which `combinedClickable`
-     * times the same way. On a television it is the one way to a card's menu:
-     * a card there has no dots to aim at. Null for none.
+     * times the same way. Null for none.
      */
     onLongClick: (() -> Unit)? = null,
     onClick: () -> Unit,

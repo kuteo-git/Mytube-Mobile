@@ -3,7 +3,6 @@ package com.mytube.app.ui.saved
 import androidx.compose.runtime.remember
 import com.mytube.app.ui.watch.QueueItem
 import com.mytube.app.ui.watch.asQueueItem
-import com.mytube.app.ui.home.videoMenu
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.WindowInsets
@@ -93,8 +92,7 @@ fun SavedContent(
         val queue = remember(ready.videos) { ready.videos.map { it.asQueueItem() } }
 
         // A grid of Home's cards on a television, as the playlists beside it —
-        // see `TvGrid`. "Remove from saved" stays the phone's, for the reason
-        // the playlist page gives.
+        // see `TvGrid`. Taken off the shelf from the player's save sheet, there.
         if (LocalTelevision.current) {
             TvGrid(Modifier.fillMaxSize()) {
                 headingItem(key = "title") { ScreenTitle(strings.savedTitle) }
@@ -108,13 +106,6 @@ fun SavedContent(
                         strings = strings,
                         onClick = { onOpenVideo(video.id, queue) },
                         opening = false,
-                        menu = remember(video, strings) {
-                            videoMenu(
-                                strings,
-                                onSave = { onUnsave(video) },
-                                saveLabel = strings.removeFromSaved,
-                            )
-                        },
                     )
                 }
             }

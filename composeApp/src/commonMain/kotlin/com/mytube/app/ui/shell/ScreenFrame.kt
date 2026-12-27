@@ -53,7 +53,6 @@ import androidx.compose.runtime.Stable
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
-import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -91,7 +90,7 @@ import com.mytube.app.ui.tv.TvGridSkeleton
  * them gets forgotten and its last row stays hidden underneath it.
  */
 @Composable
-fun tabContentPadding(): PaddingValues = tabContentPadding(LocalMiniPlayerShowing.current)
+fun tabContentPadding(): PaddingValues = tabContentPadding(LocalMiniPlayerRoom.current)
 
 /**
  * The same, for a page opened from a menu rather than a tab.
@@ -105,7 +104,7 @@ fun tabContentPadding(): PaddingValues = tabContentPadding(LocalMiniPlayerShowin
 fun detailContentPadding(): PaddingValues = PaddingValues(
     top = detailTopChrome(),
     bottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() +
-        (if (LocalMiniPlayerShowing.current) Size.miniPlayer else 0.dp) + Space.md,
+        LocalMiniPlayerRoom.current + Space.md,
 )
 
 /**
@@ -140,7 +139,7 @@ fun detailTopChrome(): Dp =
 @Composable
 fun detailListBottomPadding(): PaddingValues = PaddingValues(
     bottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() +
-        (if (LocalMiniPlayerShowing.current) Size.miniPlayer else 0.dp) + Space.md,
+        LocalMiniPlayerRoom.current + Space.md,
 )
 
 /**
@@ -168,8 +167,12 @@ private fun topChrome(): Dp {
     return if (bar > 0.dp) bar else detailTopChrome()
 }
 
-/** Whether the miniplayer bar is on screen, for the padding above to read. */
-val LocalMiniPlayerShowing = staticCompositionLocalOf { false }
+/**
+ * How much of a page's foot the small video covers: the phone's bar, the
+ * television's corner, or nothing. Not static: only the lists that end clear
+ * of it are composed again when it comes and goes.
+ */
+val LocalMiniPlayerRoom = compositionLocalOf { 0.dp }
 
 /**
  * How tall the top bar turned out to be, measured by [AppShell].
@@ -188,7 +191,7 @@ val LocalTopBarBottom = compositionLocalOf { 0.dp }
 
 
 @Composable
-private fun tabContentPadding(miniPlayer: Boolean): PaddingValues = PaddingValues(
+private fun tabContentPadding(miniPlayer: Dp): PaddingValues = PaddingValues(
     // Measured, not computed. See [LocalTopBarHeight]: the bar's height is now a
     // property of what the tab pinned in it, and only the bar can know that. The
     // status inset is inside the measurement, because the bar reserves it.
@@ -205,7 +208,7 @@ private fun tabContentPadding(miniPlayer: Boolean): PaddingValues = PaddingValue
     // *pane* stops six units too low, and the last row of a feed is the one
     // nobody can scroll past to reach.
     bottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() +
-        Size.miniGap + Size.topBar + (if (miniPlayer) Size.miniPlayer else 0.dp),
+        Size.miniGap + Size.topBar + miniPlayer,
 )
 
 /** A heading over a tab's list, at the size the design system gives a section. */

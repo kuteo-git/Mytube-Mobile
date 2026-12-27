@@ -63,7 +63,6 @@ import com.mytube.app.ui.home.ChannelAvatar
 import com.mytube.app.ui.home.Radius
 import com.mytube.app.ui.home.Space
 import com.mytube.app.ui.home.formatCount
-import com.mytube.app.ui.home.videoMenu
 import com.mytube.app.ui.i18n.EnglishStrings
 import com.mytube.app.ui.i18n.LocalStrings
 import com.mytube.app.ui.i18n.Strings
@@ -89,8 +88,6 @@ fun TvHomeScreen(
     /** A channel's id, from the channels shelf. */
     onOpenChannel: (String) -> Unit,
     onOpenSettings: () -> Unit,
-    /** A long press of OK on a card — see `TvThumbnail`. */
-    onSaveToPlaylist: (Video) -> Unit,
     /** The header's microphone: the search agent, listening. */
     onListen: () -> Unit,
     /** The header's search pill: the keyboard search. */
@@ -107,7 +104,6 @@ fun TvHomeScreen(
         onOpenVideo = { video, shelf -> viewModel.openVideo(video, shelf, onOpenVideo) },
         onOpenChannel = onOpenChannel,
         onOpenSettings = onOpenSettings,
-        onSaveToPlaylist = onSaveToPlaylist,
         onRetry = viewModel::refresh,
         onShelfEnd = viewModel::loadMore,
         onMix = viewModel::mix,
@@ -127,7 +123,6 @@ fun TvHomeContent(
     onOpenVideo: (Video, ShelfKind) -> Unit,
     onOpenChannel: (String) -> Unit,
     onOpenSettings: () -> Unit,
-    onSaveToPlaylist: (Video) -> Unit,
     onRetry: () -> Unit,
     onShelfEnd: (ShelfKind) -> Unit,
     /** A fresh Home: the rail's Home picked again, or the Refresh card. */
@@ -173,7 +168,6 @@ fun TvHomeContent(
                         strings = strings,
                         onOpenVideo = onOpenVideo,
                         onOpenChannel = onOpenChannel,
-                        onSaveToPlaylist = onSaveToPlaylist,
                         onShelfEnd = onShelfEnd,
                         onMix = onMix,
                     )
@@ -195,7 +189,6 @@ private fun Shelves(
     strings: Strings,
     onOpenVideo: (Video, ShelfKind) -> Unit,
     onOpenChannel: (String) -> Unit,
-    onSaveToPlaylist: (Video) -> Unit,
     onShelfEnd: (ShelfKind) -> Unit,
     onMix: () -> Unit,
 ) {
@@ -313,7 +306,6 @@ private fun Shelves(
                             openFailed = openFailedOn == shelf.kind.key,
                             strings = strings,
                             onOpenVideo = { onOpenVideo(it, shelf.kind) },
-                            onSaveToPlaylist = onSaveToPlaylist,
                             onEnd = { onShelfEnd(shelf.kind) },
                             modifier = rowModifier,
                         )
@@ -371,11 +363,9 @@ private fun ShelfRow(
     openFailed: Boolean,
     strings: Strings,
     onOpenVideo: (Video) -> Unit,
-    onSaveToPlaylist: (Video) -> Unit,
     onEnd: () -> Unit,
     modifier: Modifier,
 ) {
-    val save by rememberUpdatedState(onSaveToPlaylist)
     TvShelfRow(
         title = title,
         items = shelf.videos,
@@ -386,9 +376,6 @@ private fun ShelfRow(
         modifier = modifier,
         notice = if (openFailed) strings.youtubeUnreachable else "",
     ) { video, cardModifier ->
-        // Remembered per video: a new list on every recomposition was a card
-        // that could never skip.
-        val menu = remember(video, strings) { videoMenu(strings, onSave = { save(video) }) }
         TvVideoCard(
             video = video,
             mediaBaseUrl = mediaBaseUrl,
@@ -396,7 +383,6 @@ private fun ShelfRow(
             onClick = { onOpenVideo(video) },
             withMeta = true,
             opening = opening == video.id,
-            menu = menu,
             // A mixed shelf is not in rank order, so the chart wears none
             // (the household's word, 2026-12-23).
             rank = NO_RANK,
@@ -719,7 +705,7 @@ private val previewShelves = shelvesFrom(
 private fun preview(state: TvHomeState, strings: Strings = EnglishStrings) = MytubeTheme {
     CompositionLocalProvider(LocalTelevision provides true, LocalStrings provides strings) {
         Box(Modifier.fillMaxSize().background(Tokens.bg)) {
-            TvHomeContent(state, "", "", "", { _, _ -> }, {}, {}, {}, {}, {}, {}, {}, {})
+            TvHomeContent(state, "", "", "", { _, _ -> }, {}, {}, {}, {}, {}, {}, {})
         }
     }
 }

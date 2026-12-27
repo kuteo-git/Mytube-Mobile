@@ -21,7 +21,6 @@ import com.mytube.app.ui.home.metaLine
 import com.mytube.app.ui.home.imageModel
 import com.mytube.app.ui.home.formatViews
 import com.mytube.app.domain.model.Video
-import com.mytube.app.ui.shell.MenuAction
 import com.mytube.app.ui.theme.Tokens
 
 /** A library video as a row — search's "In your library" half. */
@@ -33,8 +32,6 @@ fun TvVideoRow(
     /** See the primitive [TvVideoRow]'s parameter. */
     opening: Boolean,
     onClick: () -> Unit,
-    /** See [TvThumbnail]. */
-    menu: List<MenuAction>,
     modifier: Modifier = Modifier,
 ) = TvVideoRow(
     thumbnail = imageModel(mediaBaseUrl, video.thumbnailPath),
@@ -45,7 +42,6 @@ fun TvVideoRow(
     watchedFraction = video.watchedFraction,
     opening = opening,
     onClick = onClick,
-    menu = menu,
     modifier = modifier,
 )
 
@@ -54,8 +50,7 @@ fun TvVideoRow(
  *
  * Search's results on a television, beside its keyboard: a row reads at that
  * width where the phone's full-width card would be half the screen for one
- * picture. The picture is the focus target and wears the rim, as on a shelf,
- * and a held OK opens the video's menu.
+ * picture. The picture is the focus target and wears the rim, as on a shelf.
  */
 @Composable
 fun TvVideoRow(
@@ -69,8 +64,6 @@ fun TvVideoRow(
     /** Being written into the catalogue: the picture says so and takes no press. */
     opening: Boolean,
     onClick: () -> Unit,
-    /** See [TvThumbnail]. */
-    menu: List<MenuAction>,
     modifier: Modifier = Modifier,
 ) {
     Row(
@@ -88,7 +81,6 @@ fun TvVideoRow(
             watchedFraction = watchedFraction,
             opening = opening,
             onClick = onClick,
-            menu = menu,
             modifier = Modifier.width(TV_ROW_THUMB),
         )
         Spacer(Modifier.width(Space.lg))

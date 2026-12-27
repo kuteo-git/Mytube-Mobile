@@ -46,6 +46,7 @@ object SettingsKeys {
     const val EFFECTS = "display.effects"
     const val CHART_REGION = "charts.region"
     const val AGENT_SEARCH = "search.agent"
+    const val TV_MINI_PLAYER = "tv.miniPlayer"
     /** Followed by the film's id: one key per film chosen for. */
     const val FILM_CHOICE = "film.choice."
 

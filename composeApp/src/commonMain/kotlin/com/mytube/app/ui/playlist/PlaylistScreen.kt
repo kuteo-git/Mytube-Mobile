@@ -1,6 +1,5 @@
 package com.mytube.app.ui.playlist
 
-import com.mytube.app.ui.home.videoMenu
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -156,8 +155,7 @@ fun PlaylistContent(
             }
 
             // A grid of Home's cards on a television — see `TvGrid`. Removing
-            // from the playlist is a held OK on the card, the phone's dots
-            // without a second stop beside every card.
+            // from the playlist is the player's save sheet, there.
             if (LocalTelevision.current) {
                 TvGrid(Modifier.fillMaxSize()) {
                     headingItem(key = "header") { header() }
@@ -173,13 +171,6 @@ fun PlaylistContent(
                             strings = strings,
                             onClick = { onOpenVideo(video.id, queue) },
                             opening = false,
-                            menu = remember(video, strings) {
-                                videoMenu(
-                                    strings,
-                                    onSave = { onRemove(video) },
-                                    saveLabel = strings.removeFromPlaylist,
-                                )
-                            },
                         )
                     }
                 }
