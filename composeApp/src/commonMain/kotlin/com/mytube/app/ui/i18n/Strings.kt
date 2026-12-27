@@ -48,6 +48,8 @@ interface Strings {
     /** A month said twice, on the second. */
     val lunarLeapMonth: String
     val lunarTet: String
+    /** The first of January. */
+    val newYear: String
     /** The fifteenth. */
     val lunarFullMoon: String
 
@@ -575,6 +577,7 @@ object EnglishStrings : Strings {
     override val lunarSuffix = "AL"
     override val lunarLeapMonth = "Leap"
     override val lunarTet = "Tết"
+    override val newYear = "New Year"
     override val lunarFullMoon = "Full moon"
     override val appName = "Mytube"
     override val setupSubtitle = "The address of the Mac at home, on this wifi."
@@ -946,6 +949,7 @@ object VietnameseStrings : Strings {
     override val lunarSuffix = "AL"
     override val lunarLeapMonth = "Nhuận"
     override val lunarTet = "Tết"
+    override val newYear = "Tết Tây"
     override val lunarFullMoon = "Rằm"
     override val appName = "Mytube"
     override val setupSubtitle = "Địa chỉ của máy Mac ở nhà, trong cùng wifi này."
