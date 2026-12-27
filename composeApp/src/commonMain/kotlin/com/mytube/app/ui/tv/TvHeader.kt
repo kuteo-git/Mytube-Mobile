@@ -1,6 +1,5 @@
 package com.mytube.app.ui.tv
 
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -19,10 +18,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.mytube.app.ui.agent.MicIcon
@@ -36,10 +32,9 @@ import com.mytube.app.ui.theme.Tokens
 
 /**
  * The top of the television's Home and Films: the microphone, the search
- * pill, and the app's mark on the right, as YouTube's TV app draws its own
- * (measured on the Chromecast, 2026-12-23). It stays where it is while the
- * shelves move under it, and the shelves are cut at its foot, so nothing of
- * the shelf above the one in focus shows.
+ * pill, and the clock on the right, where the app's mark used to be. It stays
+ * where it is while the shelves move under it, and the shelves are cut at its
+ * foot, so nothing of the shelf above the one in focus shows.
  */
 @Composable
 internal fun TvPageHeader(
@@ -53,9 +48,11 @@ internal fun TvPageHeader(
         Modifier
             .fillMaxWidth()
             .height(TV_HEADER_HEIGHT)
-            .padding(start = FOCUS_MAX_OUTSET, end = TV_SAFE_HORIZONTAL, top = HEADER_TOP),
-        verticalAlignment = Alignment.Top,
+            .padding(start = FOCUS_MAX_OUTSET, end = TV_SAFE_HORIZONTAL),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
+        // The microphone, the search pill and the clock share the header's
+        // centre line, so the two-line clock reads level with the pills.
         Box(
             Modifier
                 .size(PILL_HEIGHT)
@@ -82,41 +79,7 @@ internal fun TvPageHeader(
             Text(strings.search, color = Tokens.text2, fontSize = 16.sp, lineHeight = 20.sp)
         }
         Spacer(Modifier.weight(1f))
-        MytubeMark(Modifier.height(PILL_HEIGHT))
-    }
-}
-
-/**
- * The app's mark and its name: the house with a play in it that the launcher
- * icon and the web app's favicon draw, never YouTube's rounded rectangle.
- */
-@Composable
-private fun MytubeMark(modifier: Modifier) {
-    val strings = LocalStrings.current
-    Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        Canvas(Modifier.size(26.dp)) {
-            // The launcher's paths, on their 32-unit box.
-            val unit = size.minDimension / 32f
-            val house = Path().apply {
-                moveTo(16f * unit, 3.5f * unit)
-                lineTo(30.6f * unit, 14.6f * unit)
-                lineTo(30.6f * unit, 27f * unit)
-                quadraticTo(30.6f * unit, 29.6f * unit, 28f * unit, 29.6f * unit)
-                lineTo(4f * unit, 29.6f * unit)
-                quadraticTo(1.4f * unit, 29.6f * unit, 1.4f * unit, 27f * unit)
-                lineTo(1.4f * unit, 14.6f * unit)
-                close()
-            }
-            drawPath(house, Tokens.brand)
-            val play = Path().apply {
-                moveTo(13f * unit, 15.5f * unit)
-                lineTo(21f * unit, 20f * unit)
-                lineTo(13f * unit, 24.5f * unit)
-                close()
-            }
-            drawPath(play, Color.White)
-        }
-        Text(strings.appName, color = Tokens.text, fontSize = 20.sp, lineHeight = 24.sp, fontWeight = FontWeight.Bold)
+        HeaderClock()
     }
 }
 
@@ -135,9 +98,6 @@ internal val RefreshIcon: ImageVector by lazy {
 
 /** From the screen's top to where the shelves are cut: the header's height. */
 internal val TV_HEADER_HEIGHT = 80.dp
-
-/** The pill's top: its centre at YouTube's 50dp. */
-private val HEADER_TOP = 32.dp
 
 /** YouTube's TV app's search pill: 36dp tall. */
 private val PILL_HEIGHT = 36.dp

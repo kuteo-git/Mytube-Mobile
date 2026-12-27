@@ -10538,3 +10538,16 @@ its frames through the TextureView.
 A film (VLC) and a real held OK were tried on the Chromecast too. A video card
 of the agent's pressed over the corner was not tried; a film's was, and opens
 its page. The Xiaomi TV has not got this build.
+
+## The television's header shows the clock (2026-12-27)
+
+Home and Films had the Mytube mark at the right of their header. It is the time
+now, with the weekday and date under it, in Vietnam time whatever the
+television's own zone is, twelve-hour with SA/CH or AM/PM by the app's language
+(`clockParts`, `HeaderClock`). The microphone, the search pill and the clock
+share the header's centre line, which put the pill 10dp higher than before; the
+header's height and the shelves under it have not moved.
+
+`ClockPartsTest` covers noon, midnight, the new year and leap days;
+`TvHeaderRenderTest` that two lines fit the 80dp. Seen on the TV emulator with a
+video in the corner. 1,079 tests. Not yet on a real television.

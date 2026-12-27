@@ -36,6 +36,14 @@ import androidx.compose.runtime.compositionLocalOf
  */
 interface Strings {
 
+    // --- television clock --------------------------------------------------
+    /** Seven weekday names, Sunday first. */
+    val weekdays: List<String>
+    /** Before noon: `AM` / `SA`. */
+    val clockAm: String
+    /** After noon: `PM` / `CH`. */
+    val clockPm: String
+
     // --- server setup ------------------------------------------------------
     val appName: String
     val setupSubtitle: String
@@ -554,6 +562,9 @@ enum class TimeUnit(val seconds: Long) {
 }
 
 object EnglishStrings : Strings {
+    override val weekdays = listOf("Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday")
+    override val clockAm = "AM"
+    override val clockPm = "PM"
     override val appName = "Mytube"
     override val setupSubtitle = "The address of the Mac at home, on this wifi."
     override val serverAddressLabel = "Server address"
@@ -918,6 +929,9 @@ object EnglishStrings : Strings {
 }
 
 object VietnameseStrings : Strings {
+    override val weekdays = listOf("Chủ nhật", "Thứ Hai", "Thứ Ba", "Thứ Tư", "Thứ Năm", "Thứ Sáu", "Thứ Bảy")
+    override val clockAm = "SA"
+    override val clockPm = "CH"
     override val appName = "Mytube"
     override val setupSubtitle = "Địa chỉ của máy Mac ở nhà, trong cùng wifi này."
     override val serverAddressLabel = "Địa chỉ máy chủ"

@@ -393,8 +393,8 @@ On the TV, laid out as YouTube's TV app is (2026-12-23): a rail instead of
 the tab bar, the profile at its top (opening Profile), then Search · Home ·
 Films · Subscriptions · Library · Settings (`shellTabs(filmsShown,
 television)`; History lives in Library, under a Playlist and a Saved tile);
-Home and Films under a fixed header (microphone, a Search pill, the Mytube
-mark), their shelves cut under it; the focused card wears a 4dp white ring
+Home and Films under a fixed header (microphone, a Search pill, the
+clock, `HeaderClock`), their shelves cut under it; the focused card wears a 4dp white ring
 and never grows, and stays at its row's start (`StartAnchored`); the player
 always opened full screen, on the pressed row's
 picture with a spinner on a dark disc until the first frame (`TvLoadingCover`) (Back takes away
@@ -560,7 +560,7 @@ press bloom is not clipped). They read source at run time, so `jvmTest` declares
   `SpeechCutter`, `tvAgentStatus`, `answerTravels`, `TightSpeech`, `arranged`,
   `editedQueue`, `queueMeta`, `libraryShelves`, `channelShelves`,
   `cardCacheKey`, `numberAt`, `recoveryWait`, `backAct`, `HeldOk`,
-  `fitsTheCorner`.
+  `fitsTheCorner`, `clockParts`.
 - **Regression tests go red on the reported symptom first.** Test bodies for wire
   mapping are copied from the running gateway, not invented.
 - **A `jvm` target exists only to run tests.** It does not contradict "no desktop".
