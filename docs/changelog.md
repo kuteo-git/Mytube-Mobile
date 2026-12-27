@@ -10657,3 +10657,17 @@ video in the corner.
   thread still for up to a second. Opened after the compile, 12% in the
   household's own use of it (not the same presses). `tools/tv-install.sh` now
   closes the app once it is compiled.
+- **On the household's Chromecast**, by a second pair of eyes (an agent that
+  had not written it): 480, 360, 405, 152 and 645-648 px wide for 16:9, 4:3,
+  3:2, a vertical video and four films, always 270 high, the right edge still
+  through every change, the whole picture kept, the full screen as before. The
+  change took 0.2-0.25 s. Frames p50 21 ms with nothing in the corner, 24-34 ms
+  with a video or a film. No crash, no ANR. Not seen: autoplay *to* a vertical
+  or 4:3 video.
+- **Found there and fixed**: "Now playing" on the rail, OK, then Back left focus
+  on Search, the line below, 4 of 4. The line was taken off the rail while its
+  video was on the whole screen, so there was nothing to hand focus back to.
+  It stays for as long as there is a video: 3 of 3 after. The line came with
+  the corner, not with this change.
+- **Accepted, the household to say otherwise**: a vertical video shows black at
+  its sides for the 0.2 s the window closes on it.

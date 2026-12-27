@@ -1814,7 +1814,9 @@ fun App(
                             onSearch = openSearch,
                             profileName = currentProfile?.name.orEmpty(),
                             onOpenProfile = { navigate(Route.Profile) },
-                            corner = cornerVideo.takeIf { watching.place == VideoPlace.Small },
+                            // Under the whole screen too, where nobody sees it: gone while
+                            // the video it opened was up, it could not be given focus back.
+                            corner = cornerVideo.takeIf { watching.place != VideoPlace.None },
                         ) {
                             when (tab) {
                                 Tab.Home -> TvHomeScreen(
