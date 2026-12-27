@@ -637,7 +637,7 @@ Everything on the external volume; `source env.sh` before working.
   tap, not by remembered coordinates.
 - **When Data2 is not mounted, this project cannot be built.**
 
-## 10. Status (v0.3.29, 2026-12-26)
+## 10. Status (v0.3.30, 2026-12-27)
 
 - **Films** (v0.3.0, server v0.1.22; second round v0.3.1, server v0.1.23):
   the household's Plex as a tab on the phone. Three shelves (Continue
@@ -817,6 +817,14 @@ Everything on the external volume; `source env.sh` before working.
   ExoPlayer" and "The iPhone plays everything but films on AVPlayer".
 - Background audio, the lock screen and narration have been heard on real
   phones.
+- **A video plays on in the television's corner** (v0.3.30, server v0.1.70):
+  Back or OK held on the player puts it there, "Now playing" on the rail or
+  OK held brings it back. With it the clock on Home, Films and the player,
+  its lunar date, branches at Tết and Tết Tây; rows of cards run to the
+  screen's edge on every page; a speaker plays the list that was showing; a
+  video YouTube refuses says why. Tried on the Chromecast up to the lunar
+  date; holding OK on the player, the player's clock, the branches and the
+  rows on the TV emulator only.
 - **Known open items**: an iOS-only one-frame flicker of the watch layer during
   the drag (changelog 2026-09-21, unconfirmed fixed); `X-User-Id` attached by hand
   at each call site; defaulted flags
