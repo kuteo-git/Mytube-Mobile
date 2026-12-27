@@ -10585,3 +10585,40 @@ On the household's Chromecast, the same held key: a card, the header, a shelf
 further down, a channel and the rail each bring the video back and take focus
 again on Back. Recorded with nothing in the corner, the screen drew nothing new
 between the press and the letting go, so the card did not move.
+
+## The last video of one profile was filed under the next (2026-12-27)
+
+Found by the regression run on the household's Chromecast, before v0.3.30: a
+video playing in the corner under Lượm, Tuấn Khanh picked on the Profile page,
+and the video's place was sent as `u_tunkhanh`. Seen in a proxy between the TV
+and the gateway that logs `X-User-Id`; every write went to the test profile, so
+no real history was touched.
+
+- **Cause**: the switch took the video off the screen and stored the new
+  profile at once. The last place is reported as the screen is disposed, a
+  frame later, and a request reads the stored profile as it is sent.
+- **Not new, newly reachable on a television**: nothing played there with a
+  page open before the corner. The phone's miniplayer goes through the same
+  code (read, not measured).
+- **Now** `openAs` is the one way to another profile, for the Profile page and
+  the television's question alike: the video is stopped, its place is waited
+  for (a second at most, for a server that does not answer), and only then is
+  the profile stored and Home opened (`switchProfile`, `ProfileSwitchTest`, red
+  without the wait).
+- **Measured after**, on the same television: three switches, each with a report
+  at the second of the switch under the profile that was watching, none under
+  the next.
+
+The same run, all on the Chromecast with real key presses from a `uinput`
+remote: opening, pausing, seeking, the corner and the held OK, a film in both,
+autoplay in both, Next, Previous and up next, subtitles, narration, the agent
+and the keyboard search over the corner, a channel and its album, History,
+Library, Films, every shelf of Home and Refresh, the corner's switch, the
+server's address, the Home button, Back at Home. Frames as before the change:
+p50 21-24 ms with no video, 29-30 ms with one in the corner. No crash.
+
+- **`adb shell input keyevent` cannot leave a text field**: Compose moves focus
+  out of one only for a key from a real D-pad. A `uinput` remote does it.
+- **Seen, not changed**: with YouTube refusing this address ("Sign in to
+  confirm you're not a bot"), the comments say "No comments yet": the first
+  read ignores the gateway's `unavailable`. On the phone's code path too.

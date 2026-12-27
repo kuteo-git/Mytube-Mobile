@@ -561,7 +561,7 @@ press bloom is not clipped). They read source at run time, so `jvmTest` declares
   `SpeechCutter`, `tvAgentStatus`, `answerTravels`, `TightSpeech`, `arranged`,
   `editedQueue`, `queueMeta`, `libraryShelves`, `channelShelves`,
   `cardCacheKey`, `numberAt`, `recoveryWait`, `backAct`, `HeldOk`,
-  `fitsTheCorner`, `clockParts`.
+  `fitsTheCorner`, `clockParts`, `switchProfile`.
 - **Regression tests go red on the reported symptom first.** Test bodies for wire
   mapping are copied from the running gateway, not invented.
 - **A `jvm` target exists only to run tests.** It does not contradict "no desktop".
@@ -680,7 +680,7 @@ Everything on the external volume; `source env.sh` before working.
   focus moves, the app's MediaPlayer starts once it rests; installed on the
   Chromecast), the web's popover, the speaker in the caster's voice.
 - **Runs on Android (emulator and phone) and iOS (iPhone 16e simulator and the
-  household's iPhone, release build via AltStore).** 1,055 tests, eight guards.
+  household's iPhone, release build via AltStore).** 1,086 tests, eight guards.
 - **Runs on the household's Chromecast with Google TV** (release build over
   `adb`): rail, shelves, the full-screen player with D-pad seeking, search with
   an on-screen keyboard and voice, the profile question. Released in v0.1.12;
@@ -1290,6 +1290,10 @@ the measurement. Search `docs/changelog.md` for it before arguing with the rule.
 - **A profile switch clears what the last profile held, in long-lived stores
   too** (`CastStore` outlives every screen). [A cast followed the phone into
   another profile]
+- **Another profile is stored only once the last one's place is with the
+  server** (`switchProfile`): a request goes out as whoever is stored when it
+  is sent, and the video in the corner was filed in the next member's history.
+  [The last video of one profile was filed under the next]
 - **Preferences per device** (subtitles language, narration, autoplay) live in
   `PreferencesRepository`; a per-sitting choice (fill) does not persist.
 

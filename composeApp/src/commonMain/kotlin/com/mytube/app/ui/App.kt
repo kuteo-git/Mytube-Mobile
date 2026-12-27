@@ -169,6 +169,7 @@ import com.mytube.app.ui.playlist.PlaylistsState
 import com.mytube.app.ui.playlist.PlaylistsViewModel
 import com.mytube.app.ui.playlist.PlaylistEdit
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.coroutineScope
 import com.mytube.app.ui.shell.shellTabs
 import com.mytube.app.domain.model.PlexServer
@@ -273,6 +274,7 @@ import com.mytube.app.ui.watch.refusalOf
 import com.mytube.app.ui.watch.Refusal
 import androidx.compose.material3.Text
 import androidx.compose.ui.unit.sp
+import com.mytube.app.ui.watch.switchProfile
 import com.mytube.app.ui.watch.WatchViewModel
 import kotlin.math.roundToInt
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -776,7 +778,7 @@ fun App(
             // The close button's act, for the television's back. Held here
             // rather than in the handler because the ViewModel is built further
             // down and this has to reach it: see `stopWatch`, set where it is.
-            var stopWatch: () -> Unit by remember { mutableStateOf({}) }
+            var stopWatch: () -> Job? by remember { mutableStateOf({ null }) }
             fun closeWatch() {
                 stopWatch()
                 watching = null
@@ -1256,6 +1258,22 @@ fun App(
             // answering, and for a house of one there is nothing to pick.
             var profiles: List<Profile> by remember { mutableStateOf(emptyList()) }
             var profileId by remember { mutableStateOf("") }
+            // Everything playing belongs to the person who was watching: their
+            // history, their rail, their saved shelf. Left up, the video would
+            // be one member's evening carried into another's.
+            fun openAs(profile: Profile) {
+                val lastPlace = stopWatch()
+                watching = null
+                trail.clear()
+                scope.launch {
+                    switchProfile(lastPlace) { container.serverRepository.setProfileId(profile.id) }
+                    // After the write: every list asked again is the new profile's.
+                    cast.profileChanged()
+                    profileId = profile.id
+                    tab = Tab.Home
+                    startOver()
+                }
+            }
             // Hoisted out of the route, because two screens act on one list: the
             // page shows it, and a playlist deleted from *inside* a collection
             // has to leave it. Held in the activity's store by `viewModel()`, it
@@ -2204,14 +2222,7 @@ fun App(
                         profiles = profiles,
                         currentId = currentProfile?.id.orEmpty(),
                         onPick = { picked ->
-                            if (picked.id != profileId) {
-                                profileId = picked.id
-                                scope.launch {
-                                    container.serverRepository.setProfileId(picked.id)
-                                    cast.profileChanged()
-                                }
-                            }
-                            startOver()
+                            if (picked.id != profileId) openAs(picked) else startOver()
                         },
                     )
 
@@ -2284,25 +2295,7 @@ fun App(
                             profiles = profiles,
                             currentId = currentProfile?.id.orEmpty(),
                             onPick = { picked ->
-                                if (picked.id != profileId) {
-                                    profileId = picked.id
-                                    // Everything playing belongs to the person
-                                    // who was watching. Their history, their
-                                    // rail, their saved shelf — leaving the
-                                    // video up would be one member's evening
-                                    // carried into another's.
-                                    watching = null
-                                    trail.clear()
-                                    tab = Tab.Home
-                                    scope.launch {
-                                        container.serverRepository.setProfileId(picked.id)
-                                        // After the write: the list it asks again is the new profile's.
-                                        cast.profileChanged()
-                                    }
-                                    startOver()
-                                } else {
-                                    goBack()
-                                }
+                                if (picked.id != profileId) openAs(picked) else goBack()
                             },
                         )
                     }
