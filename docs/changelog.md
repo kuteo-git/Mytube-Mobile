@@ -10719,3 +10719,23 @@ is from the left.
   to 1): the band ended with the title and was already clear by the date's line.
   The band is its own layer now, 150dp, and no longer the title's background.
 - `TvPlayerClockTest`, red first: no clock was found.
+
+## Flowers at the clock's sides around Tết (2026-12-27)
+
+Asked for: at Tết, the household's picture of peach and apricot branches behind
+the clock, the way HTV dresses its logo. Three ways were drawn over the real
+Home; the one chosen has a branch at each side.
+
+- From 23 tháng Chạp to mùng 7 (`isTetSeason`), wherever the clock is: Home,
+  Films and the player. The "Tết" mark keeps its three days.
+- The picture was cut in two and scaled to the size it is drawn at
+  (`drawable-xhdpi/tet_peach.webp`, `tet_apricot.webp`, 68 KB together), carried
+  by the app: nothing is fetched. iOS has no television and carries neither.
+- **They are drawn, not laid out** (`Modifier.tetFlowers`): taller than the
+  clock, they would have grown the header. Only the peach branch's width is laid
+  out, so a long title on the player stops before it.
+- The first build let a petal under each end of the date, and its first letter
+  was lost on the yellow. They stop at the letters now.
+- `ClockPartsTest` red first for the season; the header's height is asserted with
+  branches taller than the clock. On the TV emulator with its date moved: none on
+  22/12, there on 23/12 and 1/1, gone on 8/1.

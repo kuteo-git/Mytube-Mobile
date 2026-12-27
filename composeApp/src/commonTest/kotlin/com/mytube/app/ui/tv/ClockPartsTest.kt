@@ -110,6 +110,16 @@ class ClockPartsTest {
     }
 
     @Test
+    fun theFlowersComeWithTheKitchenGodsAndGoAfterTheSeventh() {
+        assertEquals("Thứ Sáu, 22/12", noonOf(20_847).date)
+        assertEquals(false, noonOf(20_847).isTetSeason)
+        assertEquals("Thứ Bảy, 23/12", noonOf(20_848).date)
+        assertEquals("Thứ Sáu, 7/1", noonOf(20_861).date)
+        (20_848L..20_861L).forEach { assertEquals(true, noonOf(it).isTetSeason, noonOf(it).date) }
+        assertEquals(false, noonOf(20_862).isTetSeason, "the eighth")
+    }
+
+    @Test
     fun theFifteenthIsTheFullMoonOfEveryMonth() {
         assertEquals("Thứ Tư, 15/11", noonOf(20_810).date)
         assertEquals(LunarFeast.FullMoon, noonOf(20_810).feast)

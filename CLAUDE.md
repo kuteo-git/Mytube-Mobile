@@ -395,7 +395,9 @@ Films · Subscriptions · Library · Settings (`shellTabs(filmsShown,
 television)`; History lives in Library, under a Playlist and a Saved tile);
 Home and Films under a fixed header (microphone, a Search pill, the
 clock, `HeaderClock`, its date the lunar one: "19/11 AL", with Tết, Rằm and
-Nhuận on a colour), their shelves cut under it; the focused card wears a 4dp white ring
+Nhuận on a colour, peach and apricot branches at its sides from 23 tháng Chạp
+to mùng 7, `isTetSeason`; the player wears the same clock beside its title,
+with its controls), their shelves cut under it; the focused card wears a 4dp white ring
 and never grows, and stays at its row's start (`StartAnchored`); the player
 always opened full screen, on the pressed row's
 picture with a spinner on a dark disc until the first frame (`TvLoadingCover`) (Back takes away
@@ -684,7 +686,7 @@ Everything on the external volume; `source env.sh` before working.
   focus moves, the app's MediaPlayer starts once it rests; installed on the
   Chromecast), the web's popover, the speaker in the caster's voice.
 - **Runs on Android (emulator and phone) and iOS (iPhone 16e simulator and the
-  household's iPhone, release build via AltStore).** 1,102 tests, eight guards.
+  household's iPhone, release build via AltStore).** 1,112 tests, eight guards.
 - **Runs on the household's Chromecast with Google TV** (release build over
   `adb`): rail, shelves, the full-screen player with D-pad seeking, search with
   an on-screen keyboard and voice, the profile question. Released in v0.1.12;
@@ -1422,6 +1424,9 @@ the measurement. Search `docs/changelog.md` for it before arguing with the rule.
   picture paused as it went down, so holding it stopped the video on its way to
   the corner. It pauses on the way up, and only for a press that began there.
   [OK held on the player puts the video in the corner]
+- **Words over a picture are white and wholly on the dark band**: grey past
+  the band's end read at 1.6 to 1 over a bright scene. [The clock on the
+  television's player]
 - **A television's card is still under OK** (`PressUnder.Still`): the ring
   says where a press lands, and a button's bloom under a held OK read as the
   card opening. [OK held anywhere, and a card that keeps its size]

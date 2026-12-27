@@ -6,6 +6,10 @@ import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.ImageComposeScene
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.unit.Density
 import com.mytube.app.ui.i18n.LocalStrings
 import com.mytube.app.ui.i18n.VietnameseStrings
@@ -46,7 +50,7 @@ class TvHeaderRenderTest {
     /** The clock is centred in the header, so a taller date would move the time on a feast. */
     @Test
     fun theWordsOnAColourAddNoHeight() = onSwing {
-        fun heightOn(day: Long): Int {
+        fun heightOn(day: Long, flowers: TetFlowers? = null): Int {
             var height = 0
             val scene = ImageComposeScene(width = 400, height = 200, density = Density(1f)) {
                 CompositionLocalProvider(LocalStrings provides VietnameseStrings) {
@@ -54,6 +58,7 @@ class TvHeaderRenderTest {
                         HeaderClockContent(
                             clockParts(day * 86_400L, VietnameseStrings),
                             Tokens.text2,
+                            flowers,
                             Modifier.onGloballyPositioned { height = it.size.height },
                         )
                     }
@@ -68,6 +73,12 @@ class TvHeaderRenderTest {
         }
         val plain = heightOn(20_814)
         assertEquals(plain, heightOn(20_855), "Tết")
+        assertEquals(plain, heightOn(20_855, TetFlowers(Branch, Branch)), "its flowers, taller than the clock")
         assertEquals(plain, heightOn(21_372), "the full moon of a leap month")
+    }
+
+    private object Branch : Painter() {
+        override val intrinsicSize = Size(120f, 78f)
+        override fun DrawScope.onDraw() = drawRect(Color.Red)
     }
 }

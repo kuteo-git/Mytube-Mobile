@@ -50,6 +50,8 @@ data class ClockParts(
     val date: String,
     val isLeapMonth: Boolean,
     val feast: LunarFeast,
+    /** From the day the Kitchen Gods leave to the seventh of the new year. */
+    val isTetSeason: Boolean,
 )
 
 /** The days of the lunar calendar the household keeps. */
@@ -80,6 +82,7 @@ fun clockParts(epochSeconds: Long, strings: Strings): ClockParts {
         date = "${strings.weekdays[weekday]}, ${lunar.day}/${lunar.month}",
         isLeapMonth = lunar.isLeapMonth,
         feast = feastOf(lunar),
+        isTetSeason = isTetSeason(lunar),
     )
 }
 
@@ -88,6 +91,9 @@ private fun feastOf(date: LunarDate): LunarFeast = when {
     date.day == 15 -> LunarFeast.FullMoon
     else -> LunarFeast.None
 }
+
+private fun isTetSeason(date: LunarDate): Boolean = !date.isLeapMonth &&
+    ((date.month == 12 && date.day >= 23) || (date.month == 1 && date.day <= 7))
 
 private fun two(n: Int): String = if (n < 10) "0$n" else n.toString()
 
@@ -112,13 +118,20 @@ internal fun HeaderClock(
             epoch = Clock.System.now().epochSeconds
         }
     }
-    HeaderClockContent(clockParts(epoch, strings), dateColor, modifier)
+    val parts = clockParts(epoch, strings)
+    HeaderClockContent(parts, dateColor, if (parts.isTetSeason) rememberTetFlowers() else null, modifier)
 }
 
 @Composable
-internal fun HeaderClockContent(parts: ClockParts, dateColor: Color, modifier: Modifier = Modifier) {
+internal fun HeaderClockContent(
+    parts: ClockParts,
+    dateColor: Color,
+    flowers: TetFlowers?,
+    modifier: Modifier = Modifier,
+) {
     val strings = LocalStrings.current
-    Column(modifier, horizontalAlignment = Alignment.End) {
+    val dressed = if (flowers == null) modifier else modifier.padding(start = PEACH_ROOM).tetFlowers(flowers)
+    Column(dressed, horizontalAlignment = Alignment.End) {
         Row {
             Text(
                 parts.time,
@@ -191,6 +204,8 @@ private fun HeaderClockLeapFullMoonPreview() = clockPreview(VietnameseStrings, 2
 @Composable
 private fun clockPreview(strings: Strings, day: Long) = MytubeTheme {
     CompositionLocalProvider(LocalStrings provides strings) {
-        HeaderClockContent(clockParts(day * 86_400L, strings), Tokens.text2)
+        clockParts(day * 86_400L, strings).let {
+            HeaderClockContent(it, Tokens.text2, if (it.isTetSeason) rememberTetFlowers() else null)
+        }
     }
 }
