@@ -10550,7 +10550,9 @@ header's height and the shelves under it have not moved.
 
 `ClockPartsTest` covers noon, midnight, the new year and leap days;
 `TvHeaderRenderTest` that two lines fit the 80dp. Seen on the TV emulator with a
-video in the corner. 1,079 tests. Not yet on a real television.
+video in the corner, then on the household's Chromecast, where Home scrolled as
+it did without the clock (three passes: p50 22 ms, p90 38 ms, 7% janky; with a
+video in the corner 24-32 ms, 46-53 ms, 18-19%). 1,079 tests.
 
 ## OK held anywhere, and a card that keeps its size (2026-12-27)
 
@@ -10578,3 +10580,8 @@ Library, Settings, the keyboard search and the agent all bring the video back
 playing, and Back returns to the control held. Tried there too, missing from the
 entry above: the agent's video card pressed over the corner opens full screen,
 and its "Type instead" opens the search with the corner playing. 1,084 tests.
+
+On the household's Chromecast, the same held key: a card, the header, a shelf
+further down, a channel and the rail each bring the video back and take focus
+again on Back. Recorded with nothing in the corner, the screen drew nothing new
+between the press and the letting go, so the card did not move.
