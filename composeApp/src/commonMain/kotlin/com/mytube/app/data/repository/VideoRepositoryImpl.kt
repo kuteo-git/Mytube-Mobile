@@ -2,6 +2,7 @@ package com.mytube.app.data.repository
 
 import com.mytube.app.domain.repository.ServerNotConfigured
 import com.mytube.app.data.remote.GatewayDataSource
+import com.mytube.app.data.remote.GatewayRefusal
 import com.mytube.app.data.remote.dto.toDomain
 import com.mytube.app.domain.model.TranslationStyle
 import com.mytube.app.domain.model.VideoTranslation
@@ -27,6 +28,7 @@ import com.mytube.app.domain.repository.PlaylistPage
 import com.mytube.app.domain.repository.SortOption
 import com.mytube.app.domain.repository.ChannelMissing
 import com.mytube.app.data.remote.GatewayException
+import com.mytube.app.domain.repository.VideoRefused
 import com.mytube.app.domain.repository.VideoRepository
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
@@ -105,8 +107,11 @@ class VideoRepositoryImpl(
         gateway.discover(server.requireBaseUrl(), server.profileId(), query, limit)
             .videos.map { it.toDomain() }
 
-    override suspend fun ensureExternal(sourceUrl: String): String =
+    override suspend fun ensureExternal(sourceUrl: String): String = try {
         gateway.ensureExternal(server.requireBaseUrl(), server.profileId(), sourceUrl)
+    } catch (e: GatewayRefusal) {
+        throw VideoRefused(e.error)
+    }
 
     override suspend fun resolveChannel(query: String): String =
         gateway.resolveChannel(server.requireBaseUrl(), server.profileId(), query)

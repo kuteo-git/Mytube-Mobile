@@ -42,6 +42,7 @@ import com.mytube.app.domain.repository.StreamRepository
 import com.mytube.app.domain.repository.VideoPlayer
 import com.mytube.app.domain.repository.VideoPlayerFactory
 import com.mytube.app.domain.repository.FeedPage
+import com.mytube.app.domain.repository.VideoRefused
 import com.mytube.app.domain.repository.VideoRepository
 import com.mytube.app.ui.films.markedWatched
 import com.mytube.app.ui.home.imageModel
@@ -1504,6 +1505,10 @@ class WatchViewModel(
         }
     }
 
+    /** The row [id] is reached from, in the queue or on the rail. */
+    private fun rowOf(id: String): Video? =
+        queue.firstOrNull { it.id == id }?.video ?: rail.firstOrNull { it.id == id }
+
     /**
      * Write this video's row before anything asks the catalogue about it.
      *
@@ -1530,9 +1535,7 @@ class WatchViewModel(
     private suspend fun ensureInCatalogue(id: String): String {
         // A queue row, or a rail row: up next is what YouTube shows beside the
         // video, so the row autoplay or a press reaches is often not held yet.
-        val entry = queue.firstOrNull { it.id == id }?.video
-            ?: rail.firstOrNull { it.id == id }
-            ?: return id
+        val entry = rowOf(id) ?: return id
         if (entry.inLibrary || entry.sourceUrl.isEmpty()) return id
         val written = videos.ensureExternal(entry.sourceUrl)
         if (written.isEmpty()) return id
@@ -1773,7 +1776,7 @@ class WatchViewModel(
                 // `Failed` — drawn over the newer load's `Loading`, for a video
                 // nobody is waiting on any more.
                 .onFailure { if (it is CancellationException) throw it }
-                .getOrElse(::asState)
+                .getOrElse { asState(it, id) }
 
             loadUpNext("")
             fillDescription()
@@ -2156,8 +2159,10 @@ class WatchViewModel(
         if (wanted == MACHINE_SUBTITLES) refreshTranslation()
     }
 
-    private fun asState(error: Throwable): WatchState = when (error) {
+    private fun asState(error: Throwable, id: String): WatchState = when (error) {
         is ServerNotConfigured -> WatchState.Failed("no server")
+        // Only a row still to be written is refused this way, so there is a row.
+        is VideoRefused -> rowOf(id)?.let { WatchState.Unavailable(it, error.reason) } ?: WatchState.Failed("")
         else -> WatchState.Failed(error.message ?: "could not play this")
     }
 }

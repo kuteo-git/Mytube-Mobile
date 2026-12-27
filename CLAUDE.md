@@ -683,7 +683,7 @@ Everything on the external volume; `source env.sh` before working.
   focus moves, the app's MediaPlayer starts once it rests; installed on the
   Chromecast), the web's popover, the speaker in the caster's voice.
 - **Runs on Android (emulator and phone) and iOS (iPhone 16e simulator and the
-  household's iPhone, release build via AltStore).** 1,101 tests, eight guards.
+  household's iPhone, release build via AltStore).** 1,102 tests, eight guards.
 - **Runs on the household's Chromecast with Google TV** (release build over
   `adb`): rail, shelves, the full-screen player with D-pad seeking, search with
   an on-screen keyboard and voice, the profile question. Released in v0.1.12;
@@ -851,6 +851,10 @@ the measurement. Search `docs/changelog.md` for it before arguing with the rule.
   be a change of shape; Save's "Saved" state was a blank white pill]
 - **`Icon` tint repaints every path** — anything two-toned goes through `Image` or
   sits beside the icon. [Icon's tint repaints every path]
+- **Every way a video is refused says YouTube's reason**, the row's writing
+  too: a 409 from `ensureExternal` is `VideoRefused`, shown as `Unavailable`.
+  "gateway answered 500" was the alert over one. [A video YouTube refuses as
+  it is written in says so]
 - **"None yet" and "still asking" are different answers**; an empty state says
   what would fill it; `Idle` is not an empty result.
 - **A failure that can never succeed must not be swallowed** as fire-and-forget.
