@@ -26,9 +26,14 @@ class ShelfCardWidthTest {
     }
 
     @Test
-    fun `every shelf the remote is not on is 264dp, the first included`() {
+    fun `every shelf in sight the remote is not on is 264dp`() {
         assertEquals(264.dp, shelfCardWidth(shelfIndex = 0, current = 3))
-        assertEquals(264.dp, shelfCardWidth(shelfIndex = 2, current = 3))
+        assertEquals(264.dp, shelfCardWidth(shelfIndex = 4, current = 3))
         assertEquals(264.dp, shelfCardWidth(shelfIndex = 40, current = 3))
+    }
+
+    @Test
+    fun `the shelf right above it, out of sight, is large already`() {
+        assertEquals(360.dp, shelfCardWidth(shelfIndex = 2, current = 3))
     }
 }

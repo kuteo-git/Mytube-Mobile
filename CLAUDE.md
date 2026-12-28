@@ -547,7 +547,7 @@ press bloom is not clipped), `EdgeGuardTest` (a sideways row on the TV is
   `miniPlayerBottomInset`, `seekLineFromBottom`, `pinchFraction`, `frameAt`,
   `scrubPreviewScale`, `shouldRecoverStall`, `channelToken`, `progressDue`,
   `focusRimShape`, `tvSeekStep`, `shelvesFrom`,
-  `shelfCardWidth`, `asksWhoIsWatching`, `withTone`, `typed`,
+  `shelfCardWidth`, `isLargeShelf`, `asksWhoIsWatching`, `withTone`, `typed`,
   `tasteOf`, `topicPicks`, `topicMix`, `mixed`, `mixedHome`, `withoutRepeats`,
   `shownAtTop`, `SeenCards`, `epochMillisOf`, `channelMeta`, `bannerScale`,
   `rowEntryIndex`, `keptInPlace`, `RowMemoriesSaver`, `Arrival`, `lockScreenStale`, `tapJump`,
@@ -1496,6 +1496,14 @@ the measurement. Search `docs/changelog.md` for it before arguing with the rule.
   v0.1.38). The emulator and the phones are arm64 and never show it: a
   fault on the TV is measured on the TV. [The television played no video
   that was not downloaded]
+- **A picture is asked for with both its sides** (`TvThumbnail`): with no
+  height, Coil takes the one it already has for too small and decodes it
+  again, for every card scrolled back to. [Home scrolls down lighter on a
+  weak television, and F1 opens in 2 seconds]
+- **One shelf at most is laid out again in a frame**: the shelf reached grows
+  a frame after its ring, and the one above it, out of sight, is large
+  already (`isLargeShelf`). It holds only where every shelf can come to the
+  top. [Home scrolls down lighter on a weak television…]
 - **A TV picture is decoded at the widest it is ever drawn**
   (`thumbnailDecodeWidth`: the large shelf card, bloomed), never at its
   first layout: Coil keeps the first size, and a card laid out on a small

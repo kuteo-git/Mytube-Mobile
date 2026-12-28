@@ -212,7 +212,9 @@ private fun Shelves(
     // cleared when focus goes to the rail, which leaves the shelf where it
     // was, as YouTube's does.
     var currentKey by remember { mutableStateOf("") }
-    val current = if (currentKey == REFRESH_KEY) shown.size else shown.indexOfFirst { it.kind.key == currentKey }
+    fun indexOf(key: String) = if (key == REFRESH_KEY) shown.size else shown.indexOfFirst { it.kind.key == key }
+    val current = indexOf(currentKey)
+    val grown = indexOf(aFrameLater(currentKey))
     LaunchedEffect(current) { if (current >= 0) columnState.animateScrollToItem(current) }
     val focus = remember { FocusRequester() }
     val firstShelf = remember { FocusRequester() }
@@ -298,7 +300,7 @@ private fun Shelves(
                         ShelfRow(
                             shelf = shelf,
                             title = shelfTitle(shelf.kind, strings),
-                            cardWidth = shelfCardWidth(index, current),
+                            cardWidth = shelfCardWidth(index, grown),
                             onCurrent = onCurrent,
                             memory = memory,
                             mediaBaseUrl = mediaBaseUrl,
