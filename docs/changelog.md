@@ -10942,3 +10942,41 @@ service (its own changelog has where clips come from and how they are kept).
   "finding clips" one, down the list as clips arrived in its place, and stayed
   there: no key. White glyphs were lost over a white shirt: what stands on a
   clip has its own dark disc or a shadow.
+
+## The clip takes the whole screen, with subtitles and the Vietnamese voice (2026-12-29)
+
+The second round on the TikTok tab, asked for after the first evening with it:
+the clip from edge to edge with the bars lying on it, nothing left over it when
+it is swiped, the buttons in one group at the right, and the subtitles,
+translation and narration a video has. On branch `feat/tiktok`.
+
+- **The player's own controls, not copies.** `GlassMenuItem`, `ClockPane`,
+  `ClockReadout`, `SeekBar` and `seekTaps` were taken out of `PlayerControls`
+  and are used by both, so the two screens cannot drift apart. A double tap is
+  5 s on a clip, 10 on a video.
+- **One set of controls outside the pager** (`ClipControls`), not one a page.
+  The drag is the parent's (`turnsClips`), so a swipe begun on a button turns
+  the clip and presses nothing.
+- **What puts them away** (`ClipChrome`): a finger going up, a tap, five
+  seconds. What brings them back: a finger going down, a tap, and anything that
+  leaves a still screen (a pause, the end of the list, a clip two seconds late
+  with its picture). They fade and drift to their own edge, by `offset` and
+  alpha only; a pane of the platform's glass is given its drift as a number
+  (`LocalGlassDrift`), being placed by the layout.
+- **Subtitles and narration** (`ClipReader`): the video's own two switches,
+  read again by a waiting video when the tab is left
+  (`WatchViewModel.readSwitches`). Nothing is asked for a clip flicked past
+  (0.3 s), and the speech of the next three is made ready. The narrator speaks
+  again when the clip comes round.
+- **Found on the simulator.** A drag begun in the 8 dp between the seek line and
+  the tab bar turned to Home (`reachBelow`). With the controls up, the picture
+  and everything said of it changed in one frame, 50 to 67 ms: the words now
+  come a frame later, and the next clip's avatar is read ahead, for it was a
+  black disc first.
+- **A clip refused outright stood black for ever on the iPhone**, from the first
+  round: `AVPlayerLooper` queues nothing it could not reach, so the player had
+  no item to fail, and nothing asked again when the server was back. Shown by a
+  thirty-line program outside the app: refused, the queue is empty and only the
+  looper says failed. `ClipPlayer` now listens to the looper.
+- **A menu with nothing sampled under it is solid**, as it was on the
+  television: on Android the buttons read through it.

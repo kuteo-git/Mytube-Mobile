@@ -450,11 +450,21 @@ server's order; a shelf that fails is absent until the next mix.
 **The TikTok tab** (2026-12-29, `ui/clips/`): short clips from the gateway's
 `/api/clips` and `/api/clip-channels`, half Vietnamese and half American, of
 the profile's genres, none shown twice, each round and round until it is
-swiped away. Like, Dislike, Save, Follow, Share the original link; the corner
-button opens Saved clips, Followed channels and Genres. While it is on the
+swiped away. A clip fills the screen from edge to edge, the bars lying on it,
+and a swipe up leaves nothing else on it (`ClipChrome`): the title, the corner
+menu (Saved clips, Followed channels, Genres), the pause disc, the avatar that
+follows, the capsule of Like, Dislike, Save, Share and captions, the time and
+the seek line, and the tab bar come back with a swipe down or a tap, and go by
+themselves after 5 s. They are the player's own controls (`GlassMenuItem`,
+`ClockPane`, `SeekBar`, `seekTaps`, a double tap being 5 s here and 10 there),
+never copies of them. Subtitles and the Vietnamese voice are the video's own
+two switches, shared both ways (`clipSubtitles`, `ClipReader`,
+`WatchViewModel.readSwitches`); the voice a translation is read in is one for
+all clips, Nháp until chosen; a clip in Vietnamese has its own words only.
+While it is on the
 screen the clips have the sound (`SoundOwner`): the video in the miniplayer is
 paused and out of sight, and back, still paused, when the tab is left. Not on
-the TV, the web or a speaker, with no narration and no subtitles.
+the TV, the web or a speaker.
 
 **Casting to the household's speakers** (the R1 and the Google Nest speakers),
 phone only, never the TV. *Was* "deliberately absent — there is no receiver";
@@ -582,7 +592,8 @@ press bloom is not clipped), `EdgeGuardTest` (a sideways row on the TV is
   `editedQueue`, `queueMeta`, `libraryShelves`, `channelShelves`,
   `cardCacheKey`, `numberAt`, `recoveryWait`, `backAct`, `HeldOk`,
   `fitsTheCorner`, `rimRuns`, `rimBeat`, `sweepStops`, `clockParts`, `switchProfile`, `lunarDateOf`, `cornerAspect`,
-  `pictureOf`, `pageIn`, `fillsTheScreen`, `clipsArePlaying`,
+  `pictureOf`, `pageIn`, `fillsTheScreen`, `clipsArePlaying`, `clipSubtitles`,
+  `storedSubtitles`, `captionsMenu`, `readsAnything`,
   `ClipPaging`, `restingPage`, `everySaved`.
 - **Regression tests go red on the reported symptom first.** Test bodies for wire
   mapping are copied from the running gateway, not invented.
@@ -1355,6 +1366,20 @@ the measurement. Search `docs/changelog.md` for it before arguing with the rule.
   `settledPage`: a drag handed on by a chip pager is no scroll of the tabs'
   own, and that one names the nearest page with the finger still down.
   [TikTok's short videos…]
+- **What stands over a pager is outside it, once**, and the parent takes the
+  drag (`turnsClips`), or a swipe begun on a button turns nothing.
+  [The clip takes the whole screen]
+- **What is said of a clip changes a frame after its picture** (`withFrameNanos`
+  in `ClipsScreen`), and what it will show is read ahead (`AvatarAhead`).
+  [The clip takes the whole screen]
+- **A platform pane drifts by a number it is given** (`LocalGlassDrift`), never
+  by a layer moved over it: the pane is placed by the layout.
+  [The clip takes the whole screen]
+- **A seek line over a bar takes the drag down to the bar** (`reachBelow`): in
+  the gap a thumb turned to another tab. [The clip takes the whole screen]
+- **A narrator is emptied before the clip it speaks over is changed**, and a
+  playhead that goes back is a new round: it speaks again.
+  [The clip takes the whole screen]
 - **A pager whose last page is a placeholder has no key**: keyed, it follows
   that page down the list as rows arrive in its place. [TikTok's short
   videos…]
