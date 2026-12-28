@@ -1421,6 +1421,11 @@ the measurement. Search `docs/changelog.md` for it before arguing with the rule.
   a path for a new TV; adb's injected keys skip accessibility filters, so
   only the real remote proves one. [A Xiaomi TV's remote sends its
   microphone as MENU]
+- **A force-stop takes the assistant role and the key filter from an app**, so
+  nothing force-stops Mytube on a TV after they are set, a measuring script
+  included, or the microphone is set up again and read back as running
+  (`dumpsys accessibility`, not the setting). [Every daily action measured on
+  the Xiaomi]
 - **The remote's microphone belongs to the television's assistant**: no key
   reaches the app and no `SEARCH` intent arrives (measured). An app that
   wants it is the assistant, and hears the remote through `AudioRecord`;
