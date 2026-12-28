@@ -100,6 +100,9 @@ class ClipDeck(
     private var playing = false
     private var watchdog: Job? = null
 
+    /** One clip has been given up with no picture seen since: the next is not its own fault. */
+    private var gaveUpLast = false
+
     private var watchedMillis = 0L
     private var playingSince: TimeMark? = null
 
@@ -116,11 +119,13 @@ class ClipDeck(
         pictures.forEach { it.onChange = ::refresh }
     }
 
-    /** The list as it is now; a clip already open stays open, and one waited for on its page starts. */
+    /** The list as it is now. A clip already open stays open; another in the current page's place starts. */
     fun deal(clips: List<DeckClip>) {
-        val waited = page !in this.clips.indices && page in clips.indices
+        val was = this.clips.getOrNull(page)
+        val now = clips.getOrNull(page)
         this.clips = clips
-        if (waited) start()
+        if (now == was) return
+        if (now != null) start() else pictures[pictureOf(page)].pause()
     }
 
     /** Plays [page], and quiets the one it leaves. Cheap: a finger has just lifted. */
@@ -191,7 +196,11 @@ class ClipDeck(
 
     private fun refresh() {
         _framed.value = held.indices.filter { pictures[it].hasFrame }.mapNotNull { held[it]?.id }.toSet()
-        val moving = playing && page in clips.indices && pictures[pictureOf(page)].hasFrame
+        val current = if (playing && page in clips.indices) pictures[pictureOf(page)] else null
+        val moving = current != null && current.hasFrame && !current.hasFailed
+        if (moving) gaveUpLast = false
+        // One that stops half way, long after it was last watched for.
+        if (current?.hasFailed == true && watchdog?.isActive != true) watch()
         if (moving && playingSince == null) playingSince = time.markNow()
         if (!moving) playingSince?.let {
             watchedMillis += it.elapsedNow().inWholeMilliseconds
@@ -200,8 +209,10 @@ class ClipDeck(
     }
 
     /**
-     * A clip with no picture is opened once more, then given up: its file gone,
-     * or the wifi. Without an end its cover would stand there for ever.
+     * A clip with no picture is opened once more, then given up, or its cover
+     * would stand there for ever. Two in a row is no fault of the clips but the
+     * wifi: that one is tried until it is back, or every clip waiting would be
+     * passed, and counted as seen, with nobody watching.
      */
     private fun watch() {
         watchdog?.cancel()
@@ -209,14 +220,19 @@ class ClipDeck(
         val watched = page
         val index = pictureOf(watched)
         watchdog = scope.launch {
-            repeat(2) { attempt ->
+            var openedAgain = false
+            while (true) {
                 delay(NO_PICTURE_MILLIS.milliseconds)
-                if (pictures[index].hasFrame && !pictures[index].hasFailed) return@launch
-                if (attempt == 0) {
-                    pictures[index].open(clips[watched])
-                    pictures[index].play()
+                val picture = pictures[index]
+                if (picture.hasFrame && !picture.hasFailed) return@launch
+                if (openedAgain && !gaveUpLast) break
+                if (!openedAgain || picture.hasFailed) {
+                    openedAgain = true
+                    picture.open(clips[watched])
+                    picture.play()
                 }
             }
+            gaveUpLast = true
             onGivenUp(watched)
         }
     }

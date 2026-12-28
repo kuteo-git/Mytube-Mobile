@@ -44,6 +44,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -114,8 +115,12 @@ fun ClipsScreen(
     var framed by remember { mutableStateOf(emptySet<String>()) }
     var players by remember { mutableStateOf<ClipPlayers?>(null) }
 
-    LaunchedEffect(active, videoOpen) {
+    LifecycleStartEffect(viewModel, active) {
         viewModel.setShowing(active)
+        onStopOrDispose { viewModel.setShowing(false) }
+    }
+    val dealt = remember(state.clips, mediaBaseUrl) { state.clips.map { deckClip(mediaBaseUrl, it) } }
+    LaunchedEffect(active, videoOpen) {
         if (videoOpen) players = null else if (active && players == null) players = playersFactory.create()
     }
 
@@ -136,9 +141,8 @@ fun ClipsScreen(
             }
         }
         LaunchedEffect(deck) { deck.framed.collect { framed = it } }
-        LaunchedEffect(deck, state.clips.size) {
-            deck.deal(state.clips.map { deckClip(mediaBaseUrl, it) })
-            deck.turnTo(paging.heading)
+        LaunchedEffect(deck, dealt) {
+            deck.deal(dealt)
             if (!pager.isScrollInProgress) deck.openNeighbours()
         }
         LaunchedEffect(deck) {
@@ -445,8 +449,11 @@ private fun EndPage(end: ClipsEnd, onRetry: () -> Unit) {
             color = Tokens.text,
             fontSize = 16.sp,
             fontWeight = FontWeight.Medium,
+            textAlign = TextAlign.Center,
         )
-        if (end == ClipsEnd.AllSeen) Text(strings.clipsAllSeenDetail, color = Tokens.text2, fontSize = 14.sp)
+        if (end == ClipsEnd.AllSeen) {
+            Text(strings.clipsAllSeenDetail, color = Tokens.text2, fontSize = 14.sp, textAlign = TextAlign.Center)
+        }
         if (end == ClipsEnd.Unreachable) GlassButton(strings.tryAgain, onRetry)
     }
 }

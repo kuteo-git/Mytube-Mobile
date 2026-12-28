@@ -22,7 +22,12 @@ class IosClipPlayers(create: () -> IosClipPicture) : ClipPlayers {
         onHeadphonesOut = { onSilenced() },
     )
 
-    override fun takeSound(): Boolean = true
+    /** Again each time: a call ends the session, and the picture would play on in silence. */
+    override fun takeSound(): Boolean {
+        session.again()
+        return true
+    }
+
     override fun leaveSound() = Unit
 
     override fun release() {

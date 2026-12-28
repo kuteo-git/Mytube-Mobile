@@ -51,6 +51,15 @@ fun pageAfterSwipe(origin: Int, moved: Float, velocityDpPerSecond: Float, pageCo
 }
 
 /**
+ * The page this stands still on, null while it moves.
+ *
+ * Not `settledPage`: a drag handed on by a chip pager is no scroll of the
+ * tabs' own, so that one names the nearest page with the finger still down.
+ */
+val PagerState.restingPage: Int?
+    get() = currentPage.takeIf { !isScrollInProgress && abs(currentPageOffsetFraction) < 0.01f }
+
+/**
  * How a pager of tabs or chips settles after a finger lets go, by
  * [pageAfterSwipe]: [fling] for the pager's `flingBehavior` and [fingers] on
  * the pager itself. Compose's own wants half a page or a 400dp/s flick.

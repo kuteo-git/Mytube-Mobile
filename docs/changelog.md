@@ -10921,6 +10921,23 @@ service (its own changelog has where clips come from and how they are kept).
 - **The bars are painted on this tab, and it records nothing**: a clip is the
   platform's own view, which no recording holds. The search overlay over it
   is painted too, for the same reason.
+- **With the wifi gone, one clip is passed and no more.** A clip with no
+  picture is opened again after 4 s and passed after 8. Passing the next as
+  well would use up every clip waiting, each counted as seen, with nobody
+  watching: that one is tried until a picture is back
+  (`withTheWifiGoneOneClipIsPassedAndNoMoreUntilAPictureIsBack`).
+- **Found in review, before anybody saw them** (two reviewers, seventeen
+  findings, a red test first wherever one could be written): a chip pager's
+  drag into the tab played the clips and stopped the video with the finger
+  still down, for `settledPage` names the nearest page during a drag handed
+  on, so the tab is now the page the pager rests on (`restingPage`); a paused
+  video did not come back to the lock screen after the tab was left; a clip
+  whose player failed half way stood still; a disliked channel's clips
+  already in the queue still came; Saved clips stopped at sixty.
+- **Faults met on the Android emulator.** The stage drew the waiting clip over
+  the tab bar (`clipToBounds`), and the tab's filled glyph was a plain square:
+  `tools/tab-glyph.swift` painted every layer of a symbol white, the play mark
+  cut out of it too.
 - **Faults met on the simulator.** A keyed pager followed its last page, the
   "finding clips" one, down the list as clips arrived in its place, and stayed
   there: no key. White glyphs were lost over a white shirt: what stands on a

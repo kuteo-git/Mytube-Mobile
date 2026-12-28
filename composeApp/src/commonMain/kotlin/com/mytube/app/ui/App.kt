@@ -229,6 +229,7 @@ import com.mytube.app.ui.shell.TabTopBar
 import com.mytube.app.ui.shell.seekBack
 import com.mytube.app.ui.shell.swipePages
 import com.mytube.app.ui.shell.PageSide
+import com.mytube.app.ui.shell.restingPage
 import com.mytube.app.ui.shell.swipePaging
 import com.mytube.app.ui.shell.edgeSwipeIsBack
 import com.mytube.app.ui.shell.TabPress
@@ -271,6 +272,7 @@ import com.mytube.app.ui.watch.WatchLayer
 import com.mytube.app.domain.model.asCastSong
 import com.mytube.app.domain.player.SoundOwner
 import com.mytube.app.domain.player.clipsArePlaying
+import com.mytube.app.domain.repository.everySaved
 import com.mytube.app.ui.clips.ClipGenresScreen
 import com.mytube.app.ui.clips.ClipListViewModel
 import com.mytube.app.ui.clips.ClipSource
@@ -292,6 +294,7 @@ import com.mytube.app.ui.watch.switchProfile
 import com.mytube.app.ui.watch.WatchViewModel
 import kotlin.math.roundToInt
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.launch
@@ -1622,8 +1625,9 @@ fun App(
             // back into sight is on the chip it was left on.
             val tabsPager = rememberPagerState(initialPage = tabs.indexOf(tab).coerceAtLeast(0)) { tabs.size }
             val tabsPaging = swipePaging(tabsPager)
+            val tabsMoving by remember(tabsPager) { derivedStateOf { tabsPager.restingPage == null } }
             LaunchedEffect(tabsPager, tabs) {
-                snapshotFlow { tabsPager.settledPage }.collect { page -> tabs.getOrNull(page)?.let { tab = it } }
+                snapshotFlow { tabsPager.restingPage }.filterNotNull().collect { page -> tabs.getOrNull(page)?.let { tab = it } }
             }
             LaunchedEffect(tab, tabs) {
                 val index = tabs.indexOf(tab)
@@ -2095,7 +2099,7 @@ fun App(
                                     mediaBaseUrl = baseUrl,
                                     active = clipsArePlaying(
                                         onTab = clipsFront && route is Route.Home,
-                                        tabsMoving = tabsPager.isScrollInProgress,
+                                        tabsMoving = tabsMoving,
                                         covered = agentOpen,
                                     ),
                                     videoOpen = watching?.minimised == false,
@@ -2481,7 +2485,7 @@ fun App(
 
                 is Route.SavedClips -> SavedClipsScreen(
                     viewModel = viewModel(key = "clips-saved-$baseUrl-$profileId") {
-                        ClipListViewModel { container.clipRepository.saved(offset = 0) }
+                        ClipListViewModel(container.clipRepository::everySaved)
                     },
                     mediaBaseUrl = baseUrl,
                     onOpenSettings = { navigate(Route.Setup) },

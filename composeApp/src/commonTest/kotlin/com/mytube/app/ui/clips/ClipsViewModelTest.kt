@@ -163,6 +163,26 @@ class ClipsViewModelTest {
     }
 
     @Test
+    fun aDislikedChannelsClipsStillToComeAreTakenAway() = runTest(dispatcher) {
+        clips.answers += listOf(clip("0", "bad"), clip("1", "bad"), clip("2", "good"), clip("3", "bad"), clip("4", "good"))
+        val model = model()
+        model.setShowing(true)
+        runCurrent()
+        model.turnTo(1, 1.0)
+        model.setShowing(false)
+        model.react(model.state.value.clips[1], ClipReaction.Dislike)
+        assertEquals(listOf("0", "1", "2", "4"), model.state.value.clips.map { it.id })
+        assertEquals("1", model.state.value.current?.id, "the one showing stays until it is swiped")
+    }
+
+    @Test
+    fun aDislikeAmongTheSavedTakesNothingAway() = runTest(dispatcher) {
+        val model = model(ClipSource.Saved(listOf(clip("0", "bad"), clip("1", "bad")), at = 0))
+        model.react(model.state.value.clips[0], ClipReaction.Dislike)
+        assertEquals(2, model.state.value.clips.size)
+    }
+
+    @Test
     fun theSavedShelfOpensAtTheOnePressedAndEnds() = runTest(dispatcher) {
         val model = model(ClipSource.Saved(page(0, 3), at = 2))
         assertEquals("2", model.state.value.current?.id)

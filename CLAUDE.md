@@ -582,7 +582,8 @@ press bloom is not clipped), `EdgeGuardTest` (a sideways row on the TV is
   `editedQueue`, `queueMeta`, `libraryShelves`, `channelShelves`,
   `cardCacheKey`, `numberAt`, `recoveryWait`, `backAct`, `HeldOk`,
   `fitsTheCorner`, `rimRuns`, `rimBeat`, `sweepStops`, `clockParts`, `switchProfile`, `lunarDateOf`, `cornerAspect`,
-  `pictureOf`, `pageIn`, `fillsTheScreen`, `clipsArePlaying`, `ClipPaging`.
+  `pictureOf`, `pageIn`, `fillsTheScreen`, `clipsArePlaying`,
+  `ClipPaging`, `restingPage`, `everySaved`.
 - **Regression tests go red on the reported symptom first.** Test bodies for wire
   mapping are copied from the running gateway, not invented.
 - **A `jvm` target exists only to run tests.** It does not contradict "no desktop".
@@ -1349,6 +1350,10 @@ the measurement. Search `docs/changelog.md` for it before arguing with the rule.
   gone. [TikTok's short videos…]
 - **A queue kept for the server drops what the server refuses** (4xx) and
   keeps the rest: one report it would never take held up every one behind it.
+  [TikTok's short videos…]
+- **A tab is the page its pager rests on** (`restingPage`), never
+  `settledPage`: a drag handed on by a chip pager is no scroll of the tabs'
+  own, and that one names the nearest page with the finger still down.
   [TikTok's short videos…]
 - **A pager whose last page is a placeholder has no key**: keyed, it follows
   that page down the list as rows arrive in its place. [TikTok's short

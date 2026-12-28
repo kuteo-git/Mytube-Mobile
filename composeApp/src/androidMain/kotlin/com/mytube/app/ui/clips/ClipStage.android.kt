@@ -9,6 +9,7 @@ import android.widget.FrameLayout
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.key
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.media3.common.util.UnstableApi
 import com.mytube.app.domain.player.ClipPlayers
@@ -27,7 +28,6 @@ private class StageView(context: Context, private val pictures: List<ExoClipPict
 
     init {
         setBackgroundColor(Color.BLACK)
-        clipChildren = true
         pictures.forEach {
             (it.parent as? ViewGroup)?.removeView(it)
             addView(it, LayoutParams(MATCH_PARENT, MATCH_PARENT))
@@ -51,7 +51,8 @@ actual fun ClipStage(players: ClipPlayers, position: () -> Float, modifier: Modi
     key(shown) {
         AndroidView(
             factory = { StageView(it, shown.pictures) },
-            modifier = modifier,
+            // A view draws past its own edge, and the next clip waits just under it.
+            modifier = modifier.clipToBounds(),
             update = { it.position = position() },
             onRelease = { it.removeAllViews() },
         )

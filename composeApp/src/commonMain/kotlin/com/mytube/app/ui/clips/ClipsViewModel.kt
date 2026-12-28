@@ -39,7 +39,7 @@ data class ClipsState(
     val current: Clip? get() = clips.getOrNull(page)
 }
 
-/** Where the clips come from: chosen for the profile without end, or a shelf read to its last. */
+/** Where the clips come from: chosen for the profile without end, or the whole of the saved shelf. */
 sealed interface ClipSource {
     data object ForYou : ClipSource
     data class Saved(val from: List<Clip>, val at: Int) : ClipSource
@@ -59,7 +59,7 @@ class ClipsViewModel(
     private val _state = MutableStateFlow(
         when (source) {
             ClipSource.ForYou -> ClipsState()
-            is ClipSource.Saved -> ClipsState(source.from, source.at)
+            is ClipSource.Saved -> ClipsState(source.from, source.at, ClipsEnd.ThatIsAll)
         },
     )
     val state: StateFlow<ClipsState> = _state.asStateFlow()
@@ -93,10 +93,21 @@ class ClipsViewModel(
 
     fun retry() = askIfFew()
 
-    fun react(clip: Clip, reaction: ClipReaction) = change(
-        to = { if (it.id == clip.id) it.copy(reaction = reaction) else it },
-        back = { if (it.id == clip.id) it.copy(reaction = clip.reaction) else it },
-    ) { repository.react(clip.id, reaction) }
+    fun react(clip: Clip, reaction: ClipReaction) {
+        change(
+            to = { if (it.id == clip.id) it.copy(reaction = reaction) else it },
+            back = { if (it.id == clip.id) it.copy(reaction = clip.reaction) else it },
+        ) { repository.react(clip.id, reaction) }
+        if (reaction == ClipReaction.Dislike && source is ClipSource.ForYou && !clip.followed) hide(clip.handle)
+    }
+
+    /** The server gives no more of a channel disliked; what came before it was goes from the clips to come. */
+    private fun hide(handle: String) {
+        _state.update { now ->
+            now.copy(clips = now.clips.filterIndexed { index, clip -> index <= now.page || clip.handle != handle })
+        }
+        if (showing) askIfFew()
+    }
 
     fun save(clip: Clip, saved: Boolean) = change(
         to = { if (it.id == clip.id) it.copy(saved = saved) else it },
@@ -155,10 +166,7 @@ class ClipsViewModel(
     private suspend fun ask(): ClipsEnd {
         val held = _state.value.clips
         val more = try {
-            when (source) {
-                ClipSource.ForYou -> repository.next(PAGE, held.takeLast(MOST_HELD).map { it.id })
-                is ClipSource.Saved -> repository.saved(held.size)
-            }
+            repository.next(PAGE, held.takeLast(MOST_HELD).map { it.id })
         } catch (e: CancellationException) {
             throw e
         } catch (_: Throwable) {
@@ -167,11 +175,7 @@ class ClipsViewModel(
         // The server may answer before it has heard of what is held here.
         _state.update { now -> now.copy(clips = (now.clips + more).distinctBy { it.id }) }
         report()
-        return when {
-            more.isNotEmpty() -> ClipsEnd.Asking
-            source is ClipSource.Saved -> ClipsEnd.ThatIsAll
-            else -> ClipsEnd.AllSeen
-        }
+        return if (more.isEmpty()) ClipsEnd.AllSeen else ClipsEnd.Asking
     }
 }
 

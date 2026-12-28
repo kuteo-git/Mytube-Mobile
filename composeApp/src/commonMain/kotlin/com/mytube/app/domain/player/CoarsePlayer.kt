@@ -247,11 +247,22 @@ class CoarsePlayer(
         describe(media)
     }
 
-    /** What is playing, for the lock screen; not while the clips have the sound. */
+    /** What is playing, for the lock screen; not until the clips give the sound back. */
     private fun describe(media: PlayingMedia) {
-        if (described || SoundOwner.clipsHaveIt) return
+        if (described) return
+        if (SoundOwner.clipsHaveIt) {
+            describeWhenBack()
+            return
+        }
         described = true
         host.describe(media)
+    }
+
+    private fun describeWhenBack() = SoundOwner.whenBack {
+        loaded?.let {
+            describe(it)
+            refresh()
+        }
     }
 
     private fun open(media: PlayingMedia, startAtSeconds: Double) {
@@ -359,6 +370,7 @@ class CoarsePlayer(
         if (SoundOwner.clipsHaveIt && described) {
             described = false
             host.endSession()
+            describeWhenBack()
         }
     }
 
@@ -391,6 +403,7 @@ class CoarsePlayer(
         narrator?.release()
         narrator = null
         host.leaveSession()
+        loaded = null
         wantsToPlay = false
         schedule()
         engine.stop()

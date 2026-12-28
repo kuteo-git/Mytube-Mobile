@@ -20,6 +20,7 @@ class ClipDeckTest {
         var opens = 0
         var playing = false
         var rewinds = 0
+        var unreachable = false
         override var hasFrame = false
         override var hasFailed = false
         override var onChange: () -> Unit = {}
@@ -28,7 +29,7 @@ class ClipDeckTest {
             opens++
             playing = false
             hasFrame = false
-            hasFailed = false
+            hasFailed = unreachable
         }
         override fun play() { playing = true }
         override fun pause() { playing = false }
@@ -149,6 +150,55 @@ class ClipDeckTest {
         advanceTimeBy(NO_PICTURE_MILLIS * 3)
         assertEquals(1, pictures[0].opens)
         assertEquals(emptyList(), givenUp)
+    }
+
+    @Test
+    fun withTheWifiGoneOneClipIsPassedAndNoMoreUntilAPictureIsBack() = runTest {
+        val deck = deck(backgroundScope)
+        deck.setPlaying(true)
+        deck.turnTo(0)
+        advanceTimeBy(NO_PICTURE_MILLIS * 3)
+        assertEquals(listOf(0), givenUp)
+        pictures[1].unreachable = true
+        deck.turnTo(1)
+        advanceTimeBy(NO_PICTURE_MILLIS * 20)
+        assertEquals(listOf(0), givenUp, "every clip waiting would be used up with nobody watching")
+        assertTrue(pictures[1].opens > 2, "and it is tried until the wifi is back")
+        pictures[1].unreachable = false
+        advanceTimeBy(NO_PICTURE_MILLIS)
+        pictures[1].draw()
+        deck.turnTo(2)
+        advanceTimeBy(NO_PICTURE_MILLIS * 3)
+        assertEquals(listOf(0, 2), givenUp)
+    }
+
+    @Test
+    fun aClipThatFailsWhileItPlaysIsOpenedAgain() = runTest {
+        val deck = deck(backgroundScope)
+        deck.setPlaying(true)
+        deck.turnTo(0)
+        pictures[0].draw()
+        advanceTimeBy(NO_PICTURE_MILLIS * 3)
+        assertEquals(1, pictures[0].opens)
+        time += 5.seconds
+        pictures[0].hasFailed = true
+        pictures[0].onChange()
+        time += 60.seconds
+        assertEquals(5.0, deck.watchedSeconds, "a picture standing still is not watched")
+        advanceTimeBy(NO_PICTURE_MILLIS + 1)
+        assertEquals(2, pictures[0].opens)
+        assertTrue(pictures[0].playing)
+    }
+
+    @Test
+    fun theClipTakenOutOfTheListUnderItsPageGivesWay() = runTest {
+        val deck = deck(backgroundScope)
+        deck.setPlaying(true)
+        deck.turnTo(1)
+        deck.deal(clips.take(1) + clips.drop(2))
+        assertEquals(listOf(clips[2].url), playingNow)
+        deck.deal(clips.take(1))
+        assertEquals(emptyList(), playingNow)
     }
 
     @Test

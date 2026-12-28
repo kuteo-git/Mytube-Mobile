@@ -99,9 +99,28 @@ class CoarsePlayerTest {
         assertEquals(1, host.described)
 
         SoundOwner.giveToVideo()
+        assertEquals(2, host.described, "back on the lock screen once it can play")
         player.play()
         assertTrue(engine.isPlaying)
-        assertEquals(2, host.described, "back on the lock screen once it can play")
+        assertEquals(2, host.described)
+    }
+
+    @Test
+    fun aPausedVideoIsOnTheLockScreenAgainOnceTheClipsAreLeft() {
+        val host = FakeHost()
+        val player = CoarsePlayer(FakeEngine(), host)
+        player.load(media, 0.0)
+        player.play()
+        SoundOwner.giveToClips()
+        player.pause()
+        SoundOwner.giveToVideo()
+        assertEquals(2, host.described)
+
+        SoundOwner.giveToClips()
+        player.pause()
+        player.stop()
+        SoundOwner.giveToVideo()
+        assertEquals(2, host.described, "a video closed meanwhile is not")
     }
 
     @Test

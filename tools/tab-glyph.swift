@@ -12,7 +12,6 @@ guard args.count == 3 else {
     exit(2)
 }
 let config = NSImage.SymbolConfiguration(pointSize: 192, weight: .regular)
-    .applying(NSImage.SymbolConfiguration(paletteColors: [.white]))
 guard let symbol = NSImage(systemSymbolName: args[1], accessibilityDescription: nil)?.withSymbolConfiguration(config) else {
     FileHandle.standardError.write("no symbol named \(args[1])\n".data(using: .utf8)!)
     exit(1)
@@ -25,6 +24,10 @@ let rep = NSBitmapImageRep(
 rep.size = size
 NSGraphicsContext.saveGraphicsState()
 NSGraphicsContext.current = NSGraphicsContext(bitmapImageRep: rep)
-symbol.draw(in: NSRect(origin: .zero, size: size))
+let whole = NSRect(origin: .zero, size: size)
+symbol.draw(in: whole)
+// White afterwards: a palette would paint the mark cut out of a filled symbol too.
+NSColor.white.set()
+whole.fill(using: .sourceAtop)
 NSGraphicsContext.restoreGraphicsState()
 try! rep.representation(using: .png, properties: [:])!.write(to: URL(fileURLWithPath: args[2]))

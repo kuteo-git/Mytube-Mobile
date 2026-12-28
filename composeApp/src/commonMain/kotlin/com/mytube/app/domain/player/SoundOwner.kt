@@ -12,12 +12,22 @@ object SoundOwner {
     var clipsHaveIt = false
         private set
 
+    private var whenBack: () -> Unit = {}
+
     fun giveToClips() {
         clipsHaveIt = true
     }
 
     fun giveToVideo() {
         clipsHaveIt = false
+        val act = whenBack
+        whenBack = {}
+        act()
+    }
+
+    /** What the video there last does once the sound is its own again. */
+    fun whenBack(act: () -> Unit) {
+        whenBack = act
     }
 }
 

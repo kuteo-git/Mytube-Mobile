@@ -29,3 +29,13 @@ interface ClipRepository {
     suspend fun genres(): List<ClipGenre>
     suspend fun chooseGenres(keys: List<String>)
 }
+
+/** Every saved clip: the server gives them a page at a time. */
+suspend fun ClipRepository.everySaved(): List<Clip> {
+    val all = mutableListOf<Clip>()
+    do {
+        val page = saved(all.size)
+        all += page
+    } while (page.isNotEmpty())
+    return all.distinctBy { it.id }
+}
