@@ -3,8 +3,11 @@ package com.mytube.app.domain.repository
 import com.mytube.app.domain.model.Clip
 import com.mytube.app.domain.model.ClipChannel
 import com.mytube.app.domain.model.ClipGenre
+import com.mytube.app.domain.model.ClipCaptions
 import com.mytube.app.domain.model.ClipReaction
 import com.mytube.app.domain.model.ClipWatch
+import com.mytube.app.domain.model.SubtitleCue
+import com.mytube.app.domain.model.TranslationStyle
 
 interface ClipRepository {
     /**
@@ -18,6 +21,12 @@ interface ClipRepository {
      * watched: a view lost is a clip shown twice.
      */
     suspend fun watched(watch: ClipWatch)
+
+    /** The captions at [path], one of [ClipCaptions.Spoken]'s two. */
+    suspend fun captions(path: String): List<SubtitleCue>
+
+    /** Has the server speak the start of a clip not yet swiped to. */
+    suspend fun prepareSpeech(clipId: String, style: TranslationStyle, ttsVoice: String)
 
     suspend fun react(clipId: String, reaction: ClipReaction)
     suspend fun save(clipId: String, saved: Boolean)

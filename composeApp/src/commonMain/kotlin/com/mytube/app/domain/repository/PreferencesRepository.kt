@@ -2,6 +2,7 @@ package com.mytube.app.domain.repository
 
 import com.mytube.app.domain.model.Video
 import com.mytube.app.domain.model.FilmChoice
+import com.mytube.app.domain.model.TranslationStyle
 import com.mytube.app.domain.model.ChartRegion
 
 /**
@@ -142,6 +143,10 @@ interface PreferencesRepository {
     /** Whether the TikTok tab is on the phone's bar. On until switched off on this device. */
     suspend fun clipsTab(): Boolean
     suspend fun setClipsTab(on: Boolean)
+
+    /** The voice every clip's translation is read in: one for them all, where a video has its own. */
+    suspend fun clipStyle(): TranslationStyle
+    suspend fun setClipStyle(style: TranslationStyle)
 
     /**
      * Whether Back from a television's full-screen video keeps it playing in

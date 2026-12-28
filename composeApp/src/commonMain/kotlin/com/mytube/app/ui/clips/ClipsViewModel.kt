@@ -4,8 +4,12 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.mytube.app.domain.model.Clip
 import com.mytube.app.domain.model.ClipReaction
+import com.mytube.app.domain.model.ClipSubtitles
 import com.mytube.app.domain.model.ClipWatch
+import com.mytube.app.domain.model.TranslationStyle
 import com.mytube.app.domain.repository.ClipRepository
+import com.mytube.app.domain.repository.NarrationRepository
+import com.mytube.app.domain.repository.PreferencesRepository
 import kotlin.time.Duration.Companion.milliseconds
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
@@ -47,15 +51,24 @@ sealed interface ClipSource {
 
 /** More are asked for once this few are left below the one showing. */
 private const val FEW_LEFT = 6
-private const val PAGE = 10
+
+/** Few enough that a clip liked or passed over counts for the ones asked for soon after. */
+private const val PAGE = 5
 
 /** While every clip has been seen, how often the server is asked for new ones. */
 private const val ASK_AGAIN_MILLIS = 10_000L
 
 class ClipsViewModel(
     private val repository: ClipRepository,
+    narration: NarrationRepository,
+    preferences: PreferencesRepository,
     private val source: ClipSource,
 ) : ViewModel() {
+    private val reader = ClipReader(repository, narration, preferences, viewModelScope)
+
+    /** What is read and written over the current clip. */
+    val reading: StateFlow<ClipReading> = reader.state
+
     private val _state = MutableStateFlow(
         when (source) {
             ClipSource.ForYou -> ClipsState()
@@ -71,7 +84,9 @@ class ClipsViewModel(
     /** The tab is on the screen, or has left it. */
     fun setShowing(showing: Boolean) {
         this.showing = showing
-        if (!showing) return
+        if (!showing) return reader.rest()
+        reader.readSwitches()
+        read()
         report()
         askIfFew()
     }
@@ -82,6 +97,7 @@ class ClipsViewModel(
         if (page == left.page) return
         left.current?.let { watched(it, watchedSeconds) }
         _state.update { it.copy(page = page.coerceIn(0, it.clips.size)) }
+        read()
         report()
         askIfFew()
     }
@@ -92,6 +108,16 @@ class ClipsViewModel(
     }
 
     fun retry() = askIfFew()
+
+    fun toggleNarration() = reader.toggleNarration()
+    fun chooseSubtitles(chosen: ClipSubtitles) = reader.chooseSubtitles(chosen)
+    fun chooseStyle(style: TranslationStyle) = reader.chooseStyle(style)
+
+    private fun read() {
+        if (!showing) return
+        val now = _state.value
+        reader.show(now.current, coming = now.clips.drop(now.page + 1))
+    }
 
     fun react(clip: Clip, reaction: ClipReaction) {
         change(
@@ -106,6 +132,7 @@ class ClipsViewModel(
         _state.update { now ->
             now.copy(clips = now.clips.filterIndexed { index, clip -> index <= now.page || clip.handle != handle })
         }
+        read()
         if (showing) askIfFew()
     }
 
@@ -174,6 +201,7 @@ class ClipsViewModel(
         }
         // The server may answer before it has heard of what is held here.
         _state.update { now -> now.copy(clips = (now.clips + more).distinctBy { it.id }) }
+        read()
         report()
         return if (more.isEmpty()) ClipsEnd.AllSeen else ClipsEnd.Asking
     }

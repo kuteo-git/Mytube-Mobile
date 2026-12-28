@@ -3,6 +3,8 @@ package com.mytube.app.player
 import com.mytube.app.domain.player.ClipPicture
 import com.mytube.app.domain.player.ClipPlayers
 import com.mytube.app.domain.player.DECK_PICTURES
+import com.mytube.app.domain.player.NarrationHost
+import com.mytube.app.domain.player.VideoSound
 import platform.UIKit.UIView
 
 /** Built in Swift (`ClipPlayer.swift`), where AVFoundation can be observed. */
@@ -29,6 +31,8 @@ class IosClipPlayers(create: () -> IosClipPicture) : ClipPlayers {
     }
 
     override fun leaveSound() = Unit
+
+    override fun narrationHost(sound: VideoSound): NarrationHost = IosNarrationHost(sound)
 
     override fun release() {
         interruptions.stop()

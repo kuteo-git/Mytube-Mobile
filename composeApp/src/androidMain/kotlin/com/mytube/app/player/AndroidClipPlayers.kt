@@ -31,6 +31,8 @@ import com.mytube.app.domain.player.ClipPicture
 import com.mytube.app.domain.player.ClipPlayers
 import com.mytube.app.domain.player.DECK_PICTURES
 import com.mytube.app.domain.player.DeckClip
+import com.mytube.app.domain.player.NarrationHost
+import com.mytube.app.domain.player.VideoSound
 
 /** One of the clips tab's three players, over a surface of its own as [ExoEngine]'s is. */
 @UnstableApi
@@ -108,7 +110,9 @@ class ExoClipPicture(context: Context) : FrameLayout(context), ClipPicture {
 
     override fun play() = player.play()
     override fun pause() = player.pause()
-    override fun rewind() = player.seekTo(0)
+    override fun seekTo(seconds: Double) = player.seekTo((seconds * 1000).toLong())
+    override val positionSeconds: Double get() = player.currentPosition / 1000.0
+    override var volume: Float by player::volume
 
     fun dispose() {
         player.release()
@@ -169,8 +173,16 @@ class AndroidClipPlayers(private val app: Context) : ClipPlayers {
         listening = false
     }
 
+    private var speakers: AndroidNarrationHost? = null
+
+    override fun narrationHost(sound: VideoSound): NarrationHost {
+        speakers?.dispose()
+        return AndroidNarrationHost(app, sound).also { speakers = it }
+    }
+
     override fun release() {
         leaveSound()
+        speakers?.dispose()
         pictures.forEach { it.dispose() }
     }
 }

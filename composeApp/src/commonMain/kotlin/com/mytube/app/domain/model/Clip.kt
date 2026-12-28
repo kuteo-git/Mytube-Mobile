@@ -21,9 +21,28 @@ data class Clip(
     val reaction: ClipReaction = ClipReaction.None,
     val saved: Boolean = false,
     val followed: Boolean = false,
+    val captions: ClipCaptions = ClipCaptions.None,
 ) {
     /** Where TikTok itself shows it, which is what is shared. */
     val originalUrl: String get() = "https://www.tiktok.com/@$handle/video/$id"
+}
+
+/** What is said in a clip, as TikTok's own captions of it. */
+sealed interface ClipCaptions {
+    /** Nobody speaks in it, or TikTok wrote nothing down. */
+    data object None : ClipCaptions
+
+    data class Spoken(
+        /** The language it is spoken in, as `en`. */
+        val language: String,
+        /** What its translation and narration are asked for by, as a video's are. */
+        val videoId: String,
+        val path: String,
+        /** Where its Vietnamese captions are once it is translated; empty for a clip in Vietnamese. */
+        val vietnamesePath: String,
+    ) : ClipCaptions {
+        val isTranslated: Boolean get() = vietnamesePath.isNotEmpty()
+    }
 }
 
 /** How long a clip was watched, for the server to learn from. */

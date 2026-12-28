@@ -435,6 +435,14 @@ class GatewayDataSource(private val client: HttpClient) {
         }.orThrow()
     }
 
+    suspend fun prepareClipSpeech(baseUrl: String, userId: String, clipId: String, style: String, ttsVoice: String) {
+        client.post("${baseUrl.trimEnd('/')}/api/clips/$clipId/speech") {
+            identify(userId)
+            parameter("style", style)
+            ttsVoice(ttsVoice)
+        }.orThrow()
+    }
+
     suspend fun reactToClip(baseUrl: String, userId: String, clipId: String, reaction: ClipReaction) {
         client.put("${baseUrl.trimEnd('/')}/api/clips/$clipId/reaction") {
             identify(userId)

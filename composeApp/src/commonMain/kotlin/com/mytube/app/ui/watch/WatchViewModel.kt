@@ -18,6 +18,8 @@ import com.mytube.app.domain.model.NarrationStatus
 import com.mytube.app.domain.model.SpokenLanguage
 import com.mytube.app.domain.model.TranslationStyle
 import com.mytube.app.domain.model.VideoTranslation
+import com.mytube.app.domain.model.MACHINE_SUBTITLES
+import com.mytube.app.domain.model.isVietnamese
 import com.mytube.app.domain.model.narratesOnOpen
 import com.mytube.app.domain.model.StoryboardState
 import com.mytube.app.domain.model.SubtitleTrack
@@ -850,12 +852,44 @@ class WatchViewModel(
     fun selectSubtitles(language: String) {
         val current = _state.value as? WatchState.Playing ?: return
         val next = if (current.subtitleLanguage == language) "" else language
-        _state.value = current.copy(subtitleLanguage = next, subtitleCues = emptyList())
-        player.showSubtitles(next)
-        loadCues(next)
-        if (next == MACHINE_SUBTITLES) refreshTranslation()
+        showSubtitles(current, next)
         viewModelScope.launch { runCatching { preferences.setSubtitleLanguage(next) } }
         rememberFilmChoice()
+    }
+
+    private fun showSubtitles(current: WatchState.Playing, language: String) {
+        _state.value = current.copy(subtitleLanguage = language, subtitleCues = emptyList())
+        player.showSubtitles(language)
+        loadCues(language)
+        if (language == MACHINE_SUBTITLES) refreshTranslation()
+    }
+
+    /**
+     * Follow the switches as the clips left them: narration and subtitles are
+     * one choice for both, and this video was paused underneath while it was
+     * changed there. A broadcast and a film with choices of its own keep theirs.
+     */
+    fun readSwitches() {
+        val left = _state.value as? WatchState.Playing ?: return
+        if (left.isLive || filmChoice is FilmChoice.Chosen) return
+        viewModelScope.launch {
+            // Pressed on this video, the switch said the same as the device's:
+            // where they differ it was the clips' that was pressed last.
+            if (press != Press.None && preferences.narration() != (press == Press.On)) press = Press.None
+            val narrates = !playsElsewhere && opensNarrated()
+            val wanted = preferences.subtitleLanguage()
+            val now = _state.value as? WatchState.Playing ?: return@launch
+            if (now.video.id != left.video.id) return@launch
+            if (wanted != now.subtitleLanguage && (wanted.isEmpty() || now.video.subtitles.any { it.language == wanted })) {
+                showSubtitles(now, wanted)
+            }
+            if (narrates && !now.narrating) {
+                startNarration(now.playback.positionSeconds, PassVoice.Videos)
+            } else if (!narrates && now.narrating) {
+                _state.update { if (it is WatchState.Playing) it.copy(narrating = false) else it }
+                narrationOff()
+            }
+        }
     }
 
     /**
@@ -2167,9 +2201,6 @@ class WatchViewModel(
     }
 }
 
-/** The language of the subtitles the server translates into, as it names them. */
-internal const val MACHINE_SUBTITLES = "vi-x-mt"
-
 /** Which voice a pass is asked for in. */
 private sealed interface PassVoice {
     /** The video's own: whatever was chosen for it before, or the draft. */
@@ -2178,6 +2209,3 @@ private sealed interface PassVoice {
     /** Newly chosen, and recorded for the video by the asking. */
     data class Chosen(val style: TranslationStyle) : PassVoice
 }
-
-/** Vietnamese, whoever wrote it: `vi`, or the machine's `vi-x-mt`. */
-private fun String.isVietnamese() = substringBefore('-') == "vi"

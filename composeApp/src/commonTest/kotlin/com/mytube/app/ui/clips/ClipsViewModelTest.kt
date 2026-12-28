@@ -5,7 +5,11 @@ import com.mytube.app.domain.model.ClipChannel
 import com.mytube.app.domain.model.ClipGenre
 import com.mytube.app.domain.model.ClipReaction
 import com.mytube.app.domain.model.ClipWatch
+import com.mytube.app.domain.model.SubtitleCue
+import com.mytube.app.domain.model.TranslationStyle
 import com.mytube.app.domain.repository.ClipRepository
+import com.mytube.app.ui.cast.Prefs
+import com.mytube.app.ui.watch.RecordedPasses
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
@@ -24,7 +28,7 @@ import kotlinx.coroutines.test.setMain
 private fun clip(id: String, handle: String = "c$id") =
     Clip(id, handle, handle, "", aspect = 0.5f, durationSeconds = 10.0, likes = 1)
 
-private class FakeClips : ClipRepository {
+internal class FakeClips : ClipRepository {
     val answers = ArrayDeque<List<Clip>>()
     val asked = mutableListOf<List<String>>()
     val watched = mutableListOf<ClipWatch>()
@@ -43,6 +47,8 @@ private class FakeClips : ClipRepository {
     override suspend fun followed(): List<ClipChannel> = emptyList()
     override suspend fun genres(): List<ClipGenre> = emptyList()
     override suspend fun chooseGenres(keys: List<String>) = Unit
+    override suspend fun captions(path: String): List<SubtitleCue> = emptyList()
+    override suspend fun prepareSpeech(clipId: String, style: TranslationStyle, ttsVoice: String) = Unit
 }
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -54,7 +60,7 @@ class ClipsViewModelTest {
     @AfterTest fun tearDown() = Dispatchers.resetMain()
 
     private fun page(from: Int, count: Int = 10) = (from until from + count).map { clip("$it") }
-    private fun model(source: ClipSource = ClipSource.ForYou) = ClipsViewModel(clips, source)
+    private fun model(source: ClipSource = ClipSource.ForYou) = ClipsViewModel(clips, RecordedPasses(), Prefs(), source)
 
     @Test
     fun nothingIsAskedForUntilTheTabIsOnTheScreen() = runTest(dispatcher) {

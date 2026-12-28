@@ -33,7 +33,9 @@ class ClipDeckTest {
         }
         override fun play() { playing = true }
         override fun pause() { playing = false }
-        override fun rewind() { rewinds++ }
+        override fun seekTo(seconds: Double) { positionSeconds = seconds; if (seconds == 0.0) rewinds++ }
+        override var positionSeconds = 0.0
+        override var volume = 1f
         fun draw() { hasFrame = true; onChange() }
     }
 
@@ -104,6 +106,33 @@ class ClipDeckTest {
             deck.turnTo(page)
             assertEquals(listOf(clips[page].url), playingNow, "at $page")
         }
+    }
+
+    @Test
+    fun aClipDuckedUnderItsNarrationIsFullAgainOnceLeft() = runTest {
+        val deck = deck(backgroundScope)
+        deck.setPlaying(true)
+        deck.turnTo(0)
+        deck.volume = 0.2f
+        assertEquals(0.2f, pictures[pictureOf(0)].volume)
+        deck.turnTo(1)
+        assertEquals(1f, pictures[pictureOf(0)].volume, "it is the picture of page 3 next")
+        assertEquals(1f, deck.volume)
+    }
+
+    @Test
+    fun seekingAndThePlaceAreTheCurrentClips() = runTest {
+        val deck = deck(backgroundScope)
+        assertEquals(0.0, deck.positionSeconds)
+        assertFalse(deck.isPlaying)
+        deck.setPlaying(true)
+        deck.turnTo(2)
+        deck.seekTo(7.0)
+        assertEquals(7.0, deck.positionSeconds)
+        assertEquals(7.0, pictures[pictureOf(2)].positionSeconds)
+        assertFalse(deck.isPlaying, "nothing is seen of it yet")
+        pictures[pictureOf(2)].draw()
+        assertTrue(deck.isPlaying)
     }
 
     @Test

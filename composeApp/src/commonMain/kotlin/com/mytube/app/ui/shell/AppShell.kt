@@ -58,6 +58,7 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.lerp
@@ -143,9 +144,10 @@ fun AppShell(
      * the shell, not a child — had no way to read the same number, so it stayed
      * put while the tab bar it sits on slid away and ended up floating over the
      * feed. One value, animated once, used by everything that has to move with
-     * the bars.
+     * the bars. Read as the bar is drawn, so its going composes nothing: it
+     * leaves under a swipe on the TikTok tab.
      */
-    barsHidden: Float = 0f,
+    barsHidden: () -> Float = { 0f },
     /**
      * How far the **top** bar and everything pinned under it have left, 0 to 1.
      *
@@ -157,11 +159,10 @@ fun AppShell(
      * reader scrolling a feed with anything playing kept the chip row on screen
      * for ever. See [barTravel].
      *
-     * Defaulted to `barsHidden`'s own value by the caller rather than here:
-     * a default of 0 would leave a caller that forgot it with a top bar nailed
-     * open, which is the bug this parameter exists to end.
+     * No default: a caller that forgot it would have a top bar nailed open,
+     * which is the bug this parameter exists to end.
      */
-    topHidden: Float = barsHidden,
+    topHidden: Float,
     /**
      * How far the bar has narrowed to make room for the miniplayer: 0 whole,
      * 1 collapsed.
@@ -409,7 +410,7 @@ private fun BottomBar(
     onSearchHold: (() -> Unit)?,
     onSearchRelease: () -> Unit,
     searchLabel: String,
-    hidden: Float,
+    hidden: () -> Float,
     /**
      * 0 while the bar is whole, 1 once it has narrowed to the selected tab.
      *
@@ -444,7 +445,9 @@ private fun BottomBar(
     Box(
         modifier
             .fillMaxWidth()
-            .offset { IntOffset(0, (hidden * height).roundToInt()) }
+            // Moved as it is placed, for the top bar's reason.
+            .offset { IntOffset(0, (hidden() * height).roundToInt()) }
+            .graphicsLayer { alpha = 1f - hidden() }
             // The margins are outside the pane and the home indicator's inset is
             // one of them: a floating capsule keeps its shape and moves, where
             // the full-width band it replaces stretched down to the screen's

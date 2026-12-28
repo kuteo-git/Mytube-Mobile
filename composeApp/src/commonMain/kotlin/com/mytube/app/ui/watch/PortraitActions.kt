@@ -6,6 +6,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 import com.mytube.app.domain.model.Reaction
 import com.mytube.app.domain.model.Video
 import com.mytube.app.ui.i18n.LocalStrings
@@ -67,19 +69,21 @@ internal fun PortraitActions(
 }
 
 @Composable
-private fun ActionItem(
+internal fun ActionItem(
     id: String,
     symbol: String,
     icon: ImageVector,
     label: String,
     onPress: () -> Unit,
     flipped: Boolean = false,
+    width: Dp = 56.dp,
 ) {
     GlassItem(id = id, symbol = symbol, onPress = onPress) {
         ControlButton(
             icon = icon,
             label = label,
             onClick = onPress,
+            width = width,
             modifier = if (flipped) Modifier.scale(scaleX = 1f, scaleY = -1f) else Modifier,
         )
     }

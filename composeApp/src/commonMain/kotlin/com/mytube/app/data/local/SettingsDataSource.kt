@@ -56,6 +56,9 @@ object SettingsKeys {
     /** Whether the TikTok tab is on the bar. On until switched off. */
     const val CLIPS_TAB = "clips.tab"
 
+    /** The voice the clips' translations are read in, by its wire name. */
+    const val CLIP_STYLE = "clips.translationStyle"
+
     /** Clips watched here and not yet told to the server; see [KeptClipViews]. */
     const val CLIP_VIEWS = "clips.unsentViews"
 }

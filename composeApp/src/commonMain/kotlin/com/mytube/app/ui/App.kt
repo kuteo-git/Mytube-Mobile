@@ -1,5 +1,7 @@
 package com.mytube.app.ui
 
+import com.mytube.app.ui.watch.CONTROLS_FADE_MILLIS
+import androidx.compose.animation.core.Animatable
 import kotlin.time.Clock
 import androidx.compose.runtime.rememberUpdatedState
 import com.mytube.app.domain.model.AgentAbout
@@ -276,7 +278,7 @@ import com.mytube.app.domain.repository.everySaved
 import com.mytube.app.ui.clips.ClipGenresScreen
 import com.mytube.app.ui.clips.ClipListViewModel
 import com.mytube.app.ui.clips.ClipSource
-import com.mytube.app.ui.clips.ClipsCorner
+import com.mytube.app.ui.clips.clipsMenu
 import com.mytube.app.ui.clips.ClipsScreen
 import com.mytube.app.ui.clips.ClipsViewModel
 import com.mytube.app.ui.clips.FollowedClipChannelsScreen
@@ -1019,6 +1021,10 @@ fun App(
             // The playing sitting's `openAgain`, false when nothing plays here.
             var openWatchAgain: (List<QueueItem>, StartAt) -> Boolean by remember { mutableStateOf({ _, _ -> false }) }
             var voiceToWatch: (String) -> Unit by remember { mutableStateOf({}) }
+            var switchesToWatch: () -> Unit by remember { mutableStateOf({}) }
+            val clipsViewModel: (ClipSource) -> ClipsViewModel = { source ->
+                ClipsViewModel(container.clipRepository, container.narrationRepository, container.preferencesRepository, source)
+            }
             // The clips are what is on the screen: the video on the bar is
             // paused and put out of sight for as long as they are, and there
             // again, still paused, once they are left.
@@ -1030,6 +1036,16 @@ fun App(
                     pauseWatch()
                 } else {
                     SoundOwner.giveToVideo()
+                    switchesToWatch()
+                }
+            }
+            // The tab bar goes with everything else over a clip. Written and
+            // read outside composition: it changes under a swipe.
+            val clipsBare = remember { mutableStateOf(false) }
+            val clipsBar = remember { Animatable(0f) }
+            LaunchedEffect(clipsFront) {
+                snapshotFlow { clipsFront && clipsBare.value }.collectLatest { bare ->
+                    clipsBar.animateTo(if (bare) 1f else 0f, tween(CONTROLS_FADE_MILLIS))
                 }
             }
             // The household's speakers. The store outlives every screen — a
@@ -1943,7 +1959,7 @@ fun App(
                     AppShell(
                         current = tab,
                         tabs = tabs,
-                        barsHidden = barsHidden,
+                        barsHidden = clipsBar::value,
                         topHidden = topHidden,
                         collapse = collapse,
                         paintsBars = tab == Tab.Clips,
@@ -2092,9 +2108,8 @@ fun App(
                                 }
 
                                 Tab.Clips -> ClipsScreen(
-                                    viewModel = viewModel(key = "clips-$baseUrl-$profileId") {
-                                        ClipsViewModel(container.clipRepository, ClipSource.ForYou)
-                                    },
+                                    name = "clips",
+                                    viewModel = viewModel(key = "clips-$baseUrl-$profileId") { clipsViewModel(ClipSource.ForYou) },
                                     playersFactory = container.clipPlayers,
                                     mediaBaseUrl = baseUrl,
                                     active = clipsArePlaying(
@@ -2104,13 +2119,13 @@ fun App(
                                     ),
                                     videoOpen = watching?.minimised == false,
                                     bottomInset = tabBarFoot(),
-                                    corner = {
-                                        ClipsCorner(
-                                            onSaved = { navigate(Route.SavedClips) },
-                                            onFollowed = { navigate(Route.ClipChannels) },
-                                            onGenres = { navigate(Route.ClipGenres) },
-                                        )
-                                    },
+                                    menu = clipsMenu(
+                                        LocalStrings.current,
+                                        onSaved = { navigate(Route.SavedClips) },
+                                        onFollowed = { navigate(Route.ClipChannels) },
+                                        onGenres = { navigate(Route.ClipGenres) },
+                                    ),
+                                    onBare = { clipsBare.value = it },
                                 )
 
                                 // The watch-history shelf, a tab again — the one
@@ -2492,9 +2507,8 @@ fun App(
                     onOpen = { clips, at -> navigate(Route.SavedClip(clips, at)) },
                 )
                 is Route.SavedClip -> ClipsScreen(
-                    viewModel = remember(current) {
-                        ClipsViewModel(container.clipRepository, ClipSource.Saved(current.clips, current.at))
-                    },
+                    name = "saved-clip",
+                    viewModel = remember(current) { clipsViewModel(ClipSource.Saved(current.clips, current.at)) },
                     playersFactory = container.clipPlayers,
                     mediaBaseUrl = baseUrl,
                     active = clipsArePlaying(
@@ -2504,7 +2518,8 @@ fun App(
                     ),
                     videoOpen = watching?.minimised == false,
                     bottomInset = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding(),
-                    corner = {},
+                    menu = emptyList(),
+                    onBare = {},
                 )
                 is Route.ClipChannels -> FollowedClipChannelsScreen(
                     viewModel = viewModel(key = "clips-channels-$baseUrl-$profileId") {
@@ -2845,6 +2860,7 @@ fun App(
                 pauseWatch = { watch.pause() }
                 openWatchAgain = { list, start -> watch.openAgain(list, start) }
                 voiceToWatch = { chosen -> watch.chooseTtsVoice(chosen) }
+                switchesToWatch = watch::readSwitches
                 if (television) {
                     val tvPlaying = remember(watch) {
                         TvPlaying(
@@ -2873,6 +2889,7 @@ fun App(
                         pauseWatch = {}
                         openWatchAgain = { _, _ -> false }
                         voiceToWatch = {}
+                        switchesToWatch = {}
                     }
                 }
                 // Casting is the phone's: the television is the screen the

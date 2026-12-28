@@ -9,6 +9,9 @@ import com.mytube.app.domain.model.ClipChannel
 import com.mytube.app.domain.model.ClipGenre
 import com.mytube.app.domain.model.ClipReaction
 import com.mytube.app.domain.model.ClipWatch
+import com.mytube.app.domain.model.SubtitleCue
+import com.mytube.app.domain.model.TranslationStyle
+import com.mytube.app.domain.model.parseWebVtt
 import com.mytube.app.domain.repository.ClipRepository
 import com.mytube.app.domain.repository.ServerRepository
 
@@ -34,6 +37,12 @@ class ClipRepositoryImpl(
     private suspend fun send() = views.send { view ->
         gateway.clipWatched(server.requireBaseUrl(), view.profile, view.clip, view.seconds, view.loops)
     }
+
+    override suspend fun captions(path: String): List<SubtitleCue> =
+        parseWebVtt(gateway.subtitleFile(server.requireBaseUrl().trimEnd('/') + path))
+
+    override suspend fun prepareSpeech(clipId: String, style: TranslationStyle, ttsVoice: String) =
+        gateway.prepareClipSpeech(server.requireBaseUrl(), server.profileId(), clipId, style.wire, ttsVoice)
 
     override suspend fun react(clipId: String, reaction: ClipReaction) =
         gateway.reactToClip(server.requireBaseUrl(), server.profileId(), clipId, reaction)

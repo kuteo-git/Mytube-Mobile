@@ -562,6 +562,8 @@ interface Strings {
     /** The TikTok tab, and the pages its corner button opens. */
     val navClips: String
     val clipsMenu: String
+    /** The subtitles in the language a clip is spoken in. */
+    val clipsOriginalWords: String
     val clipsAsking: String
     val clipsAllSeen: String
     val clipsAllSeenDetail: String
@@ -966,6 +968,7 @@ object EnglishStrings : Strings {
 
     override val navClips = "TikTok"
     override val clipsMenu = "Saved, channels, genres"
+    override val clipsOriginalWords = "Original"
     override val clipsAsking = "Finding clips"
     override val clipsAllSeen = "You have seen them all"
     override val clipsAllSeenDetail = "New ones are being fetched and will appear here."
@@ -1381,6 +1384,7 @@ object VietnameseStrings : Strings {
 
     override val navClips = "TikTok"
     override val clipsMenu = "Đã lưu, kênh, thể loại"
+    override val clipsOriginalWords = "Bản gốc"
     override val clipsAsking = "Đang tìm clip"
     override val clipsAllSeen = "Bạn đã xem hết rồi"
     override val clipsAllSeenDetail = "Clip mới đang được tải về và sẽ hiện ở đây."

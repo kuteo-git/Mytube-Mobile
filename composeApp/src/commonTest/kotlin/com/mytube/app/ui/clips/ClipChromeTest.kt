@@ -1,0 +1,55 @@
+package com.mytube.app.ui.clips
+
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
+
+class ClipChromeTest {
+    private val chrome = ClipChrome(slop = 10f)
+
+    private fun drag(vararg by: Float) = by.forEach {
+        assertEquals(Offset.Zero, chrome.onPreScroll(Offset(0f, it), NestedScrollSource.UserInput), "it takes none of the drag")
+    }
+
+    @Test
+    fun aFingerThatOnlyTremblesChangesNothing() {
+        chrome.grabbed()
+        drag(-6f, 5f, -6f, 5f)
+        assertTrue(chrome.shown)
+        chrome.show(false)
+        drag(-6f, 5f, 4f)
+        assertFalse(chrome.shown)
+    }
+
+    @Test
+    fun aClipPeekedAtLeavesThemAsTheyWere() {
+        chrome.grabbed()
+        drag(-40f)
+        assertFalse(chrome.shown)
+        chrome.rested(turned = false)
+        assertTrue(chrome.shown)
+
+        chrome.show(false)
+        chrome.grabbed()
+        drag(-40f)
+        chrome.rested(turned = false)
+        assertFalse(chrome.shown)
+    }
+
+    @Test
+    fun aClipTurnedToIsBare() {
+        chrome.grabbed()
+        drag(-40f)
+        chrome.rested(turned = true)
+        assertFalse(chrome.shown)
+    }
+
+    @Test
+    fun theSettlingOfASwipeSaysNothing() {
+        chrome.onPreScroll(Offset(0f, -500f), NestedScrollSource.SideEffect)
+        assertTrue(chrome.shown)
+    }
+}

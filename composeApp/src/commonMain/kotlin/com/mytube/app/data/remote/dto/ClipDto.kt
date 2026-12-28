@@ -1,6 +1,7 @@
 package com.mytube.app.data.remote.dto
 
 import com.mytube.app.domain.model.Clip
+import com.mytube.app.domain.model.ClipCaptions
 import com.mytube.app.domain.model.ClipChannel
 import com.mytube.app.domain.model.ClipGenre
 import com.mytube.app.domain.model.ClipReaction
@@ -22,6 +23,15 @@ data class ClipDto(
     val reaction: String? = null,
     val saved: Boolean? = null,
     val followed: Boolean? = null,
+    val captions: ClipCaptionsDto? = null,
+)
+
+@Serializable
+data class ClipCaptionsDto(
+    val language: String? = null,
+    val videoId: String? = null,
+    val url: String? = null,
+    val vietnameseUrl: String? = null,
 )
 
 @Serializable
@@ -63,7 +73,14 @@ private fun ClipDto.toDomain(): Clip? {
         reaction = ClipReaction.entries.firstOrNull { it.wireName == reaction } ?: ClipReaction.None,
         saved = saved ?: false,
         followed = followed ?: false,
+        captions = captions?.toDomain() ?: ClipCaptions.None,
     )
+}
+
+private fun ClipCaptionsDto.toDomain(): ClipCaptions {
+    val path = url?.ifBlank { null } ?: return ClipCaptions.None
+    val videoId = videoId?.ifBlank { null } ?: return ClipCaptions.None
+    return ClipCaptions.Spoken(language.orEmpty(), videoId, path, vietnameseUrl.orEmpty())
 }
 
 /** What nearly every clip is, for one whose size was not said. */

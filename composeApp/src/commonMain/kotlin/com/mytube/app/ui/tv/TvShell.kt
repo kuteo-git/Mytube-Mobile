@@ -209,7 +209,7 @@ fun TvShell(
                     open = open,
                     onClick = corner.expand,
                     modifier = anchor.onHeldOk(heldOk) {
-                        show(listOf(MenuAction(strings.turnVideoOff, checked = false, corner.turnOff)))
+                        show(listOf(MenuAction(strings.turnVideoOff, checked = false, onClick = corner.turnOff)))
                         true
                     },
                 ) { tint -> Icon(PlayIcon, null, tint = tint, modifier = Modifier.size(GLYPH)) }

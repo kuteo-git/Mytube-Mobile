@@ -20,6 +20,7 @@ import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
 
 /**
@@ -117,6 +118,8 @@ fun GlassPane(
                     height = (layout.size.height / density).toDouble(),
                     cornerRadius = shape.radius,
                     visible = true,
+                    driftX = 0.0,
+                    driftY = 0.0,
                     items = emptyList(),
                     pressed = false,
                 )
@@ -147,9 +150,18 @@ fun GlassPane(
     // beside it had already gone. The flag is pushed at the *start* of the fade,
     // and both sides run the same duration.
     val visible = LocalGlassVisible.current
-    LaunchedEffect(pane, contents, visible, pressed) {
+    val drift = LocalGlassDrift.current
+    LaunchedEffect(pane, contents, visible, pressed, drift) {
         if (pane.width > 0.0) {
-            NativeGlassRegistry.put(pane.copy(items = contents, visible = visible, pressed = pressed))
+            NativeGlassRegistry.put(
+                pane.copy(
+                    items = contents,
+                    visible = visible,
+                    pressed = pressed,
+                    driftX = drift.x.value.toDouble(),
+                    driftY = drift.y.value.toDouble(),
+                ),
+            )
         }
     }
 
@@ -238,7 +250,7 @@ fun GlassItem(
     val rows = menu.mapIndexed { i, action ->
         val rowId = "$id/menu/$i"
         NativeGlassRegistry.presses[rowId] = { tick(); action.onClick() }
-        NativeGlassMenuRow(id = rowId, label = action.label, checked = action.checked)
+        NativeGlassMenuRow(id = rowId, label = action.label, checked = action.checked, section = action.section)
     }
 
     // Re-registered on every recomposition, because the lambda is usually a new
@@ -346,11 +358,18 @@ val LocalNativeGlass = compositionLocalOf { false }
  */
 val LocalGlassVisible = compositionLocalOf { true }
 
+/**
+ * How far the panes under this point move as they fade out: the controls over
+ * a TikTok clip leave towards the edge they stand by. Read only where the
+ * platform draws the glass, which is not moved by a layer Compose moves.
+ */
+val LocalGlassDrift = compositionLocalOf { DpOffset.Zero }
+
 internal val LocalGlassItems =
     compositionLocalOf<SnapshotStateMap<String, NativeGlassItem>?> { null }
 
 private val EMPTY_RECT =
-    NativeGlassPane("", 0.0, 0.0, 0.0, 0.0, -1.0, true, emptyList(), pressed = false)
+    NativeGlassPane("", 0.0, 0.0, 0.0, 0.0, -1.0, true, 0.0, 0.0, emptyList(), pressed = false)
 
 private val EMPTY_ITEM = NativeGlassItem(
     id = "",

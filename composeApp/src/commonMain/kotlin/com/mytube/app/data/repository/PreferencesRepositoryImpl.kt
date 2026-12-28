@@ -10,6 +10,7 @@ import com.mytube.app.domain.model.AudioPick
 import com.mytube.app.domain.model.FilmQuality
 import com.mytube.app.domain.model.ChartRegion
 import com.mytube.app.domain.model.FilmChoice
+import com.mytube.app.domain.model.TranslationStyle
 import com.mytube.app.domain.model.DEFAULT_DUCK_LEVEL
 import com.mytube.app.domain.model.DEFAULT_VOICE_LEVEL
 import com.mytube.app.domain.repository.PreferencesRepository
@@ -81,6 +82,11 @@ class PreferencesRepositoryImpl(
     override suspend fun clipsTab(): Boolean = settings.get(SettingsKeys.CLIPS_TAB) != "false"
 
     override suspend fun setClipsTab(on: Boolean) = write(SettingsKeys.CLIPS_TAB, on)
+
+    override suspend fun clipStyle(): TranslationStyle =
+        TranslationStyle.fromWire(settings.get(SettingsKeys.CLIP_STYLE).orEmpty())
+
+    override suspend fun setClipStyle(style: TranslationStyle) = settings.set(SettingsKeys.CLIP_STYLE, style.wire)
 
     override suspend fun tvMiniPlayer(): Boolean = settings.get(SettingsKeys.TV_MINI_PLAYER) != "false"
 

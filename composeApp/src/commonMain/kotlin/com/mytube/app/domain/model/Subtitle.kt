@@ -168,3 +168,9 @@ private fun stripTags(line: String): String {
  */
 fun cueAt(cues: List<SubtitleCue>, seconds: Double): SubtitleCue? =
     cues.firstOrNull { seconds >= it.startSeconds && seconds < it.endSeconds }
+
+/** The language of the subtitles the server translates into, as it names them. */
+const val MACHINE_SUBTITLES = "vi-x-mt"
+
+/** Vietnamese, whoever wrote it: `vi`, or the machine's `vi-x-mt`. */
+fun String.isVietnamese(): Boolean = substringBefore('-') == "vi"

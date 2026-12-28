@@ -9,24 +9,35 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.mytube.app.ui.i18n.LocalStrings
 import com.mytube.app.ui.home.Space
+import com.mytube.app.ui.shell.rememberSelectionTick
 import com.mytube.app.ui.theme.Tokens
+import kotlinx.coroutines.delay
 
 /**
  * What a double tap on the picture has asked for, and which side asked.
@@ -169,13 +180,81 @@ private const val FADE_OUT_MILLIS = 260
  * still seeking. Reported from the phone. Inside a run every tap is one more
  * step, so a run of n taps jumps n − 1 steps whatever its parity.
  */
-fun tapJump(running: Boolean, double: Boolean, forward: Boolean): Double {
+fun tapJump(running: Boolean, double: Boolean, forward: Boolean, step: Double): Double {
     val taps = when {
         running -> if (double) 2 else 1
         double -> 1
         else -> 0
     }
-    return taps * if (forward) SKIP_SECONDS else -SKIP_SECONDS
+    return taps * if (forward) step else -step
+}
+
+/** The jump of the run of taps going on, to draw with [SeekRippleOverlay]; see [seekTaps]. */
+@Stable
+class SeekTaps {
+    var ripple by mutableStateOf(SeekRipple())
+        internal set
+}
+
+@Composable
+fun rememberSeekTaps(): SeekTaps {
+    val taps = remember { SeekTaps() }
+    // `taps` accumulates so a run reads 10, 20, 30 rather than flashing "10"
+    // three times, and it is cleared by a coroutine rather than by the fade:
+    // how it looks and how long it may still be added to are two different
+    // durations, and tying them together makes a badge that cannot be caught.
+    LaunchedEffect(taps.ripple.taps) {
+        if (!taps.ripple.visible) return@LaunchedEffect
+        delay(RIPPLE_LINGER_MILLIS)
+        // The side is carried over, not defaulted: it is what the fade-out is
+        // still drawn on.
+        taps.ripple = taps.ripple.copy(seconds = 0)
+    }
+    return taps
+}
+
+/**
+ * A tap on a picture shows or hides its controls; a double tap on either half
+ * jumps [step] seconds that way, and every further tap [step] more.
+ *
+ * One `detectTapGestures` with both, not a clickable beside it. Two
+ * recognisers would each see the first tap and the toggle would fire *and* the
+ * jump. Here the single tap waits for the double-tap window to expire before
+ * showing the controls, about 300ms: the price of the two gestures never
+ * disagreeing, and what YouTube does too.
+ */
+@Composable
+fun Modifier.seekTaps(taps: SeekTaps, step: Double, onToggle: () -> Unit, onJump: (Double) -> Unit): Modifier {
+    val tick = rememberSelectionTick()
+    val toggle by rememberUpdatedState(onToggle)
+    val jumpBy by rememberUpdatedState(onJump)
+    return pointerInput(taps, step) {
+        // focus-guard: a picture under a finger. The television's is `TvWatchScreen`, which reads the remote itself.
+        // Read when the finger comes down, not when the tap is decided: a
+        // single tap is decided a double-tap window later, and by then the run
+        // it belonged to may have closed.
+        var running = false
+        fun jumpOrToggle(offset: Offset, double: Boolean) {
+            val forward = offset.x >= size.width / 2f
+            val jump = tapJump(running, double, forward, step)
+            if (jump == 0.0) {
+                toggle()
+                return
+            }
+            tick()
+            jumpBy(jump)
+            // Only added to while the run is going the same way. A tap on the
+            // other side is a new intention, not twenty seconds less of this one.
+            val now = taps.ripple
+            val sofar = if (now.visible && now.forward == forward) now.seconds else 0
+            taps.ripple = SeekRipple(sofar + jump.toInt(), forward, now.taps + 1)
+        }
+        detectTapGestures(
+            onPress = { running = taps.ripple.visible },
+            onTap = { jumpOrToggle(it, double = false) },
+            onDoubleTap = { jumpOrToggle(it, double = true) },
+        )
+    }
 }
 
 /**

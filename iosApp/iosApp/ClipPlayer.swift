@@ -84,8 +84,31 @@ final class ClipPlayer: NSObject, IosClipPicture {
         player.pause()
     }
 
-    func rewind() {
-        player.seek(to: .zero, toleranceBefore: .zero, toleranceAfter: .zero)
+    func seekTo(seconds: Double) {
+        seeks += 1
+        let this = seeks
+        seekingTo = seconds
+        player.seek(to: CMTime(seconds: seconds, preferredTimescale: 600), toleranceBefore: .zero, toleranceAfter: .zero) { [weak self] _ in
+            DispatchQueue.main.async {
+                guard let self, self.seeks == this else { return }
+                self.seekingTo = nil
+            }
+        }
+    }
+
+    /// Where a seek on its way is going: the player's clock is where it was until it lands.
+    private var seekingTo: Double?
+    private var seeks = 0
+
+    var positionSeconds: Double {
+        if let seekingTo { return seekingTo }
+        let at = player.currentTime().seconds
+        return at.isFinite ? at : 0
+    }
+
+    var volume: Float {
+        get { player.volume }
+        set { player.volume = newValue }
     }
 
     func dispose() { close() }
@@ -99,6 +122,8 @@ final class ClipPlayer: NSObject, IosClipPicture {
         looper = nil
         player.removeAllItems()
         surface.picture = nil
+        seeks += 1
+        seekingTo = nil
         hasFrame = false
         hasFailed = false
     }

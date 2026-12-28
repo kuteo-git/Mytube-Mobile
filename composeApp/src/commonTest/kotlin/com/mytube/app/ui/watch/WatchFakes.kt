@@ -90,6 +90,8 @@ internal object InstantPreferences : PreferencesRepository {
     override suspend fun clipsTab() = true
     override suspend fun setClipsTab(on: Boolean) = Unit
     override suspend fun tvMiniPlayer() = true
+    override suspend fun clipStyle() = TranslationStyle.Draft
+    override suspend fun setClipStyle(style: TranslationStyle) = Unit
     override suspend fun setTvMiniPlayer(on: Boolean) {}
     override suspend fun filmChoice(id: String): com.mytube.app.domain.model.FilmChoice =
         com.mytube.app.domain.model.FilmChoice.Unchosen

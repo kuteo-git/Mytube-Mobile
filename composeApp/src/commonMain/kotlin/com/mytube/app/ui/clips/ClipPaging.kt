@@ -1,8 +1,11 @@
 package com.mytube.app.ui.clips
 
+import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.ScrollScope
 import androidx.compose.foundation.gestures.TargetedFlingBehavior
+import androidx.compose.foundation.gestures.scrollable
 import androidx.compose.foundation.interaction.DragInteraction
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.pager.PagerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -10,6 +13,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import com.mytube.app.ui.shell.glideBy
 import com.mytube.app.ui.shell.pageAfterSwipe
@@ -24,6 +28,9 @@ import kotlin.math.abs
  * peeked at and let go of was not turned to.
  */
 class ClipPaging internal constructor(private val state: PagerState, private val density: Float) {
+    /** What the finger on the clips is doing. */
+    val finger = MutableInteractionSource()
+
     var heading by mutableIntStateOf(state.currentPage)
         internal set
 
@@ -66,7 +73,21 @@ fun clipPaging(state: PagerState): ClipPaging {
     val density = LocalDensity.current.density
     val paging = remember(state, density) { ClipPaging(state, density) }
     LaunchedEffect(paging) {
-        state.interactionSource.interactions.collect { if (it is DragInteraction.Start) paging.grabbed() }
+        paging.finger.interactions.collect { if (it is DragInteraction.Start) paging.grabbed() }
     }
     return paging
 }
+
+/**
+ * Turns the clips by a finger anywhere on this, their own buttons included:
+ * those stand over the pager, not in it, and a swipe begun on one would stop
+ * there. The pager scrolls by this alone (`userScrollEnabled = false`).
+ */
+fun Modifier.turnsClips(state: PagerState, paging: ClipPaging): Modifier = scrollable(
+    state = state,
+    orientation = Orientation.Vertical,
+    // As a pager's own: a finger going up turns to the next.
+    reverseDirection = true,
+    flingBehavior = paging.fling,
+    interactionSource = paging.finger,
+)

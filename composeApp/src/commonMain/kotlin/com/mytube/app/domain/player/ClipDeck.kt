@@ -20,7 +20,9 @@ interface ClipPicture {
     /** From where it stands, round and round. */
     fun play()
     fun pause()
-    fun rewind()
+    fun seekTo(seconds: Double)
+    val positionSeconds: Double
+    var volume: Float
 
     /** Whether what is on the picture is a frame of what was opened last. */
     val hasFrame: Boolean
@@ -53,6 +55,9 @@ interface ClipPlayers {
     /** Asks the system for the sound. False when it will not give it. */
     fun takeSound(): Boolean
     fun leaveSound()
+
+    /** The narrator's speakers, ducking [sound]; the platform's to let go with the rest. */
+    fun narrationHost(sound: VideoSound): NarrationHost
     fun release()
 }
 
@@ -81,6 +86,8 @@ fun pageIn(index: Int, position: Float): Int {
  * Three players for the clip showing and its neighbours: the next is open and
  * on its first frame before it is asked for, so turning to it is only play.
  *
+ * What it sounds like is the clip on the current page.
+ *
  * Main thread, all of it.
  */
 class ClipDeck(
@@ -89,7 +96,7 @@ class ClipDeck(
     /** The clip on the current page will not play; the screen goes on to the next. */
     private val onGivenUp: (page: Int) -> Unit,
     private val time: TimeSource = TimeSource.Monotonic,
-) {
+) : VideoSound {
     init {
         require(pictures.size == DECK_PICTURES)
     }
@@ -119,6 +126,20 @@ class ClipDeck(
         pictures.forEach { it.onChange = ::refresh }
     }
 
+    private val current: ClipPicture? get() = if (page in clips.indices) pictures[pictureOf(page)] else null
+
+    override val isPlaying: Boolean get() = playing && current?.let { it.hasFrame && !it.hasFailed } == true
+    override val positionSeconds: Double get() = current?.positionSeconds ?: 0.0
+    override var volume: Float
+        get() = current?.volume ?: 1f
+        set(level) {
+            current?.volume = level
+        }
+
+    fun seekTo(seconds: Double) {
+        current?.seekTo(seconds)
+    }
+
     /** The list as it is now. A clip already open stays open; another in the current page's place starts. */
     fun deal(clips: List<DeckClip>) {
         val was = this.clips.getOrNull(page)
@@ -135,7 +156,10 @@ class ClipDeck(
         this.page = page
         watchedMillis = 0
         playingSince = null
-        if (left in clips.indices) pictures[pictureOf(left)].pause()
+        if (left in clips.indices) pictures[pictureOf(left)].run {
+            pause()
+            volume = 1f
+        }
         if (page !in clips.indices) {
             watchdog?.cancel()
             return
@@ -161,7 +185,7 @@ class ClipDeck(
     fun openNeighbours() {
         for (near in listOf(page + 1, page - 1)) {
             if (near !in clips.indices) continue
-            if (!hold(near)) pictures[pictureOf(near)].rewind()
+            if (!hold(near)) pictures[pictureOf(near)].seekTo(0.0)
         }
         refresh()
     }
@@ -169,10 +193,7 @@ class ClipDeck(
     fun setPlaying(playing: Boolean) {
         if (this.playing == playing) return
         this.playing = playing
-        if (page in clips.indices) {
-            val picture = pictures[pictureOf(page)]
-            if (playing) picture.play() else picture.pause()
-        }
+        current?.run { if (playing) play() else pause() }
         refresh()
         watch()
     }
@@ -196,11 +217,10 @@ class ClipDeck(
 
     private fun refresh() {
         _framed.value = held.indices.filter { pictures[it].hasFrame }.mapNotNull { held[it]?.id }.toSet()
-        val current = if (playing && page in clips.indices) pictures[pictureOf(page)] else null
-        val moving = current != null && current.hasFrame && !current.hasFailed
+        val moving = isPlaying
         if (moving) gaveUpLast = false
         // One that stops half way, long after it was last watched for.
-        if (current?.hasFailed == true && watchdog?.isActive != true) watch()
+        if (playing && current?.hasFailed == true && watchdog?.isActive != true) watch()
         if (moving && playingSince == null) playingSince = time.markNow()
         if (!moving) playingSince?.let {
             watchedMillis += it.elapsedNow().inWholeMilliseconds

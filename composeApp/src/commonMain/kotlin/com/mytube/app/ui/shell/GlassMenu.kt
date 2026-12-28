@@ -68,7 +68,13 @@ import kotlin.math.roundToInt
  * row that is the current choice, in a menu that is a choice of one: a tick
  * beside it, a change of kind rather than of shade.
  */
-data class MenuAction(val label: String, val checked: Boolean, val onClick: () -> Unit)
+data class MenuAction(
+    val label: String,
+    val checked: Boolean,
+    /** The heading it stands under with the rows beside it that say the same, or empty for none. */
+    val section: String = "",
+    val onClick: () -> Unit,
+)
 
 /**
  * The one menu that can be open, and where it is anchored.
@@ -267,7 +273,16 @@ fun BoxScope.GlassMenu() {
                     .width(IntrinsicSize.Max)
                     .padding(vertical = EDGE_PADDING),
             ) {
-                MenuHost.actions.forEach { action ->
+                MenuHost.actions.forEachIndexed { index, action ->
+                    if (action.section.isNotEmpty() && action.section != MenuHost.actions.getOrNull(index - 1)?.section) {
+                        Text(
+                            text = action.section,
+                            color = Tokens.text2,
+                            fontSize = 12.sp,
+                            lineHeight = 16.sp,
+                            modifier = Modifier.padding(start = Space.lg, end = Space.lg, top = Space.md, bottom = Space.xs),
+                        )
+                    }
                     // The row squashes under a finger like every other control
                     // — one movement for one gesture, whatever it is on.
                     val source = remember { MutableInteractionSource() }

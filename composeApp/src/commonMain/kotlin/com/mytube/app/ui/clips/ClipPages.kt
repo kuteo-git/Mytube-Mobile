@@ -16,7 +16,6 @@ import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -27,7 +26,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -41,6 +39,7 @@ import com.mytube.app.domain.model.ClipGenre
 import com.mytube.app.ui.home.Radius
 import com.mytube.app.ui.home.Space
 import com.mytube.app.ui.i18n.LocalStrings
+import com.mytube.app.ui.i18n.Strings
 import com.mytube.app.ui.i18n.VietnameseStrings
 import com.mytube.app.ui.settings.TickIcon
 import com.mytube.app.ui.shell.EmptyState
@@ -52,35 +51,16 @@ import com.mytube.app.ui.shell.detailContentPadding
 import com.mytube.app.ui.shell.glassSource
 import com.mytube.app.ui.shell.pressable
 import com.mytube.app.ui.shell.pressableCard
-import com.mytube.app.ui.shell.pressableGlassControl
-import com.mytube.app.ui.shell.rememberMenuAnchor
 import com.mytube.app.ui.theme.MytubeTheme
 import com.mytube.app.ui.theme.Tokens
 import org.jetbrains.compose.ui.tooling.preview.Preview
 
-/** The tab's one way to its pages: the button in its corner. */
-@Composable
-fun ClipsCorner(onSaved: () -> Unit, onFollowed: () -> Unit, onGenres: () -> Unit) {
-    val strings = LocalStrings.current
-    val (anchor, show) = rememberMenuAnchor()
-    Box(
-        anchor
-            .size(48.dp)
-            .pressableGlassControl(CircleShape) {
-                show(
-                    listOf(
-                        MenuAction(strings.clipsSavedTitle, checked = false, onClick = onSaved),
-                        MenuAction(strings.clipsFollowedTitle, checked = false, onClick = onFollowed),
-                        MenuAction(strings.clipsGenresTitle, checked = false, onClick = onGenres),
-                    ),
-                )
-            }
-            .darkOverPicture(CircleShape),
-        contentAlignment = Alignment.Center,
-    ) {
-        Icon(ClipsMenuIcon, contentDescription = strings.clipsMenu, tint = Color.White, modifier = Modifier.size(22.dp))
-    }
-}
+/** The tab's one way to its pages: the menu in its corner. */
+fun clipsMenu(strings: Strings, onSaved: () -> Unit, onFollowed: () -> Unit, onGenres: () -> Unit): List<MenuAction> = listOf(
+    MenuAction(strings.clipsSavedTitle, checked = false, onClick = onSaved),
+    MenuAction(strings.clipsFollowedTitle, checked = false, onClick = onFollowed),
+    MenuAction(strings.clipsGenresTitle, checked = false, onClick = onGenres),
+)
 
 @Composable
 private fun <T> ClipListPage(
