@@ -10980,3 +10980,12 @@ translation and narration a video has. On branch `feat/tiktok`.
   looper says failed. `ClipPlayer` now listens to the looper.
 - **A menu with nothing sampled under it is solid**, as it was on the
   television: on Android the buttons read through it.
+- **Measured on the iPhone 16e simulator** (screen recorded, ten swipes up a
+  run, frames later than 25 / 35 / 50 ms). The first round: 32 / 2 / 0 and
+  38 / 2 / 0; this one, the same evening: 26 / 3 / 0. After the simulator was
+  started again the same swipes gave three times as many, and the build before
+  the last fix gave as many as the one after it (eight swipes, in turn: 93 and
+  88 against 76 and 86 later than 25 ms), so a number is only good beside
+  another taken in the same sitting. On the Android emulator, compiled ahead,
+  3.4 to 5.8 % janky against the first round's 0.5 %, the 99th percentile 32 to
+  44 ms against 34. Not measured on a phone.
