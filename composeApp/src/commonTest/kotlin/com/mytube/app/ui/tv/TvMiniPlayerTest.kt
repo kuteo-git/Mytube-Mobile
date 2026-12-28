@@ -60,4 +60,20 @@ class TvMiniPlayerTest {
         assertEquals(WIDEST_CORNER, shape(PlaybackState(pictureAspect = 12f)))
         assertEquals(NARROWEST_CORNER, shape(PlaybackState(pictureAspect = 0.01f)))
     }
+
+    private fun rimRuns(playback: PlaybackState, hasPicture: Boolean = true) =
+        WatchState.Playing(video = video, playback = playback, hasPicture = hasPicture).rimRuns()
+
+    /** The running rim says "playing", so it is there for nothing else. */
+    @Test
+    fun theRimRunsOnlyWhileTheVideoPlays() {
+        assertTrue(rimRuns(PlaybackState(isPlaying = true)))
+        assertFalse(rimRuns(PlaybackState(isPlaying = false)), "paused")
+        assertFalse(rimRuns(PlaybackState(isPlaying = true), hasPicture = false), "still its cover")
+        assertFalse(rimRuns(PlaybackState(isPlaying = true, isBuffering = true)), "the spinner's turn")
+        assertFalse(rimRuns(PlaybackState(isPlaying = true, error = "refused")))
+        assertFalse(rimRuns(PlaybackState(isPlaying = true, hasEnded = true)))
+        assertFalse(WatchState.Loading(Cover.None).rimRuns())
+        assertFalse(WatchState.Failed("").rimRuns())
+    }
 }

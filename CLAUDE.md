@@ -416,7 +416,8 @@ set to (`TvSettings`).
 
 **The video in the corner** (2026-12-27, `TvMiniPlayer`): bottom right,
 135dp high and as wide as the picture's shape makes it (a quarter of the
-screen for 16:9), over every page, watched and never focused. "Now
+screen for 16:9), over every page, watched and never focused, a light running round its edge
+while it plays and only then (`RunningRim`, `rimRuns`). "Now
 playing" on the rail, there only while it is, puts it back on the whole
 screen, held it opens "Turn video off"; OK held anywhere else, on a card or
 not, does the same as the rail's press, and is a press with nothing in the
@@ -568,7 +569,7 @@ press bloom is not clipped), `EdgeGuardTest` (a sideways row on the TV is
   `SpeechCutter`, `tvAgentStatus`, `answerTravels`, `TightSpeech`, `arranged`,
   `editedQueue`, `queueMeta`, `libraryShelves`, `channelShelves`,
   `cardCacheKey`, `numberAt`, `recoveryWait`, `backAct`, `HeldOk`,
-  `fitsTheCorner`, `clockParts`, `switchProfile`, `lunarDateOf`, `cornerAspect`.
+  `fitsTheCorner`, `rimRuns`, `rimBeat`, `sweepStops`, `clockParts`, `switchProfile`, `lunarDateOf`, `cornerAspect`.
 - **Regression tests go red on the reported symptom first.** Test bodies for wire
   mapping are copied from the running gateway, not invented.
 - **A `jvm` target exists only to run tests.** It does not contradict "no desktop".
@@ -1507,6 +1508,10 @@ the measurement. Search `docs/changelog.md` for it before arguing with the rule.
 
 ### Measuring
 
+- **A script that presses OK on the household's television reads what is
+  focused first**: one that looked for a word on the screen opened a film in a
+  member's history. A broadcast writes none. [A light runs round the corner's
+  video while it plays]
 - **A reference can have the fault too**: the lunar date matched Apple's
   calendar day for day and both said "0/4" on one of them. Beside the
   comparison, test what must hold by itself. [The lunar date, and the corner

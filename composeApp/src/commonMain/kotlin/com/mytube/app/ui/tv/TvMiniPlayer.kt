@@ -20,6 +20,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -67,12 +68,17 @@ fun TvMiniPlayerContent(
     KeepScreenOn((state as? WatchState.Playing)?.playback?.isPlaying == true)
     val pictureWidth = MINI_HEIGHT * state.cornerAspect()
     val width by animateDpAsState(pictureWidth, tween(RESHAPE_MILLIS), label = "corner width")
+    Box(modifier.padding(end = TV_SAFE_HORIZONTAL, bottom = TV_SAFE_VERTICAL).size(width, MINI_HEIGHT)) {
+        CornerPicture(state, player, mediaBaseUrl, pictureWidth)
+        // Beside the window, not in it: the window's clip would cut the glow in half.
+        RunningRim(state.rimRuns(), Modifier.matchParentSize())
+    }
+}
+
+@Composable
+private fun CornerPicture(state: WatchState, player: VideoPlayer?, mediaBaseUrl: String, pictureWidth: Dp) {
     Box(
-        modifier
-            .padding(end = TV_SAFE_HORIZONTAL, bottom = TV_SAFE_VERTICAL)
-            .size(width, MINI_HEIGHT)
-            .clip(RoundedCornerShape(Radius.thumbnail))
-            .background(Color.Black),
+        Modifier.fillMaxSize().clip(RoundedCornerShape(Radius.thumbnail)).background(Color.Black),
         contentAlignment = Alignment.Center,
     ) {
         when (state) {
@@ -104,6 +110,11 @@ fun TvMiniPlayerContent(
         }
     }
 }
+
+/** Whether the light runs round the window: only while there is a picture and it moves. */
+internal fun WatchState.rimRuns(): Boolean =
+    this is WatchState.Playing && hasPicture && playback.isPlaying && !playback.isBuffering &&
+        !playback.hasEnded && playback.error.isEmpty()
 
 /**
  * Whether Back from the whole screen keeps this video in the corner: one on
