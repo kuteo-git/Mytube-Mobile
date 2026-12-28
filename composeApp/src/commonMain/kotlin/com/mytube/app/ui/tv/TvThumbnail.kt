@@ -29,8 +29,6 @@ import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
 import coil3.compose.LocalPlatformContext
 import coil3.request.ImageRequest
-import coil3.size.Dimension
-import coil3.size.Size as CoilSize
 import com.mytube.app.ui.home.BadgeBackground
 import com.mytube.app.ui.home.OpeningOverlay
 import com.mytube.app.ui.home.Radius
@@ -39,6 +37,7 @@ import com.mytube.app.ui.home.formatDuration
 import com.mytube.app.ui.shell.PressUnder
 import com.mytube.app.ui.shell.pressable
 import com.mytube.app.ui.theme.Tokens
+import kotlin.math.roundToInt
 
 /**
  * A video's picture on a television, and the thing focus lands on.
@@ -75,10 +74,12 @@ fun TvThumbnail(
     val context = LocalPlatformContext.current
     // Dropped for the URL it came as when YouTube has no 1280x720 picture.
     var sharper by remember(thumbnail) { mutableStateOf(sharperYouTubeThumbnail(thumbnail)) }
-    val request = remember(thumbnail, sharper, decodeWidth) {
+    val request = remember(thumbnail, sharper, decodeWidth, aspectRatio) {
         ImageRequest.Builder(context)
             .data(sharper ?: thumbnail)
-            .size(CoilSize(Dimension(decodeWidth), Dimension.Undefined))
+            // Both sides: with no height, Coil takes a picture it already has
+            // for too small and loads it again, for every card scrolled back to.
+            .size(decodeWidth, (decodeWidth / aspectRatio).roundToInt())
             .memoryCacheKey(cardCacheKey(thumbnail))
             .build()
     }

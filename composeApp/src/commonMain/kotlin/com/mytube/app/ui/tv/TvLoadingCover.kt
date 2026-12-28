@@ -39,12 +39,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil3.compose.LocalPlatformContext
 import coil3.request.ImageRequest
-import coil3.size.Dimension
 import com.mytube.app.ui.home.imageModel
 import com.mytube.app.ui.shell.TV_SAFE_HORIZONTAL
 import com.mytube.app.ui.shell.TV_SAFE_VERTICAL
 import com.mytube.app.ui.watch.Cover
-import coil3.size.Size as CoilSize
 
 /**
  * The video being opened, from the press to its first frame: its picture
@@ -66,14 +64,14 @@ internal fun TvLoadingCover(
         if (cover.hasPicture) {
             // Decoded at the screen's width, never a card's: the picture is
             // stretched over the whole television.
-            val width = with(LocalDensity.current) { maxWidth.roundToPx() }
+            val (width, height) = with(LocalDensity.current) { maxWidth.roundToPx() to maxHeight.roundToPx() }
             val context = LocalPlatformContext.current
             // Dropped for the URL it came as when YouTube has no 1280x720 picture.
             var sharper by remember(cover) { mutableStateOf(sharperYouTubeThumbnail(cover.thumbnailPath)) }
-            val request = remember(cover, sharper, width) {
+            val request = remember(cover, sharper, width, height) {
                 ImageRequest.Builder(context)
                     .data(sharper ?: imageModel(mediaBaseUrl, cover.thumbnailPath))
-                    .size(CoilSize(Dimension(width), Dimension.Undefined))
+                    .size(width, height)
                     .build()
             }
             // The card's own picture, already decoded, drawn until the large
