@@ -33,6 +33,9 @@ class WatchSwitchesTest {
     @AfterTest fun tearDown() = Dispatchers.resetMain()
 
     private class Switches(var narrates: Boolean, var subtitles: String) : PreferencesRepository by Prefs() {
+        var fills = false
+        override suspend fun videoFill() = fills
+        override suspend fun setVideoFill(on: Boolean) { fills = on }
         override suspend fun narration() = narrates
         override suspend fun setNarration(on: Boolean) { narrates = on }
         override suspend fun subtitleLanguage() = subtitles
@@ -95,6 +98,17 @@ class WatchSwitchesTest {
         advanceUntilIdle()
         assertFalse(model.playing.narrating)
         assertEquals("", model.playing.subtitleLanguage)
+    }
+
+    @Test
+    fun aPictureLeftFillingTheScreenIsKeptForTheNextVideo() = runTest(dispatcher) {
+        val switches = Switches(narrates = false, subtitles = "")
+        val model = open(switches)
+        assertFalse(model.playing.fillsSideways)
+        model.keepFill(true)
+        advanceUntilIdle()
+        assertTrue(model.playing.fillsSideways && switches.fills)
+        assertTrue(open(switches).playing.fillsSideways)
     }
 
     @Test

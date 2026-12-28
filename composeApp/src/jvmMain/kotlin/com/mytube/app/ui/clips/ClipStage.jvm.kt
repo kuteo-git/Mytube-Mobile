@@ -6,6 +6,6 @@ import androidx.compose.ui.Modifier
 import com.mytube.app.domain.player.ClipPlayers
 
 @Composable
-actual fun ClipStage(players: ClipPlayers, position: () -> Float, modifier: Modifier) {
+actual fun ClipStage(players: ClipPlayers, position: () -> Float, zoom: (page: Int) -> Float, modifier: Modifier) {
     Box(modifier)
 }

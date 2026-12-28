@@ -50,4 +50,5 @@ data class ClipWatch(val clipId: String, val seconds: Double, val loops: Int)
 
 data class ClipChannel(val handle: String, val name: String)
 
-data class ClipGenre(val key: String, val chosen: Boolean)
+/** A genre or a country clips may be chosen from, by the server's key, and whether it is. */
+data class ClipChoice(val key: String, val chosen: Boolean)

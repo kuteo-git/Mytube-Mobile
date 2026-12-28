@@ -88,6 +88,14 @@ class PreferencesRepositoryImpl(
 
     override suspend fun setClipStyle(style: TranslationStyle) = settings.set(SettingsKeys.CLIP_STYLE, style.wire)
 
+    override suspend fun clipsFill(): Boolean = settings.get(SettingsKeys.CLIPS_FILL) != "false"
+
+    override suspend fun setClipsFill(on: Boolean) = write(SettingsKeys.CLIPS_FILL, on)
+
+    override suspend fun videoFill(): Boolean = settings.get(SettingsKeys.VIDEO_FILL) == "true"
+
+    override suspend fun setVideoFill(on: Boolean) = write(SettingsKeys.VIDEO_FILL, on)
+
     override suspend fun tvMiniPlayer(): Boolean = settings.get(SettingsKeys.TV_MINI_PLAYER) != "false"
 
     override suspend fun setTvMiniPlayer(on: Boolean) = write(SettingsKeys.TV_MINI_PLAYER, on)

@@ -67,7 +67,6 @@ import com.mytube.app.ui.shell.LocalGlassDrift
 import com.mytube.app.ui.shell.LocalGlassVisible
 import com.mytube.app.ui.shell.LocalNativeGlass
 import com.mytube.app.ui.shell.MenuAction
-import com.mytube.app.ui.shell.MenuHost
 import com.mytube.app.ui.shell.pressable
 import com.mytube.app.ui.theme.Tokens
 import com.mytube.app.ui.watch.ActionItem
@@ -75,11 +74,8 @@ import com.mytube.app.ui.watch.CONTROLS_FADE_MILLIS
 import com.mytube.app.ui.watch.CaptionsIcon
 import com.mytube.app.ui.watch.ClockPane
 import com.mytube.app.ui.watch.ClockReadout
-import com.mytube.app.ui.watch.DiscButton
 import com.mytube.app.ui.watch.GlassMenuItem
 import com.mytube.app.ui.watch.HIDE_AFTER_MILLIS
-import com.mytube.app.ui.watch.PauseIcon
-import com.mytube.app.ui.watch.PlayIcon
 import com.mytube.app.ui.watch.SaveFilledIcon
 import com.mytube.app.ui.watch.SaveIcon
 import com.mytube.app.ui.watch.SeekBar
@@ -94,6 +90,8 @@ import kotlinx.coroutines.delay
 /** What the controls over a clip can do. */
 class ClipActions(
     val onPlayPause: () -> Unit,
+    /** Two fingers have left the clip filling the screen, or whole. */
+    val onFill: (Boolean) -> Unit,
     val onSeek: (Double) -> Unit,
     val onReact: (Clip, ClipReaction) -> Unit,
     val onSave: (Clip) -> Unit,
@@ -110,7 +108,7 @@ private val DRIFT = 40.dp
 /**
  * Everything over a clip but the tab bar: the words and the menu at the top,
  * the channel and its buttons at the right, the time and the seek line above
- * the bar, pause in the middle.
+ * the bar.
  *
  * One for all the clips and outside the pager: the glass is the platform's on
  * iOS 26, a layer that follows no scroll. Hidden, it is not placed, so it
@@ -128,7 +126,6 @@ internal fun ClipControls(
     mediaBaseUrl: String,
     /** On the screen and at rest, so the platform may draw its glass. */
     active: Boolean,
-    paused: Boolean,
     /** Where the clip has got to, in seconds. */
     position: () -> Double,
     menu: List<MenuAction>,
@@ -161,20 +158,6 @@ internal fun ClipControls(
             TopWords(name, current?.text.orEmpty(), menu, fade, onMenu)
             if (current != null) {
                 ClipButtons(name, current, reading, mediaBaseUrl, fade, chrome, onMenu, actions)
-                // Out of the menu's way, as the player's are: the platform draws it over every Compose pixel.
-                CompositionLocalProvider(LocalGlassVisible provides (LocalGlassVisible.current && !MenuHost.open)) {
-                    Box(Modifier.align(Alignment.Center).leaving(fade, DpOffset.Zero)) {
-                        DiscButton(
-                            id = "$name-play",
-                            symbol = if (paused) "play.fill" else "pause.fill",
-                            icon = if (paused) PlayIcon else PauseIcon,
-                            label = if (paused) LocalStrings.current.play else LocalStrings.current.pause,
-                            enabled = true,
-                            size = 64.dp,
-                            onClick = { actions.onPlayPause(); chrome.touched() },
-                        )
-                    }
-                }
                 ClipTime(name, current, shown && active, position, fade, bottomInset, chrome, actions.onSeek)
             }
         }

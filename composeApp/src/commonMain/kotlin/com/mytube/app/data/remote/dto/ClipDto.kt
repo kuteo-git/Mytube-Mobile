@@ -3,7 +3,7 @@ package com.mytube.app.data.remote.dto
 import com.mytube.app.domain.model.Clip
 import com.mytube.app.domain.model.ClipCaptions
 import com.mytube.app.domain.model.ClipChannel
-import com.mytube.app.domain.model.ClipGenre
+import com.mytube.app.domain.model.ClipChoice
 import com.mytube.app.domain.model.ClipReaction
 import kotlinx.serialization.Serializable
 
@@ -41,10 +41,13 @@ data class ClipChannelsDto(val channels: List<ClipChannelDto>? = null)
 data class ClipChannelDto(val handle: String? = null, val name: String? = null)
 
 @Serializable
-data class ClipGenresDto(val genres: List<ClipGenreDto>? = null)
+data class ClipGenresDto(val genres: List<ClipChoiceDto>? = null)
 
 @Serializable
-data class ClipGenreDto(val key: String? = null, val chosen: Boolean? = null)
+data class ClipRegionsDto(val regions: List<ClipChoiceDto>? = null)
+
+@Serializable
+data class ClipChoiceDto(val key: String? = null, val chosen: Boolean? = null)
 
 @Serializable
 data class ClipViewBody(val watchedSeconds: Double, val loops: Int)
@@ -53,7 +56,7 @@ data class ClipViewBody(val watchedSeconds: Double, val loops: Int)
 data class ClipReactionBody(val reaction: String)
 
 @Serializable
-data class ClipGenresBody(val keys: List<String>)
+data class ClipChoicesBody(val keys: List<String>)
 
 /** A clip with no id cannot be asked for, and is left out. */
 fun ClipsDto.toDomain(): List<Clip> = clips.orEmpty().mapNotNull { it.toDomain() }
@@ -98,6 +101,10 @@ fun ClipChannelsDto.toDomain(): List<ClipChannel> = channels.orEmpty().mapNotNul
     ClipChannel(handle, dto.name?.ifBlank { null } ?: handle)
 }
 
-fun ClipGenresDto.toDomain(): List<ClipGenre> = genres.orEmpty().mapNotNull { dto ->
-    ClipGenre(dto.key?.ifBlank { null } ?: return@mapNotNull null, dto.chosen ?: false)
+fun ClipGenresDto.toDomain(): List<ClipChoice> = genres.toDomain()
+
+fun ClipRegionsDto.toDomain(): List<ClipChoice> = regions.toDomain()
+
+private fun List<ClipChoiceDto>?.toDomain(): List<ClipChoice> = orEmpty().mapNotNull { dto ->
+    ClipChoice(dto.key?.ifBlank { null } ?: return@mapNotNull null, dto.chosen ?: false)
 }

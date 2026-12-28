@@ -2,7 +2,7 @@ package com.mytube.app.ui.clips
 
 import com.mytube.app.domain.model.Clip
 import com.mytube.app.domain.model.ClipChannel
-import com.mytube.app.domain.model.ClipGenre
+import com.mytube.app.domain.model.ClipChoice
 import com.mytube.app.domain.model.ClipReaction
 import com.mytube.app.domain.model.ClipWatch
 import com.mytube.app.domain.model.SubtitleCue
@@ -18,7 +18,9 @@ import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runCurrent
@@ -33,11 +35,14 @@ internal class FakeClips : ClipRepository {
     val asked = mutableListOf<List<String>>()
     val watched = mutableListOf<ClipWatch>()
     var refuses = false
+    var takes = 0L
 
     override suspend fun next(count: Int, have: List<String>): List<Clip> {
         asked += have
         if (refuses) error("no answer")
-        return answers.removeFirstOrNull().orEmpty()
+        val answer = answers.removeFirstOrNull().orEmpty()
+        delay(takes)
+        return answer
     }
     override suspend fun watched(watch: ClipWatch) { watched += watch }
     override suspend fun react(clipId: String, reaction: ClipReaction) { if (refuses) error("no answer") }
@@ -45,8 +50,10 @@ internal class FakeClips : ClipRepository {
     override suspend fun saved(offset: Int): List<Clip> = answers.removeFirstOrNull().orEmpty()
     override suspend fun follow(handle: String, followed: Boolean) = Unit
     override suspend fun followed(): List<ClipChannel> = emptyList()
-    override suspend fun genres(): List<ClipGenre> = emptyList()
+    override suspend fun genres(): List<ClipChoice> = emptyList()
     override suspend fun chooseGenres(keys: List<String>) = Unit
+    override suspend fun regions(): List<ClipChoice> = emptyList()
+    override suspend fun chooseRegions(keys: List<String>) = Unit
     override suspend fun captions(path: String): List<SubtitleCue> = emptyList()
     override suspend fun prepareSpeech(clipId: String, style: TranslationStyle, ttsVoice: String) = Unit
 }
@@ -196,5 +203,88 @@ class ClipsViewModelTest {
         runCurrent()
         assertEquals(ClipsEnd.ThatIsAll, model.state.value.end)
         assertTrue(clips.asked.isEmpty())
+    }
+
+    private fun TestScope.shownOnTheThird(): ClipsViewModel {
+        clips.answers += page(0)
+        val model = model()
+        model.setShowing(true)
+        runCurrent()
+        model.turnTo(1, 1.0)
+        model.turnTo(2, 1.0)
+        runCurrent()
+        return model
+    }
+
+    @Test
+    fun withOtherCountriesChosenTheClipsAfterThisOneAreChosenAgain() = runTest(dispatcher) {
+        val model = shownOnTheThird()
+        clips.answers += page(100, 5)
+        model.chooseAgain()
+        assertEquals(10, model.state.value.clips.size, "nothing goes before there is something in its place")
+        runCurrent()
+        assertEquals(listOf("0", "1", "2"), clips.asked.last())
+        assertEquals(listOf("0", "1", "2", "100", "101", "102", "103", "104"), model.state.value.clips.map { it.id })
+        assertEquals("2", model.state.value.current?.id)
+    }
+
+    @Test
+    fun anAnswerAskedForBeforeTheCountriesChangedIsNotUsed() = runTest(dispatcher) {
+        clips.answers += page(0)
+        clips.answers += page(50, 5)
+        clips.answers += page(100, 5)
+        clips.takes = 100
+        val model = model()
+        model.setShowing(true)
+        advanceTimeBy(101)
+        model.turnTo(5, 1.0)
+        advanceTimeBy(50)
+        model.chooseAgain()
+        advanceTimeBy(500)
+        val ids = model.state.value.clips.map { it.id }
+        assertTrue("50" !in ids, "$ids")
+        assertEquals(listOf("5", "100"), ids.subList(5, 7))
+    }
+
+    @Test
+    fun aCountryWithNoClipYetEmptiesWhatIsToCome() = runTest(dispatcher) {
+        val model = shownOnTheThird()
+        model.chooseAgain()
+        runCurrent()
+        assertEquals(listOf("0", "1", "2"), model.state.value.clips.map { it.id })
+        assertEquals(ClipsEnd.AllSeen, model.state.value.end)
+        model.setShowing(false)
+    }
+
+    @Test
+    fun aServerThatDidNotAnswerIsAskedAgainAtTheNextSwipe() = runTest(dispatcher) {
+        val model = shownOnTheThird()
+        clips.refuses = true
+        model.chooseAgain()
+        runCurrent()
+        assertEquals(10, model.state.value.clips.size)
+        clips.refuses = false
+        clips.answers += page(100, 5)
+        model.turnTo(3, 1.0)
+        runCurrent()
+        assertEquals(listOf("3", "100"), model.state.value.clips.map { it.id }.subList(3, 5))
+    }
+
+    @Test
+    fun theSavedShelfIsNotChosenByCountry() = runTest(dispatcher) {
+        val model = model(ClipSource.Saved(page(0), at = 0))
+        model.setShowing(true)
+        model.chooseAgain()
+        runCurrent()
+        assertTrue(clips.asked.isEmpty())
+        assertEquals(10, model.state.value.clips.size)
+    }
+
+    @Test
+    fun theLastCountryStaysTickedAndTheLastGenreNeedNot() {
+        val rows = listOf(ClipChoice("vn", true), ClipChoice("kr", false))
+        assertEquals(rows, ticked(rows, "vn", mayBeNone = false))
+        assertEquals(listOf("vn", "kr"), ticked(rows, "kr", mayBeNone = false).filter { it.chosen }.map { it.key })
+        assertTrue(ticked(rows, "vn", mayBeNone = true).none { it.chosen })
     }
 }

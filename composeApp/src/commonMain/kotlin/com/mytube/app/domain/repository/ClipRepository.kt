@@ -2,7 +2,7 @@ package com.mytube.app.domain.repository
 
 import com.mytube.app.domain.model.Clip
 import com.mytube.app.domain.model.ClipChannel
-import com.mytube.app.domain.model.ClipGenre
+import com.mytube.app.domain.model.ClipChoice
 import com.mytube.app.domain.model.ClipCaptions
 import com.mytube.app.domain.model.ClipReaction
 import com.mytube.app.domain.model.ClipWatch
@@ -35,8 +35,12 @@ interface ClipRepository {
     suspend fun saved(offset: Int): List<Clip>
     suspend fun follow(handle: String, followed: Boolean)
     suspend fun followed(): List<ClipChannel>
-    suspend fun genres(): List<ClipGenre>
+    suspend fun genres(): List<ClipChoice>
     suspend fun chooseGenres(keys: List<String>)
+    suspend fun regions(): List<ClipChoice>
+
+    /** Never none: there would be no clip to give. */
+    suspend fun chooseRegions(keys: List<String>)
 }
 
 /** Every saved clip: the server gives them a page at a time. */

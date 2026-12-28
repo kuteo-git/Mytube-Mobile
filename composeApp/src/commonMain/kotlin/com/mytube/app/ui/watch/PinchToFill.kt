@@ -1,11 +1,22 @@
 package com.mytube.app.ui.watch
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.calculateZoom
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Stable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.pointer.PointerInputScope
 import androidx.compose.ui.input.pointer.pointerInput
 import kotlin.math.ln
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.launch
 
 /**
  * Where a pinch of [zoom] (the fingers' spread over where they started) has
@@ -26,6 +37,49 @@ fun pinchFraction(zoom: Float, filled: Boolean): Float {
 fun settlesFilled(fraction: Float): Boolean = fraction >= 0.5f
 
 private const val PINCH_SPAN = 1.25f
+
+/**
+ * Whether a video held sideways opens filled, where the last pinch left them
+ * so. Only one wide enough: filled, a 16:9 picture loses under a fifth of its
+ * height, and a 4:3 or an upright one most of what there is to see. 0 is a
+ * shape not known yet.
+ */
+fun opensFilled(remembered: Boolean, aspect: Float): Boolean = remembered && isWide(aspect)
+
+/** Whether a pinch on a picture of this shape says anything of the next one. */
+fun isWide(aspect: Float): Boolean = aspect >= 1.7f
+
+/** How long a released pinch takes to carry the picture to fit or fill. */
+private const val FILL_SETTLE_MILLIS = 250
+
+/**
+ * How much of its screen a picture fills, from all of it showing (0) to no bar
+ * left (1): under two fingers while they pinch, then to the nearer end.
+ */
+@Stable
+class PictureFill(filled: Boolean, private val scope: CoroutineScope) {
+    private val at = Animatable(if (filled) 1f else 0f)
+    val fraction: Float get() = at.value
+
+    var filled by mutableStateOf(filled)
+        private set
+
+    /** With no finger on it: another picture, or what was kept on the device. */
+    fun set(filled: Boolean) {
+        if (this.filled == filled) return
+        this.filled = filled
+        scope.launch { at.snapTo(if (filled) 1f else 0f) }
+    }
+
+    internal fun follow(fraction: Float) {
+        scope.launch { at.snapTo(fraction) }
+    }
+
+    internal fun settle(filled: Boolean) {
+        this.filled = filled
+        scope.launch { at.animateTo(if (filled) 1f else 0f, tween(FILL_SETTLE_MILLIS)) }
+    }
+}
 
 /**
  * Pinch the picture to crop it to the screen, and pinch back to letterbox it.
@@ -56,35 +110,70 @@ private const val PINCH_SPAN = 1.25f
  * hair either side of 1, so the spread since the fingers landed is the product
  * of every step.
  */
+@Composable
 fun Modifier.pinchToFill(
-    /** Only in fullscreen: elsewhere the picture's box is 16:9 already. */
-    enabled: Boolean,
-    filled: Boolean,
-    /** Where the fingers have the picture, from fit (0) to fill (1), while they are down. */
-    onPinch: (Float) -> Unit,
+    picture: PictureFill,
+    /**
+     * Asked as the second finger lands. One that has already begun to move
+     * something else goes on with that.
+     */
+    mayPinch: () -> Boolean,
+    /**
+     * Whether this picture is one that fills. Two fingers on another are still
+     * taken, and do nothing: left alone they would drag what is under it.
+     */
+    fills: () -> Boolean,
     /** Where it settles once they lift: said for every pinch, changed or not. */
     onFilled: (Boolean) -> Unit,
-): Modifier = if (!enabled) this else this.pointerInput(filled) {
+): Modifier {
+    val may by rememberUpdatedState(mayPinch)
+    val doesFill by rememberUpdatedState(fills)
+    val settled by rememberUpdatedState(onFilled)
+    return pointerInput(picture) { pinches(picture, { may() }, { doesFill() }) { settled(it) } }
+}
+
+private suspend fun PointerInputScope.pinches(
+    picture: PictureFill,
+    mayPinch: () -> Boolean,
+    fills: () -> Boolean,
+    onFilled: (Boolean) -> Unit,
+) {
     awaitEachGesture {
         awaitFirstDown(requireUnconsumed = false)
         var zoom = 1f
         var pinching = false
-        while (true) {
-            val event = awaitPointerEvent()
-            val down = event.changes.count { it.pressed }
-            if (down < 2) {
-                // One finger is either the start of a pinch that has not
-                // arrived yet, or the collapse drag. Either way it is not this
-                // gesture's to read — and once a pinch has ended, a finger left
-                // on the glass must not go on zooming.
-                if (pinching) onFilled(settlesFilled(pinchFraction(zoom, filled)))
-                if (pinching || down == 0) break
-                continue
+        val filled = picture.filled
+        var settlesAt = filled
+        try {
+            while (true) {
+                val event = awaitPointerEvent()
+                val down = event.changes.count { it.pressed }
+                if (down < 2) {
+                    // One finger is either the start of a pinch that has not
+                    // arrived yet, or the collapse drag. Either way it is not this
+                    // gesture's to read.
+                    if (!pinching && down > 0) continue
+                    if (pinching && fills()) {
+                        settlesAt = settlesFilled(pinchFraction(zoom, filled))
+                        onFilled(settlesAt)
+                    }
+                    break
+                }
+                if (!pinching && !mayPinch()) break
+                pinching = true
+                zoom *= event.calculateZoom()
+                if (fills()) picture.follow(pinchFraction(zoom, filled))
+                event.changes.forEach { it.consume() }
             }
-            pinching = true
-            zoom *= event.calculateZoom()
-            onPinch(pinchFraction(zoom, filled))
-            event.changes.forEach { it.consume() }
+        } finally {
+            // Taken by the system half way (a call, the notifications pulled
+            // down), the picture goes back to where it was.
+            if (pinching) picture.settle(settlesAt)
+        }
+        // A finger left on the glass is the rest of the pinch: it neither goes
+        // on zooming nor drags what is under it.
+        while (pinching && currentEvent.changes.any { it.pressed }) {
+            awaitPointerEvent().changes.forEach { it.consume() }
         }
     }
 }

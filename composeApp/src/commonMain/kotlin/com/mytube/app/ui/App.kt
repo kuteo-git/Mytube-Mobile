@@ -276,6 +276,7 @@ import com.mytube.app.domain.player.SoundOwner
 import com.mytube.app.domain.player.clipsArePlaying
 import com.mytube.app.domain.repository.everySaved
 import com.mytube.app.ui.clips.ClipGenresScreen
+import com.mytube.app.ui.clips.ClipRegionsScreen
 import com.mytube.app.ui.clips.ClipListViewModel
 import com.mytube.app.ui.clips.ClipSource
 import com.mytube.app.ui.clips.clipsMenu
@@ -366,6 +367,7 @@ internal sealed interface Route {
     data class SavedClip(val clips: List<Clip>, val at: Int) : Route
     data object ClipChannels : Route
     data object ClipGenres : Route
+    data object ClipRegions : Route
 }
 
 /**
@@ -521,7 +523,7 @@ private fun depth(route: Route): Int = when (route) {
     // the tab itself, so it sits one deeper.
     is Route.FilmShelf -> 1
     is Route.Film -> 2
-    is Route.SavedClips, is Route.ClipChannels, is Route.ClipGenres -> 1
+    is Route.SavedClips, is Route.ClipChannels, is Route.ClipGenres, is Route.ClipRegions -> 1
     is Route.SavedClip -> 2
     // Opened from Settings.
     is Route.Profile, is Route.Playlists -> 1
@@ -1322,6 +1324,10 @@ fun App(
             // answering, and for a house of one there is nothing to pick.
             var profiles: List<Profile> by remember { mutableStateOf(emptyList()) }
             var profileId by remember { mutableStateOf("") }
+            // The tab's own, wherever it is asked for: the countries page changes what comes next on it.
+            val clipsForYou: @Composable () -> ClipsViewModel = {
+                viewModel(key = "clips-$baseUrl-$profileId") { clipsViewModel(ClipSource.ForYou) }
+            }
             // Everything playing belongs to the person who was watching: their
             // history, their rail, their saved shelf. Left up, the video would
             // be one member's evening carried into another's.
@@ -2109,7 +2115,7 @@ fun App(
 
                                 Tab.Clips -> ClipsScreen(
                                     name = "clips",
-                                    viewModel = viewModel(key = "clips-$baseUrl-$profileId") { clipsViewModel(ClipSource.ForYou) },
+                                    viewModel = clipsForYou(),
                                     playersFactory = container.clipPlayers,
                                     mediaBaseUrl = baseUrl,
                                     active = clipsArePlaying(
@@ -2124,6 +2130,7 @@ fun App(
                                         onSaved = { navigate(Route.SavedClips) },
                                         onFollowed = { navigate(Route.ClipChannels) },
                                         onGenres = { navigate(Route.ClipGenres) },
+                                        onRegions = { navigate(Route.ClipRegions) },
                                     ),
                                     onBare = { clipsBare.value = it },
                                 )
@@ -2535,6 +2542,19 @@ fun App(
                     onOpenSettings = { navigate(Route.Setup) },
                     onChoose = container.clipRepository::chooseGenres,
                 )
+                is Route.ClipRegions -> {
+                    val clips = clipsForYou()
+                    ClipRegionsScreen(
+                        viewModel = viewModel(key = "clips-regions-$baseUrl-$profileId") {
+                            ClipListViewModel(container.clipRepository::regions)
+                        },
+                        onOpenSettings = { navigate(Route.Setup) },
+                        onChoose = {
+                            container.clipRepository.chooseRegions(it)
+                            clips.chooseAgain()
+                        },
+                    )
+                }
 
                 is Route.FilmShelf -> FilmShelfScreen(
                     viewModel = viewModel(key = "film-shelf-${current.key}-$baseUrl-$profileId-${chosen.code}") {

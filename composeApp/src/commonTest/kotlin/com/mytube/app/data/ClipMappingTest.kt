@@ -1,8 +1,10 @@
 package com.mytube.app.data
 
+import com.mytube.app.data.remote.dto.ClipRegionsDto
 import com.mytube.app.data.remote.dto.ClipsDto
 import com.mytube.app.data.remote.dto.toDomain
 import com.mytube.app.domain.model.ClipCaptions
+import com.mytube.app.domain.model.ClipChoice
 import com.mytube.app.domain.model.ClipReaction
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -41,5 +43,14 @@ class ClipMappingTest {
         assertEquals(9f / 16, clips.single().aspect)
         assertEquals(ClipCaptions.None, clips.single().captions)
         assertEquals(emptyList(), json.decodeFromString<ClipsDto>("{}").toDomain())
+    }
+
+    @Test
+    fun theCountriesAreReadInTheServersOrderWithTheirTicks() {
+        val regions = json.decodeFromString<ClipRegionsDto>(
+            """{"regions":[{"key":"vn","chosen":true},{"key":"us","chosen":true},{"key":"kr","chosen":false}]}""",
+        ).toDomain()
+        assertEquals(listOf(ClipChoice("vn", true), ClipChoice("us", true), ClipChoice("kr", false)), regions)
+        assertEquals(emptyList(), json.decodeFromString<ClipRegionsDto>("{}").toDomain())
     }
 }

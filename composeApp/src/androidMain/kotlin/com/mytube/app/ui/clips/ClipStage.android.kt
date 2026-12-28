@@ -20,11 +20,8 @@ import com.mytube.app.player.ExoClipPicture
 @UnstableApi
 @SuppressLint("ViewConstructor")
 private class StageView(context: Context, private val pictures: List<ExoClipPicture>) : FrameLayout(context) {
-    var position = 0f
-        set(value) {
-            field = value
-            place()
-        }
+    private var position = 0f
+    private var zoom: (Int) -> Float = { 1f }
 
     init {
         setBackgroundColor(Color.BLACK)
@@ -34,26 +31,34 @@ private class StageView(context: Context, private val pictures: List<ExoClipPict
         }
     }
 
+    fun place(position: Float, zoom: (page: Int) -> Float) {
+        this.position = position
+        this.zoom = zoom
+        place()
+    }
+
     override fun onSizeChanged(width: Int, height: Int, oldWidth: Int, oldHeight: Int) {
         super.onSizeChanged(width, height, oldWidth, oldHeight)
         place()
     }
 
     private fun place() = pictures.forEachIndexed { index, picture ->
-        picture.translationY = (pageIn(index, position) - position) * height
+        val page = pageIn(index, position)
+        picture.translationY = (page - position) * height
+        picture.zoom = zoom(page)
     }
 }
 
 @UnstableApi
 @Composable
-actual fun ClipStage(players: ClipPlayers, position: () -> Float, modifier: Modifier) {
+actual fun ClipStage(players: ClipPlayers, position: () -> Float, zoom: (page: Int) -> Float, modifier: Modifier) {
     val shown = players as? AndroidClipPlayers ?: return
     key(shown) {
         AndroidView(
             factory = { StageView(it, shown.pictures) },
             // A view draws past its own edge, and the next clip waits just under it.
             modifier = modifier.clipToBounds(),
-            update = { it.position = position() },
+            update = { it.place(position(), zoom) },
             onRelease = { it.removeAllViews() },
         )
     }

@@ -32,18 +32,24 @@ interface ClipPicture {
     var onChange: () -> Unit
 }
 
-data class DeckClip(
-    val id: String,
-    val url: String,
-    /** Cropped to the screen's shape rather than fitted in it; see [fillsTheScreen]. */
-    val fills: Boolean,
-)
+data class DeckClip(val id: String, val url: String)
 
 /**
- * A clip made for a phone fills it, a little cut from its sides. One wider than
- * that is shown whole: a landscape clip filled would lose two thirds of itself.
+ * A clip made for a phone may fill it, a little cut from its sides. One wider
+ * than that is always whole: a landscape clip filled would lose two thirds of
+ * itself.
  */
-fun fillsTheScreen(aspect: Float): Boolean = aspect in 0.01f..0.65f
+fun mayFillTheScreen(aspect: Float): Boolean = aspect in 0.01f..0.65f
+
+/**
+ * How much larger than whole a clip is drawn, on a screen [screenAspect] wide
+ * for its height: with [fill] at 0 all of it shows, at 1 no bar is left.
+ */
+fun clipScale(aspect: Float, screenAspect: Float, fill: Float): Float {
+    if (!mayFillTheScreen(aspect) || screenAspect <= 0f) return 1f
+    val covering = maxOf(aspect / screenAspect, screenAspect / aspect)
+    return 1f + (covering - 1f) * fill
+}
 
 /** The deck's three pictures as the platform draws them, and the sound they share. */
 interface ClipPlayers {

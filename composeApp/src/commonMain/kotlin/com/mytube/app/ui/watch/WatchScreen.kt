@@ -118,7 +118,6 @@ import androidx.compose.ui.unit.IntOffset
 import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import org.jetbrains.compose.ui.tooling.preview.Preview
 
@@ -137,9 +136,6 @@ private const val CONTENT_FADE_RATE = 2.2f
  * beside the page rather than in it, it once stayed whole while the page went.
  */
 internal fun pageFade(drag: Float): Float = (1f - drag * CONTENT_FADE_RATE).coerceAtLeast(0f)
-
-/** How long a released pinch takes to carry the picture to fit or fill. */
-private const val FILL_SETTLE_MILLIS = 250
 
 /** How long a turn asked for may take before the sideways layout is drawn anyway. */
 private const val TURN_WAIT_MILLIS = 1000L
@@ -242,6 +238,7 @@ fun WatchScreen(
         onChooseTranslationStyle = viewModel::chooseTranslationStyle,
         onTranslationMenu = viewModel::refreshTranslation,
         onToggleAutoplay = viewModel::toggleAutoplay,
+        onKeepFill = viewModel::keepFill,
         onSelectSubtitles = viewModel::selectSubtitles,
         // The ViewModel decides what next is, because the answer depends on the
         // list this video was opened from — see `WatchViewModel.nextId`. The
@@ -288,6 +285,8 @@ fun WatchContent(
     onChooseTranslationStyle: (TranslationStyle) -> Unit,
     onTranslationMenu: () -> Unit,
     onToggleAutoplay: () -> Unit,
+    /** A pinch sideways has left the picture filled or whole, for the videos after it too. */
+    onKeepFill: (Boolean) -> Unit,
     onSelectSubtitles: (String) -> Unit,
     onPlayNext: () -> Unit,
     onPlayPrevious: () -> Unit,
@@ -361,32 +360,21 @@ fun WatchContent(
         }
         asked = Fullscreen.Off
     }
-    // Whether the picture has been pinched out to cover the whole screen.
-    //
-    // A fact about this sitting rather than a device preference. The three that
-    // are preferences — subtitles, narration, autoplay — are answers somebody
-    // gives once and means for every video; this one is about *this* film on
-    // *this* phone held sideways, and a 2.39:1 film cropped to a handset throws
-    // away a third of every shot. Remembering it would mean a choice made for
-    // one video quietly cutting the edges off the next.
-    var zoomedToFill by remember { mutableStateOf(false) }
-    // And it is given back on the way out of fullscreen, in one place.
-    //
-    // Two call sites leave fullscreen — the chevron and the back arrow — and
-    // resetting at each is the shape of fault this charter has paid for
-    // repeatedly: the second one forgets. Keyed on the state itself, so
-    // whatever turns fullscreen off, this follows.
-    // How far the picture fills the screen sideways: under the fingers while
-    // they pinch, then carried to where the pinch settled.
-    val landscapeFill = remember { Animatable(0f) }
-    LaunchedEffect(fullscreen) {
-        if (fullscreen != Fullscreen.Landscape) {
-            zoomedToFill = false
-            landscapeFill.snapTo(0f)
-        }
-    }
     var settingsOpen by remember { mutableStateOf(false) }
-    val videoId = (state as? WatchState.Playing)?.video?.id.orEmpty()
+    val watched = state as? WatchState.Playing
+    val videoId = watched?.video?.id.orEmpty()
+    // How much of a sideways screen the picture fills. Where the last pinch
+    // left it, for the next video and the next evening too: it was once this
+    // video's alone, for fear of a choice made for one cutting the edges off
+    // the next, and the household asked for it to be kept (2026-12-29). What
+    // the fear was right about is a picture that is not wide: that one opens
+    // whole, and a pinch on it is for it alone, until the phone is turned back.
+    val sideways = fullscreen == Fullscreen.Landscape
+    val aspect = watched?.playback?.pictureAspect ?: 0f
+    var pinched by remember(videoId, sideways) { mutableStateOf<Boolean?>(null) }
+    val zoomedToFill = sideways && (pinched ?: opensFilled(watched?.fillsSideways == true, aspect))
+    val landscapeFill = remember { PictureFill(filled = false, scope) }
+    LaunchedEffect(zoomedToFill) { landscapeFill.set(zoomedToFill) }
     val agentOpen = videoAgent?.open == true && state is WatchState.Playing
     // The pane's, so a time seeks the speaker while one plays the video.
     val seekFor by rememberUpdatedState(videoAgent?.seek ?: { seconds: Int -> onSeek(seconds.toDouble()) })
@@ -615,14 +603,15 @@ fun WatchContent(
                     // the innermost node outward, so consuming here is what
                     // stops the collapse drag reading the same fingers.
                     .pinchToFill(
+                        landscapeFill,
                         // Sideways only: upright, filling the screen would crop
-                        // a 16:9 picture to a sliver of its middle.
-                        enabled = fullscreen == Fullscreen.Landscape,
-                        filled = zoomedToFill,
-                        onPinch = { scope.launch { landscapeFill.snapTo(it) } },
+                        // a 16:9 picture to a sliver of its middle. And only a
+                        // picture that is here, not one a speaker plays.
+                        mayPinch = { sideways && watched != null && cast == null },
+                        fills = { true },
                         onFilled = {
-                            zoomedToFill = it
-                            scope.launch { landscapeFill.animateTo(if (it) 1f else 0f, tween(FILL_SETTLE_MILLIS)) }
+                            pinched = it
+                            if (isWide(aspect)) onKeepFill(it)
                         },
                     )
             } else {
@@ -734,7 +723,8 @@ fun WatchContent(
                             fill = {
                                 when (fullscreen) {
                                     Fullscreen.Portrait -> 0f
-                                    Fullscreen.Landscape -> landscapeFill.value
+                                    // Whole beside the agent's panel, in a box as wide as it is tall.
+                                    Fullscreen.Landscape -> if (agentOpen) 0f else landscapeFill.fraction
                                     Fullscreen.Off -> if (drag > 0f) 1f else 0f
                                 }
                             },
@@ -1492,6 +1482,7 @@ private fun preview(state: WatchState) {
             onChooseTranslationStyle = {},
             onTranslationMenu = {},
             onToggleAutoplay = {},
+            onKeepFill = {},
             onSelectSubtitles = {},
             onPlayNext = {},
             onPlayPrevious = {},

@@ -21,9 +21,15 @@ final class ClipPlayer: NSObject, IosClipPicture {
     override init() {
         super.init()
         player.preventsDisplaySleepDuringVideoPlayback = false
+        surface.clipsToBounds = true
     }
 
     var view: UIView { surface }
+
+    var zoom: Double {
+        get { surface.zoom }
+        set { surface.zoom = newValue }
+    }
 
     func open(clip: DeckClip) {
         close()
@@ -31,7 +37,6 @@ final class ClipPlayer: NSObject, IosClipPicture {
             hasFailed = true
             return
         }
-        surface.gravity = clip.fills ? .resizeAspectFill : .resizeAspect
         let looper = AVPlayerLooper(player: player, templateItem: AVPlayerItem(url: address))
         self.looper = looper
         // A layer of its own for every clip: one kept shows the last clip's

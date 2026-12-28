@@ -61,7 +61,7 @@ private const val ASK_AGAIN_MILLIS = 10_000L
 class ClipsViewModel(
     private val repository: ClipRepository,
     narration: NarrationRepository,
-    preferences: PreferencesRepository,
+    private val preferences: PreferencesRepository,
     private val source: ClipSource,
 ) : ViewModel() {
     private val reader = ClipReader(repository, narration, preferences, viewModelScope)
@@ -77,15 +77,24 @@ class ClipsViewModel(
     )
     val state: StateFlow<ClipsState> = _state.asStateFlow()
 
+    private val _fills = MutableStateFlow(true)
+
+    /** Whether a clip fills the screen, as two fingers last left one; see `mayFillTheScreen`. */
+    val fills: StateFlow<Boolean> = _fills.asStateFlow()
+
     private var asking: Job? = null
     private var showing = false
     private var shown = ""
+
+    /** The clips to come were chosen by what is no longer chosen, and go when the server answers with others. */
+    private var outdated = false
 
     /** The tab is on the screen, or has left it. */
     fun setShowing(showing: Boolean) {
         this.showing = showing
         if (!showing) return reader.rest()
         reader.readSwitches()
+        viewModelScope.launch { _fills.value = preferences.clipsFill() }
         read()
         report()
         askIfFew()
@@ -108,6 +117,22 @@ class ClipsViewModel(
     }
 
     fun retry() = askIfFew()
+
+    /**
+     * What clips are chosen from has changed on the server: those after the
+     * one on the screen are chosen again, in one step when they are here.
+     */
+    fun chooseAgain() {
+        if (source !is ClipSource.ForYou) return
+        outdated = true
+        asking?.cancel()
+        askIfFew()
+    }
+
+    fun keepFill(filled: Boolean) {
+        _fills.value = filled
+        viewModelScope.launch { preferences.setClipsFill(filled) }
+    }
 
     fun toggleNarration() = reader.toggleNarration()
     fun chooseSubtitles(chosen: ClipSubtitles) = reader.chooseSubtitles(chosen)
@@ -176,7 +201,7 @@ class ClipsViewModel(
 
     private fun askIfFew() {
         if (asking?.isActive == true) return
-        if (_state.value.clips.size - _state.value.page > FEW_LEFT) return
+        if (!outdated && _state.value.clips.size - _state.value.page > FEW_LEFT) return
         if (_state.value.end == ClipsEnd.ThatIsAll) return
         asking = viewModelScope.launch {
             _state.update { if (it.end == ClipsEnd.AllSeen) it else it.copy(end = ClipsEnd.Asking) }
@@ -191,7 +216,7 @@ class ClipsViewModel(
     }
 
     private suspend fun ask(): ClipsEnd {
-        val held = _state.value.clips
+        val held = _state.value.kept()
         val more = try {
             repository.next(PAGE, held.takeLast(MOST_HELD).map { it.id })
         } catch (e: CancellationException) {
@@ -200,11 +225,14 @@ class ClipsViewModel(
             return ClipsEnd.Unreachable
         }
         // The server may answer before it has heard of what is held here.
-        _state.update { now -> now.copy(clips = (now.clips + more).distinctBy { it.id }) }
+        _state.update { now -> now.copy(clips = (now.kept() + more).distinctBy { it.id }) }
+        outdated = false
         read()
         report()
         return if (more.isEmpty()) ClipsEnd.AllSeen else ClipsEnd.Asking
     }
+
+    private fun ClipsState.kept(): List<Clip> = if (outdated) clips.take(page + 1) else clips
 }
 
 /** Enough to name every clip not yet reported; the server knows the rest. */

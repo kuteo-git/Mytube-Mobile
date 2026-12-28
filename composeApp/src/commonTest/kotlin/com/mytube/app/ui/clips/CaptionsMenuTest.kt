@@ -13,7 +13,7 @@ class CaptionsMenuTest {
     private val english = ClipCaptions.Spoken("en", "clip-1", "/en", "/mt")
     private val vietnamese = ClipCaptions.Spoken("vi", "clip-2", "/vi", "")
     private val chosen = mutableListOf<Any>()
-    private val actions = ClipActions({}, {}, { _, _ -> }, {}, {}, {}, { chosen += "voice" }, { chosen += it }, { chosen += it })
+    private val actions = ClipActions({}, {}, {}, { _, _ -> }, {}, {}, {}, { chosen += "voice" }, { chosen += it }, { chosen += it })
 
     private fun menu(reading: ClipReading, captions: ClipCaptions.Spoken) = captionsMenu(reading, captions, EnglishStrings, actions)
 

@@ -148,6 +148,14 @@ interface PreferencesRepository {
     suspend fun clipStyle(): TranslationStyle
     suspend fun setClipStyle(style: TranslationStyle)
 
+    /** Whether clips fill the screen or are shown whole, as two fingers last left one. Filled until then. */
+    suspend fun clipsFill(): Boolean
+    suspend fun setClipsFill(on: Boolean)
+
+    /** The same for a video on a phone held sideways, apart from the clips. Whole until then. */
+    suspend fun videoFill(): Boolean
+    suspend fun setVideoFill(on: Boolean)
+
     /**
      * Whether Back from a television's full-screen video keeps it playing in
      * the corner, or stops it. In the corner until somebody turns it off.

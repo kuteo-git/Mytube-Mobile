@@ -59,6 +59,10 @@ object SettingsKeys {
     /** The voice the clips' translations are read in, by its wire name. */
     const val CLIP_STYLE = "clips.translationStyle"
 
+    /** Whether clips, and videos held sideways, fill the screen. */
+    const val CLIPS_FILL = "clips.fill"
+    const val VIDEO_FILL = "player.fill"
+
     /** Clips watched here and not yet told to the server; see [KeptClipViews]. */
     const val CLIP_VIEWS = "clips.unsentViews"
 }

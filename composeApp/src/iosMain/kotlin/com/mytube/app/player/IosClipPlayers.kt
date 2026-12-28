@@ -10,6 +10,9 @@ import platform.UIKit.UIView
 /** Built in Swift (`ClipPlayer.swift`), where AVFoundation can be observed. */
 interface IosClipPicture : ClipPicture {
     val view: UIView
+
+    /** How much larger than whole the clip is drawn, about the view's middle and never outside it. */
+    var zoom: Double
     fun dispose()
 }
 

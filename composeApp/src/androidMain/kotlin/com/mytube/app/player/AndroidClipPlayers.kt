@@ -54,6 +54,15 @@ class ExoClipPicture(context: Context) : FrameLayout(context), ClipPicture {
 
     private var openedAt = 0L
 
+    /** How much larger than whole the clip is drawn, cut where this ends. */
+    var zoom = 1f
+        set(value) {
+            if (value == field) return
+            field = value
+            fitted.scaleX = value
+            fitted.scaleY = value
+        }
+
     override var onChange: () -> Unit = {}
     override var hasFrame = false
         private set
@@ -101,8 +110,6 @@ class ExoClipPicture(context: Context) : FrameLayout(context), ClipPicture {
         hasFrame = false
         hasFailed = false
         openedAt = SystemClock.elapsedRealtime()
-        fitted.resizeMode =
-            if (clip.fills) AspectRatioFrameLayout.RESIZE_MODE_ZOOM else AspectRatioFrameLayout.RESIZE_MODE_FIT
         player.playWhenReady = false
         player.setMediaItem(MediaItem.fromUri(clip.url))
         player.prepare()

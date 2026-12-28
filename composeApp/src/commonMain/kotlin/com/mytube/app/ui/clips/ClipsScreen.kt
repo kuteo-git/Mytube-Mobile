@@ -1,24 +1,29 @@
 package com.mytube.app.ui.clips
 
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.DragInteraction
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.pager.VerticalPager
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -28,16 +33,20 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.LifecycleStartEffect
@@ -52,7 +61,8 @@ import com.mytube.app.domain.player.ClipPlayers
 import com.mytube.app.domain.player.ClipPlayersFactory
 import com.mytube.app.domain.player.DeckClip
 import com.mytube.app.domain.player.Narrator
-import com.mytube.app.domain.player.fillsTheScreen
+import com.mytube.app.domain.player.clipScale
+import com.mytube.app.domain.player.mayFillTheScreen
 import com.mytube.app.ui.home.Space
 import com.mytube.app.ui.i18n.LocalStrings
 import com.mytube.app.ui.i18n.VietnameseStrings
@@ -60,9 +70,13 @@ import com.mytube.app.ui.shell.GlassButton
 import com.mytube.app.ui.shell.MenuAction
 import com.mytube.app.ui.theme.MytubeTheme
 import com.mytube.app.ui.theme.Tokens
+import com.mytube.app.ui.watch.CONTROLS_FADE_MILLIS
 import com.mytube.app.ui.watch.KeepScreenOn
+import com.mytube.app.ui.watch.PictureFill
+import com.mytube.app.ui.watch.PlayIcon
 import com.mytube.app.ui.watch.SeekRippleOverlay
 import com.mytube.app.ui.watch.SubtitleOverlay
+import com.mytube.app.ui.watch.pinchToFill
 import com.mytube.app.ui.watch.rememberSeekTaps
 import com.mytube.app.ui.watch.rememberShare
 import com.mytube.app.ui.watch.seekTaps
@@ -77,7 +91,7 @@ internal fun clipUrl(baseUrl: String, clip: Clip, what: String) = "${baseUrl.tri
 internal fun coverUrl(baseUrl: String, clip: Clip) = clipUrl(baseUrl, clip, "cover")
 
 private fun deckClip(baseUrl: String, clip: Clip) =
-    DeckClip(clip.id, clipUrl(baseUrl, clip, "file"), fillsTheScreen(clip.aspect))
+    DeckClip(clip.id, clipUrl(baseUrl, clip, "file"))
 
 /**
  * Short clips, one to a screen, a swipe apart, each round and round until it
@@ -115,6 +129,9 @@ fun ClipsScreen(
     var playing by remember { mutableStateOf<ClipDeck?>(null) }
     val slop = with(LocalDensity.current) { 12.dp.toPx() }
     val chrome = remember(viewModel, slop) { ClipChrome(slop) }
+    val fills by viewModel.fills.collectAsStateWithLifecycle()
+    val fill = remember(viewModel) { PictureFill(fills, scope) }
+    LaunchedEffect(fill, fills) { fill.set(fills) }
 
     LifecycleStartEffect(viewModel, active) {
         viewModel.setShowing(active)
@@ -223,6 +240,8 @@ fun ClipsScreen(
         chrome = chrome,
         mediaBaseUrl = mediaBaseUrl,
         framed = framed,
+        fill = fill,
+        mayPinch = { !pager.isScrollInProgress },
         active = active,
         paused = paused,
         position = position,
@@ -230,8 +249,8 @@ fun ClipsScreen(
         bottomInset = bottomInset,
         turns = Modifier.nestedScroll(chrome).turnsClips(pager, paging),
         offset = { state.page - pager.currentPage - pager.currentPageOffsetFraction },
-        stage = { modifier ->
-            players?.let { ClipStage(it, { pager.currentPage + pager.currentPageOffsetFraction }, modifier) }
+        stage = { zoom, modifier ->
+            players?.let { ClipStage(it, { pager.currentPage + pager.currentPageOffsetFraction }, zoom, modifier) }
         },
         pages = { modifier, page ->
             VerticalPager(
@@ -246,6 +265,7 @@ fun ClipsScreen(
         onRetry = viewModel::retry,
         actions = ClipActions(
             onPlayPause = { paused = !paused },
+            onFill = viewModel::keepFill,
             onSeek = { playing?.seekTo(it) },
             onReact = { clip, reaction ->
                 viewModel.react(clip, reaction)
@@ -271,13 +291,16 @@ private const val STEP_SECONDS = 5.0
 private val SUBTITLES_LIFT = 76.dp
 
 @Composable
-private fun ClipsContent(
+internal fun ClipsContent(
     name: String,
     state: ClipsState,
     reading: ClipReading,
     chrome: ClipChrome,
     mediaBaseUrl: String,
     framed: Set<String>,
+    fill: PictureFill,
+    /** Not while the clips are being turned: a second finger then is no pinch. */
+    mayPinch: () -> Boolean,
     active: Boolean,
     paused: Boolean,
     position: () -> Double,
@@ -287,18 +310,26 @@ private fun ClipsContent(
     turns: Modifier,
     /** How far below the screen the current clip is, in screens. */
     offset: () -> Float,
-    stage: @Composable (Modifier) -> Unit,
+    stage: @Composable (zoom: (page: Int) -> Float, Modifier) -> Unit,
     pages: @Composable (Modifier, @Composable (Int) -> Unit) -> Unit,
     onRetry: () -> Unit,
     actions: ClipActions,
 ) {
     val taps = rememberSeekTaps()
     val length by rememberUpdatedState(state.current?.durationSeconds ?: 0.0)
-    var height by remember { mutableIntStateOf(0) }
+    var screen by remember { mutableStateOf(IntSize.Zero) }
+    val clips by rememberUpdatedState(state.clips)
+    val zoom: (Int) -> Float = remember(fill) {
+        { page ->
+            val filled = fill.fraction
+            val screenAspect = if (screen.height > 0) screen.width.toFloat() / screen.height else 0f
+            clipScale(clips.getOrNull(page)?.aspect ?: 0f, screenAspect, filled)
+        }
+    }
     Box(
         Modifier
             .fillMaxSize()
-            .onSizeChanged { height = it.height }
+            .onSizeChanged { screen = it }
             .background(Color.Black)
             .then(turns)
             .seekTaps(
@@ -310,17 +341,28 @@ private fun ClipsContent(
                     chrome.touched()
                     actions.onSeek((position() + it).coerceIn(0.0, length))
                 },
+            )
+            .pinchToFill(
+                fill,
+                mayPinch = mayPinch,
+                fills = { state.current?.let { mayFillTheScreen(it.aspect) } == true },
+                onFilled = actions.onFill,
             ),
     ) {
-        stage(Modifier.fillMaxSize())
+        stage(zoom, Modifier.fillMaxSize())
         pages(Modifier.fillMaxSize()) { page ->
             val clip = state.clips.getOrNull(page)
             if (clip == null) EndPage(state.end, onRetry) else {
-                Cover(coverUrl(mediaBaseUrl, clip), clip, shown = clip.id !in framed)
+                Cover(coverUrl(mediaBaseUrl, clip), shown = clip.id !in framed) { zoom(page) }
                 AvatarAhead(mediaBaseUrl, clip)
             }
         }
         SeekRippleOverlay(taps.ripple, Modifier.matchParentSize())
+        PausedMark(state.current != null && paused, Modifier.align(Alignment.Center))
+        // Not during a run of double taps, whose next may land in the middle.
+        if (state.current != null && !taps.ripple.visible) {
+            PlayPauseZone(paused, actions.onPlayPause, Modifier.align(Alignment.Center))
+        }
         state.current?.let { clip ->
             ClipWords(
                 clip.id, reading.cues, active, position,
@@ -328,7 +370,7 @@ private fun ClipsContent(
                     .align(Alignment.BottomCenter)
                     .padding(bottom = bottomInset + SUBTITLES_LIFT)
                     // With its picture, as that is dragged away.
-                    .graphicsLayer { translationY = offset() * height },
+                    .graphicsLayer { translationY = offset() * screen.height },
             )
         }
         ClipControls(
@@ -338,7 +380,6 @@ private fun ClipsContent(
             reading = reading,
             mediaBaseUrl = mediaBaseUrl,
             active = active,
-            paused = paused,
             position = position,
             menu = menu,
             bottomInset = bottomInset,
@@ -347,14 +388,55 @@ private fun ClipsContent(
     }
 }
 
-/** A clip's first frame, until its picture has one of its own. */
+/**
+ * The middle of the screen: a tap pauses the clip or plays it, where one to
+ * either side brings the controls or puts them away.
+ */
 @Composable
-private fun Cover(url: String, clip: Clip, shown: Boolean) = AsyncImage(
+private fun PlayPauseZone(paused: Boolean, onPlayPause: () -> Unit, modifier: Modifier) {
+    val strings = LocalStrings.current
+    Box(
+        modifier
+            .fillMaxWidth(1f / 3f)
+            .fillMaxHeight(0.5f)
+            .semantics { contentDescription = if (paused) strings.play else strings.pause }
+            // press-guard: the picture itself, with nothing painted to bloom.
+            // haptic-guard: the clip stopping under the finger says it, as a tap for the controls does.
+            .clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+                role = Role.Button,
+                onClick = onPlayPause,
+            ),
+    )
+}
+
+/** What says a clip was stopped, by a tap or by a call: a mark, and no button. */
+@Composable
+private fun PausedMark(shown: Boolean, modifier: Modifier) {
+    val seen by animateFloatAsState(if (shown) 1f else 0f, tween(CONTROLS_FADE_MILLIS), label = "paused")
+    Box(modifier.graphicsLayer { alpha = seen }, contentAlignment = Alignment.Center) {
+        // Its own shadow, or it is lost over a white picture.
+        Icon(PlayIcon, contentDescription = null, tint = Color.Black.copy(alpha = 0.25f), modifier = Modifier.size(84.dp))
+        Icon(PlayIcon, contentDescription = null, tint = Color.White.copy(alpha = 0.6f), modifier = Modifier.size(76.dp))
+    }
+}
+
+/** A clip's first frame, until its picture has one of its own, and as large as that is. */
+@Composable
+private fun Cover(url: String, shown: Boolean, zoom: () -> Float) = AsyncImage(
     model = url,
     contentDescription = null,
-    contentScale = if (fillsTheScreen(clip.aspect)) ContentScale.Crop else ContentScale.Fit,
-    // Kept composed: taken away and put back it would be read again.
-    modifier = Modifier.fillMaxSize().alpha(if (shown) 1f else 0f),
+    contentScale = ContentScale.Fit,
+    modifier = Modifier
+        .fillMaxSize()
+        .clipToBounds()
+        .graphicsLayer {
+            scaleX = zoom()
+            scaleY = scaleX
+            // Kept composed: taken away and put back it would be read again.
+            alpha = if (shown) 1f else 0f
+        },
 )
 
 @Composable
@@ -407,6 +489,7 @@ private val previewClip = Clip(
 
 @Composable
 private fun PreviewOf(state: ClipsState, paused: Boolean = false, reading: ClipReading = ClipReading()) = MytubeTheme {
+    val scope = rememberCoroutineScope()
     ClipsContent(
         name = "preview",
         state = state,
@@ -414,17 +497,19 @@ private fun PreviewOf(state: ClipsState, paused: Boolean = false, reading: ClipR
         chrome = remember { ClipChrome(slop = 1f) },
         mediaBaseUrl = "",
         framed = emptySet(),
+        fill = remember(scope) { PictureFill(filled = true, scope) },
+        mayPinch = { true },
         active = true,
         paused = paused,
         position = { 21.0 },
-        menu = clipsMenu(LocalStrings.current, {}, {}, {}),
+        menu = clipsMenu(LocalStrings.current, {}, {}, {}, {}),
         bottomInset = 64.dp,
         turns = Modifier,
         offset = { 0f },
-        stage = {},
+        stage = { _, _ -> },
         pages = { modifier, page -> Box(modifier) { page(state.page) } },
         onRetry = {},
-        actions = ClipActions({}, {}, { _, _ -> }, {}, {}, {}, {}, {}, {}),
+        actions = ClipActions({}, {}, {}, { _, _ -> }, {}, {}, {}, {}, {}, {}),
     )
 }
 

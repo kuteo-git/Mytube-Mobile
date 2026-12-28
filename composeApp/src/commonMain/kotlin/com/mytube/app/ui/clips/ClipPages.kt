@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
@@ -27,6 +26,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -35,7 +36,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
 import com.mytube.app.domain.model.Clip
 import com.mytube.app.domain.model.ClipChannel
-import com.mytube.app.domain.model.ClipGenre
+import com.mytube.app.domain.model.ClipChoice
 import com.mytube.app.ui.home.Radius
 import com.mytube.app.ui.home.Space
 import com.mytube.app.ui.i18n.LocalStrings
@@ -56,10 +57,17 @@ import com.mytube.app.ui.theme.Tokens
 import org.jetbrains.compose.ui.tooling.preview.Preview
 
 /** The tab's one way to its pages: the menu in its corner. */
-fun clipsMenu(strings: Strings, onSaved: () -> Unit, onFollowed: () -> Unit, onGenres: () -> Unit): List<MenuAction> = listOf(
+fun clipsMenu(
+    strings: Strings,
+    onSaved: () -> Unit,
+    onFollowed: () -> Unit,
+    onGenres: () -> Unit,
+    onRegions: () -> Unit,
+): List<MenuAction> = listOf(
     MenuAction(strings.clipsSavedTitle, checked = false, onClick = onSaved),
     MenuAction(strings.clipsFollowedTitle, checked = false, onClick = onFollowed),
     MenuAction(strings.clipsGenresTitle, checked = false, onClick = onGenres),
+    MenuAction(strings.clipsRegionsTitle, checked = false, onClick = onRegions),
 )
 
 @Composable
@@ -171,48 +179,85 @@ private fun FollowedChannels(rows: List<ClipChannel>, onUnfollow: (ClipChannel) 
 
 @Composable
 fun ClipGenresScreen(
-    viewModel: ClipListViewModel<ClipGenre>,
+    viewModel: ClipListViewModel<ClipChoice>,
+    onOpenSettings: () -> Unit,
+    onChoose: suspend (List<String>) -> Unit,
+) = with(LocalStrings.current) {
+    ClipChoicesScreen(viewModel, clipsGenresTitle, clipsGenresDetail, ::clipGenre, mayBeNone = true, onOpenSettings, onChoose)
+}
+
+@Composable
+fun ClipRegionsScreen(
+    viewModel: ClipListViewModel<ClipChoice>,
+    onOpenSettings: () -> Unit,
+    onChoose: suspend (List<String>) -> Unit,
+) = with(LocalStrings.current) {
+    ClipChoicesScreen(viewModel, clipsRegionsTitle, clipsRegionsDetail, ::clipRegion, mayBeNone = false, onOpenSettings, onChoose)
+}
+
+@Composable
+private fun ClipChoicesScreen(
+    viewModel: ClipListViewModel<ClipChoice>,
+    title: String,
+    detail: String,
+    name: (key: String) -> String,
+    mayBeNone: Boolean,
     onOpenSettings: () -> Unit,
     onChoose: suspend (List<String>) -> Unit,
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     LaunchedEffect(viewModel) { viewModel.refresh() }
     ClipListPage(state, onOpenSettings, viewModel::refresh) { rows ->
-        LazyColumn(Modifier.fillMaxSize(), contentPadding = detailContentPadding()) {
-            genreRows(rows) { pressed ->
-                val now = rows.map { if (it.key == pressed.key) it.copy(chosen = !it.chosen) else it }
-                viewModel.change(now) { onChoose(now.filter { it.chosen }.map { it.key }) }
-            }
+        ClipChoices(title, detail, rows, name) { key ->
+            val now = ticked(rows, key, mayBeNone)
+            if (now != rows) viewModel.change(now) { onChoose(now.filter { it.chosen }.map { it.key }) }
         }
     }
 }
 
-private fun LazyListScope.genreRows(rows: List<ClipGenre>, onPress: (ClipGenre) -> Unit) {
+/** [rows] with the one named [key] pressed. The last tick stays where there must be one. */
+internal fun ticked(rows: List<ClipChoice>, key: String, mayBeNone: Boolean): List<ClipChoice> {
+    val now = rows.map { if (it.key == key) it.copy(chosen = !it.chosen) else it }
+    return if (mayBeNone || now.any { it.chosen }) now else rows
+}
+
+@Composable
+private fun ClipChoices(
+    title: String,
+    detail: String,
+    rows: List<ClipChoice>,
+    name: (key: String) -> String,
+    onPress: (key: String) -> Unit,
+) = LazyColumn(Modifier.fillMaxSize(), contentPadding = detailContentPadding()) {
     item(key = "title") {
-        val strings = LocalStrings.current
-        ScreenTitle(strings.clipsGenresTitle)
+        ScreenTitle(title)
         Text(
-            strings.clipsGenresDetail,
+            detail,
             color = Tokens.text2,
             fontSize = 13.sp,
             lineHeight = 18.sp,
             modifier = Modifier.padding(start = Space.lg, end = Space.lg, bottom = Space.sm),
         )
     }
-    items(rows, key = { it.key }) { genre ->
+    items(rows, key = { it.key }) { choice ->
         Row(
-            Modifier.fillMaxWidth().pressable { onPress(genre) }.padding(horizontal = Space.lg, vertical = 14.dp),
+            Modifier
+                .fillMaxWidth()
+                .semantics { selected = choice.chosen }
+                .pressable { onPress(choice.key) }
+                .padding(horizontal = Space.lg, vertical = 14.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
-                LocalStrings.current.clipGenre(genre.key),
+                name(choice.key),
                 color = Tokens.text,
                 fontSize = 15.sp,
                 lineHeight = 20.sp,
                 modifier = Modifier.weight(1f),
             )
-            if (genre.chosen) {
-                Icon(TickIcon, contentDescription = null, tint = Tokens.brand, modifier = Modifier.size(20.dp))
+            // Its room is kept: a tick coming and going moves no word.
+            Box(Modifier.size(20.dp)) {
+                if (choice.chosen) Icon(TickIcon, contentDescription = null, tint = Tokens.brand, modifier = Modifier.fillMaxSize())
             }
         }
     }
@@ -241,10 +286,25 @@ private fun FollowedEmptyPreview() = InVietnamese { FollowedChannels(emptyList()
 
 @Preview
 @Composable
-private fun FailedPreview() = InVietnamese { ClipListPage<ClipGenre>(ClipListState.Failed("no answer"), {}, {}) {} }
+private fun FailedPreview() = InVietnamese { ClipListPage<ClipChoice>(ClipListState.Failed("no answer"), {}, {}) {} }
 
 @Preview
 @Composable
 private fun GenresPreview() = InVietnamese {
-    LazyColumn { genreRows(listOf(ClipGenre("knowledge", true), ClipGenre("games", false), ClipGenre("tech", true))) {} }
+    val rows = listOf(ClipChoice("knowledge", true), ClipChoice("games", false), ClipChoice("tech", true))
+    with(LocalStrings.current) { ClipChoices(clipsGenresTitle, clipsGenresDetail, rows, ::clipGenre) {} }
+}
+
+private val previewRegions = listOf(ClipChoice("vn", true), ClipChoice("us", true), ClipChoice("kr", false))
+
+@Preview
+@Composable
+private fun RegionsPreview() = MytubeTheme {
+    with(LocalStrings.current) { ClipChoices(clipsRegionsTitle, clipsRegionsDetail, previewRegions, ::clipRegion) {} }
+}
+
+@Preview
+@Composable
+private fun RegionsVietnamesePreview() = InVietnamese {
+    with(LocalStrings.current) { ClipChoices(clipsRegionsTitle, clipsRegionsDetail, previewRegions, ::clipRegion) {} }
 }

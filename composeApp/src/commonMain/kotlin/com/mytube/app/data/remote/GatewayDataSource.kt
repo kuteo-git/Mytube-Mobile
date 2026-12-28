@@ -3,8 +3,9 @@ package com.mytube.app.data.remote
 import com.mytube.app.domain.model.CastSong
 import com.mytube.app.data.remote.dto.ChartDto
 import com.mytube.app.data.remote.dto.ClipChannelsDto
-import com.mytube.app.data.remote.dto.ClipGenresBody
+import com.mytube.app.data.remote.dto.ClipChoicesBody
 import com.mytube.app.data.remote.dto.ClipGenresDto
+import com.mytube.app.data.remote.dto.ClipRegionsDto
 import com.mytube.app.data.remote.dto.ClipReactionBody
 import com.mytube.app.data.remote.dto.ClipViewBody
 import com.mytube.app.data.remote.dto.ClipsDto
@@ -473,11 +474,20 @@ class GatewayDataSource(private val client: HttpClient) {
     suspend fun clipGenres(baseUrl: String, userId: String): ClipGenresDto =
         client.get("${baseUrl.trimEnd('/')}/api/clips/genres") { identify(userId) }.orThrow().body()
 
-    suspend fun chooseClipGenres(baseUrl: String, userId: String, keys: List<String>) {
-        client.put("${baseUrl.trimEnd('/')}/api/clips/genres") {
+    suspend fun chooseClipGenres(baseUrl: String, userId: String, keys: List<String>) =
+        chooseOfClips(baseUrl, userId, "genres", keys)
+
+    suspend fun clipRegions(baseUrl: String, userId: String): ClipRegionsDto =
+        client.get("${baseUrl.trimEnd('/')}/api/clips/regions") { identify(userId) }.orThrow().body()
+
+    suspend fun chooseClipRegions(baseUrl: String, userId: String, keys: List<String>) =
+        chooseOfClips(baseUrl, userId, "regions", keys)
+
+    private suspend fun chooseOfClips(baseUrl: String, userId: String, what: String, keys: List<String>) {
+        client.put("${baseUrl.trimEnd('/')}/api/clips/$what") {
             identify(userId)
             contentType(ContentType.Application.Json)
-            setBody(ClipGenresBody(keys))
+            setBody(ClipChoicesBody(keys))
         }.orThrow()
     }
 

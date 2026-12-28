@@ -576,6 +576,8 @@ interface Strings {
     val clipsNoFollowedDetail: String
     val clipsGenresTitle: String
     val clipsGenresDetail: String
+    val clipsRegionsTitle: String
+    val clipsRegionsDetail: String
     val follow: String
     val following: String
     val settingsClips: String
@@ -583,6 +585,9 @@ interface Strings {
 
     /** A genre of clips by the server's key; the key itself for one this app does not know. */
     fun clipGenre(key: String): String
+
+    /** A country clips come from, the same way. */
+    fun clipRegion(key: String): String
 }
 
 /** The units a relative time is expressed in, largest first. */
@@ -967,10 +972,10 @@ object EnglishStrings : Strings {
     override val turnVideoOff = "Turn video off"
 
     override val navClips = "TikTok"
-    override val clipsMenu = "Saved, channels, genres"
+    override val clipsMenu = "Saved, channels, genres, countries"
     override val clipsOriginalWords = "Original"
     override val clipsAsking = "Finding clips"
-    override val clipsAllSeen = "You have seen them all"
+    override val clipsAllSeen = "No new clips right now"
     override val clipsAllSeenDetail = "New ones are being fetched and will appear here."
     override val clipsThatIsAll = "That is all of them"
     override val clipsSavedTitle = "Saved clips"
@@ -981,10 +986,19 @@ object EnglishStrings : Strings {
     override val clipsNoFollowedDetail = "Follow a channel on a clip and its new clips come first."
     override val clipsGenresTitle = "Genres"
     override val clipsGenresDetail = "Most clips are from the genres ticked here. None ticked is all of them."
+    override val clipsRegionsTitle = "Countries"
+    override val clipsRegionsDetail = "Clips are taken evenly from the countries ticked here. At least one stays ticked."
     override val follow = "Follow"
     override val following = "Following"
     override val settingsClips = "TikTok tab"
     override val settingsClipsDetail = "Short clips chosen for this profile"
+
+    override fun clipRegion(key: String) = when (key) {
+        "vn" -> chartVietnam
+        "us" -> chartUnitedStates
+        "kr" -> "South Korea"
+        else -> key
+    }
 
     override fun clipGenre(key: String) = when (key) {
         "animation" -> "Animation"
@@ -1383,10 +1397,10 @@ object VietnameseStrings : Strings {
     override val turnVideoOff = "Tắt video"
 
     override val navClips = "TikTok"
-    override val clipsMenu = "Đã lưu, kênh, thể loại"
+    override val clipsMenu = "Đã lưu, kênh, thể loại, quốc gia"
     override val clipsOriginalWords = "Bản gốc"
     override val clipsAsking = "Đang tìm clip"
-    override val clipsAllSeen = "Bạn đã xem hết rồi"
+    override val clipsAllSeen = "Chưa có clip mới"
     override val clipsAllSeenDetail = "Clip mới đang được tải về và sẽ hiện ở đây."
     override val clipsThatIsAll = "Hết danh sách rồi"
     override val clipsSavedTitle = "Clip đã lưu"
@@ -1397,10 +1411,19 @@ object VietnameseStrings : Strings {
     override val clipsNoFollowedDetail = "Bấm Theo dõi ở một clip, clip mới của kênh đó sẽ được ưu tiên."
     override val clipsGenresTitle = "Thể loại"
     override val clipsGenresDetail = "Phần lớn clip thuộc các thể loại được chọn ở đây. Không chọn gì là lấy tất cả."
+    override val clipsRegionsTitle = "Quốc gia"
+    override val clipsRegionsDetail = "Clip được lấy chia đều từ các nước được chọn ở đây. Luôn phải chọn ít nhất một nước."
     override val follow = "Theo dõi"
     override val following = "Đang theo dõi"
     override val settingsClips = "Tab TikTok"
     override val settingsClipsDetail = "Clip ngắn chọn riêng cho hồ sơ này"
+
+    override fun clipRegion(key: String) = when (key) {
+        "vn" -> chartVietnam
+        "us" -> chartUnitedStates
+        "kr" -> "Hàn Quốc"
+        else -> key
+    }
 
     override fun clipGenre(key: String) = when (key) {
         "animation" -> "Hoạt hình"

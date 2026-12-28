@@ -6,7 +6,7 @@ import com.mytube.app.data.remote.GatewayDataSource
 import com.mytube.app.data.remote.dto.toDomain
 import com.mytube.app.domain.model.Clip
 import com.mytube.app.domain.model.ClipChannel
-import com.mytube.app.domain.model.ClipGenre
+import com.mytube.app.domain.model.ClipChoice
 import com.mytube.app.domain.model.ClipReaction
 import com.mytube.app.domain.model.ClipWatch
 import com.mytube.app.domain.model.SubtitleCue
@@ -59,9 +59,15 @@ class ClipRepositoryImpl(
     override suspend fun followed(): List<ClipChannel> =
         gateway.clipChannels(server.requireBaseUrl(), server.profileId()).toDomain()
 
-    override suspend fun genres(): List<ClipGenre> =
+    override suspend fun genres(): List<ClipChoice> =
         gateway.clipGenres(server.requireBaseUrl(), server.profileId()).toDomain()
 
     override suspend fun chooseGenres(keys: List<String>) =
         gateway.chooseClipGenres(server.requireBaseUrl(), server.profileId(), keys)
+
+    override suspend fun regions(): List<ClipChoice> =
+        gateway.clipRegions(server.requireBaseUrl(), server.profileId()).toDomain()
+
+    override suspend fun chooseRegions(keys: List<String>) =
+        gateway.chooseClipRegions(server.requireBaseUrl(), server.profileId(), keys)
 }

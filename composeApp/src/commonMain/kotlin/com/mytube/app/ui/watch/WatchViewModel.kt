@@ -266,6 +266,8 @@ sealed interface WatchState {
          * on its own the next time somebody opens one video deliberately.
          */
         val autoplay: Boolean = false,
+        /** Held sideways, where the last pinch left the picture; see [opensFilled]. */
+        val fillsSideways: Boolean = false,
         /**
          * How loud the voice is, and what the video drops to under it.
          *
@@ -983,6 +985,13 @@ class WatchViewModel(
         val next = !current.autoplay
         _state.value = current.copy(autoplay = next)
         viewModelScope.launch { runCatching { preferences.setAutoplay(next) } }
+    }
+
+    /** Two fingers have left the picture filling the sideways screen, or whole: so is the next one. */
+    fun keepFill(filled: Boolean) {
+        val current = _state.value as? WatchState.Playing ?: return
+        _state.value = current.copy(fillsSideways = filled)
+        viewModelScope.launch { runCatching { preferences.setVideoFill(filled) } }
     }
 
     /** A row of up next dragged to another place; autoplay follows the new order. */
@@ -1784,6 +1793,7 @@ class WatchViewModel(
                             hasLiveCaptions = stream.hasLiveCaptions,
                             subtitleLanguage = language,
                             autoplay = preferences.autoplay(),
+                            fillsSideways = preferences.videoFill(),
                             voiceLevel = voiceLevel,
                             duckLevel = duckLevel,
                             // Deliberately **not** started here. The switch

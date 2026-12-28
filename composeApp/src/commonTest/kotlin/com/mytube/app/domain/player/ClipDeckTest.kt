@@ -40,7 +40,7 @@ class ClipDeckTest {
     }
 
     private val time = TestTimeSource()
-    private val clips = List(8) { DeckClip("c$it", "http://lan/$it.mp4", fills = true) }
+    private val clips = List(8) { DeckClip("c$it", "http://lan/$it.mp4") }
     private val pictures = List(DECK_PICTURES) { FakePicture() }
     private val givenUp = mutableListOf<Int>()
 
@@ -69,7 +69,7 @@ class ClipDeckTest {
         assertTrue(playingNow.isEmpty())
         deck.deal(clips)
         assertEquals(listOf(clips[0].url), playingNow)
-        deck.deal(clips + DeckClip("more", "http://lan/more.mp4", fills = true))
+        deck.deal(clips + DeckClip("more", "http://lan/more.mp4"))
         assertEquals(1, pictures[pictureOf(0)].opens, "a longer list opens nothing again")
     }
 
@@ -274,11 +274,22 @@ class ClipDeckTest {
     }
 
     @Test
-    fun aPhoneShapedClipFillsTheScreenAndAWideOneIsShownWhole() {
-        assertTrue(fillsTheScreen(9f / 16f))
-        assertFalse(fillsTheScreen(1f))
-        assertFalse(fillsTheScreen(16f / 9f))
-        assertFalse(fillsTheScreen(0f), "a shape nobody knows")
+    fun aPhoneShapedClipMayFillTheScreenAndAWideOneIsAlwaysWhole() {
+        assertTrue(mayFillTheScreen(9f / 16f))
+        assertFalse(mayFillTheScreen(1f))
+        assertFalse(mayFillTheScreen(16f / 9f))
+        assertFalse(mayFillTheScreen(0f), "a shape nobody knows")
+    }
+
+    @Test
+    fun aClipGrowsFromWholeUntilNoBarIsLeft() {
+        val phone = 390f / 844f
+        assertEquals(1f, clipScale(9f / 16f, phone, fill = 0f))
+        assertEquals((9f / 16f) / phone, clipScale(9f / 16f, phone, fill = 1f), 0.001f, "taller than the clip: up to its height")
+        assertEquals(1.5f, clipScale(0.4f, 0.6f, fill = 1f), 0.001f, "wider than the clip: up to its width")
+        assertEquals(1.25f, clipScale(0.4f, 0.6f, fill = 0.5f), 0.001f)
+        assertEquals(1f, clipScale(16f / 9f, phone, fill = 1f), "a wide clip")
+        assertEquals(1f, clipScale(9f / 16f, 0f, fill = 1f), "a screen not measured yet")
     }
 
     @Test
