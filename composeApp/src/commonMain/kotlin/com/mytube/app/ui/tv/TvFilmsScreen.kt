@@ -153,7 +153,9 @@ private fun PosterShelves(
     val columnState = rememberLazyListState()
     // The shelf the remote is on moves to the top, as on Home.
     var currentKey by remember { mutableStateOf("") }
-    val current = shelves.indexOfFirst { it.key == currentKey }
+    fun indexOf(key: String) = shelves.indexOfFirst { it.key == key }
+    val current = indexOf(currentKey)
+    val grown = indexOf(aFrameLater(currentKey))
     LaunchedEffect(current) { if (current >= 0) columnState.animateScrollToItem(current) }
     val focus = remember { FocusRequester() }
     val firstShelf = remember { FocusRequester() }
@@ -187,7 +189,7 @@ private fun PosterShelves(
                     PosterRow(
                         shelf = shelf,
                         title = filmShelfTitle(shelf.kind, strings),
-                        posterWidth = if (index == current.coerceAtLeast(0)) TV_POSTER_WIDTH_LARGE else TV_POSTER_WIDTH,
+                        posterWidth = if (isLargeShelf(index, grown)) TV_POSTER_WIDTH_LARGE else TV_POSTER_WIDTH,
                         onCurrent = { currentKey = shelf.key },
                         memory = rows.getOrPut(shelf.key) { RowMemory() },
                         mediaBaseUrl = mediaBaseUrl,

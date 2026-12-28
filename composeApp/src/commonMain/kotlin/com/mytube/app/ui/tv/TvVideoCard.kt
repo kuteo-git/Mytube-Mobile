@@ -185,12 +185,12 @@ internal val TITLE_GAP = 14.dp
  * in focus against 528px here.
  *
  * [current] is [NO_SHELF] until a shelf has had focus, and then the first
- * shelf is the large one. A named function because the shelf and its skeleton
- * both read it, and a skeleton the wrong size is a page that changes shape
- * when it loads.
+ * shelf is the large one; see [isLargeShelf] for the shelf above it. A named
+ * function because the shelf and its skeleton both read it, and a skeleton the
+ * wrong size is a page that changes shape when it loads.
  */
 internal fun shelfCardWidth(shelfIndex: Int, current: Int): Dp =
-    if (shelfIndex == current.coerceAtLeast(0)) TV_CARD_WIDTH_LARGE else TV_CARD_WIDTH
+    if (isLargeShelf(shelfIndex, current)) TV_CARD_WIDTH_LARGE else TV_CARD_WIDTH
 
 /** No shelf has had focus yet — see [shelfCardWidth]. */
 internal const val NO_SHELF = -1

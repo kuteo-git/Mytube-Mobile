@@ -10841,3 +10841,43 @@ a frame has 16.7 ms.
   from an app that is force-stopped. The microphone is set up after it now, the filter
   written on, off and on (it counts as crashed until seen switched off), and the
   script fails when the filter is not running.
+
+## Home scrolls down lighter on a weak television, and F1 opens in 2 seconds (2026-12-28)
+
+The two faults the Xiaomi benchmark above left open. Measured on it, release builds
+compiled ahead of time, 48 presses down and up Home in a trace, the old build and the
+new ones alternated; medians, the runs in brackets.
+
+| | before (3 runs) | after |
+|---|---|---|
+| pictures decoded again | 156-164 | 0 (all runs) |
+| the app's CPU over the 48 presses | 26.0-27.0 s | 16.0-16.2 s (3 runs) |
+| the heaviest frame of a press down | 40-42 ms | 23-24 ms |
+| of a press up | 39-42 ms | 34-37 ms |
+| late frames a press | 1.7-2.0 | 1.2-1.4 |
+
+- **Every picture was decoded again each time it was scrolled back to, since
+  2026-12-19.** `TvThumbnail` asked Coil for a width and no height
+  (`Dimension.Undefined`), and Coil then takes any picture it already has for too
+  small. Both sides are asked for now, the loading cover's too
+  (`TvThumbnailReuseTest`: loaded once, it was four times).
+- **The cache was not too small**, as the entry above inferred: 64 MB instead of
+  Coil's 29 changed nothing once the size was right, so it was dropped.
+- **Two shelves were laid out again in the frame of the press.** The shelf reached
+  now grows in the frame after its ring moves (`aFrameLater`), and the one right above
+  it is large as well (`isLargeShelf`): out of sight, since the shelf the remote is on
+  is at the top. Going down the shelf left is not laid out again, going up the shelf
+  reached already has its size. A first version that kept the shelf left large until
+  the scroll ended, then shrank it, made one press up in four heavier (65-72 ms).
+- What is left of a press up is the shelf left shrinking in sight, which lays out the
+  two or three more cards that fit.
+- Films has the same shelves: its frames went from 17 / 30 ms (p50 / p90) to 8 / 15,
+  one run each. With a video in the corner Home's p90 went from 73 to 36 ms.
+- Not seen elsewhere: video opening, the player, the corner and the pages are as they
+  were. The Chromecast was not measured.
+- **F1 opened in 7.9-8.6 s and opens in 2.0-2.2** once the server shortens the
+  film's index (server `CLAUDE.md`, Films): what the entry above inferred was so.
+  Tried on the Xiaomi through a throwaway proxy; the picture after seeking forward
+  and back is the same frame. Not in the running server yet.
+- A script that opened Films eight seconds after launch pressed OK on Home's first
+  card instead when the page was slower to load, and paused the film it had opened.
