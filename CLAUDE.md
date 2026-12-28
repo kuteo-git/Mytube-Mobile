@@ -826,6 +826,11 @@ Everything on the external volume; `source env.sh` before working.
   video YouTube refuses says why. Tried on the Chromecast up to the lunar
   date; holding OK on the player, the player's clock, the branches and the
   rows on the TV emulator only.
+- **Home scrolls down lighter on the television, and a film with many tracks
+  opens in 2 s** (v0.3.31, server v0.1.72): no picture decoded again when it is
+  scrolled back to, one shelf at most laid out again in a frame, a light round
+  the corner's video while it plays. Measured on the Xiaomi; tried on the
+  Chromecast, not measured there.
 - **Known open items**: an iOS-only one-frame flicker of the watch layer during
   the drag (changelog 2026-09-21, unconfirmed fixed); `X-User-Id` attached by hand
   at each call site; defaulted flags

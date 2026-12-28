@@ -10878,6 +10878,6 @@ new ones alternated; medians, the runs in brackets.
 - **F1 opened in 7.9-8.6 s and opens in 2.0-2.2** once the server shortens the
   film's index (server `CLAUDE.md`, Films): what the entry above inferred was so.
   Tried on the Xiaomi through a throwaway proxy; the picture after seeking forward
-  and back is the same frame. Not in the running server yet.
+  and back is the same frame. Server v0.1.72.
 - A script that opened Films eight seconds after launch pressed OK on Home's first
   card instead when the page was slower to load, and paused the film it had opened.
