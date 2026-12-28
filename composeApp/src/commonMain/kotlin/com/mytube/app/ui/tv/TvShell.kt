@@ -367,7 +367,7 @@ private const val RAIL_MILLIS = 200
 @Composable
 private fun TvShellPreview() = MytubeTheme {
     CompositionLocalProvider(LocalTelevision provides true) {
-        TvShell(Tab.Home, shellTabs(filmsShown = true, television = true), {}, {}, profileName = "KuTeo", onOpenProfile = {}, corner = null) { Box(Modifier.fillMaxSize()) }
+        TvShell(Tab.Home, shellTabs(filmsShown = true, clipsShown = false, television = true), {}, {}, profileName = "KuTeo", onOpenProfile = {}, corner = null) { Box(Modifier.fillMaxSize()) }
     }
 }
 
@@ -378,6 +378,6 @@ private fun TvShellVietnamesePreview() = MytubeTheme {
         LocalTelevision provides true,
         LocalStrings provides VietnameseStrings,
     ) {
-        TvShell(Tab.Settings, shellTabs(filmsShown = true, television = true), {}, {}, profileName = "Lượm", onOpenProfile = {}, corner = TvCornerVideo({}, {})) { Box(Modifier.fillMaxSize()) }
+        TvShell(Tab.Settings, shellTabs(filmsShown = true, clipsShown = false, television = true), {}, {}, profileName = "Lượm", onOpenProfile = {}, corner = TvCornerVideo({}, {})) { Box(Modifier.fillMaxSize()) }
     }
 }

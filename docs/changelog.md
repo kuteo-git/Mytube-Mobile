@@ -10881,3 +10881,47 @@ new ones alternated; medians, the runs in brackets.
   and back is the same frame. Server v0.1.72.
 - A script that opened Films eight seconds after launch pressed OK on Home's first
   card instead when the page was slower to load, and paused the film it had opened.
+
+## TikTok's short videos, a tab swiped as TikTok's is (2026-12-29)
+
+Asked for by the household: short clips of the kinds each profile likes, half
+from Vietnam and half from the United States, none shown twice, "as smooth as
+TikTok or better". On branch `feat/tiktok`, with the server's new `clips`
+service (its own changelog has where clips come from and how they are kept).
+
+- **What it is.** A tab after Home, on the phone only and for every profile,
+  switched off per device in Settings. A clip fills the page and goes round
+  until it is swiped away; a tap pauses it. Like, Dislike (goes on to the
+  next), Save, Follow the channel, and Share the original link; nothing is
+  sent to TikTok. The button in its corner opens Saved clips, Followed
+  channels and Genres. When everything has been seen the page after the last
+  says so while the server finds more; nothing is played again.
+- **How a swipe stays smooth.** One platform view, never added to or taken
+  from during a swipe, holds three pictures, one player each, for the clip
+  before, the one showing and the next (`ClipDeck`, `ClipStage`). A page's
+  picture is its number modulo three (`pictureOf`), so a swipe moves pictures
+  and hands no player over. The next clip is open and standing on its first
+  frame before it is asked for; turning to it is `play()`, called as the
+  finger lifts, never while it drags. Under a picture with no frame yet is the
+  clip's cover, its own first frame cut by the server. Compose's
+  `VerticalPager` has the gesture; the stage reads its position in the update
+  of the interop view, so the two move in one transaction.
+- **One swipe is one clip** however fast they come (`ClipPaging`): a flick
+  during the last one's settling counts from the clip already headed to.
+- **One place says who has the sound** (`SoundOwner`). A new `WatchSession`
+  has its player before the last one's is gone, so a flag on either misses
+  the other. While the clips have it, no video plays, whatever asks, and its
+  entry leaves the lock screen, where a play button would have done nothing.
+- **What was seen is kept on the phone until the server has it**
+  (`KeptClipViews`), with the profile that saw it, and named in the next
+  request for clips. One the server refuses is dropped: the simulator held a
+  view of a clip the server did not know, and every view behind it waited
+  for ever on that 404 (`aViewTheServerWillNeverTakeHoldsNoOtherUp`, red
+  first).
+- **The bars are painted on this tab, and it records nothing**: a clip is the
+  platform's own view, which no recording holds. The search overlay over it
+  is painted too, for the same reason.
+- **Faults met on the simulator.** A keyed pager followed its last page, the
+  "finding clips" one, down the list as clips arrived in its place, and stayed
+  there: no key. White glyphs were lost over a white shirt: what stands on a
+  clip has its own dark disc or a shadow.

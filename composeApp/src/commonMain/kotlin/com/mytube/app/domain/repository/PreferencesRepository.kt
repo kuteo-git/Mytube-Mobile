@@ -139,6 +139,10 @@ interface PreferencesRepository {
     suspend fun agentSearch(): Boolean
     suspend fun setAgentSearch(on: Boolean)
 
+    /** Whether the TikTok tab is on the phone's bar. On until switched off on this device. */
+    suspend fun clipsTab(): Boolean
+    suspend fun setClipsTab(on: Boolean)
+
     /**
      * Whether Back from a television's full-screen video keeps it playing in
      * the corner, or stops it. In the corner until somebody turns it off.

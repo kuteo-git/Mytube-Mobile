@@ -19,6 +19,7 @@ import com.mytube.app.domain.model.NarrationClip
 import com.mytube.app.domain.player.CoarsePlayer
 import com.mytube.app.domain.player.CoarsePlayerHost
 import com.mytube.app.domain.player.NarrationHost
+import com.mytube.app.domain.player.SoundOwner
 import com.mytube.app.domain.player.VideoSound
 import com.mytube.app.domain.repository.PlaybackState
 import com.mytube.app.domain.repository.PlayingMedia
@@ -168,6 +169,7 @@ class AndroidVideoPlayer(context: Context) : VideoPlayer {
     }
 
     override fun play() {
+        if (SoundOwner.clipsHaveIt) return
         if (audio.requestAudioFocus(focus) == AudioManager.AUDIOFOCUS_REQUEST_FAILED) return
         resumeOnGain = false
         if (!listening) {

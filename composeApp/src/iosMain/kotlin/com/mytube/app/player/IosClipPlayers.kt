@@ -1,0 +1,33 @@
+package com.mytube.app.player
+
+import com.mytube.app.domain.player.ClipPicture
+import com.mytube.app.domain.player.ClipPlayers
+import com.mytube.app.domain.player.DECK_PICTURES
+import platform.UIKit.UIView
+
+/** Built in Swift (`ClipPlayer.swift`), where AVFoundation can be observed. */
+interface IosClipPicture : ClipPicture {
+    val view: UIView
+    fun dispose()
+}
+
+class IosClipPlayers(create: () -> IosClipPicture) : ClipPlayers {
+    override val pictures: List<IosClipPicture> = List(DECK_PICTURES) { create() }
+    override var onSilenced: () -> Unit = {}
+
+    private val session = AudioSessionHold()
+    private val interruptions = SoundInterruptions(
+        onBegan = { onSilenced() },
+        onEnded = {},
+        onHeadphonesOut = { onSilenced() },
+    )
+
+    override fun takeSound(): Boolean = true
+    override fun leaveSound() = Unit
+
+    override fun release() {
+        interruptions.stop()
+        pictures.forEach { it.dispose() }
+        session.letGo()
+    }
+}

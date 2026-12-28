@@ -64,6 +64,7 @@ actual fun TabGlyph(tab: Tab, selected: Boolean, tint: Color, modifier: Modifier
 private fun Tab.symbol(selected: Boolean): String = when (this) {
     // A house. `house.fill` is the filled pair iOS itself uses for a tab bar.
     Tab.Home -> if (selected) "house.fill" else "house"
+    Tab.Clips -> if (selected) "play.square.fill" else "play.square"
     // A strip of film, filled on its own tab like the house.
     Tab.Films -> if (selected) "film.fill" else "film"
     // A clock with a counter-clockwise arrow: iOS's own "recents" mark, which is

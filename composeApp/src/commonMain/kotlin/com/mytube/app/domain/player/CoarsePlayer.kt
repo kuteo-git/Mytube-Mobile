@@ -154,6 +154,7 @@ class CoarsePlayer(
      * video the viewer had stopped.
      */
     private var loaded: PlayingMedia? = null
+    private var described = false
     var wantsToPlay = false
         private set
     private var isLive = false
@@ -242,6 +243,14 @@ class CoarsePlayer(
             return
         }
         open(media, startAtSeconds)
+        described = false
+        describe(media)
+    }
+
+    /** What is playing, for the lock screen; not while the clips have the sound. */
+    private fun describe(media: PlayingMedia) {
+        if (described || SoundOwner.clipsHaveIt) return
+        described = true
         host.describe(media)
     }
 
@@ -324,8 +333,10 @@ class CoarsePlayer(
     }
 
     override fun play() {
+        if (SoundOwner.clipsHaveIt) return
         wantsToPlay = true
         val media = loaded
+        media?.let(::describe)
         if (gaveUp && media != null) {
             gaveUp = false
             openingTries = 0
@@ -344,6 +355,11 @@ class CoarsePlayer(
         engine.pause()
         refresh()
         schedule()
+        // A play button there would do nothing while the clips have the sound.
+        if (SoundOwner.clipsHaveIt && described) {
+            described = false
+            host.endSession()
+        }
     }
 
     override fun seekTo(seconds: Double) {

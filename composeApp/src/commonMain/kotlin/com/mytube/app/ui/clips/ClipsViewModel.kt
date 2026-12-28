@@ -1,0 +1,179 @@
+package com.mytube.app.ui.clips
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.mytube.app.domain.model.Clip
+import com.mytube.app.domain.model.ClipReaction
+import com.mytube.app.domain.model.ClipWatch
+import com.mytube.app.domain.repository.ClipRepository
+import kotlin.time.Duration.Companion.milliseconds
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+
+/** What the page after the last clip says. */
+enum class ClipsEnd {
+    /** More are being asked for. */
+    Asking,
+
+    /** Every clip on the server has been seen; it is fetching new ones. */
+    AllSeen,
+
+    /** The end of a list with an end: the saved shelf. */
+    ThatIsAll,
+
+    /** The server did not answer. */
+    Unreachable,
+}
+
+data class ClipsState(
+    val clips: List<Clip> = emptyList(),
+    val page: Int = 0,
+    val end: ClipsEnd = ClipsEnd.Asking,
+) {
+    val current: Clip? get() = clips.getOrNull(page)
+}
+
+/** Where the clips come from: chosen for the profile without end, or a shelf read to its last. */
+sealed interface ClipSource {
+    data object ForYou : ClipSource
+    data class Saved(val from: List<Clip>, val at: Int) : ClipSource
+}
+
+/** More are asked for once this few are left below the one showing. */
+private const val FEW_LEFT = 6
+private const val PAGE = 10
+
+/** While every clip has been seen, how often the server is asked for new ones. */
+private const val ASK_AGAIN_MILLIS = 10_000L
+
+class ClipsViewModel(
+    private val repository: ClipRepository,
+    private val source: ClipSource,
+) : ViewModel() {
+    private val _state = MutableStateFlow(
+        when (source) {
+            ClipSource.ForYou -> ClipsState()
+            is ClipSource.Saved -> ClipsState(source.from, source.at)
+        },
+    )
+    val state: StateFlow<ClipsState> = _state.asStateFlow()
+
+    private var asking: Job? = null
+    private var showing = false
+    private var shown = ""
+
+    /** The tab is on the screen, or has left it. */
+    fun setShowing(showing: Boolean) {
+        this.showing = showing
+        if (!showing) return
+        report()
+        askIfFew()
+    }
+
+    /** A finger has turned to [page], [watchedSeconds] after the last one was turned to. */
+    fun turnTo(page: Int, watchedSeconds: Double) {
+        val left = _state.value
+        if (page == left.page) return
+        left.current?.let { watched(it, watchedSeconds) }
+        _state.update { it.copy(page = page.coerceIn(0, it.clips.size)) }
+        report()
+        askIfFew()
+    }
+
+    /** The tab was left with the current clip [watchedSeconds] in. */
+    fun leave(watchedSeconds: Double) {
+        _state.value.current?.let { watched(it, watchedSeconds) }
+    }
+
+    fun retry() = askIfFew()
+
+    fun react(clip: Clip, reaction: ClipReaction) = change(
+        to = { if (it.id == clip.id) it.copy(reaction = reaction) else it },
+        back = { if (it.id == clip.id) it.copy(reaction = clip.reaction) else it },
+    ) { repository.react(clip.id, reaction) }
+
+    fun save(clip: Clip, saved: Boolean) = change(
+        to = { if (it.id == clip.id) it.copy(saved = saved) else it },
+        back = { if (it.id == clip.id) it.copy(saved = clip.saved) else it },
+    ) { repository.save(clip.id, saved) }
+
+    /** Every clip of the channel says so, not only the one pressed. */
+    fun follow(clip: Clip, followed: Boolean) = change(
+        to = { if (it.handle == clip.handle) it.copy(followed = followed) else it },
+        back = { if (it.handle == clip.handle) it.copy(followed = clip.followed) else it },
+    ) { repository.follow(clip.handle, followed) }
+
+    /** Shown at once, and put back when the server would not have it. */
+    private fun change(to: (Clip) -> Clip, back: (Clip) -> Clip, tell: suspend () -> Unit) {
+        _state.update { it.copy(clips = it.clips.map(to)) }
+        viewModelScope.launch {
+            try {
+                tell()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Throwable) {
+                _state.update { it.copy(clips = it.clips.map(back)) }
+            }
+        }
+    }
+
+    /** Seen from the moment it is turned to, should the app be closed on it. */
+    private fun report() {
+        val clip = _state.value.current ?: return
+        if (!showing || shown == clip.id) return
+        shown = clip.id
+        watched(clip, 0.0)
+    }
+
+    private fun watched(clip: Clip, seconds: Double) {
+        val loops = if (clip.durationSeconds > 0) (seconds / clip.durationSeconds).toInt() else 0
+        viewModelScope.launch { repository.watched(ClipWatch(clip.id, seconds, loops)) }
+    }
+
+    private fun askIfFew() {
+        if (asking?.isActive == true) return
+        if (_state.value.clips.size - _state.value.page > FEW_LEFT) return
+        if (_state.value.end == ClipsEnd.ThatIsAll) return
+        asking = viewModelScope.launch {
+            _state.update { if (it.end == ClipsEnd.AllSeen) it else it.copy(end = ClipsEnd.Asking) }
+            while (true) {
+                val end = ask()
+                _state.update { it.copy(end = end) }
+                if (end != ClipsEnd.AllSeen || !showing) return@launch
+                delay(ASK_AGAIN_MILLIS.milliseconds)
+                if (!showing) return@launch
+            }
+        }
+    }
+
+    private suspend fun ask(): ClipsEnd {
+        val held = _state.value.clips
+        val more = try {
+            when (source) {
+                ClipSource.ForYou -> repository.next(PAGE, held.takeLast(MOST_HELD).map { it.id })
+                is ClipSource.Saved -> repository.saved(held.size)
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Throwable) {
+            return ClipsEnd.Unreachable
+        }
+        // The server may answer before it has heard of what is held here.
+        _state.update { now -> now.copy(clips = (now.clips + more).distinctBy { it.id }) }
+        report()
+        return when {
+            more.isNotEmpty() -> ClipsEnd.Asking
+            source is ClipSource.Saved -> ClipsEnd.ThatIsAll
+            else -> ClipsEnd.AllSeen
+        }
+    }
+}
+
+/** Enough to name every clip not yet reported; the server knows the rest. */
+private const val MOST_HELD = 60

@@ -144,6 +144,7 @@ import com.mytube.app.ui.cast.CastArtwork
 import com.mytube.app.ui.cast.FollowVolume
 import com.mytube.app.ui.queue.QueueDrag
 import com.mytube.app.domain.model.CastItem
+import com.mytube.app.domain.model.Clip
 import com.mytube.app.ui.cast.CastMiniPlayer
 import com.mytube.app.ui.cast.CastStage
 import com.mytube.app.ui.cast.CastVolume
@@ -268,6 +269,17 @@ import com.mytube.app.ui.watch.TV_MAX_HEIGHT
 import com.mytube.app.ui.watch.WatchCast
 import com.mytube.app.ui.watch.WatchLayer
 import com.mytube.app.domain.model.asCastSong
+import com.mytube.app.domain.player.SoundOwner
+import com.mytube.app.domain.player.clipsArePlaying
+import com.mytube.app.ui.clips.ClipGenresScreen
+import com.mytube.app.ui.clips.ClipListViewModel
+import com.mytube.app.ui.clips.ClipSource
+import com.mytube.app.ui.clips.ClipsCorner
+import com.mytube.app.ui.clips.ClipsScreen
+import com.mytube.app.ui.clips.ClipsViewModel
+import com.mytube.app.ui.clips.FollowedClipChannelsScreen
+import com.mytube.app.ui.clips.SavedClipsScreen
+import com.mytube.app.ui.shell.tabBarFoot
 import com.mytube.app.ui.watch.castQueueOf
 import com.mytube.app.ui.watch.playedFrom
 import com.mytube.app.ui.watch.WatchScreen
@@ -344,6 +356,11 @@ internal sealed interface Route {
     /** The household's playlists and Saved, a row in Settings. */
     data object Playlists : Route
     data class Film(val id: String) : Route
+    /** Behind the TikTok tab's corner button. */
+    data object SavedClips : Route
+    data class SavedClip(val clips: List<Clip>, val at: Int) : Route
+    data object ClipChannels : Route
+    data object ClipGenres : Route
 }
 
 /**
@@ -499,6 +516,8 @@ private fun depth(route: Route): Int = when (route) {
     // the tab itself, so it sits one deeper.
     is Route.FilmShelf -> 1
     is Route.Film -> 2
+    is Route.SavedClips, is Route.ClipChannels, is Route.ClipGenres -> 1
+    is Route.SavedClip -> 2
     // Opened from Settings.
     is Route.Profile, is Route.Playlists -> 1
     // Opened from Settings, which is a tab — so one level in, the same as the
@@ -645,6 +664,9 @@ fun App(
             // Whether Back on a television keeps the video in the corner.
             var tvMiniPlayer by remember { mutableStateOf(true) }
             LaunchedEffect(Unit) { tvMiniPlayer = container.preferencesRepository.tvMiniPlayer() }
+            // Whether the TikTok tab is on this phone's bar.
+            var clipsTab by remember { mutableStateOf(!television) }
+            LaunchedEffect(Unit) { clipsTab = container.preferencesRepository.clipsTab() && !television }
             val openSaveSheet: (SaveTarget) -> Unit = { target ->
                 savingTarget = target
                 sheetOpen = true
@@ -994,6 +1016,19 @@ fun App(
             // The playing sitting's `openAgain`, false when nothing plays here.
             var openWatchAgain: (List<QueueItem>, StartAt) -> Boolean by remember { mutableStateOf({ _, _ -> false }) }
             var voiceToWatch: (String) -> Unit by remember { mutableStateOf({}) }
+            // The clips are what is on the screen: the video on the bar is
+            // paused and put out of sight for as long as they are, and there
+            // again, still paused, once they are left.
+            val clipsFront = watching?.minimised != false &&
+                (route is Route.SavedClip || route is Route.Home && tab == Tab.Clips)
+            LaunchedEffect(clipsFront) {
+                if (clipsFront) {
+                    SoundOwner.giveToClips()
+                    pauseWatch()
+                } else {
+                    SoundOwner.giveToVideo()
+                }
+            }
             // The household's speakers. The store outlives every screen — a
             // speaker plays on whatever page is open — and stops asking while
             // the app is in the background. The two acts below reach the watch
@@ -1045,7 +1080,7 @@ fun App(
                 }
             }
             // The phone's volume buttons are the speaker's while it plays.
-            FollowVolume(castSpeaker?.volume, cast::volume)
+            FollowVolume(castSpeaker?.volume.takeUnless { clipsFront }, cast::volume)
             // And the other way: the watch screen open is the remote open, which
             // is asked about every second; collapsed, every five.
             LaunchedEffect(castSpeaker != null, watching?.minimised) {
@@ -1065,6 +1100,8 @@ fun App(
                 return true
             }
             fun playFrom(id: String, queue: List<QueueItem>, start: StartAt) {
+                // Before its player is there, which is at once.
+                SoundOwner.giveToVideo()
                 // A film plays here, and only here: the speakers are for music,
                 // and the server casts nothing of Plex's. Opening one ends the
                 // phone's casts (`filmOpened`); a television casts nothing.
@@ -1180,7 +1217,7 @@ fun App(
             // already narrowed would put the picture down beside itself.
             val travel = barTravel(
                 barsShowing = barsShowing,
-                playerRestsOnBar = watching?.minimised == true,
+                playerRestsOnBar = watching?.minimised == true && !clipsFront,
             )
             val collapsing = travel.bottomCollapsed
             // **Two numbers, because the two bars answer different questions.**
@@ -1574,7 +1611,7 @@ fun App(
                     PlexServer.None
                 }
             }
-            val tabs = shellTabs(filmsShown = plexServer.connected, television = television)
+            val tabs = shellTabs(filmsShown = plexServer.connected, clipsShown = clipsTab, television = television)
             LaunchedEffect(tabs) { if (tab !in tabs) tab = Tab.Home }
 
             // The tabs as one pager around the chip pagers: a chip pager that
@@ -1788,6 +1825,11 @@ fun App(
                                 agentSearch = it
                                 scope.launch { container.preferencesRepository.setAgentSearch(it) }
                             },
+                            clipsTab = if (television) null else clipsTab,
+                            onClipsTabChange = {
+                                clipsTab = it
+                                scope.launch { container.preferencesRepository.setClipsTab(it) }
+                            },
                             miniPlayer = if (television) tvMiniPlayer else null,
                             onMiniPlayerChange = {
                                 tvMiniPlayer = it
@@ -1827,6 +1869,9 @@ fun App(
                             corner = cornerVideo.takeIf { watching.place != VideoPlace.None },
                         ) {
                             when (tab) {
+                                // The phone's only.
+                                Tab.Clips -> {}
+
                                 Tab.Home -> TvHomeScreen(
                                     viewModel = tvHome,
                                     mediaBaseUrl = baseUrl,
@@ -1897,6 +1942,7 @@ fun App(
                         barsHidden = barsHidden,
                         topHidden = topHidden,
                         collapse = collapse,
+                        paintsBars = tab == Tab.Clips,
                         // Only the Home tab has anything to pin under the bar.
                         // The chip row is a fixed set now, so it is always known
                         // and does not wait on the feed; the selected chip is
@@ -1974,7 +2020,8 @@ fun App(
                                             .animateScrollToItem(0)
                                     } else if (picked == Tab.Films) {
                                         filmsPageTop(filmPageKeys.getOrElse(filmsPager.currentPage) { "" })
-                                    } else {
+                                    } else if (picked != Tab.Clips) {
+                                        // The clips have no top: what was swiped past was seen.
                                         tabScroll.getValue(picked).animateScrollToItem(0)
                                     }
                                 }
@@ -2039,6 +2086,28 @@ fun App(
                                         )
                                     }
                                 }
+
+                                Tab.Clips -> ClipsScreen(
+                                    viewModel = viewModel(key = "clips-$baseUrl-$profileId") {
+                                        ClipsViewModel(container.clipRepository, ClipSource.ForYou)
+                                    },
+                                    playersFactory = container.clipPlayers,
+                                    mediaBaseUrl = baseUrl,
+                                    active = clipsArePlaying(
+                                        onTab = clipsFront && route is Route.Home,
+                                        tabsMoving = tabsPager.isScrollInProgress,
+                                        covered = agentOpen,
+                                    ),
+                                    videoOpen = watching?.minimised == false,
+                                    bottomInset = tabBarFoot(),
+                                    corner = {
+                                        ClipsCorner(
+                                            onSaved = { navigate(Route.SavedClips) },
+                                            onFollowed = { navigate(Route.ClipChannels) },
+                                            onGenres = { navigate(Route.ClipGenres) },
+                                        )
+                                    },
+                                )
 
                                 // The watch-history shelf, a tab again — the one
                                 // the household opens most after Home. No back
@@ -2408,6 +2477,44 @@ fun App(
                     onBack = { goBack() },
                     title = LocalStrings.current.liveTitle,
                     onSaveToPlaylist = { openSaveSheet(saveTargetOf(it)) },
+                )
+
+                is Route.SavedClips -> SavedClipsScreen(
+                    viewModel = viewModel(key = "clips-saved-$baseUrl-$profileId") {
+                        ClipListViewModel { container.clipRepository.saved(offset = 0) }
+                    },
+                    mediaBaseUrl = baseUrl,
+                    onOpenSettings = { navigate(Route.Setup) },
+                    onOpen = { clips, at -> navigate(Route.SavedClip(clips, at)) },
+                )
+                is Route.SavedClip -> ClipsScreen(
+                    viewModel = remember(current) {
+                        ClipsViewModel(container.clipRepository, ClipSource.Saved(current.clips, current.at))
+                    },
+                    playersFactory = container.clipPlayers,
+                    mediaBaseUrl = baseUrl,
+                    active = clipsArePlaying(
+                        onTab = clipsFront && route == current,
+                        tabsMoving = transition.isRunning,
+                        covered = agentOpen,
+                    ),
+                    videoOpen = watching?.minimised == false,
+                    bottomInset = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding(),
+                    corner = {},
+                )
+                is Route.ClipChannels -> FollowedClipChannelsScreen(
+                    viewModel = viewModel(key = "clips-channels-$baseUrl-$profileId") {
+                        ClipListViewModel(container.clipRepository::followed)
+                    },
+                    onOpenSettings = { navigate(Route.Setup) },
+                    onUnfollow = { container.clipRepository.follow(it.handle, false) },
+                )
+                is Route.ClipGenres -> ClipGenresScreen(
+                    viewModel = viewModel(key = "clips-genres-$baseUrl-$profileId") {
+                        ClipListViewModel(container.clipRepository::genres)
+                    },
+                    onOpenSettings = { navigate(Route.Setup) },
+                    onChoose = container.clipRepository::chooseGenres,
                 )
 
                 is Route.FilmShelf -> FilmShelfScreen(
@@ -3006,7 +3113,7 @@ fun App(
                     }
 
                 if (session.minimised) {
-                    miniPlayer(true, collapse, miniPlayerModifier)
+                    if (!clipsFront) miniPlayer(true, collapse, miniPlayerModifier)
                 } else {
                     // Started at `false` and flipped on the first frame, which
                     // is what makes the rise actually play: an AnimatedVisibility
@@ -3432,7 +3539,8 @@ fun App(
                 AgentOverlay(
                     state = agentState,
                     visible = agentOpen && watching?.minimised != false,
-                    backdrop = backdrop,
+                    // A clip is the platform's own view: no recording holds it to frost.
+                    backdrop = backdrop.takeUnless { clipsFront },
                     mediaBaseUrl = baseUrl,
                     focusRequest = agentFocus,
                     hour = remember(agentOpen) { vietnamHour(Clock.System.now().epochSeconds) },

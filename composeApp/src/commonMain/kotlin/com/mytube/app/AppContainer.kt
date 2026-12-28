@@ -8,6 +8,7 @@ import com.mytube.app.data.remote.GatewayDataSource
 import com.mytube.app.data.repository.CastRepositoryImpl
 import com.mytube.app.data.repository.AgentRepositoryImpl
 import com.mytube.app.data.repository.ChartRepositoryImpl
+import com.mytube.app.data.repository.ClipRepositoryImpl
 import com.mytube.app.data.repository.FilmRepositoryImpl
 import com.mytube.app.data.repository.NarrationRepositoryImpl
 import com.mytube.app.data.repository.PreferencesRepositoryImpl
@@ -18,6 +19,7 @@ import com.mytube.app.data.repository.StreamRepositoryImpl
 import com.mytube.app.data.repository.VideoRepositoryImpl
 import com.mytube.app.domain.repository.AgentRepository
 import com.mytube.app.domain.repository.ChartRepository
+import com.mytube.app.domain.repository.ClipRepository
 import com.mytube.app.domain.repository.FilmRepository
 import com.mytube.app.domain.repository.CastRepository
 import com.mytube.app.domain.repository.NarrationRepository
@@ -27,6 +29,7 @@ import com.mytube.app.domain.repository.ServerRepository
 import com.mytube.app.domain.repository.StoryboardRepository
 import com.mytube.app.domain.repository.StreamRepository
 import com.mytube.app.domain.repository.VideoPlayerFactory
+import com.mytube.app.domain.player.ClipPlayersFactory
 import com.mytube.app.domain.repository.VideoRepository
 import io.ktor.client.HttpClient
 import io.ktor.client.plugins.HttpTimeout
@@ -67,6 +70,7 @@ class AppContainer(
      * mentioned.
      */
     val playerFactory: VideoPlayerFactory,
+    val clipPlayers: ClipPlayersFactory,
     television: Boolean,
 ) {
 
@@ -118,6 +122,8 @@ class AppContainer(
     val castRepository: CastRepository = CastRepositoryImpl(gateway, serverRepository)
 
     val chartRepository: ChartRepository = ChartRepositoryImpl(gateway, serverRepository)
+
+    val clipRepository: ClipRepository = ClipRepositoryImpl(gateway, serverRepository, settings)
 
     /** The household's Plex, through the gateway's film routes. */
     val filmRepository: FilmRepository = FilmRepositoryImpl(gateway, serverRepository, appLanguage)

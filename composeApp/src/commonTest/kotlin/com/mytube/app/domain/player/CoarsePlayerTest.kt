@@ -2,6 +2,7 @@ package com.mytube.app.domain.player
 
 import com.mytube.app.domain.model.AudioPick
 import com.mytube.app.domain.repository.PlayingMedia
+import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -64,13 +65,44 @@ class CoarsePlayerTest {
         }
         override fun showPicture(shown: Boolean) { pictureShown = shown }
         override fun narrationHost(sound: VideoSound): NarrationHost = error("not narrated here")
-        override fun describe(media: PlayingMedia) {}
+        var described = 0
+        override fun describe(media: PlayingMedia) { described++ }
         override fun progress(positionSeconds: Double, isPlaying: Boolean, durationSeconds: Double) {}
         override fun endSession() { ended++ }
         override fun leaveSession() { left++ }
     }
 
     private val media = PlayingMedia(url = "http://lan/v.m3u8", title = "t", channel = "c", artworkUrl = "", isFilm = false, audio = AudioPick.FileDefault)
+
+    @AfterTest
+    fun theVideoHasTheSoundAgain() = SoundOwner.giveToVideo()
+
+    @Test
+    fun nothingStartsAVideoWhileTheClipsHaveTheSound() {
+        val engine = FakeEngine()
+        val host = FakeHost()
+        val player = CoarsePlayer(engine, host)
+        player.load(media, 0.0)
+        player.play()
+        SoundOwner.giveToClips()
+        player.pause()
+        assertEquals(1, host.ended, "its lock screen entry goes")
+
+        engine.isPlaying = false
+        player.play()
+        assertFalse(engine.isPlaying, "the headphones' play")
+        assertFalse(player.wantsToPlay, "or the stall watchdog starts it")
+
+        player.load(media.copy(title = "next"), 0.0)
+        player.play()
+        assertFalse(engine.isPlaying, "autoplay")
+        assertEquals(1, host.described)
+
+        SoundOwner.giveToVideo()
+        player.play()
+        assertTrue(engine.isPlaying)
+        assertEquals(2, host.described, "back on the lock screen once it can play")
+    }
 
     @Test
     fun aFileOpensInTheTrackItWasAskedFor() {

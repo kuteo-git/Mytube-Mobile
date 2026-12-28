@@ -91,7 +91,7 @@ import kotlin.math.roundToInt
  * capsule sits as a fifth cell the way Facebook's does.
  */
 enum class Tab {
-    Home, Films, History, Subscriptions, Library, Settings;
+    Home, Clips, Films, History, Subscriptions, Library, Settings;
 }
 
 /**
@@ -101,10 +101,12 @@ enum class Tab {
  *
  * The television's are YouTube's TV app's: Subscriptions on the rail, and
  * History inside Library with the playlists and Saved. The phone keeps
- * History as a tab, the shelf it reaches for most after Home.
+ * History as a tab, the shelf it reaches for most after Home. TikTok's clips
+ * are upright and swiped: the phone's only, until switched off in Settings.
  */
-fun shellTabs(filmsShown: Boolean, television: Boolean): List<Tab> = Tab.entries.filter { tab ->
+fun shellTabs(filmsShown: Boolean, clipsShown: Boolean, television: Boolean): List<Tab> = Tab.entries.filter { tab ->
     when (tab) {
+        Tab.Clips -> clipsShown && !television
         Tab.Films -> filmsShown
         Tab.History -> !television
         Tab.Subscriptions, Tab.Library -> television
@@ -172,6 +174,12 @@ fun AppShell(
      */
     collapse: Float = 0f,
     /**
+     * Paints the bar instead of sampling the page, and records nothing: the
+     * clips' picture is the platform's own view, which no recording holds, and
+     * recording around it would cost every frame of a swipe.
+     */
+    paintsBars: Boolean = false,
+    /**
      * What the top bar holds, under the status inset. Empty on most tabs.
      *
      * The feed's chip row goes here, and since the bar's other three occupants
@@ -202,7 +210,7 @@ fun AppShell(
     // composable, because the miniplayer is a *sibling* of the shell — it sits
     // over whichever screen is showing, including screens that are not this one
     // — and a state created here would be invisible to it.
-    val backdrop = LocalBackdrop.current
+    val backdrop = LocalBackdrop.current.takeUnless { paintsBars }
     // Withdrawn on the way out, like every page's — see [LocalGlassSourceActive].
     val source = if (backdrop != null && LocalGlassSourceActive.current) {
         Modifier.layerBackdrop(backdrop)
@@ -266,20 +274,22 @@ fun AppShell(
                     },
             )
 
-            BottomBar(
-                current = current,
-                tabs = tabs,
-                position = position,
-                onSelect = onSelect,
-                strings = { tab -> tabLabel(tab, strings) },
-                onSearch = onSearch,
-                onSearchHold = onSearchHold,
-                onSearchRelease = onSearchRelease,
-                searchLabel = strings.search,
-                hidden = barsHidden,
-                collapse = collapse,
-                modifier = Modifier.align(Alignment.BottomCenter),
-            )
+            CompositionLocalProvider(LocalBackdrop provides backdrop) {
+                BottomBar(
+                    current = current,
+                    tabs = tabs,
+                    position = position,
+                    onSelect = onSelect,
+                    strings = { tab -> tabLabel(tab, strings) },
+                    onSearch = onSearch,
+                    onSearchHold = onSearchHold,
+                    onSearchRelease = onSearchRelease,
+                    searchLabel = strings.search,
+                    hidden = barsHidden,
+                    collapse = collapse,
+                    modifier = Modifier.align(Alignment.BottomCenter),
+                )
+            }
         }
     }
 }

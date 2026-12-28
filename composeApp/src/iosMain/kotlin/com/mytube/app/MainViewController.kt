@@ -6,6 +6,7 @@ import androidx.compose.ui.uikit.OnFocusBehavior
 import androidx.compose.ui.window.ComposeUIViewController
 import com.mytube.app.data.local.IosSettingsDataSource
 import com.mytube.app.player.IosEngineFactory
+import com.mytube.app.player.IosClipPlayers
 import com.mytube.app.player.IosVideoPlayerFactory
 import com.mytube.app.ui.App
 import platform.UIKit.UIViewController
@@ -57,6 +58,7 @@ private val container: AppContainer by lazy {
     AppContainer(
         settings = IosSettingsDataSource(),
         playerFactory = IosVideoPlayerFactory(playerEngines),
+        clipPlayers = { IosClipPlayers(playerEngines::createClip) },
         television = false,
     )
 }

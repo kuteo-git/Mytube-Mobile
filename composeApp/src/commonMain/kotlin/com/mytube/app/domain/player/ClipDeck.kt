@@ -1,0 +1,225 @@
+package com.mytube.app.domain.player
+
+import kotlin.math.floor
+import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.TimeMark
+import kotlin.time.TimeSource
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
+
+/** One of the deck's players and the picture it draws into, for good. */
+interface ClipPicture {
+    /** Fetches [clip] and draws its first frame, standing at the start. */
+    fun open(clip: DeckClip)
+
+    /** From where it stands, round and round. */
+    fun play()
+    fun pause()
+    fun rewind()
+
+    /** Whether what is on the picture is a frame of what was opened last. */
+    val hasFrame: Boolean
+    val hasFailed: Boolean
+
+    /** Called when either of those changes, on the main thread. */
+    var onChange: () -> Unit
+}
+
+data class DeckClip(
+    val id: String,
+    val url: String,
+    /** Cropped to the screen's shape rather than fitted in it; see [fillsTheScreen]. */
+    val fills: Boolean,
+)
+
+/**
+ * A clip made for a phone fills it, a little cut from its sides. One wider than
+ * that is shown whole: a landscape clip filled would lose two thirds of itself.
+ */
+fun fillsTheScreen(aspect: Float): Boolean = aspect in 0.01f..0.65f
+
+/** The deck's three pictures as the platform draws them, and the sound they share. */
+interface ClipPlayers {
+    val pictures: List<ClipPicture>
+
+    /** A call, another app or the headphones coming out took the sound. */
+    var onSilenced: () -> Unit
+
+    /** Asks the system for the sound. False when it will not give it. */
+    fun takeSound(): Boolean
+    fun leaveSound()
+    fun release()
+}
+
+fun interface ClipPlayersFactory {
+    fun create(): ClipPlayers
+}
+
+/** The previous clip, the one showing and the next. */
+const val DECK_PICTURES = 3
+
+/**
+ * The picture a page is drawn in, for as long as the page lives.
+ *
+ * Fixed by the page's number, so any three pages in a row have one each and a
+ * swipe never hands a player to another picture or adds a view to the screen.
+ */
+fun pictureOf(page: Int): Int = page.mod(DECK_PICTURES)
+
+/** The page nearest [position] that picture [index] draws. */
+fun pageIn(index: Int, position: Float): Int {
+    val nearest = floor(position + 0.5f).toInt()
+    return (nearest - 1..nearest + 1).first { pictureOf(it) == index }
+}
+
+/**
+ * Three players for the clip showing and its neighbours: the next is open and
+ * on its first frame before it is asked for, so turning to it is only play.
+ *
+ * Main thread, all of it.
+ */
+class ClipDeck(
+    private val pictures: List<ClipPicture>,
+    private val scope: CoroutineScope,
+    /** The clip on the current page will not play; the screen goes on to the next. */
+    private val onGivenUp: (page: Int) -> Unit,
+    private val time: TimeSource = TimeSource.Monotonic,
+) {
+    init {
+        require(pictures.size == DECK_PICTURES)
+    }
+
+    private val held = arrayOfNulls<DeckClip>(DECK_PICTURES)
+    private var clips: List<DeckClip> = emptyList()
+    private var page = -1
+    private var playing = false
+    private var watchdog: Job? = null
+
+    private var watchedMillis = 0L
+    private var playingSince: TimeMark? = null
+
+    private val _framed = MutableStateFlow<Set<String>>(emptySet())
+
+    /** Clips whose own picture is up, so their cover can go. */
+    val framed: StateFlow<Set<String>> = _framed.asStateFlow()
+
+    /** Seconds the current clip has been seen moving. */
+    val watchedSeconds: Double
+        get() = (watchedMillis + (playingSince?.elapsedNow()?.inWholeMilliseconds ?: 0)) / 1000.0
+
+    init {
+        pictures.forEach { it.onChange = ::refresh }
+    }
+
+    /** The list as it is now; a clip already open stays open, and one waited for on its page starts. */
+    fun deal(clips: List<DeckClip>) {
+        val waited = page !in this.clips.indices && page in clips.indices
+        this.clips = clips
+        if (waited) start()
+    }
+
+    /** Plays [page], and quiets the one it leaves. Cheap: a finger has just lifted. */
+    fun turnTo(page: Int) {
+        if (page == this.page) return
+        val left = this.page
+        this.page = page
+        watchedMillis = 0
+        playingSince = null
+        if (left in clips.indices) pictures[pictureOf(left)].pause()
+        if (page !in clips.indices) {
+            watchdog?.cancel()
+            return
+        }
+        start()
+    }
+
+    private fun start() {
+        hold(page)
+        if (playing) pictures[pictureOf(page)].play()
+        refresh()
+        watch()
+    }
+
+    /** Opens the clip below, while the swipe to this one still settles: the next may be a moment away. */
+    fun openNext() {
+        if (page + 1 !in clips.indices) return
+        hold(page + 1)
+        refresh()
+    }
+
+    /** Opens both neighbours, on their first frames. For when the page rests: the one just left is out of sight. */
+    fun openNeighbours() {
+        for (near in listOf(page + 1, page - 1)) {
+            if (near !in clips.indices) continue
+            if (!hold(near)) pictures[pictureOf(near)].rewind()
+        }
+        refresh()
+    }
+
+    fun setPlaying(playing: Boolean) {
+        if (this.playing == playing) return
+        this.playing = playing
+        if (page in clips.indices) {
+            val picture = pictures[pictureOf(page)]
+            if (playing) picture.play() else picture.pause()
+        }
+        refresh()
+        watch()
+    }
+
+    /** Lets go of the players, which are the platform's to release. */
+    fun close() {
+        watchdog?.cancel()
+        pictures.forEach { it.onChange = {} }
+        held.fill(null)
+        _framed.value = emptySet()
+    }
+
+    /** True when the page's clip had to be opened. */
+    private fun hold(page: Int): Boolean {
+        val index = pictureOf(page)
+        if (held[index] == clips[page] && !pictures[index].hasFailed) return false
+        held[index] = clips[page]
+        pictures[index].open(clips[page])
+        return true
+    }
+
+    private fun refresh() {
+        _framed.value = held.indices.filter { pictures[it].hasFrame }.mapNotNull { held[it]?.id }.toSet()
+        val moving = playing && page in clips.indices && pictures[pictureOf(page)].hasFrame
+        if (moving && playingSince == null) playingSince = time.markNow()
+        if (!moving) playingSince?.let {
+            watchedMillis += it.elapsedNow().inWholeMilliseconds
+            playingSince = null
+        }
+    }
+
+    /**
+     * A clip with no picture is opened once more, then given up: its file gone,
+     * or the wifi. Without an end its cover would stand there for ever.
+     */
+    private fun watch() {
+        watchdog?.cancel()
+        if (!playing || page !in clips.indices) return
+        val watched = page
+        val index = pictureOf(watched)
+        watchdog = scope.launch {
+            repeat(2) { attempt ->
+                delay(NO_PICTURE_MILLIS.milliseconds)
+                if (pictures[index].hasFrame && !pictures[index].hasFailed) return@launch
+                if (attempt == 0) {
+                    pictures[index].open(clips[watched])
+                    pictures[index].play()
+                }
+            }
+            onGivenUp(watched)
+        }
+    }
+}
+
+const val NO_PICTURE_MILLIS = 4_000L

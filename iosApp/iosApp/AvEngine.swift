@@ -196,7 +196,7 @@ final class AvEngine: NSObject, IosEngine {
 
 /// Holds the layer AVPlayer draws into, at its own size, without the quarter
 /// second CoreAnimation gives a layer added by hand.
-private final class PictureView: UIView {
+final class PictureView: UIView {
     var gravity: AVLayerVideoGravity = .resizeAspect {
         didSet { if gravity != oldValue { place() } }
     }
@@ -260,4 +260,5 @@ extension UIView {
 /// Handed to Kotlin through `MainViewController`.
 final class PlayerEngines: NSObject, IosEngineFactory {
     func create(film: Bool) -> IosEngine { film ? VlcKitEngine() : AvEngine() }
+    func createClip() -> IosClipPicture { ClipPlayer() }
 }

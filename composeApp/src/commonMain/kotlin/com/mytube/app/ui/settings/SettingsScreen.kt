@@ -113,6 +113,9 @@ fun SettingsScreen(
     /** Whether search is the agent, on this device; null on a television, which has no agent yet: no row. */
     agentSearch: Boolean?,
     onAgentSearchChange: (Boolean) -> Unit,
+    /** Whether the TikTok tab is on the bar; null on a television, which has none: no row. */
+    clipsTab: Boolean?,
+    onClipsTabChange: (Boolean) -> Unit,
     /** Whether Back keeps the video playing in the corner; null on a phone, whose miniplayer has no switch: no row. */
     miniPlayer: Boolean?,
     onMiniPlayerChange: (Boolean) -> Unit,
@@ -146,6 +149,14 @@ fun SettingsScreen(
                 SettingEntry.Switch(
                     "agent-search", strings.settingsAgentSearch, strings.settingsAgentSearchDetail,
                     checked = agentSearch, enabled = true, onToggle = { onAgentSearchChange(!agentSearch) },
+                ),
+            )
+        }
+        if (clipsTab != null) {
+            add(
+                SettingEntry.Switch(
+                    "clips-tab", strings.settingsClips, strings.settingsClipsDetail,
+                    checked = clipsTab, enabled = true, onToggle = { onClipsTabChange(!clipsTab) },
                 ),
             )
         }
@@ -394,6 +405,8 @@ private fun SettingsPreview() {
             onEffectsChange = {},
             agentSearch = true,
             onAgentSearchChange = {},
+            clipsTab = true,
+            onClipsTabChange = {},
             miniPlayer = null,
             onMiniPlayerChange = {},
         )
@@ -420,6 +433,8 @@ private fun SettingsUnconfiguredPreview() {
             onEffectsChange = {},
             agentSearch = true,
             onAgentSearchChange = {},
+            clipsTab = true,
+            onClipsTabChange = {},
             miniPlayer = null,
             onMiniPlayerChange = {},
         )
@@ -446,6 +461,8 @@ private fun SettingsVietnamesePreview() {
                 onEffectsChange = {},
                 agentSearch = true,
                 onAgentSearchChange = {},
+                clipsTab = true,
+                onClipsTabChange = {},
                 miniPlayer = null,
                 onMiniPlayerChange = {},
             )
@@ -474,6 +491,8 @@ private fun SettingsEffectsUnavailablePreview() {
             onEffectsChange = {},
             agentSearch = true,
             onAgentSearchChange = {},
+            clipsTab = true,
+            onClipsTabChange = {},
             miniPlayer = null,
             onMiniPlayerChange = {},
         )
@@ -501,6 +520,8 @@ private fun SettingsTelevisionPreview() {
                 onEffectsChange = {},
                 agentSearch = null,
                 onAgentSearchChange = {},
+                clipsTab = null,
+                onClipsTabChange = {},
                 miniPlayer = true,
                 onMiniPlayerChange = {},
             )

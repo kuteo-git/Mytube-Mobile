@@ -67,6 +67,7 @@ composeApp/src/
     data/repository/     implementations of domain/repository
     ui/<screen>/         Composable + ViewModel
     ui/shell/            AppShell, bars, glass material, press, BarTravel, focus
+    ui/clips/            the TikTok tab, its pages, and the stage its three players draw on
     ui/tv/               the television's shell, Home, player, search, profile question
   androidMain/           ExoPlayer (ExoEngine), libVLC for films (VlcAndroidEngine), MediaSessionService, foreground service
   iosMain/               AVPlayer, VLC for films (both through IosEngine), AVAudioSession, MPNowPlayingInfoCenter
@@ -107,6 +108,7 @@ iOS are built together rather than one after the other.
 |---|---|---|
 | `VideoPlayer` (incl. `narrate(clips)`) | ExoPlayer (`ExoEngine`), and libVLC 3.7.8 (`VlcAndroidEngine`) for a film, chosen by `EngineSwitch`, one alive at a time, over the shared `CoarsePlayer`; each draws into one TextureView of its own, moved into the `PictureFrame` that asked last; narration on two `ExoPlayer`s used in turn, ducking the video's volume | AVPlayer (`AvEngine.swift`), and VLC (MobileVLCKit 3.7.5, `VlcEngine.swift`) for a film, chosen by `IosEngineSwitch` over the shared `CoarsePlayer`, in `UIKitView`; narration on two `AVPlayer`s in the same `AVAudioSession` |
 | background + lock screen | `MediaSessionService` + foreground service, its player a `SimpleBasePlayer` describing the playing engine (`SessionPlayer`); audio focus and becoming noisy by hand | `AVAudioSessionCategoryPlayback` + `UIBackgroundModes: audio`, `MPNowPlayingInfoCenter` + `MPRemoteCommandCenter` |
+| `ClipPlayers`, `ClipStage`: the TikTok tab's three pictures | three `ExoPlayer`s, each on a `TextureView` with a surface of its own | three `AVQueuePlayer`s with an `AVPlayerLooper` (`ClipPlayer.swift`) |
 | `ApplyFullscreen`, `KeepScreenOn`, `TabGlyph` | window calls | view controller / `idleTimerDisabled` / SF Symbols |
 | `GlassPane` / `GlassItem` | paints `glassSurface` | SwiftUI `.glassEffect()` over the whole hosting view, iOS 26+ (`LocalNativeGlass`) |
 
@@ -315,9 +317,10 @@ DELETE /api/videos/{id}/narration            cancel (204 whether or not running)
 
 ## 6. Scope
 
-**Tabs**: Home · Films · History · Settings, with Search beside them, and
+**Tabs**: Home · TikTok (phone only, a switch in Settings) · Films ·
+History · Settings, with Search beside them, and
 on the phone one pager: a swipe past Home's last chip page goes on to
-Films, past Films' last genre to History, and back the same way, each tab
+TikTok, then Films, past Films' last genre to History, and back the same way, each tab
 on the chip it was left on; the chip rows ride with their pages and the lit pill follows the finger;
 no wrap at either end. A pushed page goes back on a swipe right from
 anywhere on it, and a swipe left opens again the page just gone back
@@ -344,7 +347,7 @@ TV keeps its band, and the player's failed state keeps its arrow (the watch
 layer is not swiped back). **Routes**: Watch (a
 layer, not a route), Search, Channel, ChannelPlaylist, More, Live, Chart,
 Playlists, Playlist, Saved, Subscriptions, Profile, Voice, Language, Setup,
-Plex, FilmShelf, Film — and, on a television
+Plex, FilmShelf, Film, SavedClips, SavedClip, ClipChannels, ClipGenres — and, on a television
 only, WhoIsWatching. The Channel page has a Videos/Playlists tab row on the phone
 (not the TV); ChannelPlaylist opens one of a channel's own YouTube playlists, its
 videos keeping each row's own uploader because a playlist mixes channels. The
@@ -443,6 +446,15 @@ among a mixed shelf's first five cards in three days (`SeenCards`, per
 profile, on the device), then what suits the profile's taste, then a little
 chance; no video is on two shelves (`withoutRepeats`). Live keeps the
 server's order; a shelf that fails is absent until the next mix.
+
+**The TikTok tab** (2026-12-29, `ui/clips/`): short clips from the gateway's
+`/api/clips` and `/api/clip-channels`, half Vietnamese and half American, of
+the profile's genres, none shown twice, each round and round until it is
+swiped away. Like, Dislike, Save, Follow, Share the original link; the corner
+button opens Saved clips, Followed channels and Genres. While it is on the
+screen the clips have the sound (`SoundOwner`): the video in the miniplayer is
+paused and out of sight, and back, still paused, when the tab is left. Not on
+the TV, the web or a speaker, with no narration and no subtitles.
 
 **Casting to the household's speakers** (the R1 and the Google Nest speakers),
 phone only, never the TV. *Was* "deliberately absent — there is no receiver";
@@ -569,7 +581,8 @@ press bloom is not clipped), `EdgeGuardTest` (a sideways row on the TV is
   `SpeechCutter`, `tvAgentStatus`, `answerTravels`, `TightSpeech`, `arranged`,
   `editedQueue`, `queueMeta`, `libraryShelves`, `channelShelves`,
   `cardCacheKey`, `numberAt`, `recoveryWait`, `backAct`, `HeldOk`,
-  `fitsTheCorner`, `rimRuns`, `rimBeat`, `sweepStops`, `clockParts`, `switchProfile`, `lunarDateOf`, `cornerAspect`.
+  `fitsTheCorner`, `rimRuns`, `rimBeat`, `sweepStops`, `clockParts`, `switchProfile`, `lunarDateOf`, `cornerAspect`,
+  `pictureOf`, `pageIn`, `fillsTheScreen`, `clipsArePlaying`, `ClipPaging`.
 - **Regression tests go red on the reported symptom first.** Test bodies for wire
   mapping are copied from the running gateway, not invented.
 - **A `jvm` target exists only to run tests.** It does not contradict "no desktop".
@@ -1326,6 +1339,20 @@ the measurement. Search `docs/changelog.md` for it before arguing with the rule.
   [The last video of one profile was filed under the next]
 - **Preferences per device** (subtitles language, narration, autoplay) live in
   `PreferencesRepository`; a per-sitting choice (fill) does not persist.
+
+- **Nothing is added to the screen, and no player changes picture, during a
+  swipe**: the clips' stage is one platform view holding three pictures, a
+  page's being its number modulo three, the next open on its first frame
+  before it is asked for. [TikTok's short videos, a tab swiped as TikTok's is]
+- **Who has the sound is one mark for the process** (`SoundOwner`), never a
+  flag on a player: a new sitting's player is there before the last one's is
+  gone. [TikTok's short videos…]
+- **A queue kept for the server drops what the server refuses** (4xx) and
+  keeps the rest: one report it would never take held up every one behind it.
+  [TikTok's short videos…]
+- **A pager whose last page is a placeholder has no key**: keyed, it follows
+  that page down the list as rows arrive in its place. [TikTok's short
+  videos…]
 
 ### Television
 

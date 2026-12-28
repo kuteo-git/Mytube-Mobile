@@ -1,0 +1,212 @@
+package com.mytube.app.domain.player
+
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.seconds
+import kotlin.time.TestTimeSource
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.runTest
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class ClipDeckTest {
+
+    private class FakePicture : ClipPicture {
+        var url = ""
+        var opens = 0
+        var playing = false
+        var rewinds = 0
+        override var hasFrame = false
+        override var hasFailed = false
+        override var onChange: () -> Unit = {}
+        override fun open(clip: DeckClip) {
+            url = clip.url
+            opens++
+            playing = false
+            hasFrame = false
+            hasFailed = false
+        }
+        override fun play() { playing = true }
+        override fun pause() { playing = false }
+        override fun rewind() { rewinds++ }
+        fun draw() { hasFrame = true; onChange() }
+    }
+
+    private val time = TestTimeSource()
+    private val clips = List(8) { DeckClip("c$it", "http://lan/$it.mp4", fills = true) }
+    private val pictures = List(DECK_PICTURES) { FakePicture() }
+    private val givenUp = mutableListOf<Int>()
+
+    private fun deck(scope: CoroutineScope) = ClipDeck(pictures, scope, givenUp::add, time).apply { deal(clips) }
+    private val playingNow get() = pictures.filter { it.playing }.map { it.url }
+
+    @Test
+    fun anyThreePagesInARowHaveAPictureEach() {
+        for (page in 0..20) assertEquals(3, setOf(pictureOf(page), pictureOf(page + 1), pictureOf(page + 2)).size)
+    }
+
+    @Test
+    fun aPictureStaysWithItsPageThroughAWholeSwipe() {
+        // Half way from 4 to 5 and past it, the pictures of both stay put.
+        for (position in listOf(4f, 4.3f, 4.49f, 4.51f, 4.9f, 5f)) {
+            assertEquals(4, pageIn(pictureOf(4), position), "at $position")
+            assertEquals(5, pageIn(pictureOf(5), position), "at $position")
+        }
+    }
+
+    @Test
+    fun aClipThatArrivesWhileItsPageIsWaitedOnPlays() = runTest {
+        val deck = ClipDeck(pictures, backgroundScope, givenUp::add, time)
+        deck.setPlaying(true)
+        deck.turnTo(0)
+        assertTrue(playingNow.isEmpty())
+        deck.deal(clips)
+        assertEquals(listOf(clips[0].url), playingNow)
+        deck.deal(clips + DeckClip("more", "http://lan/more.mp4", fills = true))
+        assertEquals(1, pictures[pictureOf(0)].opens, "a longer list opens nothing again")
+    }
+
+    @Test
+    fun theNextClipIsOpenedWhileTheLastSwipeStillSettles() = runTest {
+        val deck = deck(backgroundScope)
+        deck.setPlaying(true)
+        deck.turnTo(3)
+        deck.openNext()
+        assertEquals(clips[4].url, pictures[pictureOf(4)].url)
+        assertEquals(0, pictures.sumOf { it.rewinds }, "nothing on the screen jumps back to its start")
+    }
+
+    @Test
+    fun theNextClipIsOpenBeforeItIsTurnedTo() = runTest {
+        val deck = deck(backgroundScope)
+        deck.setPlaying(true)
+        deck.turnTo(0)
+        deck.openNeighbours()
+        val next = pictures[pictureOf(1)]
+        assertEquals(clips[1].url, next.url)
+        assertFalse(next.playing)
+
+        deck.turnTo(1)
+        assertEquals(1, next.opens, "turned to, not opened again")
+        assertEquals(listOf(clips[1].url), playingNow)
+    }
+
+    @Test
+    fun onlyOneClipPlaysHoweverFastTheSwipes() = runTest {
+        val deck = deck(backgroundScope)
+        deck.setPlaying(true)
+        for (page in listOf(0, 1, 2, 3, 2, 3, 4, 7, 6)) {
+            deck.turnTo(page)
+            assertEquals(listOf(clips[page].url), playingNow, "at $page")
+        }
+    }
+
+    @Test
+    fun theOneGoneBackToStartsFromItsBeginning() = runTest {
+        val deck = deck(backgroundScope)
+        deck.setPlaying(true)
+        deck.turnTo(0)
+        deck.turnTo(1)
+        deck.openNeighbours()
+        assertEquals(1, pictures[pictureOf(0)].rewinds)
+        assertEquals(1, pictures[pictureOf(0)].opens)
+    }
+
+    @Test
+    fun aCoverGoesOnlyOnceItsOwnPictureIsUp() = runTest {
+        val deck = deck(backgroundScope)
+        deck.turnTo(0)
+        assertEquals(emptySet(), deck.framed.value)
+        pictures[pictureOf(0)].draw()
+        assertEquals(setOf("c0"), deck.framed.value)
+        // The picture goes to page 3 and shows nothing of it yet.
+        deck.turnTo(3)
+        assertEquals(emptySet(), deck.framed.value)
+    }
+
+    @Test
+    fun aClipWithNoPictureIsOpenedAgainThenGivenUp() = runTest {
+        val deck = deck(backgroundScope)
+        deck.setPlaying(true)
+        deck.turnTo(0)
+        advanceTimeBy(NO_PICTURE_MILLIS + 1)
+        assertEquals(2, pictures[0].opens)
+        assertEquals(emptyList(), givenUp)
+        advanceTimeBy(NO_PICTURE_MILLIS)
+        assertEquals(listOf(0), givenUp)
+    }
+
+    @Test
+    fun aClipThatDrewItsPictureIsLeftAlone() = runTest {
+        val deck = deck(backgroundScope)
+        deck.setPlaying(true)
+        deck.turnTo(0)
+        pictures[0].draw()
+        advanceTimeBy(NO_PICTURE_MILLIS * 3)
+        assertEquals(1, pictures[0].opens)
+        assertEquals(emptyList(), givenUp)
+    }
+
+    @Test
+    fun aNeighbourThatFailedIsOpenedAgainWhenTurnedTo() = runTest {
+        val deck = deck(backgroundScope)
+        deck.setPlaying(true)
+        deck.turnTo(0)
+        deck.openNeighbours()
+        pictures[1].hasFailed = true
+        deck.turnTo(1)
+        assertEquals(2, pictures[1].opens)
+        assertTrue(pictures[1].playing)
+    }
+
+    @Test
+    fun onlyTheTimeItMovesIsWatched() = runTest {
+        val deck = deck(backgroundScope)
+        deck.setPlaying(true)
+        deck.turnTo(0)
+        time += 2.seconds
+        assertEquals(0.0, deck.watchedSeconds, "its cover was up")
+        pictures[0].draw()
+        time += 5.seconds
+        deck.setPlaying(false)
+        time += 60.seconds
+        assertEquals(5.0, deck.watchedSeconds)
+        deck.setPlaying(true)
+        time += 1.seconds
+        assertEquals(6.0, deck.watchedSeconds)
+        deck.turnTo(1)
+        assertEquals(0.0, deck.watchedSeconds)
+    }
+
+    @Test
+    fun aClosedDeckHearsNothingMore() = runTest {
+        val deck = deck(backgroundScope)
+        deck.setPlaying(true)
+        deck.turnTo(0)
+        deck.close()
+        pictures[0].draw()
+        assertEquals(emptySet(), deck.framed.value)
+        advanceTimeBy(NO_PICTURE_MILLIS * 3)
+        assertEquals(emptyList(), givenUp)
+    }
+
+    @Test
+    fun aPhoneShapedClipFillsTheScreenAndAWideOneIsShownWhole() {
+        assertTrue(fillsTheScreen(9f / 16f))
+        assertFalse(fillsTheScreen(1f))
+        assertFalse(fillsTheScreen(16f / 9f))
+        assertFalse(fillsTheScreen(0f), "a shape nobody knows")
+    }
+
+    @Test
+    fun theClipsPlayOnlyAtRestOnTheirTabWithNothingOverIt() {
+        assertTrue(clipsArePlaying(onTab = true, tabsMoving = false, covered = false))
+        assertFalse(clipsArePlaying(onTab = true, tabsMoving = true, covered = false))
+        assertFalse(clipsArePlaying(onTab = true, tabsMoving = false, covered = true))
+        assertFalse(clipsArePlaying(onTab = false, tabsMoving = false, covered = false))
+    }
+}

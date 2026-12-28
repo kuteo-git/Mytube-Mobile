@@ -58,7 +58,7 @@ class TvCornerRailTest {
                 MytubeTheme {
                     focus = LocalFocusManager.current
                     Box(Modifier.hearsHeldOk(ok).onHeldOk(ok) { corner?.expand?.invoke() != null }) { TvShell(
-                        Tab.Home, shellTabs(filmsShown = true, television = true), {}, { searched++ },
+                        Tab.Home, shellTabs(filmsShown = true, clipsShown = false, television = true), {}, { searched++ },
                         profileName = "", onOpenProfile = {}, corner = corner,
                     ) {
                         val card = remember { FocusRequester() }

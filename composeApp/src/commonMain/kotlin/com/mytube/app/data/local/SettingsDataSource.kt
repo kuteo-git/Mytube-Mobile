@@ -52,4 +52,10 @@ object SettingsKeys {
 
     /** Followed by the profile id: what the television's Home showed that profile, see `SeenCards`. */
     const val TV_SEEN = "tv.seen."
+
+    /** Whether the TikTok tab is on the bar. On until switched off. */
+    const val CLIPS_TAB = "clips.tab"
+
+    /** Clips watched here and not yet told to the server; see [KeptClipViews]. */
+    const val CLIP_VIEWS = "clips.unsentViews"
 }

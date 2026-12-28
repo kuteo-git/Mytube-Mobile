@@ -174,6 +174,8 @@ class WatchBufferingTest {
         override suspend fun setChartRegion(region: ChartRegion) {}
         override suspend fun agentSearch() = true
         override suspend fun setAgentSearch(on: Boolean) {}
+        override suspend fun clipsTab() = true
+        override suspend fun setClipsTab(on: Boolean) = Unit
         override suspend fun tvMiniPlayer() = true
         override suspend fun setTvMiniPlayer(on: Boolean) {}
         override suspend fun filmChoice(id: String): com.mytube.app.domain.model.FilmChoice =
