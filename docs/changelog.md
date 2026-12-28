@@ -10802,3 +10802,42 @@ red, a lap in 8 s, gone when the video is paused, kept even if it cost frames.
   the word "Live" anywhere on the screen and pressed OK one shelf too high. A
   script that presses OK on the household's television reads the shelf the focus is
   on first.
+
+## Every daily action measured on the Xiaomi (2026-12-28)
+
+Asked for: the build with the running light on the household's weakest television,
+and every action measured, not only the light. Android 11, 1.8 GB of memory, marked
+low-RAM. Release builds compiled ahead of time, keys from a `uinput` remote (`input
+keyevent` takes 1.76 s a key there), the test profile, muted. Medians over the runs;
+a frame has 16.7 ms.
+
+| action | before (0.3.29, no corner) | new, no light | new, with the light |
+|---|---|---|---|
+| Home, down and up: p50 / p90 | 16 / 48 ms | 17 / 46 | 16 / 48 |
+| Home, right and left | 12 / 17 | 13 / 18 | 13 / 19 |
+| the same with a video in the corner, down and up | - | 22 / 73 | 22 / 73 |
+| the same with a video in the corner, right and left | - | 15 / 27 | 16 / 27 |
+| a still Home, a video in the corner: CPU | - | 47% of a core | 78% |
+| a video open: from OK to playing, five videos | 1.1-2.7 s | 1.0-2.1 | 1.0-2.2 |
+| full screen, playing | 5 / 7 ms | 5 / 6 | 5 / 6 |
+
+- **The light costs no smoothness**: about 30% of one core of four while a video
+  plays in the corner, nothing when it is paused (no frame in 4 s).
+- **Home scrolls down badly, and did before.** Asked: is it the shelf growing
+  under focus? In part. A throwaway build whose shelves keep 264dp, alternated
+  with the real one, ten passes each: the heavy frames went from 50 to 30 ms (p90),
+  the CPU from 132 to 120%, the late frames only from 52 to 48%. The growth is not
+  animated: the cards of two shelves are laid out again in one frame. In a trace, a
+  press costs a frame of 34-77 ms of layout and drawing, and 41 pictures were
+  decoded again on a page just scrolled through. That the picture cache is too small
+  on a low-RAM device is inferred, not tried.
+- **One film opens in 8-10 s, three others in 2.** The server answers any part of the
+  file in under 20 ms, and the TV reads 5 MB, then nothing for 8 s while VLC keeps
+  three quarters of a core busy. That film's MKV has 44 tracks and an index of
+  88,788 positions; the others have 4-7 tracks and 2,600-8,200. That VLC's reading of
+  the index is the time is inferred from the two together.
+- **`tools/tv-install.sh` switched the Xiaomi's microphone off on every install.** It
+  force-stopped the app last, and Android takes the assistant role and the key filter
+  from an app that is force-stopped. The microphone is set up after it now, the filter
+  written on, off and on (it counts as crashed until seen switched off), and the
+  script fails when the filter is not running.

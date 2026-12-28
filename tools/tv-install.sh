@@ -113,24 +113,35 @@ echo "==> connecting to $serial (own adb server on 5038)"
 echo "==> installing $(basename "$apk")"
 "$adb" -s "$serial" install -r "$apk"
 
-echo "==> the remote's microphone: Mytube listens, as the TV's assistant"
-"$adb" -s "$serial" shell pm grant com.mytube.app android.permission.RECORD_AUDIO
-"$adb" -s "$serial" shell cmd role add-role-holder android.app.role.ASSISTANT com.mytube.app
-if [ "$("$adb" -s "$serial" shell getprop ro.product.manufacturer | tr -d '\r')" = "Xiaomi" ]; then
-  keys=com.mytube.app/com.mytube.app.voice.RemoteMicrophoneKeys
-  on=$("$adb" -s "$serial" shell settings get secure enabled_accessibility_services | tr -d '\r')
-  case "$on" in
-    *"$keys"*) ;;
-    null|"") "$adb" -s "$serial" shell settings put secure enabled_accessibility_services "$keys" ;;
-    *) "$adb" -s "$serial" shell settings put secure enabled_accessibility_services "$keys:$on" ;;
-  esac
-  "$adb" -s "$serial" shell settings put secure accessibility_enabled 1
-fi
-
 echo "==> compiling ahead of time (about a minute on a Chromecast)"
 "$adb" -s "$serial" shell cmd package compile -m speed -f com.mytube.app
 # Opened while that ran, the app runs uncompiled until it is started again:
 # 55% of its frames were late (2026-12-27).
 "$adb" -s "$serial" shell am force-stop com.mytube.app
+
+# After the force-stop above, never before it: Android takes the assistant role
+# and the key filter from an app that is force-stopped (measured on the Xiaomi,
+# 2026-12-28).
+echo "==> the remote's microphone: Mytube listens, as the TV's assistant"
+"$adb" -s "$serial" shell pm grant com.mytube.app android.permission.RECORD_AUDIO
+"$adb" -s "$serial" shell cmd role add-role-holder android.app.role.ASSISTANT com.mytube.app
+if [ "$("$adb" -s "$serial" shell getprop ro.product.manufacturer | tr -d '\r')" = "Xiaomi" ]; then
+  keys=com.mytube.app/com.mytube.app.voice.RemoteMicrophoneKeys
+  # On, off, on: after a force-stop Android counts the filter as crashed until
+  # it sees it switched off, and the force-stop has already taken it from the
+  # setting, so there is nothing to switch off until it is written back.
+  others=$("$adb" -s "$serial" shell settings get secure enabled_accessibility_services | tr -d '\r' |
+    tr ':' '\n' | grep -vxF -e "$keys" -e null | paste -sd: - || true)
+  with=$keys${others:+:$others}
+  for value in "$with" "${others:-null}" "$with"; do
+    "$adb" -s "$serial" shell settings put secure enabled_accessibility_services "$value"
+    sleep 1
+  done
+  "$adb" -s "$serial" shell settings put secure accessibility_enabled 1
+  sleep 3
+  "$adb" -s "$serial" shell dumpsys accessibility | grep -q 'Service\[label=Mytube' ||
+    { echo "the key filter is not running: the remote's microphone will not open Mytube from the TV's home" >&2; exit 1; }
+fi
+
 "$adb" -s "$serial" shell dumpsys package com.mytube.app | grep -m2 -E 'versionCode|versionName'
 "$adb" -s "$serial" shell dumpsys package dexopt | grep -A2 '\[com.mytube.app\]' | tail -1
