@@ -24,6 +24,10 @@ class ClipChrome(private val slop: Float) : NestedScrollConnection {
     var touches by mutableStateOf(0)
         private set
 
+    /** Nothing moves under them, and they do not go by themselves. */
+    var standing by mutableStateOf(false)
+        private set
+
     private var shownBefore = true
     private var dragged = 0f
 
@@ -33,6 +37,12 @@ class ClipChrome(private val slop: Float) : NestedScrollConnection {
 
     fun show(shown: Boolean) {
         this.shown = shown
+    }
+
+    /** [still] while the clip is paused, late or not there: never a dead screen with nothing on it. */
+    fun stand(still: Boolean) {
+        standing = still
+        if (still) shown = true
     }
 
     fun toggle() {

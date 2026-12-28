@@ -238,12 +238,12 @@ fun BoxScope.GlassMenu() {
         ) {
             // Real glass: this node is a sibling of the recording, so it may
             // sample it. That is the whole change.
-            // A television samples nothing (see the charter's "The television"),
-            // and the wash a pane falls back to let the card title under the
-            // menu read through it, a word away from the menu's own. A
-            // solid pane there: nothing behind a menu opened from a card is
-            // worth seeing through to.
-            if (LocalTelevision.current) Box(
+            // Where nothing is sampled (a television, a clip of the TikTok tab
+            // on Android, the effects switched off), the wash a pane falls back
+            // to let the card title or the buttons under the menu read through
+            // it, a word away from the menu's own. A solid pane there: nothing
+            // behind a menu is worth seeing through to.
+            if (LocalTelevision.current || MenuHost.over == null) Box(
                 Modifier.matchParentSize().clip(GlassRadius.menu).background(Tokens.surface),
             ) else GlassBackdrop(
                 Modifier.matchParentSize(),

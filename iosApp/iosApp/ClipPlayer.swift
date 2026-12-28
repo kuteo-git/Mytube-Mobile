@@ -32,7 +32,8 @@ final class ClipPlayer: NSObject, IosClipPicture {
             return
         }
         surface.gravity = clip.fills ? .resizeAspectFill : .resizeAspect
-        looper = AVPlayerLooper(player: player, templateItem: AVPlayerItem(url: address))
+        let looper = AVPlayerLooper(player: player, templateItem: AVPlayerItem(url: address))
+        self.looper = looper
         // A layer of its own for every clip: one kept shows the last clip's
         // frame, and says it is ready with it.
         let layer = AVPlayerLayer(player: player)
@@ -44,6 +45,12 @@ final class ClipPlayer: NSObject, IosClipPicture {
             player.observe(\.currentItem?.status) { [weak self] player, _ in
                 DispatchQueue.main.async { self?.read(player.currentItem) }
             },
+            // Refused outright, a clip never reaches the player's queue: only the looper says so.
+            looper.observe(\.status) { [weak self] looper, _ in
+                DispatchQueue.main.async {
+                    if looper === self?.looper, looper.status == .failed { self?.failed() }
+                }
+            },
         ]
     }
 
@@ -53,12 +60,16 @@ final class ClipPlayer: NSObject, IosClipPicture {
         onChange()
     }
 
+    private func failed() {
+        guard !hasFailed else { return }
+        hasFailed = true
+        onChange()
+    }
+
     private func read(_ item: AVPlayerItem?) {
         guard let item, item === player.currentItem else { return }
         switch item.status {
-        case .failed where !hasFailed:
-            hasFailed = true
-            onChange()
+        case .failed: failed()
         case .readyToPlay:
             if wanted {
                 player.playImmediately(atRate: 1)

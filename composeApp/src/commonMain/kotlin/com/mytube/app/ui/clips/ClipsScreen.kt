@@ -66,6 +66,8 @@ import com.mytube.app.ui.watch.SubtitleOverlay
 import com.mytube.app.ui.watch.rememberSeekTaps
 import com.mytube.app.ui.watch.rememberShare
 import com.mytube.app.ui.watch.seekTaps
+import kotlin.time.Duration.Companion.milliseconds
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.ui.tooling.preview.Preview
 
@@ -199,9 +201,16 @@ fun ClipsScreen(
         snapshotFlow { pager.isScrollInProgress }.collect { moving -> if (!moving) chrome.rested(paging.heading != from) }
     }
     LaunchedEffect(chrome, active) { if (active) chrome.show(true) }
-    // Never a still picture, nor an empty page, with nothing on it.
-    val ended = state.current == null
-    LaunchedEffect(chrome, paused, ended) { if (paused || ended) chrome.show(true) }
+    val current = state.current?.id
+    val drawn = current in framed
+    var late by remember(current, drawn) { mutableStateOf(false) }
+    LaunchedEffect(current, drawn) {
+        if (drawn) return@LaunchedEffect
+        delay(LATE_MILLIS.milliseconds)
+        late = true
+    }
+    val still = paused || late || current == null
+    LaunchedEffect(chrome, still) { chrome.stand(still) }
     val tell by rememberUpdatedState(onBare)
     LaunchedEffect(chrome) { snapshotFlow { chrome.shown }.collect { tell(!it) } }
 
@@ -251,6 +260,9 @@ fun ClipsScreen(
         ),
     )
 }
+
+/** How long a clip may be without its picture before the screen says so. */
+private const val LATE_MILLIS = 2_000L
 
 /** What a double tap on either side of a clip moves it by; a video, longer, by twice this. */
 private const val STEP_SECONDS = 5.0

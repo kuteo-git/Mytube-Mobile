@@ -48,6 +48,16 @@ class ClipChromeTest {
     }
 
     @Test
+    fun aClipThatStandsStillHasThemUpAndKeepsThem() {
+        chrome.show(false)
+        chrome.stand(true)
+        assertTrue(chrome.shown && chrome.standing)
+        chrome.stand(false)
+        assertTrue(chrome.shown, "moving again is no reason to take them away at once")
+        assertFalse(chrome.standing)
+    }
+
+    @Test
     fun theSettlingOfASwipeSaysNothing() {
         chrome.onPreScroll(Offset(0f, -500f), NestedScrollSource.SideEffect)
         assertTrue(chrome.shown)

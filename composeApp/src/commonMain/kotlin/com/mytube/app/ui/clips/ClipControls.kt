@@ -141,8 +141,8 @@ internal fun ClipControls(
     if (shown) held.value = clip
     val current = held.value
 
-    LaunchedEffect(shown, chrome.touches, paused, menuOpen, clip == null) {
-        if (clip == null || !hidesOnItsOwn(shown, !paused, menuOpen)) return@LaunchedEffect
+    LaunchedEffect(shown, chrome.touches, chrome.standing, menuOpen) {
+        if (!hidesOnItsOwn(shown, !chrome.standing, menuOpen)) return@LaunchedEffect
         delay(HIDE_AFTER_MILLIS.milliseconds)
         chrome.show(false)
     }
