@@ -10768,3 +10768,37 @@ sides, unlike Home's; look for others.
 3 January and a red "Tết Tây" on the first (`daysFromNewYear`), over the lunar
 date it keeps. `LunarFeast` is `Feast`. Seen on the emulator with its date moved:
 none on 30/12, branches on 31/12, the mark on 1/1, gone on 4/1.
+
+## A light runs round the corner's video while it plays (2026-12-28)
+
+Asked for, from a recording of a card with a light running round its edge: the
+same on the television's corner video, always while it plays, beating as it goes.
+Chosen in questions: the television only, one light from white to the brand's
+red, a lap in 8 s, gone when the video is paused, kept even if it cost frames.
+
+- `RunningRim`, over the window and outside its clip, or the glow is cut in half.
+  A sweep gradient on strokes of the window's own shape: no blur, no picture. The
+  light moves evenly along the edge, so each colour's angle is read from the edge
+  (`PathMeasure`) at every frame, and a sweep that crosses three o'clock is cut
+  there in one colour (`sweepStops`). Five beats a lap, never below 35%
+  (`rimBeat`).
+- **It says "playing" and nothing else** (`rimRuns`): not over the cover, the
+  spinner, a pause, an end or a failure. Paused, it leaves the composition, and the
+  television draws no frame at all (0 in 4 s, measured).
+- 2dp and never whole, where the focused card's ring is 4dp, white and closed.
+- **Measured on the household's Chromecast**, release builds compiled ahead of
+  time, a live channel in the corner (a broadcast writes no history), the same 16
+  keys three times, without, with, without again:
+
+| | p50 | p90 | janky | a still Home: CPU | frames a second | GPU p50 |
+|---|---|---|---|---|---|---|
+| without | 23-32 ms | 40-53 ms | 15-21% | 74-83% of a core | 31 | 11-12 ms |
+| with | 30-36 ms | 48-53 ms | 11-13% | 107% of a core | 61 | 15 ms |
+
+  Scrolling is as it was, within what the runs differ by. The cost is while nobody
+  presses anything: twice the frames, about a quarter of a core more. The channel
+  on air was not the same in every run.
+- **A measuring script opened a recording in a member's profile**: it looked for
+  the word "Live" anywhere on the screen and pressed OK one shelf too high. A
+  script that presses OK on the household's television reads the shelf the focus is
+  on first.
