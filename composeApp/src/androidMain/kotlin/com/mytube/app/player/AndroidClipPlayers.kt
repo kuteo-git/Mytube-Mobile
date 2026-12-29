@@ -112,6 +112,9 @@ class ExoClipPicture(context: Context) : FrameLayout(context), ClipPicture {
         hasFrame = false
         hasFailed = false
         openedAt = SystemClock.elapsedRealtime()
+        // Before its first frame, not on hearing its size: that comes with the
+        // frame, which was drawn over the whole screen until the next layout.
+        fitted.setAspectRatio(clip.aspect)
         player.playWhenReady = false
         player.setMediaItem(MediaItem.fromUri(clip.url), (at * 1000).toLong())
         player.prepare()

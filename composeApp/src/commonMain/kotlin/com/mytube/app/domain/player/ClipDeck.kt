@@ -35,7 +35,12 @@ interface ClipPicture {
     var onChange: () -> Unit
 }
 
-data class DeckClip(val id: String, val url: String)
+data class DeckClip(
+    val id: String,
+    val url: String,
+    /** Width over height, known before a frame of it is. */
+    val aspect: Float,
+)
 
 /**
  * A clip made for a phone may fill it, a little cut from its sides. One wider

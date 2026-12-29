@@ -1447,6 +1447,10 @@ the measurement. Search `docs/changelog.md` for it before arguing with the rule.
 - **Ticks are told to the server one after another** (`ClipListViewModel`), and
   a list read before one was pressed does not undo it.
   [Real glass under the clips, countries, and two fingers]
+- **A picture's view has its shape before its first frame** (`DeckClip.aspect`):
+  told by the player, it was laid out after that frame was drawn, stretched over
+  the screen. [A clip on the television goes to the corner, and Like is one press
+  away]
 - **A pager whose last page is a placeholder has no key**: keyed, it follows
   that page down the list as rows arrive in its place. [TikTok's short
   videos…]

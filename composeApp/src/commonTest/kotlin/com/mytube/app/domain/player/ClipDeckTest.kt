@@ -44,7 +44,7 @@ class ClipDeckTest {
     }
 
     private val time = TestTimeSource()
-    private val clips = List(8) { DeckClip("c$it", "http://lan/$it.mp4") }
+    private val clips = List(8) { DeckClip("c$it", "http://lan/$it.mp4", 9f / 16f) }
     private val pictures = List(DECK_PICTURES) { FakePicture() }
     private val givenUp = mutableListOf<Int>()
     private var left: Pair<String, Double>? = null
@@ -75,7 +75,7 @@ class ClipDeckTest {
         assertTrue(playingNow.isEmpty())
         deck.deal(clips)
         assertEquals(listOf(clips[0].url), playingNow)
-        deck.deal(clips + DeckClip("more", "http://lan/more.mp4"))
+        deck.deal(clips + DeckClip("more", "http://lan/more.mp4", 9f / 16f))
         assertEquals(1, pictures[pictureOf(0)].opens, "a longer list opens nothing again")
     }
 

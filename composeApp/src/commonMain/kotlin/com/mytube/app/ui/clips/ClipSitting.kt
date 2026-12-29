@@ -34,7 +34,7 @@ internal fun clipUrl(baseUrl: String, clip: Clip, what: String) = "${baseUrl.tri
 internal fun coverUrl(baseUrl: String, clip: Clip) = clipUrl(baseUrl, clip, "cover")
 
 private fun deckClip(baseUrl: String, clip: Clip) =
-    DeckClip(clip.id, clipUrl(baseUrl, clip, "file"))
+    DeckClip(clip.id, clipUrl(baseUrl, clip, "file"), clip.aspect)
 
 /** The clips as one screen plays them, whatever turns them and whatever is drawn over them. */
 @Stable
