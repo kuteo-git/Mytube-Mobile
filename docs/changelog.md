@@ -11056,3 +11056,31 @@ TikTok videos"); the app only says so.
   watched longer come more.
 - They are shuffled together, no longer a run of each: one after another felt
   like a pattern.
+
+## A clip goes on from where it was left (2026-12-29)
+
+Reported on the iPhone: a clip playing started over when its tab was left and
+come back to, and when the app was hidden and opened again.
+
+- **Reproduced** on the iPhone 16e simulator, reading the time over the seek
+  line before and after. Home, History and Settings: left at 0:32, 0:10 and
+  0:10, back at 0:01 each time. The app hidden for 4 s, for 45 s, and with the
+  gateway stopped meanwhile: it played on. **The hidden app starting a clip over
+  was not reproduced**, and neither the phone's crash reports nor its memory
+  reports of the day show the app ended while it was hidden.
+- **Cause of the first.** The tabs are a pager that composes no page but the
+  one showing, so the players go with the tab. Those made on the way back opened
+  the clip at its start; so did those made after a video had been opened over
+  the clips.
+- **Found beside it.** `ClipDeck` opens a clip again when it fails while it
+  plays, and that was at its start as well. iOS may fail the players of an app
+  out of sight, which would be what was reported of the hidden app: inferred,
+  not seen.
+- **Fix.** `ClipsViewModel` outlives the players and keeps where its clip was
+  left (`leftAt`), until another is turned to. `ClipPicture.open` says where to
+  open, and only the clip on the current page is opened part way in: its
+  neighbours, and one swiped back to, start from their beginnings as before. On
+  iOS its cover stays, and it is not heard, until the player is there.
+- **Tests**, red first: `ClipLeftTest` (the screen left and come back to, and a
+  video opened over it), `ClipDeckTest` (a clip that fails goes on, with and
+  without its clock) and `ClipsViewModelTest`.

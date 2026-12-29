@@ -81,7 +81,10 @@ final class ClipPlayer: NSObject, IosClipPicture {
         case .failed: failed()
         case .readyToPlay:
             // Not before: nothing is queued to seek in.
-            if arriving, let seekingTo { seekTo(seconds: seekingTo) }
+            if arriving, let seekingTo {
+                seekTo(seconds: seekingTo)
+                return
+            }
             if wanted {
                 player.playImmediately(atRate: 1)
             } else if player.status == .readyToPlay {
@@ -94,6 +97,8 @@ final class ClipPlayer: NSObject, IosClipPicture {
 
     func play() {
         wanted = true
+        // Heard from its start otherwise, until it is there.
+        if arriving { return }
         if player.currentItem?.status == .readyToPlay {
             player.playImmediately(atRate: 1)
         } else {
@@ -114,7 +119,9 @@ final class ClipPlayer: NSObject, IosClipPicture {
             DispatchQueue.main.async {
                 guard let self, self.seeks == this else { return }
                 self.seekingTo = nil
+                guard self.arriving else { return }
                 self.arriving = false
+                self.read(self.player.currentItem)
                 if let layer = self.surface.picture { self.drawn(on: layer) }
             }
         }

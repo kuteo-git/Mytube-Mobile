@@ -1389,6 +1389,10 @@ the measurement. Search `docs/changelog.md` for it before arguing with the rule.
   [The clip takes the whole screen]
 - **A seek line over a bar takes the drag down to the bar** (`reachBelow`): in
   the gap a thumb turned to another tab. [The clip takes the whole screen]
+- **What a page was in the middle of is kept above its players**: a tab off the
+  screen is taken down, so where its clip was left is the view model's
+  (`leftAt`), and every way of opening it again asks. [A clip goes on from
+  where it was left]
 - **A narrator is emptied before the clip it speaks over is changed**, and a
   playhead that goes back is a new round: it speaks again.
   [The clip takes the whole screen]
