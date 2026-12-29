@@ -111,6 +111,22 @@ class ClipsViewModelTest {
     }
 
     @Test
+    fun theClipLeftKeepsItsPlaceUntilAnotherIsTurnedTo() = runTest(dispatcher) {
+        clips.answers += page(0)
+        val model = model()
+        model.setShowing(true)
+        runCurrent()
+        assertEquals(0.0, model.leftAt("0"))
+        model.leave(watchedSeconds = 25.0, positionSeconds = 5.0)
+        assertEquals(5.0, model.leftAt("0"))
+        assertEquals(0.0, model.leftAt("1"))
+        model.turnTo(0, 0.0)
+        assertEquals(5.0, model.leftAt("0"), "the screen says its page again as it comes back")
+        model.turnTo(1, 0.0)
+        assertEquals(0.0, model.leftAt("0"), "a clip swiped back to starts from its beginning")
+    }
+
+    @Test
     fun theFirstClipIsSeenThoughTheAppIsClosedOnIt() = runTest(dispatcher) {
         clips.answers += page(0)
         model().setShowing(true)

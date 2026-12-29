@@ -137,6 +137,7 @@ fun ClipsScreen(
             ClipDeck(
                 pictures = current.pictures,
                 scope = scope,
+                leftAt = { viewModel.leftAt(it.id) },
                 onGivenUp = { page -> scope.launch { paging.goTo(page + 1) } },
             )
         }
@@ -189,7 +190,7 @@ fun ClipsScreen(
             onStopOrDispose {
                 deck.setPlaying(false)
                 current.leaveSound()
-                viewModel.leave(deck.watchedSeconds)
+                viewModel.leave(deck.watchedSeconds, deck.positionSeconds)
             }
         }
     }

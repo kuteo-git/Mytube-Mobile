@@ -86,6 +86,9 @@ class ClipsViewModel(
     private var showing = false
     private var shown = ""
 
+    /** The clip the screen was last left on, and where in it; none once another is turned to. */
+    private var left: Pair<String, Double>? = null
+
     /** The clips to come were chosen by what is no longer chosen, and go when the server answers with others. */
     private var outdated = false
 
@@ -102,19 +105,25 @@ class ClipsViewModel(
 
     /** A finger has turned to [page], [watchedSeconds] after the last one was turned to. */
     fun turnTo(page: Int, watchedSeconds: Double) {
-        val left = _state.value
-        if (page == left.page) return
-        left.current?.let { watched(it, watchedSeconds) }
+        val from = _state.value
+        if (page == from.page) return
+        left = null
+        from.current?.let { watched(it, watchedSeconds) }
         _state.update { it.copy(page = page.coerceIn(0, it.clips.size)) }
         read()
         report()
         askIfFew()
     }
 
-    /** The tab was left with the current clip [watchedSeconds] in. */
-    fun leave(watchedSeconds: Double) {
-        _state.value.current?.let { watched(it, watchedSeconds) }
+    /** The clips stopped being shown, the current one [watchedSeconds] watched and standing at [positionSeconds]. */
+    fun leave(watchedSeconds: Double, positionSeconds: Double) {
+        val clip = _state.value.current ?: return
+        left = clip.id to positionSeconds
+        watched(clip, watchedSeconds)
     }
+
+    /** Where [clipId] goes on from when the screen's players are made again: where it was left, or its start. */
+    fun leftAt(clipId: String): Double = left?.takeIf { (id, _) -> id == clipId }?.second ?: 0.0
 
     fun retry() = askIfFew()
 

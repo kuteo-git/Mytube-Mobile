@@ -24,8 +24,9 @@ class ClipDeckTest {
         override var hasFrame = false
         override var hasFailed = false
         override var onChange: () -> Unit = {}
-        override fun open(clip: DeckClip) {
+        override fun open(clip: DeckClip, at: Double) {
             url = clip.url
+            positionSeconds = at
             opens++
             playing = false
             hasFrame = false
@@ -43,8 +44,10 @@ class ClipDeckTest {
     private val clips = List(8) { DeckClip("c$it", "http://lan/$it.mp4") }
     private val pictures = List(DECK_PICTURES) { FakePicture() }
     private val givenUp = mutableListOf<Int>()
+    private var left: Pair<String, Double>? = null
+    private val leftAt = { clip: DeckClip -> left?.takeIf { it.first == clip.id }?.second ?: 0.0 }
 
-    private fun deck(scope: CoroutineScope) = ClipDeck(pictures, scope, givenUp::add, time).apply { deal(clips) }
+    private fun deck(scope: CoroutineScope) = ClipDeck(pictures, scope, leftAt, givenUp::add, time).apply { deal(clips) }
     private val playingNow get() = pictures.filter { it.playing }.map { it.url }
 
     @Test
@@ -63,7 +66,7 @@ class ClipDeckTest {
 
     @Test
     fun aClipThatArrivesWhileItsPageIsWaitedOnPlays() = runTest {
-        val deck = ClipDeck(pictures, backgroundScope, givenUp::add, time)
+        val deck = ClipDeck(pictures, backgroundScope, leftAt, givenUp::add, time)
         deck.setPlaying(true)
         deck.turnTo(0)
         assertTrue(playingNow.isEmpty())
@@ -217,6 +220,45 @@ class ClipDeckTest {
         advanceTimeBy(NO_PICTURE_MILLIS + 1)
         assertEquals(2, pictures[0].opens)
         assertTrue(pictures[0].playing)
+    }
+
+    @Test
+    fun aClipThatFailsWhileItPlaysGoesOnFromWhereItWas() = runTest {
+        val deck = deck(backgroundScope)
+        deck.setPlaying(true)
+        deck.turnTo(0)
+        pictures[0].draw()
+        pictures[0].positionSeconds = 7.0
+        pictures[0].hasFailed = true
+        pictures[0].onChange()
+        advanceTimeBy(NO_PICTURE_MILLIS + 1)
+        assertEquals(2, pictures[0].opens)
+        assertEquals(7.0, pictures[0].positionSeconds)
+    }
+
+    /** What a phone does to an app out of sight can take the player's clock with it. */
+    @Test
+    fun aFailedClipWhoseClockIsGoneGoesOnFromWhereItWasLeft() = runTest {
+        val deck = deck(backgroundScope)
+        deck.setPlaying(true)
+        deck.turnTo(0)
+        pictures[0].draw()
+        left = "c0" to 7.0
+        pictures[0].positionSeconds = 0.0
+        pictures[0].hasFailed = true
+        pictures[0].onChange()
+        advanceTimeBy(NO_PICTURE_MILLIS + 1)
+        assertEquals(7.0, pictures[0].positionSeconds)
+    }
+
+    @Test
+    fun onlyTheClipLeftGoesOnAndItsNeighboursStartFromTheirBeginnings() = runTest {
+        left = "c3" to 7.0
+        val deck = deck(backgroundScope)
+        deck.setPlaying(true)
+        deck.turnTo(3)
+        deck.openNeighbours()
+        assertEquals(listOf(0.0, 7.0, 0.0), (2..4).map { pictures[pictureOf(it)].positionSeconds })
     }
 
     @Test

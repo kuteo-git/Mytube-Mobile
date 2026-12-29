@@ -106,12 +106,12 @@ class ExoClipPicture(context: Context) : FrameLayout(context), ClipPicture {
         })
     }
 
-    override fun open(clip: DeckClip) {
+    override fun open(clip: DeckClip, at: Double) {
         hasFrame = false
         hasFailed = false
         openedAt = SystemClock.elapsedRealtime()
         player.playWhenReady = false
-        player.setMediaItem(MediaItem.fromUri(clip.url))
+        player.setMediaItem(MediaItem.fromUri(clip.url), (at * 1000).toLong())
         player.prepare()
     }
 

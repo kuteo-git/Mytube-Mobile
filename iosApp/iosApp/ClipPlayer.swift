@@ -2,8 +2,8 @@ import AVFoundation
 import UIKit
 import ComposeApp
 
-/// One of the clips tab's three players: a clip drawn on its first frame and
-/// held there, then played round and round. Which clip, and when, is
+/// One of the clips tab's three players: a clip drawn on the frame it opens at
+/// and held there, then played round and round. Which clip, and when, is
 /// `ClipDeck`'s (Kotlin). Main thread, all of it.
 final class ClipPlayer: NSObject, IosClipPicture {
     private let player = AVQueuePlayer()
@@ -31,7 +31,7 @@ final class ClipPlayer: NSObject, IosClipPicture {
         set { surface.zoom = newValue }
     }
 
-    func open(clip: DeckClip) {
+    func open(clip: DeckClip, at: Double) {
         close()
         guard let address = URL(string: clip.url) else {
             hasFailed = true
@@ -39,6 +39,10 @@ final class ClipPlayer: NSObject, IosClipPicture {
         }
         let looper = AVPlayerLooper(player: player, templateItem: AVPlayerItem(url: address))
         self.looper = looper
+        if at > 0 {
+            arriving = true
+            seekingTo = at
+        }
         // A layer of its own for every clip: one kept shows the last clip's
         // frame, and says it is ready with it.
         let layer = AVPlayerLayer(player: player)
@@ -60,7 +64,7 @@ final class ClipPlayer: NSObject, IosClipPicture {
     }
 
     private func drawn(on layer: AVPlayerLayer) {
-        guard layer === surface.picture, layer.isReadyForDisplay, !hasFrame else { return }
+        guard layer === surface.picture, layer.isReadyForDisplay, !hasFrame, !arriving else { return }
         hasFrame = true
         onChange()
     }
@@ -76,6 +80,8 @@ final class ClipPlayer: NSObject, IosClipPicture {
         switch item.status {
         case .failed: failed()
         case .readyToPlay:
+            // Not before: nothing is queued to seek in.
+            if arriving, let seekingTo { seekTo(seconds: seekingTo) }
             if wanted {
                 player.playImmediately(atRate: 1)
             } else if player.status == .readyToPlay {
@@ -108,6 +114,8 @@ final class ClipPlayer: NSObject, IosClipPicture {
             DispatchQueue.main.async {
                 guard let self, self.seeks == this else { return }
                 self.seekingTo = nil
+                self.arriving = false
+                if let layer = self.surface.picture { self.drawn(on: layer) }
             }
         }
     }
@@ -115,6 +123,9 @@ final class ClipPlayer: NSObject, IosClipPicture {
     /// Where a seek on its way is going: the player's clock is where it was until it lands.
     private var seekingTo: Double?
     private var seeks = 0
+
+    /// Opened part way in and not there yet: the frame it shows is its first.
+    private var arriving = false
 
     var positionSeconds: Double {
         if let seekingTo { return seekingTo }
@@ -140,6 +151,7 @@ final class ClipPlayer: NSObject, IosClipPicture {
         surface.picture = nil
         seeks += 1
         seekingTo = nil
+        arriving = false
         hasFrame = false
         hasFailed = false
     }

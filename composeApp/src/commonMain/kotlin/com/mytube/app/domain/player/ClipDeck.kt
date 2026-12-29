@@ -14,8 +14,8 @@ import kotlinx.coroutines.launch
 
 /** One of the deck's players and the picture it draws into, for good. */
 interface ClipPicture {
-    /** Fetches [clip] and draws its first frame, standing at the start. */
-    fun open(clip: DeckClip)
+    /** Fetches [clip] and draws its frame at [at] seconds, standing there. */
+    fun open(clip: DeckClip, at: Double)
 
     /** From where it stands, round and round. */
     fun play()
@@ -99,6 +99,8 @@ fun pageIn(index: Int, position: Float): Int {
 class ClipDeck(
     private val pictures: List<ClipPicture>,
     private val scope: CoroutineScope,
+    /** Where a clip was left, for the one on the current page to go on from; 0 is its start. */
+    private val leftAt: (DeckClip) -> Double,
     /** The clip on the current page will not play; the screen goes on to the next. */
     private val onGivenUp: (page: Int) -> Unit,
     private val time: TimeSource = TimeSource.Monotonic,
@@ -174,7 +176,7 @@ class ClipDeck(
     }
 
     private fun start() {
-        hold(page)
+        hold(page, leftAt(clips[page]))
         if (playing) pictures[pictureOf(page)].play()
         refresh()
         watch()
@@ -183,7 +185,7 @@ class ClipDeck(
     /** Opens the clip below, while the swipe to this one still settles: the next may be a moment away. */
     fun openNext() {
         if (page + 1 !in clips.indices) return
-        hold(page + 1)
+        hold(page + 1, at = 0.0)
         refresh()
     }
 
@@ -191,7 +193,7 @@ class ClipDeck(
     fun openNeighbours() {
         for (near in listOf(page + 1, page - 1)) {
             if (near !in clips.indices) continue
-            if (!hold(near)) pictures[pictureOf(near)].seekTo(0.0)
+            if (!hold(near, at = 0.0)) pictures[pictureOf(near)].seekTo(0.0)
         }
         refresh()
     }
@@ -212,12 +214,12 @@ class ClipDeck(
         _framed.value = emptySet()
     }
 
-    /** True when the page's clip had to be opened. */
-    private fun hold(page: Int): Boolean {
+    /** True when the page's clip had to be opened, which it is at [at]. */
+    private fun hold(page: Int, at: Double): Boolean {
         val index = pictureOf(page)
         if (held[index] == clips[page] && !pictures[index].hasFailed) return false
         held[index] = clips[page]
-        pictures[index].open(clips[page])
+        pictures[index].open(clips[page], at)
         return true
     }
 
@@ -254,7 +256,9 @@ class ClipDeck(
                 if (openedAgain && !gaveUpLast) break
                 if (!openedAgain || picture.hasFailed) {
                     openedAgain = true
-                    picture.open(clips[watched])
+                    // One that failed may have lost its place with its picture.
+                    val stood = picture.positionSeconds.takeIf { it > 0 } ?: leftAt(clips[watched])
+                    picture.open(clips[watched], stood)
                     picture.play()
                 }
             }
