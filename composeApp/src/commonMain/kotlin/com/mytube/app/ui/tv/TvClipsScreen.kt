@@ -77,6 +77,7 @@ import com.mytube.app.ui.clips.ClipActions
 import com.mytube.app.ui.clips.ClipReading
 import com.mytube.app.ui.clips.ClipStage
 import com.mytube.app.ui.clips.ClipWords
+import com.mytube.app.ui.clips.ClipRelay
 import com.mytube.app.ui.clips.ClipsEnd
 import com.mytube.app.ui.clips.ClipsMenuIcon
 import com.mytube.app.ui.clips.ClipsState
@@ -115,8 +116,8 @@ import org.jetbrains.compose.ui.tooling.preview.Preview
 
 /**
  * TikTok's clips on a television: one whole in the middle of the screen, the
- * remote's up and down turning them, its left and right bringing the buttons
- * over the clip as it plays, OK stopping it.
+ * remote's up and down turning them, its right bringing the buttons over the
+ * clip as it plays and its left putting them away, OK stopping it.
  *
  * It asks for focus itself whenever it is [active] and hands it to nobody: the
  * clip has no control on the screen most of the time, so nothing outside could
@@ -127,6 +128,7 @@ internal fun TvClipsScreen(
     viewModel: ClipsViewModel,
     /** The tab's own pages; null where the clips are the saved ones, which have none. */
     pages: TvClipPages?,
+    relay: ClipRelay,
     playersFactory: ClipPlayersFactory,
     mediaBaseUrl: String,
     /** On the screen, at rest, with nothing over it. */
@@ -144,7 +146,7 @@ internal fun TvClipsScreen(
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val reading by viewModel.reading.collectAsStateWithLifecycle()
-    val sitting = rememberClipSitting(viewModel, playersFactory, mediaBaseUrl, active, dropped, alone = null)
+    val sitting = rememberClipSitting(viewModel, playersFactory, mediaBaseUrl, active, dropped, alone = null, relay)
     val pager = sitting.pager
     val scope = rememberCoroutineScope()
     val layers = rememberTvClipLayers()
@@ -354,9 +356,9 @@ internal fun TvClipsContent(
                             clip == null -> Unit
                             controls && layers.button == TvClipButton.Seek -> seek(by)
                             !first -> Unit
+                            by < 0 -> layers.back()
                             !controls -> layers.show(TvClipButton.Like)
                             layers.button == TvClipButton.Play -> go(TvClipButton.Like)
-                            by < 0 -> go(TvClipButton.Play)
                         }
                         true
                     }
@@ -497,8 +499,12 @@ private fun Fading(shown: Boolean, modifier: Modifier, content: @Composable BoxS
 @Composable
 internal fun TvClipCover(url: String, shown: Boolean) {
     val card = rememberCardPicture(url)
-    if (shown && card != null) Image(card, contentDescription = null, contentScale = ContentScale.Fit, modifier = Modifier.fillMaxSize())
-    Cover(url, shown) { 1f }
+    // One piece: a pager lays a page's pieces end to end, and the second of the
+    // clip above landed on the one showing.
+    Box(Modifier.fillMaxSize()) {
+        if (shown && card != null) Image(card, contentDescription = null, contentScale = ContentScale.Fit, modifier = Modifier.fillMaxSize())
+        Cover(url, shown) { 1f }
+    }
 }
 
 /** Whose clip it is and what it says of itself, at the foot of the left side. */

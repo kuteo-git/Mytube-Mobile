@@ -26,6 +26,8 @@ import kotlin.test.assertNotSame
 
 internal class FakePicture : ClipPicture {
     var id = ""
+    var opens = 0
+    var stops = 0
     var playing = false
         private set
     override var hasFrame = false
@@ -35,6 +37,7 @@ internal class FakePicture : ClipPicture {
     override var positionSeconds = 0.0
     override fun open(clip: DeckClip, at: Double) {
         id = clip.id
+        opens++
         playing = false
         positionSeconds = at
         hasFrame = true
@@ -42,7 +45,7 @@ internal class FakePicture : ClipPicture {
     }
     override fun letGo() { hasFrame = false; playing = false }
     override fun play() { playing = true }
-    override fun pause() { playing = false }
+    override fun pause() { if (playing) stops++; playing = false }
     override fun seekTo(seconds: Double) { positionSeconds = seconds }
 }
 
@@ -63,7 +66,12 @@ internal class FakePlayers : ClipPlayers {
         override fun silence() = Unit
     }
     /** Nothing is open in a player let go, and its clock says 0. */
-    override fun release() = pictures.forEach { it.positionSeconds = 0.0 }
+    override fun release() {
+        released = true
+        pictures.forEach { it.letGo(); it.positionSeconds = 0.0 }
+    }
+    var released = false
+        private set
 }
 
 /** The clips screen left and come back to, as a tab is: its players go with it and others are made. */

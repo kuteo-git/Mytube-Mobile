@@ -26,6 +26,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.mytube.app.domain.player.pictureOf
 import com.mytube.app.screenshot.coilReady
 import com.mytube.app.ui.cast.Prefs
+import com.mytube.app.ui.clips.ClipRelay
 import com.mytube.app.ui.clips.ClipSource
 import com.mytube.app.ui.clips.ClipsViewModel
 import com.mytube.app.ui.clips.FakeClips
@@ -111,7 +112,7 @@ class TvClipsScreenTest {
                     focus = LocalFocusManager.current
                     val clips = @Composable {
                         TvClipsScreen(
-                            viewModel = model, pages = null, playersFactory = { players }, mediaBaseUrl = "http://lan",
+                            viewModel = model, pages = null, relay = ClipRelay(), playersFactory = { players }, mediaBaseUrl = "http://lan",
                             active = !covered, dropped = false, rail = rail, onBackStep = {},
                             onLeave = {}, keepsPlaying = true,
                         )

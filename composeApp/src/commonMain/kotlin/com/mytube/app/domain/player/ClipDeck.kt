@@ -119,16 +119,19 @@ class ClipDeck(
     private val onGivenUp: (page: Int) -> Unit,
     /** Which clips beside the one showing are kept open, the one wanted first to begin with. */
     private val neighbours: List<Int>,
+    /** What the pictures come with from the deck that had them, all null when they are new. */
+    open: List<DeckClip?>,
     private val time: TimeSource = TimeSource.Monotonic,
 ) : VideoSound {
     init {
         require(pictures.size == DECK_PICTURES)
     }
 
-    private val held = arrayOfNulls<DeckClip>(DECK_PICTURES)
+    private val held = open.toTypedArray()
     private var clips: List<DeckClip> = emptyList()
     private var page = -1
-    private var playing = false
+    // What was handed over may be playing, and is stopped like any other if nothing here plays it.
+    private var playing = open.any { it != null }
     private var watchdog: Job? = null
 
     /** One clip has been given up with no picture seen since: the next is not its own fault. */
@@ -254,6 +257,21 @@ class ClipDeck(
         openNeighbours()
     }
 
+    /** The pictures as they are, playing or not, for another deck: this one has none from here on. */
+    fun handOver(): List<DeckClip?> {
+        val open = held.toList()
+        isHandedOver = true
+        watchdog?.cancel()
+        pictures.forEach { it.onChange = {} }
+        held.fill(null)
+        clips = emptyList()
+        page = -1
+        return open
+    }
+
+    var isHandedOver = false
+        private set
+
     /** Lets go of the players, which are the platform's to release. */
     fun close() {
         watchdog?.cancel()
@@ -272,6 +290,8 @@ class ClipDeck(
     }
 
     private fun refresh() {
+        // The page it was on still shows what it showed, until it is gone.
+        if (isHandedOver) return
         _framed.value = held.indices.filter { pictures[it].hasFrame }.mapNotNull { held[it]?.id }.toSet()
         val moving = isPlaying
         if (moving) gaveUpLast = false

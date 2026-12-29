@@ -11199,3 +11199,23 @@ Five things said by the household after an evening with it on the Chromecast.
 - **Tests**: `TvClipCornerTest`, `TvClipsRemoteTest`, `TvClipsScreenTest`,
   `RouteTransitionTest`, `ClipDeckTest`, `ClipsViewModelTest`; the foot's width
   and the rail red without their fixes.
+
+## A clip goes to the corner without a break, and TikTok is Short videos (2026-12-29)
+
+- **The corner showed the clip's first frame, then jumped.** The corner and the
+  whole screen each had players of their own, so the clip was opened again at
+  the second it had been left at, under its cover: about 0.6 s of the first
+  frame in a recording of the emulator, and the same again on the way back. The
+  players now go with the clip (`ClipRelay`, `ClipDeck.handOver`): the same
+  picture, opened once, never paused.
+- **The clip above was drawn over the one showing** for 0.2 s after the corner,
+  and wherever a clip was opened below another. A pager lays the pieces of a
+  page end to end, and a cover was two pieces, the shelf's copy and its own: the
+  second of the page above landed on the screen. A cover is one node now.
+- **Right brings a clip's buttons and Left puts them away**, as Back does, from
+  any button and from the pause; with none up, Left does nothing. On the time
+  line both still seek. The pause is reached by OK, or up from the time line.
+- **The tab, its page and its switch say Short videos**, Video ngắn in
+  Vietnamese, here and on the web. A shared link is still TikTok's.
+- **Tests**: `TvClipCornerTest`, `TvClipCoverTest`, `TvClipsRemoteTest`; the
+  cover red without its fix. Three round trips recorded frame by frame.

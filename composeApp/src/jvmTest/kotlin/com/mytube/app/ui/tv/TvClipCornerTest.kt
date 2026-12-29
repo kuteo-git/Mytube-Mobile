@@ -13,6 +13,7 @@ import com.mytube.app.domain.player.pictureOf
 import com.mytube.app.screenshot.coilReady
 import com.mytube.app.ui.Route
 import com.mytube.app.ui.cast.Prefs
+import com.mytube.app.ui.clips.ClipRelay
 import com.mytube.app.ui.clips.ClipSource
 import com.mytube.app.ui.clips.ClipsViewModel
 import com.mytube.app.ui.clips.FakeClips
@@ -33,6 +34,7 @@ class TvClipCornerTest {
     private val clips = List(4) { previewClip("$it", "clip $it") }
     private val made = mutableListOf<FakePlayers>()
     private val model = ClipsViewModel(FakeClips(), RecordedPasses(), Prefs(), ClipSource.Saved(clips, 1), "u_a", television = true)
+    private val relay = ClipRelay()
     private var corner by mutableStateOf<ClipCorner?>(null)
     private var covered by mutableStateOf(false)
     private val playing get() = made.last().pictures.filter { it.playing }
@@ -42,14 +44,36 @@ class TvClipCornerTest {
         made.last().pictures[pictureOf(1)].positionSeconds = 12.0
         putDown(paused = false)
         frames()
-        assertEquals(2, made.size)
         assertEquals(listOf("1" to 12.0), playing.map { it.id to it.positionSeconds })
-        assertEquals(1, made.last().pictures.count { it.hasFrame }, "its neighbours are not opened")
+        assertEquals(1, made.last().pictures.count { it.hasFrame }, "its neighbours are let go")
 
         playing.single().positionSeconds = 20.0
-        corner = null
+        expand()
         frames()
         assertEquals(listOf("1" to 20.0), playing.map { it.id to it.positionSeconds })
+        assertEquals(3, made.last().pictures.count { it.hasFrame }, "and are open again")
+    }
+
+    /** Opened again, it showed its first frame, then jumped to where it was. */
+    @Test
+    fun itIsTheSamePictureInTheCornerAndNeverStops() = app { frames ->
+        val picture = playing.single()
+        putDown(paused = false)
+        frames()
+        expand()
+        frames()
+        assertEquals(1, made.size)
+        assertEquals(picture, playing.single())
+        assertEquals(1, picture.opens)
+        assertEquals(0, picture.stops)
+    }
+
+    @Test
+    fun aPictureNobodyTookIsLetGo() = app { frames ->
+        relay.pass()
+        relay.drop()
+        frames()
+        assertTrue(made.single().released)
     }
 
     @Test
@@ -84,7 +108,13 @@ class TvClipCornerTest {
         assertFalse(clipCornerSize(9f).width > 310.dp)
     }
 
+    private fun expand() {
+        relay.pass()
+        corner = null
+    }
+
     private fun putDown(paused: Boolean) {
+        relay.pass()
         corner = ClipCorner(model, model.state.value.current!!, Route.Clips, paused)
     }
 
@@ -96,11 +126,11 @@ class TvClipCornerTest {
                     val down = corner
                     if (down == null) {
                         TvClipsScreen(
-                            viewModel = model, pages = null, playersFactory = { FakePlayers().also { made += it } }, mediaBaseUrl = "http://lan",
+                            viewModel = model, pages = null, relay = relay, playersFactory = { FakePlayers().also { made += it } }, mediaBaseUrl = "http://lan",
                             active = true, dropped = false, rail = null, onBackStep = {}, onLeave = {}, keepsPlaying = true,
                         )
                     } else {
-                        TvClipCorner(down, { FakePlayers().also { made += it } }, "http://lan", active = !covered, onGone = {})
+                        TvClipCorner(down, relay, { FakePlayers().also { made += it } }, "http://lan", active = !covered, onGone = {})
                     }
                 }
             }

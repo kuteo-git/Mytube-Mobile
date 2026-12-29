@@ -16,6 +16,7 @@ import com.mytube.app.domain.model.Clip
 import com.mytube.app.domain.player.ClipPlayersFactory
 import com.mytube.app.ui.Route
 import com.mytube.app.ui.clips.ClipAlone
+import com.mytube.app.ui.clips.ClipRelay
 import com.mytube.app.ui.clips.ClipStage
 import com.mytube.app.ui.clips.ClipsViewModel
 import com.mytube.app.ui.clips.coverUrl
@@ -36,8 +37,8 @@ internal data class ClipCorner(
 )
 
 /**
- * The clip in the corner: the one it was left on, from the second it was left
- * at, round and round. It turns to no other, or clips nobody looks at would
+ * The clip in the corner: the one it was left on, still playing in the picture
+ * it had ([ClipRelay]), round and round. It turns to no other, or clips nobody looks at would
  * count as seen.
  *
  * Like the video's ([TvMiniPlayer]) it is watched and never focused.
@@ -45,6 +46,7 @@ internal data class ClipCorner(
 @Composable
 internal fun TvClipCorner(
     corner: ClipCorner,
+    relay: ClipRelay,
     playersFactory: ClipPlayersFactory,
     mediaBaseUrl: String,
     /** Nothing over the page wants the sound. */
@@ -56,6 +58,7 @@ internal fun TvClipCorner(
     val sitting = rememberClipSitting(
         corner.viewModel, playersFactory, mediaBaseUrl, active, dropped = false,
         alone = remember(corner.viewModel) { ClipAlone(corner.paused, onGone) },
+        relay = relay,
     )
     LaunchedEffect(corner.paused) { if (corner.paused) sitting.paused = true }
     val drawn = corner.clip.id in sitting.framed

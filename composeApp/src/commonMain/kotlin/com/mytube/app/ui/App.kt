@@ -285,6 +285,7 @@ import com.mytube.app.domain.repository.everySaved
 import com.mytube.app.ui.clips.ClipGenresScreen
 import com.mytube.app.ui.clips.ClipRegionsScreen
 import com.mytube.app.ui.clips.ClipListViewModel
+import com.mytube.app.ui.clips.ClipRelay
 import com.mytube.app.ui.clips.ClipSource
 import com.mytube.app.ui.clips.clipsMenu
 import com.mytube.app.ui.clips.ClipsScreen
@@ -1050,6 +1051,8 @@ fun App(
             // The clip in a television's corner, over every page but the clips'
             // own; it and the video there take each other's place.
             var clipCorner: ClipCorner? by remember { mutableStateOf(null) }
+            val clipRelay = remember { ClipRelay() }
+            DisposableEffect(clipRelay) { onDispose { clipRelay.drop() } }
             // The one the clips' page was opened on from there: its page plays
             // on with it, and the way to it on the rail stays for Back.
             var expandedClip: ClipCorner? by remember { mutableStateOf(null) }
@@ -1449,6 +1452,7 @@ fun App(
                 val clip = viewModel.state.value.current
                 if (tvMiniPlayer && clip != null) {
                     closeWatch()
+                    clipRelay.pass()
                     clipCorner = ClipCorner(viewModel, clip, page, paused)
                 }
                 expandedClip = null
@@ -1458,6 +1462,7 @@ fun App(
             fun expandCorner(): Boolean {
                 clipCorner?.let {
                     closeAgent(resume = false)
+                    clipRelay.pass()
                     expandedClip = it
                     navigate(it.page)
                     return true
@@ -2006,6 +2011,7 @@ fun App(
                                     TvClipsScreen(
                                         viewModel = clips,
                                         pages = tvClipPages(),
+                                        relay = clipRelay,
                                         playersFactory = container.clipPlayers,
                                         mediaBaseUrl = baseUrl,
                                         active = clipsAtRest,
@@ -2639,6 +2645,7 @@ fun App(
                     TvClipsScreen(
                         viewModel = clips,
                         pages = tvClipPages(),
+                        relay = clipRelay,
                         playersFactory = container.clipPlayers,
                         mediaBaseUrl = baseUrl,
                         active = clipsArePlaying(
@@ -2685,6 +2692,7 @@ fun App(
                         TvClipsScreen(
                             viewModel = saved,
                             pages = null,
+                            relay = clipRelay,
                             playersFactory = container.clipPlayers,
                             mediaBaseUrl = baseUrl,
                             active = active,
@@ -3011,6 +3019,7 @@ fun App(
             clipCorner?.takeIf { browsing && !clipsPage }?.let { corner ->
                 TvClipCorner(
                     corner,
+                    clipRelay,
                     playersFactory = container.clipPlayers,
                     mediaBaseUrl = baseUrl,
                     active = !agentOpen,

@@ -44,13 +44,14 @@ class ClipDeckTest {
     }
 
     private val time = TestTimeSource()
+    private val nothingOpen = List<DeckClip?>(DECK_PICTURES) { null }
     private val clips = List(8) { DeckClip("c$it", "http://lan/$it.mp4", 9f / 16f) }
     private val pictures = List(DECK_PICTURES) { FakePicture() }
     private val givenUp = mutableListOf<Int>()
     private var left: Pair<String, Double>? = null
     private val leftAt = { clip: DeckClip -> left?.takeIf { it.first == clip.id }?.second ?: 0.0 }
 
-    private fun deck(scope: CoroutineScope) = ClipDeck(pictures, scope, leftAt, givenUp::add, neighbours = listOf(+1, -1), time).apply { deal(clips) }
+    private fun deck(scope: CoroutineScope) = ClipDeck(pictures, scope, leftAt, givenUp::add, neighbours = listOf(+1, -1), nothingOpen, time).apply { deal(clips) }
     private val playingNow get() = pictures.filter { it.playing }.map { it.url }
 
     @Test
@@ -69,7 +70,7 @@ class ClipDeckTest {
 
     @Test
     fun aClipThatArrivesWhileItsPageIsWaitedOnPlays() = runTest {
-        val deck = ClipDeck(pictures, backgroundScope, leftAt, givenUp::add, neighbours = listOf(+1, -1), time)
+        val deck = ClipDeck(pictures, backgroundScope, leftAt, givenUp::add, neighbours = listOf(+1, -1), nothingOpen, time)
         deck.setPlaying(true)
         deck.turnTo(0)
         assertTrue(playingNow.isEmpty())
@@ -106,7 +107,7 @@ class ClipDeckTest {
 
     @Test
     fun aWeakDeviceHasTwoOpenAtMost() = runTest {
-        val deck = ClipDeck(pictures, backgroundScope, leftAt, givenUp::add, neighbours = listOf(+1), time).apply { deal(clips) }
+        val deck = ClipDeck(pictures, backgroundScope, leftAt, givenUp::add, neighbours = listOf(+1), nothingOpen, time).apply { deal(clips) }
         val open = { pictures.indices.filter { pictures[it].isOpen }.toSet() }
         deck.setPlaying(true)
         for (page in listOf(0, 1, 2, 1, 0, 1, 5, 4)) {
@@ -123,7 +124,7 @@ class ClipDeckTest {
 
     @Test
     fun aClipOnItsOwnOpensNoOther() = runTest {
-        val deck = ClipDeck(pictures, backgroundScope, leftAt, givenUp::add, neighbours = emptyList(), time).apply { deal(clips) }
+        val deck = ClipDeck(pictures, backgroundScope, leftAt, givenUp::add, neighbours = emptyList(), nothingOpen, time).apply { deal(clips) }
         deck.setPlaying(true)
         deck.turnTo(2)
         deck.openNext()

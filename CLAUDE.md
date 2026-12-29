@@ -448,7 +448,8 @@ profile, on the device), then what suits the profile's taste, then a little
 chance; no video is on two shelves (`withoutRepeats`). Live keeps the
 server's order; a shelf that fails is absent until the next mix.
 
-**The TikTok tab** (2026-12-29, `ui/clips/`): short clips from the gateway's
+**The TikTok tab**, named Short videos (Video ngắn) on the screen
+(2026-12-29, `ui/clips/`): short clips from the gateway's
 `/api/clips` and `/api/clip-channels`, from the countries the
 profile ticked (Việt Nam, Mỹ, Hàn Quốc, Nhật Bản, one at least; Việt Nam alone
 until then), shuffled together by the server's share for each, of the
@@ -476,13 +477,13 @@ a speaker; the web has its own.
 
 **On the television** (v0.3.33, `TvClipsScreen`) a clip is whole in the middle,
 its channel and title on the left for the first 5 s, its buttons on the right,
-Share left out. Up and Down turn; Left or Right brings the buttons with the
+Share left out. Up and Down turn; Right brings the buttons (Left puts them away) with the
 remote on Like, the clip playing on; OK pauses and brings them on Play. Their
 arrows walk them (`buttonBeside`), down to the time line, where Left and Right
 move 5 s. The foot is as wide as the clip (`wholeWidth`). Back takes one layer
 away at a time (`TvClipLayers`: a panel, the buttons), then leaves, the clip
 playing on in the corner as a video does (`TvClipCorner`: the same clip round
-and round, on a player of its own, 135x240 dp upright), "Now playing" and a held
+and round, in the picture it had, `ClipRelay`, 135x240 dp upright), "Now playing" and a held
 OK bringing it back; OK held over a clip puts it there too. One thing plays in
 the corner: a clip takes a video's place, its second kept, and a video a clip's.
 With the corner off in Settings the clip stops. The rail is never drawn over a
@@ -1447,6 +1448,13 @@ the measurement. Search `docs/changelog.md` for it before arguing with the rule.
 - **Ticks are told to the server one after another** (`ClipListViewModel`), and
   a list read before one was pressed does not undo it.
   [Real glass under the clips, countries, and two fingers]
+- **A clip that changes place takes its players with it** (`ClipRelay`): opened
+  again there, it showed its first frame and then jumped. The deck it left is
+  handed over, not closed, and touches nothing after. [A clip goes to the corner
+  without a break]
+- **A page of a pager is one node**: its pieces are laid end to end, so the
+  second one of the page above lands on the page showing. [A clip goes to the
+  corner without a break]
 - **A picture's view has its shape before its first frame** (`DeckClip.aspect`):
   told by the player, it was laid out after that frame was drawn, stretched over
   the screen. [A clip on the television goes to the corner, and Like is one press

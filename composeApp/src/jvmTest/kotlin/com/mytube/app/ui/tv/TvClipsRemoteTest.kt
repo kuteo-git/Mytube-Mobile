@@ -77,18 +77,22 @@ class TvClipsRemoteTest {
     }
 
     @Test
-    fun leftOrRightBringsTheButtonsAtLikeOverAPlayingClip() {
-        for (way in listOf(Key.DirectionRight, Key.DirectionLeft)) clips {
-            done.clear()
-            repeat(4) { key(KeyEventType.KeyDown, way) }
-            key(KeyEventType.KeyUp, way)
-            assertEquals("Like", focused())
-            assertEquals(emptyList(), done, "it plays on, where it was")
-            press(Key.DirectionDown)
-            assertEquals("Dislike", focused())
-            assertTrue(back())
-            assertEquals("", focused())
-        }
+    fun rightBringsTheButtonsAtLikeOverAPlayingClipAndLeftPutsThemAway() = clips {
+        press(Key.DirectionLeft)
+        assertEquals("", focused(), "nothing to put away")
+        repeat(4) { key(KeyEventType.KeyDown, Key.DirectionRight) }
+        key(KeyEventType.KeyUp, Key.DirectionRight)
+        assertEquals("Like", focused())
+        press(Key.DirectionDown)
+        assertEquals("Dislike", focused())
+        repeat(4) { key(KeyEventType.KeyDown, Key.DirectionLeft) }
+        key(KeyEventType.KeyUp, Key.DirectionLeft)
+        assertEquals("", focused())
+        assertEquals(emptyList(), done, "it plays on, where it was")
+        press(Key.DirectionCenter)
+        press(Key.DirectionLeft)
+        assertEquals("", focused(), "from the pause too")
+        assertEquals(listOf("pause"), done, "and never off the clip")
     }
 
     @Test
@@ -131,8 +135,9 @@ class TvClipsRemoteTest {
         assertEquals("Dislike", focused())
         repeat(3) { press(Key.DirectionDown) }
         assertEquals("Saved, channels, genres, countries", focused(), "the last of the column")
-        press(Key.DirectionLeft)
-        assertEquals("Play", focused())
+        press(Key.DirectionDown)
+        press(Key.DirectionUp)
+        assertEquals("Play", focused(), "round by the time line")
         press(Key.DirectionUp)
         assertEquals(listOf("pause", "turn -1"), done)
     }

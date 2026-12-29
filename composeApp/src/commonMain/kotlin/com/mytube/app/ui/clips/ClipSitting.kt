@@ -20,6 +20,7 @@ import com.mytube.app.domain.model.Clip
 import com.mytube.app.domain.player.ClipDeck
 import com.mytube.app.domain.player.ClipPlayers
 import com.mytube.app.domain.player.ClipPlayersFactory
+import com.mytube.app.domain.player.DECK_PICTURES
 import com.mytube.app.domain.player.DeckClip
 import com.mytube.app.domain.player.Narrator
 import com.mytube.app.ui.shell.LocalTelevision
@@ -38,13 +39,13 @@ private fun deckClip(baseUrl: String, clip: Clip) =
 
 /** The clips as one screen plays them, whatever turns them and whatever is drawn over them. */
 @Stable
-internal class ClipSitting(val pager: PagerState, val paging: ClipPaging, paused: Boolean) {
+internal class ClipSitting(val pager: PagerState, val paging: ClipPaging, paused: Boolean, internal val taken: ClipHandover?) {
     var paused by mutableStateOf(paused)
 
     /** Clips whose own picture is up. */
-    var framed by mutableStateOf(emptySet<String>())
+    var framed by mutableStateOf(taken?.framed.orEmpty())
         internal set
-    var players by mutableStateOf<ClipPlayers?>(null)
+    var players by mutableStateOf(taken?.players)
         internal set
     internal var deck by mutableStateOf<ClipDeck?>(null)
 
@@ -67,6 +68,8 @@ internal class ClipSitting(val pager: PagerState, val paging: ClipPaging, paused
  * leaves: built as the page was still arriving, they would cost its way in.
  *
  * With [alone] it is one clip, never turned from, its neighbours not opened.
+ *
+ * What [relay] holds for these clips it plays on with, from its first frame.
  */
 @Composable
 internal fun rememberClipSitting(
@@ -76,12 +79,14 @@ internal fun rememberClipSitting(
     active: Boolean,
     dropped: Boolean,
     alone: ClipAlone?,
+    /** Where the players come from and go to when these clips change place; null where they never do. */
+    relay: ClipRelay?,
 ): ClipSitting {
     val state by viewModel.state.collectAsStateWithLifecycle()
     // Not rememberPagerState, which outlives the process: the clips it counted do not.
     val pager = remember(viewModel) { PagerState(currentPage = state.page) { state.clips.size + 1 } }
     val paging = clipPaging(pager)
-    val sitting = remember(paging) { ClipSitting(pager, paging, paused = alone?.startsPaused == true) }
+    val sitting = remember(paging) { ClipSitting(pager, paging, paused = alone?.startsPaused == true, relay?.take(viewModel)) }
     val givenUp by rememberUpdatedState(alone?.onGivenUp)
     val scope = rememberCoroutineScope()
     val television = LocalTelevision.current
@@ -94,7 +99,7 @@ internal fun rememberClipSitting(
     }
     val dealt = remember(state.clips, mediaBaseUrl) { state.clips.map { deckClip(mediaBaseUrl, it) } }
     LaunchedEffect(sitting, active, dropped) {
-        if (dropped) sitting.players = null else if (active && sitting.players == null) sitting.players = playersFactory.create()
+        if (dropped) sitting.players = null else if (active && (sitting.players == null || sitting.deck?.isHandedOver == true)) sitting.players = playersFactory.create()
     }
 
     sitting.players?.let { current ->
@@ -109,14 +114,23 @@ internal fun rememberClipSitting(
                     current.twoAtMost -> listOf(+1)
                     else -> listOf(+1, -1)
                 },
+                open = sitting.taken?.takeIf { it.players === current }?.open ?: List(DECK_PICTURES) { null },
             )
         }
         val narrator = remember(deck) { Narrator(current.narrationHost(deck), scope) }
         DisposableEffect(deck) {
             sitting.deck = deck
             current.onSilenced = { sitting.paused = true }
+            val passOn = {
+                narrator.release()
+                viewModel.leave(deck.clipId, deck.watchedSeconds, deck.positionSeconds)
+                ClipHandover(viewModel, current, deck.framed.value, deck.handOver())
+            }
+            relay?.holds(passOn)
             onDispose {
+                relay?.letGoOf(passOn)
                 sitting.deck = null
+                if (deck.isHandedOver) return@onDispose
                 narrator.release()
                 deck.close()
                 current.release()
@@ -161,6 +175,7 @@ internal fun rememberClipSitting(
             if (play && !current.takeSound()) sitting.paused = true else deck.setPlaying(play)
             if (active) deck.reopen()
             onStopOrDispose {
+                if (deck.isHandedOver) return@onStopOrDispose
                 deck.setPlaying(false)
                 current.leaveSound()
                 if (active) viewModel.leave(deck.clipId, deck.watchedSeconds, deck.positionSeconds)
