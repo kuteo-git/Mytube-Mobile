@@ -610,16 +610,36 @@ class TvHomeViewModelTest {
         assertEquals((21..30).map { "k$it" }, covers(model))
     }
 
+    @Test
+    fun `a clip seen while Home was being mixed is not on it`() = runTest(dispatcher) {
+        val source = FakeCovers(clips(1..10))
+        val model = home(FakeVideos(), clips = source)
+        advance()
+        model.mix()
+        model.dropSeenClips(setOf("k1"))
+        advance()
+        assertEquals((2..10).map { "k$it" }, covers(model))
+    }
+
+    @Test
+    fun `clips that take their time do not hold Home up`() = runTest(dispatcher) {
+        val model = home(FakeVideos(missed = mapOf("" to page("m", next = ""))), clips = FakeCovers(clips(1..10), takes = 15_000))
+        testScheduler.advanceTimeBy(5_000)
+        assertTrue(ready(model).shelves.none { it.kind == ShelfKind.Clips && it.shows })
+        assertTrue(shelf(model, ShelfKind.Missed).shows)
+    }
+
     // --- helpers -------------------------------------------------------------
 
     private fun clips(ids: IntRange) = ids.map { previewClip("k$it", "k$it") }
 
     private fun covers(model: TvHomeViewModel) = shelf(model, ShelfKind.Clips).clips.map { it.id }
 
-    private class FakeCovers(var answer: List<Clip>, var fails: Boolean = false) {
+    private class FakeCovers(var answer: List<Clip>, var fails: Boolean = false, val takes: Long = 0) {
         val kept = mutableListOf<List<String>>()
 
-        fun ask(count: Int, keep: List<String>): List<Clip> {
+        suspend fun ask(count: Int, keep: List<String>): List<Clip> {
+            delay(takes)
             kept += keep
             if (fails) error("gateway answered 404")
             return answer.take(count)

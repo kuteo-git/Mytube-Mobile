@@ -29,6 +29,7 @@ import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.analytics.AnalyticsListener
 import androidx.media3.ui.AspectRatioFrameLayout
 import com.mytube.app.domain.player.ClipPicture
+import com.mytube.app.isTelevision
 import com.mytube.app.domain.player.ClipPlayers
 import com.mytube.app.domain.player.DECK_PICTURES
 import com.mytube.app.domain.player.DeckClip
@@ -145,7 +146,7 @@ class AndroidClipPlayers(private val app: Context) : ClipPlayers {
     override val pictures: List<ExoClipPicture> = List(DECK_PICTURES) { ExoClipPicture(app) }
     // Not measured on a low-memory television. On the household's other one
     // three decoders ran beside a fourth, a paused video's.
-    override val twoAtMost = app.getSystemService(ActivityManager::class.java).isLowRamDevice
+    override val twoAtMost = app.isTelevision() && app.getSystemService(ActivityManager::class.java).isLowRamDevice
     override var onSilenced: () -> Unit = {}
 
     private val audio = app.getSystemService(AudioManager::class.java)

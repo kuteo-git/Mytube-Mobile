@@ -36,9 +36,10 @@ internal class TvClipLayers(
     /** The row of the menu pressed last. */
     var menuRow by mutableStateOf(menuRow)
 
+    /** Entered on the pause; already there, the remote stays on its button. */
     fun show() {
+        if (!controls) button = TvClipButton.Play
         controls = true
-        button = TvClipButton.Play
     }
 
     fun clear() {

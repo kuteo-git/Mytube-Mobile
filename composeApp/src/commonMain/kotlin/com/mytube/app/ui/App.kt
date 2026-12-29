@@ -1211,7 +1211,11 @@ fun App(
                     tabsMark = playerMark.takeIf { it !== FocusTrail.None } ?: focusMemory.mark()
                 }
                 // Off what it covers: focus comes with the page at rest.
-                if (route is Route.Clips || route is Route.SavedClip) focusManager.clearFocus(force = true)
+                // Unforced first, for [claimFocus]'s reason: the saved page keeps its cover.
+                if (route is Route.Clips || route is Route.SavedClip) {
+                    focusManager.clearFocus(force = false)
+                    focusManager.clearFocus(force = true)
+                }
                 awaitPlaced()
                 when {
                     clipsPage -> tabsMark = FocusTrail.None

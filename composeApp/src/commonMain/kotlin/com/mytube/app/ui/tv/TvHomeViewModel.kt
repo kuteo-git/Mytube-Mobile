@@ -16,6 +16,7 @@ import com.mytube.app.domain.model.WatchedChannel
 import kotlinx.coroutines.awaitAll
 import kotlin.random.Random
 import kotlin.time.Clock
+import kotlin.time.Duration.Companion.seconds
 import com.mytube.app.ui.UpstreamOpener
 import com.mytube.app.ui.appendNew
 import com.mytube.app.ui.watch.QueueItem
@@ -31,6 +32,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 
 /**
  * What one shelf on the television's Home is a shelf *of*.
@@ -172,6 +174,9 @@ class TvHomeViewModel(
     private var loading: Job? = null
     private var catchingUp: Job? = null
     private var fillingClips: Job? = null
+
+    /** Clips that have been on the screen, for a Home whose covers were chosen before they were. */
+    private var clipsSeen = emptySet<String>()
     private val shelfJobs = mutableMapOf<String, Job>()
 
     init {
@@ -223,6 +228,7 @@ class TvHomeViewModel(
      * brings its own.
      */
     fun dropSeenClips(seen: Set<String>) {
+        clipsSeen = seen
         if (_state.value !is TvHomeState.Ready || loading?.isActive == true) return
         updateShelf(ShelfKind.Clips) { shelf -> shelf.copy(clips = shelf.clips.filterNot { it.id in seen }) }
         val rest = shelf(ShelfKind.Clips)?.clips.orEmpty().map { it.id }
@@ -273,7 +279,7 @@ class TvHomeViewModel(
         }
         val channels = async { optional { videos.mostWatchedChannels(CHANNEL_DAYS, CHANNEL_LIMIT) } }
         val seen = async { seenCards.seenCards(profileId) }
-        val covers = async { optional { clips(CLIPS_DEALT_FROM, emptyList()) } }
+        val covers = async { optional { withTimeoutOrNull(COVERS_WAIT) { clips(CLIPS_DEALT_FROM, emptyList()) } } }
 
         val now = nowMillis()
         val watched = history.await()
@@ -293,7 +299,7 @@ class TvHomeViewModel(
                 topicShelves = topicShelves,
                 channels = channels.await().orEmpty(),
                 daily = daily.await().orEmpty(),
-                clips = clipCovers(covers.await().orEmpty(), seen.await(), now),
+                clips = clipCovers(covers.await().orEmpty().filterNot { it.id in clipsSeen }, seen.await(), now),
             ),
             seen.await(),
             taste,
@@ -389,6 +395,9 @@ private const val CONTINUE_WATCHING_SIZE = 12
 
 /** Enough clips that a Home mixed again shows others. */
 private const val CLIPS_DEALT_FROM = 30
+
+/** The covers are drawn with Home or not at all: Home does not stand on its skeleton for them. */
+private val COVERS_WAIT = 3.seconds
 
 /** The channels shelf: the last month, at most a dozen. */
 private const val CHANNEL_DAYS = 30

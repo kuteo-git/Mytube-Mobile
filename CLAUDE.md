@@ -1497,9 +1497,11 @@ the measurement. Search `docs/changelog.md` for it before arguing with the rule.
   through the controls focused before when the marked one has gone.
   `focusRestorer` alone gives a page its first control. Nothing covered may take
   focus. [The television's second evening…]
-- **A page arriving is asked for focus until it has a control** (`claimFocus`,
-  trying the control it names in `LocalPageEntry` first), after focus is
-  cleared from what it covers; its controls come with its data.
+- **A page arriving is asked for focus at once, then until it has a control**
+  (`claimFocus`, trying the control it names in `LocalPageEntry` first); its
+  controls come with its data. Focus is cleared from what it covers only when it
+  cannot take it yet: Android answers a clear by putting focus somewhere itself.
+  [TikTok's clips on the television]
 - **One activity** (`singleTask`): a second one is a second player and a second
   narrator over the same video. The assistant opens it with an ordinary `startActivity`,
   never `startAssistantActivity`, whose task singleTask cannot find: from

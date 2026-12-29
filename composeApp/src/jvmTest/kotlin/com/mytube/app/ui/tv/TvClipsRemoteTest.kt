@@ -52,6 +52,7 @@ import kotlin.test.assertTrue
 @OptIn(ExperimentalComposeUiApi::class, InternalComposeUiApi::class)
 class TvClipsRemoteTest {
     private val ok = HeldOk()
+    private val bare = TvBareTab()
     private lateinit var focus: FocusManager
     private val arrows = mapOf(
         Key.DirectionUp to FocusDirection.Up, Key.DirectionDown to FocusDirection.Down,
@@ -176,11 +177,28 @@ class TvClipsRemoteTest {
     }
 
     @Test
+    fun thePauseKeyOnTheRemoteLeavesTheRemoteOnItsButton() = clips {
+        press(Key.DirectionCenter)
+        press(Key.DirectionCenter)
+        press(Key.DirectionRight)
+        repeat(4) { key(KeyEventType.KeyDown, Key.MediaPlayPause) }
+        key(KeyEventType.KeyUp, Key.MediaPlayPause)
+        assertEquals(listOf("pause", "pause", "pause"), done, "held, it is one press")
+        press(Key.DirectionDown)
+        assertEquals("Dislike", focused())
+        assertEquals(3, done.size, "and no clip was turned")
+    }
+
+    @Test
     fun okAsksAgainWhereTheServerDidNotAnswer() = clips {
         state = ClipsState(end = ClipsEnd.Unreachable)
         frames()
         press(Key.DirectionCenter)
         assertEquals(listOf("retry"), done)
+        frames()
+        assertFalse(bare.railOpen, "the button is gone while it asks, and focus did not go to the rail")
+        press(Key.DirectionLeft)
+        assertFalse(bare.railOpen)
     }
 
     /** Turned to another clip with nothing said in it, the button focus was on has gone. */
@@ -217,7 +235,6 @@ class TvClipsRemoteTest {
                 MytubeTheme {
                     focus = LocalFocusManager.current
                     Box(Modifier.hearsHeldOk(ok).onHeldOk(ok) { done += "corner"; true }) {
-                        val bare = remember { TvBareTab() }
                         val layers = rememberTvClipLayers()
                         val pages = remember {
                             TvClipPages(
@@ -234,7 +251,7 @@ class TvClipsRemoteTest {
                             TvClipsContent(
                                 state = state, reading = ClipReading(), layers = layers, mediaBaseUrl = "", framed = emptySet(),
                                 late = false, active = !overlay, paused = paused, position = { 21.0 }, offersMenu = true, rail = bare,
-                                onBackStep = { step = it }, onTurn = { layers.clear(); done += "turn $it" }, onRetry = { done += "retry" },
+                                onBackStep = { step = it }, onTurn = { layers.clear(); done += "turn $it" }, onRetry = { done += "retry"; state = ClipsState(end = ClipsEnd.Asking) },
                                 actions = actions,
                                 offset = { 0f }, stage = {}, pages = { modifier, page -> Box(modifier) { page(state.page) } },
                                 panel = { which, focus ->

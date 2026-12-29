@@ -110,8 +110,8 @@ fun TvHomeScreen(
     val opening by viewModel.opening.collectAsStateWithLifecycle()
     val openFailedOn by viewModel.openFailedOn.collectAsStateWithLifecycle()
     // Raised each time a clip opened from its cover is come back from.
-    var clipsLeft by remember { mutableIntStateOf(0) }
-    var clipOpened by remember { mutableStateOf(false) }
+    var clipsLeft by remember(viewModel) { mutableIntStateOf(0) }
+    var clipOpened by remember(viewModel) { mutableStateOf(false) }
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     LaunchedEffect(viewModel, front) {
         if (!front) return@LaunchedEffect

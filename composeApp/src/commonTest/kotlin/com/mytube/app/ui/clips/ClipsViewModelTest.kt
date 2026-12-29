@@ -37,6 +37,10 @@ internal class FakeClips : ClipRepository {
     var refuses = false
     var takes = 0L
 
+    /** What the server was left with, in the order it was; the first of [followsTake] is how long the next takes. */
+    val follows = mutableListOf<Boolean>()
+    val followsTake = ArrayDeque<Long>()
+
     override suspend fun next(count: Int, have: List<String>): List<Clip> {
         asked += have
         if (refuses) error("no answer")
@@ -49,7 +53,10 @@ internal class FakeClips : ClipRepository {
     override suspend fun react(clipId: String, reaction: ClipReaction) { if (refuses) error("no answer") }
     override suspend fun save(clipId: String, saved: Boolean) { if (refuses) error("no answer") }
     override suspend fun saved(offset: Int): List<Clip> = answers.removeFirstOrNull().orEmpty()
-    override suspend fun follow(handle: String, followed: Boolean) = Unit
+    override suspend fun follow(handle: String, followed: Boolean) {
+        delay(followsTake.removeFirstOrNull() ?: 0)
+        follows += followed
+    }
     override suspend fun followed(): List<ClipChannel> = emptyList()
     override suspend fun genres(): List<ClipChoice> = emptyList()
     override suspend fun chooseGenres(keys: List<String>) = Unit
@@ -397,5 +404,15 @@ class ClipsViewModelTest {
         assertEquals(rows, ticked(rows, "vn", mayBeNone = false))
         assertEquals(listOf("vn", "kr"), ticked(rows, "kr", mayBeNone = false).filter { it.chosen }.map { it.key })
         assertTrue(ticked(rows, "vn", mayBeNone = true).none { it.chosen })
+    }
+
+    @Test
+    fun unfollowedAndFollowedAgainAtOnceTheServerHearsThemInOrder() = runTest(dispatcher) {
+        clips.followsTake += listOf(500L, 0L)
+        val model = model()
+        model.follow("a", false, refused = {})
+        model.follow("a", true, refused = {})
+        advanceTimeBy(1_000)
+        assertEquals(listOf(false, true), clips.follows)
     }
 }

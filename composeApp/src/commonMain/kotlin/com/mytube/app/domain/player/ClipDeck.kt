@@ -222,7 +222,7 @@ class ClipDeck(
         refresh()
     }
 
-    /** Frees every picture; [setPlaying] opens the current one again, where it was left. */
+    /** Frees every picture; [reopen] opens the current one again, where it was left. */
     fun letGo() {
         setPlaying(false)
         keepOnly()
@@ -231,14 +231,17 @@ class ClipDeck(
     fun setPlaying(playing: Boolean) {
         if (this.playing == playing) return
         this.playing = playing
-        if (playing && page in clips.indices && held[pictureOf(page)] == null) {
-            start()
-            openNeighbours()
-            return
-        }
+        if (playing && page in clips.indices && held[pictureOf(page)] == null) return reopen()
         current?.run { if (playing) play() else pause() }
         refresh()
         watch()
+    }
+
+    /** After [letGo], the current clip and its neighbours open again, playing or not. */
+    fun reopen() {
+        if (page !in clips.indices || held[pictureOf(page)] != null) return
+        start()
+        openNeighbours()
     }
 
     /** Lets go of the players, which are the platform's to release. */

@@ -139,9 +139,11 @@ internal fun TvClipsScreen(
     val pager = sitting.pager
     val scope = rememberCoroutineScope()
     val layers = rememberTvClipLayers()
-    val turn: (Int) -> Unit = { by ->
+    val turn: (Int) -> Unit = turn@{ by ->
+        val page = sitting.paging.heading + by
+        if (page !in 0 until pager.pageCount) return@turn
         layers.clear()
-        scope.launch { sitting.paging.goTo(sitting.paging.heading + by) }
+        scope.launch { sitting.paging.goTo(page) }
     }
     val actions = ClipActions(
         onPlayPause = { sitting.paused = !sitting.paused },
@@ -305,7 +307,7 @@ internal fun TvClipsContent(
                 touched++
                 val first = press == ClipPress.First
                 if (clip != null && handleMediaKey(
-                        event, !paused, actions.onPlayPause, { if (first) seek(it) }, { if (first) onTurn(+1) }, { if (first) onTurn(-1) },
+                        event, !paused, { if (first) actions.onPlayPause() }, { if (first) seek(it) }, { if (first) onTurn(+1) }, { if (first) onTurn(-1) },
                     )
                 ) {
                     return@onPreviewKeyEvent true
@@ -344,7 +346,12 @@ internal fun TvClipsContent(
         stage(Modifier.fillMaxSize())
         pages(Modifier.fillMaxSize()) { page ->
             val here = state.clips.getOrNull(page)
-            if (here == null) EndPage(state.end, onRetry, Modifier.focusRequester(retry)) else {
+            if (here == null) EndPage(
+                state.end,
+                // The button goes while it asks, and focus on it would go to the rail.
+                onRetry = { surface.requestFocus(); onRetry() },
+                Modifier.focusRequester(retry),
+            ) else {
                 Cover(coverUrl(mediaBaseUrl, here), shown = here.id !in framed) { 1f }
                 AvatarAhead(mediaBaseUrl, here)
             }

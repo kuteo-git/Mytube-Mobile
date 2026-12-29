@@ -11114,7 +11114,10 @@ videos on its Home. The layout and the remote were agreed on a preview first.
   open rail's words.
 - **Home's shelf** asks for thirty covers and shows ten, those not shown on an
   earlier Home first (`clipCovers`). It is asked for with Home's other shelves
-  and holds none of them up. The gateway's `GET /api/clips/covers` chooses them
+  and holds none of them up: with no answer in three seconds Home is drawn
+  without it. Its vertical scroll was measured on the Chromecast before and
+  after, three runs each in turn: 5.2 to 5.4% of frames late and then 4.9 to
+  6.3%, median 22 to 23 ms and then 22 to 26. The gateway's `GET /api/clips/covers` chooses them
   as it chooses the clips and writes nothing down, so a cover seen is not a clip
   seen. A clip opened from it is reported as picked: what somebody chose from
   ten pictures says nothing of the order the server would have played.
@@ -11123,6 +11126,18 @@ videos on its Home. The layout and the remote were agreed on a preview first.
 - **A clip nobody turned** went on being counted as watched for as long as the
   television was on. What is told of one viewing stops at three rounds, or at
   two minutes for a short clip.
+- **Back from a saved clip** put focus on the first cover, not the one opened.
+  Traced on the TV emulator: `claimFocus` cleared focus first, Android gave it
+  back to the page by itself, on the right cover, and the page asked again from
+  inside itself gave its first. It is asked before anything is cleared now, for
+  every television page.
+- **Found in review and mended**, each red first or seen on the emulator: the
+  remote's pause key moved the buttons' place without moving focus, and held it
+  paused and played; Up on the first clip took the buttons away; Try again left
+  focus on the rail; a paused clip had no picture when the app was come back to
+  (`ClipDeck.reopen`); Home opened on the clips after a change of profile; a
+  clip seen while Home was mixed came with it; a channel unfollowed and followed
+  at once could be told in the wrong order.
 - **Tests**: `TvClipsRemoteTest` (each key, each layer Back takes away),
   `TvClipShelfTest` (the remote's place on coming back), `TvHomeViewModelTest`,
   `ClipDeckTest`, `ClipsViewModelTest`, `KeptClipViewsTest`.

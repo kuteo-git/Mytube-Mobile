@@ -146,6 +146,7 @@ internal fun rememberClipSitting(
         LifecycleStartEffect(deck, active, sitting.paused) {
             val play = active && !sitting.paused
             if (play && !current.takeSound()) sitting.paused = true else deck.setPlaying(play)
+            if (active) deck.reopen()
             onStopOrDispose {
                 deck.setPlaying(false)
                 current.leaveSound()

@@ -20,6 +20,8 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 /** What the page after the last clip says. */
 enum class ClipsEnd {
@@ -232,13 +234,16 @@ class ClipsViewModel(
         back = { if (it.id == clip.id) it.copy(saved = clip.saved) else it },
     ) { repository.save(clip.id, saved) }
 
+    /** Told one after another, or of two presses the server could be left with the first. */
+    private val following = Mutex()
+
     /** Every clip of the channel says so, not only the one pressed. [refused] when the server would not have it. */
     fun follow(handle: String, followed: Boolean, refused: () -> Unit) = change(
         to = { if (it.handle == handle) it.copy(followed = followed) else it },
         back = { if (it.handle == handle) it.copy(followed = !followed) else it },
     ) {
         try {
-            repository.follow(handle, followed)
+            following.withLock { repository.follow(handle, followed) }
         } catch (e: Throwable) {
             if (e !is CancellationException) refused()
             throw e
