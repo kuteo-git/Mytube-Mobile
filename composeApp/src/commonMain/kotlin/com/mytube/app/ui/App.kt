@@ -145,6 +145,8 @@ import com.mytube.app.ui.cast.FollowVolume
 import com.mytube.app.ui.queue.QueueDrag
 import com.mytube.app.domain.model.CastItem
 import com.mytube.app.domain.model.Clip
+import com.mytube.app.domain.model.ClipChannel
+import com.mytube.app.domain.model.ClipChoice
 import com.mytube.app.ui.cast.CastMiniPlayer
 import com.mytube.app.ui.cast.CastStage
 import com.mytube.app.ui.cast.CastVolume
@@ -250,6 +252,10 @@ import com.mytube.app.ui.tv.TvLibraryViewModel
 import com.mytube.app.ui.tv.TvHomeViewModel
 import com.mytube.app.ui.tv.TvSearchScreen
 import com.mytube.app.ui.tv.TvShell
+import com.mytube.app.ui.tv.TvBareTab
+import com.mytube.app.ui.tv.TvClipPages
+import com.mytube.app.ui.tv.TvClipsScreen
+import com.mytube.app.ui.tv.TvSavedClipsScreen
 import com.mytube.app.ui.tv.HeldOk
 import com.mytube.app.ui.tv.LocalHeldOk
 import com.mytube.app.ui.tv.TV_MINI_ROOM
@@ -360,6 +366,8 @@ internal sealed interface Route {
     /** The household's playlists and Saved, a row in Settings. */
     data object Playlists : Route
     data class Film(val id: String) : Route
+    /** The clips on a television, opened from a cover on Home's shelf. The tab is the same ones. */
+    data object Clips : Route
     /** Behind the TikTok tab's corner button. */
     data object SavedClips : Route
     data class SavedClip(val clips: List<Clip>, val at: Int) : Route
@@ -521,8 +529,9 @@ private fun depth(route: Route): Int = when (route) {
     // the tab itself, so it sits one deeper.
     is Route.FilmShelf -> 1
     is Route.Film -> 2
-    is Route.SavedClips, is Route.ClipChannels, is Route.ClipGenres, is Route.ClipRegions -> 1
-    is Route.SavedClip -> 2
+    is Route.Clips, is Route.ClipChannels, is Route.ClipGenres, is Route.ClipRegions -> 1
+    is Route.SavedClips -> 2
+    is Route.SavedClip -> 3
     // Opened from Settings.
     is Route.Profile, is Route.Playlists -> 1
     // Opened from Settings, which is a tab — so one level in, the same as the
@@ -669,9 +678,9 @@ fun App(
             // Whether Back on a television keeps the video in the corner.
             var tvMiniPlayer by remember { mutableStateOf(true) }
             LaunchedEffect(Unit) { tvMiniPlayer = container.preferencesRepository.tvMiniPlayer() }
-            // Whether the TikTok tab is on this phone's bar.
-            var clipsTab by remember { mutableStateOf(!television) }
-            LaunchedEffect(Unit) { clipsTab = container.preferencesRepository.clipsTab() && !television }
+            // Whether the TikTok tab is on this device's bar, or its rail.
+            var clipsTab by remember { mutableStateOf(true) }
+            LaunchedEffect(Unit) { clipsTab = container.preferencesRepository.clipsTab() }
             val openSaveSheet: (SaveTarget) -> Unit = { target ->
                 savingTarget = target
                 sheetOpen = true
@@ -1028,8 +1037,8 @@ fun App(
             // The clips are what is on the screen: the video on the bar is
             // paused and put out of sight for as long as they are, and there
             // again, still paused, once they are left.
-            val clipsFront = watching?.minimised != false &&
-                (route is Route.SavedClip || route is Route.Home && tab == Tab.Clips)
+            val clipsPage = route is Route.Clips || route is Route.SavedClip || route is Route.Home && tab == Tab.Clips
+            val clipsFront = watching?.minimised != false && clipsPage
             LaunchedEffect(clipsFront) {
                 if (clipsFront) {
                     SoundOwner.giveToClips()
@@ -1152,11 +1161,17 @@ fun App(
             // The television player's half of back: takes away what is over the
             // picture and says whether there was anything. See `TvWatchContent`.
             var tvWatchBackStep: () -> Boolean by remember { mutableStateOf({ false }) }
+            // The same for the clips, while they are what is on the screen.
+            var tvClipsBackStep: () -> Boolean by remember { mutableStateOf({ false }) }
+            val tvBareTab = remember { TvBareTab() }
             // Focus handed back to the page the player was opened from, on a
             // television. Marked as the player opens — before anything in it
             // takes focus — and restored once it has gone and the page under it
             // is drawn again: two frames, one to remove the player and one to
             // place what it covered.
+            //
+            // Never to the clips: they take focus themselves whenever they are
+            // on the screen, having most of the time no control to hand it to.
             val focusMemory = LocalFocusMemory.current
             // The television's player is up. One predicate for every rule that
             // depends on it — the page under it hidden, nothing under it
@@ -1169,7 +1184,7 @@ fun App(
                     playerMark = focusMemory.mark()
                 } else {
                     awaitPlaced()
-                    playerMark.restore()
+                    if (!clipsPage) playerMark.restore()
                     playerMark = FocusTrail.None
                 }
             }
@@ -1195,8 +1210,13 @@ fun App(
                     // player was opened over.
                     tabsMark = playerMark.takeIf { it !== FocusTrail.None } ?: focusMemory.mark()
                 }
+                // Off what it covers: focus comes with the page at rest.
+                if (route is Route.Clips || route is Route.SavedClip) focusManager.clearFocus(force = true)
                 awaitPlaced()
                 when {
+                    clipsPage -> tabsMark = FocusTrail.None
+                    // Home puts focus on the shelf the clip was opened from.
+                    from is Route.Clips && route is Route.Home -> tabsMark = FocusTrail.None
                     // Off the covered tabs at once, and onto the page when it
                     // has something to hold focus — see [claimFocus].
                     //
@@ -1319,6 +1339,33 @@ fun App(
             // The tab's own, wherever it is asked for: the countries page changes what comes next on it.
             val clipsForYou: @Composable () -> ClipsViewModel = {
                 viewModel(key = "clips-$baseUrl-$profileId") { clipsViewModel(ClipSource.ForYou) }
+            }
+            // The pages behind the tab's menu, each with its own list.
+            val savedClips: @Composable () -> ClipListViewModel<Clip> = {
+                viewModel(key = "clips-saved-$baseUrl-$profileId") { ClipListViewModel(container.clipRepository::everySaved) }
+            }
+            val clipChannels: @Composable () -> ClipListViewModel<ClipChannel> = {
+                viewModel(key = "clips-channels-$baseUrl-$profileId") { ClipListViewModel(container.clipRepository::followed) }
+            }
+            val clipGenres: @Composable () -> ClipListViewModel<ClipChoice> = {
+                viewModel(key = "clips-genres-$baseUrl-$profileId") { ClipListViewModel(container.clipRepository::genres) }
+            }
+            val clipRegions: @Composable () -> ClipListViewModel<ClipChoice> = {
+                viewModel(key = "clips-regions-$baseUrl-$profileId") { ClipListViewModel(container.clipRepository::regions) }
+            }
+            val tvClipPages: @Composable () -> TvClipPages = {
+                val clips = clipsForYou()
+                TvClipPages(
+                    channels = clipChannels(),
+                    genres = clipGenres(),
+                    regions = clipRegions(),
+                    onChooseGenres = container.clipRepository::chooseGenres,
+                    onChooseRegions = {
+                        container.clipRepository.chooseRegions(it)
+                        clips.chooseAgain()
+                    },
+                    onOpenSaved = { navigate(Route.SavedClips) },
+                )
             }
             // Everything playing belongs to the person who was watching: their
             // history, their rail, their saved shelf. Left up, the video would
@@ -1476,7 +1523,7 @@ fun App(
             // (seen on the Chromecast). Over the player, `covered` does it.
             var agentMark by remember { mutableStateOf(FocusTrail.None) }
             LaunchedEffect(agentOpen) {
-                if (focusMemory == null || tvPlayerUp) return@LaunchedEffect
+                if (focusMemory == null || tvPlayerUp || clipsFront) return@LaunchedEffect
                 if (agentOpen) {
                     agentMark = focusMemory.mark()
                 } else {
@@ -1714,6 +1761,7 @@ fun App(
             LaunchedEffect(panes) { NativeGlassBridge.onPanes?.invoke(panes) }
 
             BackHandler(backable) {
+                if (tvClipsBackStep()) return@BackHandler
                 when (nextBack()) {
                     // A television's player first gives up what is over the
                     // picture, one layer at a time.
@@ -1852,7 +1900,7 @@ fun App(
                                 agentSearch = it
                                 scope.launch { container.preferencesRepository.setAgentSearch(it) }
                             },
-                            clipsTab = if (television) null else clipsTab,
+                            clipsTab = clipsTab,
                             onClipsTabChange = {
                                 clipsTab = it
                                 scope.launch { container.preferencesRepository.setClipsTab(it) }
@@ -1872,6 +1920,9 @@ fun App(
                                 videos = container.videoRepository,
                                 charts = container.chartRepository,
                                 seenCards = container.seenCardsRepository,
+                                clips = { count, keep ->
+                                    if (container.preferencesRepository.clipsTab()) container.clipRepository.covers(count, keep) else emptyList()
+                                },
                                 profileId = profileId,
                             )
                         }
@@ -1894,12 +1945,24 @@ fun App(
                             // Under the whole screen too, where nobody sees it: gone while
                             // the video it opened was up, it could not be given focus back.
                             corner = cornerVideo.takeIf { watching.place != VideoPlace.None },
+                            bare = tvBareTab.takeIf { tab == Tab.Clips },
                         ) {
                             when (tab) {
-                                // The phone's only.
-                                Tab.Clips -> {}
+                                Tab.Clips -> TvClipsScreen(
+                                    viewModel = clipsForYou(),
+                                    pages = tvClipPages(),
+                                    playersFactory = container.clipPlayers,
+                                    mediaBaseUrl = baseUrl,
+                                    active = clipsAtRest,
+                                    // It stays composed under a saved clip, which plays on players of its own.
+                                    dropped = tvPlayerUp || route is Route.SavedClip,
+                                    rail = tvBareTab,
+                                    onBackStep = { tvClipsBackStep = it },
+                                )
 
-                                Tab.Home -> TvHomeScreen(
+                                Tab.Home -> {
+                                    val clips = clipsForYou()
+                                    TvHomeScreen(
                                     viewModel = tvHome,
                                     mediaBaseUrl = baseUrl,
                                     onOpenVideo = { id, queue -> openVideo(id, queue, start = StartAt.Resume) },
@@ -1907,7 +1970,14 @@ fun App(
                                     onOpenSettings = { navigate(Route.Setup) },
                                     onListen = openSearch,
                                     onSearch = { navigate(Route.Search) },
+                                    front = route is Route.Home,
+                                    seenClips = clips.seen,
+                                    onOpenClip = { clip, covers ->
+                                        clips.startFrom(clip, covers)
+                                        navigate(Route.Clips)
+                                    },
                                 )
+                                }
 
                                 // The watch-history shelf. Its own grid on the
                                 // TV (see `HistoryScreen`), inside the overscan
@@ -2267,7 +2337,7 @@ fun App(
                 // Home sampling nothing, flat grey for good. Withdrawing the
                 // leaving page's recording as the transition starts puts its
                 // detach before the arriving page is placed.
-                val margins = if (television && depth(current) > 0 && current !is Route.Film) {
+                val margins = if (television && depth(current) > 0 && current !is Route.Film && current !is Route.Clips && current !is Route.SavedClip) {
                     PageMargins(TV_SAFE_HORIZONTAL, TV_SAFE_HORIZONTAL)
                 } else {
                     PageMargins.None
@@ -2503,17 +2573,9 @@ fun App(
                     onSaveToPlaylist = { openSaveSheet(saveTargetOf(it)) },
                 )
 
-                is Route.SavedClips -> SavedClipsScreen(
-                    viewModel = viewModel(key = "clips-saved-$baseUrl-$profileId") {
-                        ClipListViewModel(container.clipRepository::everySaved)
-                    },
-                    mediaBaseUrl = baseUrl,
-                    onOpenSettings = { navigate(Route.Setup) },
-                    onOpen = { clips, at -> navigate(Route.SavedClip(clips, at)) },
-                )
-                is Route.SavedClip -> ClipsScreen(
-                    name = "saved-clip",
-                    viewModel = remember(current) { clipsViewModel(ClipSource.Saved(current.clips, current.at)) },
+                is Route.Clips -> TvClipsScreen(
+                    viewModel = clipsForYou(),
+                    pages = tvClipPages(),
                     playersFactory = container.clipPlayers,
                     mediaBaseUrl = baseUrl,
                     active = clipsArePlaying(
@@ -2521,31 +2583,71 @@ fun App(
                         tabsMoving = transition.isRunning,
                         covered = agentOpen,
                     ),
-                    videoOpen = watching?.minimised == false,
-                    bottomInset = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding(),
-                    menu = emptyList(),
-                    onBare = {},
+                    dropped = tvPlayerUp,
+                    rail = null,
+                    onBackStep = { tvClipsBackStep = it },
                 )
+                is Route.SavedClips -> if (television) {
+                    TvSavedClipsScreen(
+                        viewModel = savedClips(),
+                        mediaBaseUrl = baseUrl,
+                        onOpenSettings = { navigate(Route.Setup) },
+                        onOpen = { clips, at -> navigate(Route.SavedClip(clips, at)) },
+                    )
+                } else {
+                    SavedClipsScreen(
+                        viewModel = savedClips(),
+                        mediaBaseUrl = baseUrl,
+                        onOpenSettings = { navigate(Route.Setup) },
+                        onOpen = { clips, at -> navigate(Route.SavedClip(clips, at)) },
+                    )
+                }
+                is Route.SavedClip -> {
+                    val saved = remember(current) { clipsViewModel(ClipSource.Saved(current.clips, current.at)) }
+                    val active = clipsArePlaying(
+                        onTab = clipsFront && route == current,
+                        tabsMoving = transition.isRunning,
+                        covered = agentOpen,
+                    )
+                    if (television) {
+                        TvClipsScreen(
+                            viewModel = saved,
+                            pages = null,
+                            playersFactory = container.clipPlayers,
+                            mediaBaseUrl = baseUrl,
+                            active = active,
+                            dropped = tvPlayerUp,
+                            rail = null,
+                            onBackStep = { tvClipsBackStep = it },
+                        )
+                    } else {
+                        ClipsScreen(
+                            name = "saved-clip",
+                            viewModel = saved,
+                            playersFactory = container.clipPlayers,
+                            mediaBaseUrl = baseUrl,
+                            active = active,
+                            videoOpen = watching?.minimised == false,
+                            bottomInset = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding(),
+                            menu = emptyList(),
+                            onBare = {},
+                        )
+                    }
+                }
                 is Route.ClipChannels -> FollowedClipChannelsScreen(
-                    viewModel = viewModel(key = "clips-channels-$baseUrl-$profileId") {
-                        ClipListViewModel(container.clipRepository::followed)
-                    },
+                    viewModel = clipChannels(),
                     onOpenSettings = { navigate(Route.Setup) },
                     onUnfollow = { container.clipRepository.follow(it.handle, false) },
                 )
                 is Route.ClipGenres -> ClipGenresScreen(
-                    viewModel = viewModel(key = "clips-genres-$baseUrl-$profileId") {
-                        ClipListViewModel(container.clipRepository::genres)
-                    },
+                    viewModel = clipGenres(),
                     onOpenSettings = { navigate(Route.Setup) },
                     onChoose = container.clipRepository::chooseGenres,
                 )
                 is Route.ClipRegions -> {
                     val clips = clipsForYou()
                     ClipRegionsScreen(
-                        viewModel = viewModel(key = "clips-regions-$baseUrl-$profileId") {
-                            ClipListViewModel(container.clipRepository::regions)
-                        },
+                        viewModel = clipRegions(),
                         onOpenSettings = { navigate(Route.Setup) },
                         onChoose = {
                             container.clipRepository.chooseRegions(it)
@@ -2760,7 +2862,9 @@ fun App(
                 route is Route.Saved || route is Route.History || route is Route.Playlists ||
                 route is Route.Subscriptions || route is Route.Playlist ||
                 route is Route.Voice || route is Route.Language ||
-                route is Route.Profile || route is Route.Plex
+                route is Route.Profile || route is Route.Plex ||
+                // Its corner video can be brought back from there by a held OK.
+                television && (clipsPage || route is Route.SavedClips)
 
             // The ViewModel is held whenever something is playing; `browsing`
             // only decides whether it is *drawn*. Both lived under one `if`, so
@@ -3037,7 +3141,7 @@ fun App(
                 }
 
                 if (television && browsing && session.minimised) {
-                    TvMiniPlayer(watch, baseUrl, Modifier.align(Alignment.BottomEnd))
+                    if (!clipsFront) TvMiniPlayer(watch, baseUrl, Modifier.align(Alignment.BottomEnd))
                 } else if (television && browsing) {
                     // The whole screen, always, and nothing to drag: see
                     // `TvWatchScreen`. Drawn over the route, which stays

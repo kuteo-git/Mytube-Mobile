@@ -84,8 +84,7 @@ class TvShelfGrowthTest {
                     TvHomeContent(
                         state = TvHomeState.Ready(shelves), mediaBaseUrl = "", opening = "", openFailedOn = "",
                         onOpenVideo = { _, _ -> }, onOpenChannel = {}, onOpenSettings = {}, onRetry = {},
-                        onShelfEnd = {}, onMix = {}, onListen = {}, onSearch = {},
-                    )
+                        onShelfEnd = {}, onMix = {}, onListen = {}, onSearch = {}, clipsLeft = 0, onOpenClip = { _, _ -> })
                 }
             }
         }

@@ -59,7 +59,7 @@ class TvCornerRailTest {
                     focus = LocalFocusManager.current
                     Box(Modifier.hearsHeldOk(ok).onHeldOk(ok) { corner?.expand?.invoke() != null }) { TvShell(
                         Tab.Home, shellTabs(filmsShown = true, clipsShown = false, television = true), {}, { searched++ },
-                        profileName = "", onOpenProfile = {}, corner = corner,
+                        profileName = "", onOpenProfile = {}, corner = corner, bare = null,
                     ) {
                         val card = remember { FocusRequester() }
                         Box(Modifier.size(200.dp).focusRequester(card).clickable { pressed++ }) { Text(CARD) }

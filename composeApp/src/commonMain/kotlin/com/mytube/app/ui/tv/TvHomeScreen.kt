@@ -31,13 +31,13 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
@@ -46,14 +46,19 @@ import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.repeatOnLifecycle
 import com.mytube.app.domain.model.Channel
+import com.mytube.app.domain.model.Clip
 import com.mytube.app.domain.model.Topic
 import com.mytube.app.domain.model.Video
 import com.mytube.app.domain.model.WatchedChannel
@@ -68,15 +73,17 @@ import com.mytube.app.ui.i18n.Strings
 import com.mytube.app.ui.i18n.VietnameseStrings
 import com.mytube.app.ui.shell.FOCUS_MAX_OUTSET
 import com.mytube.app.ui.shell.LocalTelevision
+import com.mytube.app.ui.shell.PressUnder
 import com.mytube.app.ui.shell.SkeletonLine
 import com.mytube.app.ui.shell.TV_SAFE_VERTICAL
 import com.mytube.app.ui.shell.awaitPlaced
-import com.mytube.app.ui.shell.PressUnder
 import com.mytube.app.ui.shell.pressable
 import com.mytube.app.ui.shell.skeletonShade
 import com.mytube.app.ui.theme.MytubeTheme
 import com.mytube.app.ui.theme.Tokens
 import com.mytube.app.ui.watch.QueueItem
+import kotlin.time.Duration.Companion.seconds
+import kotlinx.coroutines.withTimeoutOrNull
 import org.jetbrains.compose.ui.tooling.preview.Preview
 
 @Composable
@@ -92,12 +99,35 @@ fun TvHomeScreen(
     onListen: () -> Unit,
     /** The header's search pill: the keyboard search. */
     onSearch: () -> Unit,
+    /** Home is what is on the screen. */
+    front: Boolean,
+    /** The clips that have been on the screen here. */
+    seenClips: Set<String>,
+    /** Plays a clip of the shelf, the shelf's covers after it. */
+    onOpenClip: (Clip, List<Clip>) -> Unit,
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val opening by viewModel.opening.collectAsStateWithLifecycle()
     val openFailedOn by viewModel.openFailedOn.collectAsStateWithLifecycle()
+    // Raised each time a clip opened from its cover is come back from.
+    var clipsLeft by remember { mutableIntStateOf(0) }
+    var clipOpened by remember { mutableStateOf(false) }
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    LaunchedEffect(viewModel, front) {
+        if (!front) return@LaunchedEffect
+        lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            viewModel.dropSeenClips(seenClips)
+            if (!clipOpened) return@repeatOnLifecycle
+            clipOpened = false
+            // With none left there is no shelf to go back to until others come.
+            if (!viewModel.showsClips) withTimeoutOrNull(CLIPS_WAIT) { viewModel.awaitClips() }
+            clipsLeft++
+        }
+    }
     TvHomeContent(
         state = state,
+        clipsLeft = clipsLeft,
+        onOpenClip = { clip, covers -> clipOpened = true; onOpenClip(clip, covers) },
         mediaBaseUrl = mediaBaseUrl,
         opening = opening,
         openFailedOn = openFailedOn,
@@ -129,6 +159,9 @@ fun TvHomeContent(
     onMix: () -> Unit,
     onListen: () -> Unit,
     onSearch: () -> Unit,
+    /** Counts the times a clip opened from here was come back from: focus goes to the clips' shelf. */
+    clipsLeft: Int,
+    onOpenClip: (Clip, List<Clip>) -> Unit,
 ) {
     val strings = LocalStrings.current
     Column(Modifier.fillMaxSize()) {
@@ -170,6 +203,8 @@ fun TvHomeContent(
                         onOpenChannel = onOpenChannel,
                         onShelfEnd = onShelfEnd,
                         onMix = onMix,
+                        clipsLeft = clipsLeft,
+                        onOpenClip = onOpenClip,
                     )
                 }
             }
@@ -191,6 +226,8 @@ private fun Shelves(
     onOpenChannel: (String) -> Unit,
     onShelfEnd: (ShelfKind) -> Unit,
     onMix: () -> Unit,
+    clipsLeft: Int,
+    onOpenClip: (Clip, List<Clip>) -> Unit,
 ) {
     // One scroll position and one card left on per shelf, held above the
     // column.
@@ -228,18 +265,29 @@ private fun Shelves(
     // the column scrolled to it, as the household asked.
     var focusAfterMix by remember { mutableStateOf(false) }
     val latest by rememberUpdatedState(shown)
+    suspend fun enter(target: Int) {
+        val shelf = latest.getOrNull(target) ?: return
+        currentKey = shelf.kind.key
+        columnState.scrollToItem(target)
+        awaitPlaced()
+        rows[shelf.kind.key]?.enter(shelf.cardIds)
+    }
     LaunchedEffect(mix) {
         if (mix == 0) return@LaunchedEffect
         rows.values.forEach { it.forget(); it.scroll.requestScrollToItem(0) }
         if (!focusAfterMix) return@LaunchedEffect
         focusAfterMix = false
-        val target = latest.indexOfFirst { it.kind.mixes && it.videos.isNotEmpty() }
-        if (target < 0) return@LaunchedEffect
-        val shelf = latest[target]
-        currentKey = shelf.kind.key
-        columnState.scrollToItem(target)
+        enter(latest.indexOfFirst { it.kind.mixes && it.videos.isNotEmpty() })
+    }
+    // Back from a clip, on the shelf it was opened from; with that one gone, on Missed above it.
+    LaunchedEffect(clipsLeft) {
+        if (clipsLeft == 0) return@LaunchedEffect
         awaitPlaced()
-        rows[shelf.kind.key]?.enter(shelf.videos.map { it.id })
+        enter(
+            listOf(ShelfKind.Clips, ShelfKind.Missed)
+                .map { kind -> latest.indexOfFirst { it.kind == kind } }
+                .firstOrNull { it >= 0 } ?: 0,
+        )
     }
 
     // Home picked again on the rail: back to the first card of the first
@@ -285,7 +333,19 @@ private fun Shelves(
                 val rowModifier = if (index == 0) Modifier.focusRequester(firstShelf) else Modifier
                 val onCurrent = { currentKey = shelf.kind.key }
                 CompositionLocalProvider(LocalBringIntoViewSpec provides rowSpec) {
-                    if (shelf.kind == ShelfKind.MostWatchedChannels) {
+                    if (shelf.kind == ShelfKind.Clips) {
+                        TvShelfRow(
+                            title = shelfTitle(shelf.kind, strings),
+                            items = shelf.clips,
+                            id = { it.id },
+                            onCurrent = onCurrent,
+                            memory = memory,
+                            onEnd = {},
+                            modifier = rowModifier,
+                        ) { clip, cardModifier ->
+                            TvClipCard(clip, mediaBaseUrl, Modifier.width(TV_CLIP_WIDTH), cardModifier) { onOpenClip(clip, shelf.clips) }
+                        }
+                    } else if (shelf.kind == ShelfKind.MostWatchedChannels) {
                         ChannelShelf(
                             channels = shelf.channels,
                             title = shelfTitle(shelf.kind, strings),
@@ -587,6 +647,7 @@ internal fun TvSectionTitle(title: String) {
 internal fun shelfTitle(kind: ShelfKind, strings: Strings): String = when (kind) {
     ShelfKind.ContinueWatching -> strings.continueWatching
     ShelfKind.Missed -> strings.chipMissed
+    ShelfKind.Clips -> strings.clipsShelf
     ShelfKind.Live -> strings.chipLive
     ShelfKind.Recommended -> strings.shelfRecommended
     ShelfKind.MostWatchedChannels -> strings.shelfMostWatchedChannels
@@ -663,6 +724,9 @@ private fun ShelvesSkeleton() {
 /** Between one shelf's last line and the next shelf's heading, with the heading's own 8dp: YouTube's 47dp from views to heading, measured on the emulator against its screenshot. */
 internal val SHELF_GAP = 16.dp
 
+/** How long a page come back to with no clip left on its shelf waits for others before it gives focus to another shelf. */
+private val CLIPS_WAIT = 2.seconds
+
 /** A channel's circle on the channels shelf, and the column its name is laid out in. */
 private val CHANNEL_AVATAR = 128.dp
 private val CHANNEL_CELL = 168.dp
@@ -701,13 +765,14 @@ private val previewShelves = shelvesFrom(
         WatchedChannel(Channel(id = "t", name = "Thuy Nga", handle = "", avatarPath = "", subscriberCount = 7_110_000), 10, hasNew = true),
         WatchedChannel(Channel(id = "p", name = "THVL Phim", handle = "", avatarPath = ""), 19, hasNew = false),
     ),
+    clips = (1..CLIP_COVERS).map { previewClip("$it", "A short clip, number $it") },
 )
 
 @Composable
 private fun preview(state: TvHomeState, strings: Strings = EnglishStrings) = MytubeTheme {
     CompositionLocalProvider(LocalTelevision provides true, LocalStrings provides strings) {
         Box(Modifier.fillMaxSize().background(Tokens.bg)) {
-            TvHomeContent(state, "", "", "", { _, _ -> }, {}, {}, {}, {}, {}, {}, {})
+            TvHomeContent(state, "", "", "", { _, _ -> }, {}, {}, {}, {}, {}, {}, {}, clipsLeft = 0, onOpenClip = { _, _ -> })
         }
     }
 }

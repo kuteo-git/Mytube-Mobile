@@ -169,7 +169,11 @@ fun TvThumbnail(
  * size would decode a whole shelf on every move up or down.
  */
 internal fun thumbnailDecodeWidth(aspectRatio: Float): Dp =
-    if (aspectRatio < 1f) TV_POSTER_WIDTH_LARGE else TV_CARD_WIDTH_LARGE
+    when {
+        aspectRatio >= 1f -> TV_CARD_WIDTH_LARGE
+        aspectRatio > CLIP_ASPECT -> TV_POSTER_WIDTH_LARGE
+        else -> TV_CLIP_WIDTH
+    }
 
 /**
  * YouTube's 1280x720 picture for a video whose URL names a smaller one, or

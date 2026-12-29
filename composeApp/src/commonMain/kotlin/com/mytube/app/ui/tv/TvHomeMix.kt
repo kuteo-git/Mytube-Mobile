@@ -1,5 +1,6 @@
 package com.mytube.app.ui.tv
 
+import com.mytube.app.domain.model.Clip
 import com.mytube.app.domain.model.SeenCards
 import com.mytube.app.domain.model.Topic
 import com.mytube.app.domain.model.Video
@@ -119,11 +120,13 @@ internal val ShelfKind.mixes: Boolean
         // What somebody is in the middle of, what is on air in the server's
         // order, and the channels by how much they are watched: each already
         // in the order that means something.
-        ShelfKind.ContinueWatching, ShelfKind.Live, ShelfKind.MostWatchedChannels -> false
+        // The clips are dealt by [clipCovers].
+        ShelfKind.ContinueWatching, ShelfKind.Clips, ShelfKind.Live, ShelfKind.MostWatchedChannels -> false
     }
 
 /**
- * Home's shelves in the agreed order: Continue watching, Missed, topic A,
+ * Home's shelves in the agreed order: Continue watching, Missed, the short
+ * clips, topic A,
  * the channels watched most, the day's chart, Recommended, topic B, Live,
  * topic C. A topic shelf that was not picked is left out; an empty shelf is
  * kept and not drawn (see [Shelf.shows]).
@@ -136,11 +139,13 @@ internal fun shelvesFrom(
     topicShelves: List<TopicShelf>,
     channels: List<WatchedChannel>,
     daily: List<Video> = emptyList(),
+    clips: List<Clip> = emptyList(),
 ): List<Shelf> {
     fun topic(i: Int) = topicShelves.getOrNull(i)?.let { Shelf(ShelfKind.OfTopic(it.topic), it.videos, "") }
     return listOfNotNull(
         Shelf(ShelfKind.ContinueWatching, continueWatching, ""),
         Shelf(ShelfKind.Missed, missed?.videos.orEmpty(), missed?.nextPageToken.orEmpty()),
+        Shelf(ShelfKind.Clips, emptyList(), "", clips = clips),
         topic(0),
         Shelf(ShelfKind.MostWatchedChannels, emptyList(), "", channels = channels),
         Shelf(ShelfKind.DailyChart, daily, ""),
@@ -184,6 +189,14 @@ private fun dealt(own: List<Video>, others: List<Video>): List<Video> = buildLis
     while (rest.hasNext()) add(rest.next())
 }
 
-/** The ids at the head of each mixed shelf: what this Home showed, to be marked as seen. */
+/** The covers on the clips shelf. */
+internal const val CLIP_COVERS = 10
+
+/** The covers a fresh Home shows of [clips]: those not shown in three days first, each in the server's order. */
+internal fun clipCovers(clips: List<Clip>, seen: SeenCards, nowMillis: Long): List<Clip> =
+    clips.distinctBy { it.id }.sortedBy { seen.seenRecently(it.id, nowMillis) }.take(CLIP_COVERS)
+
+/** The ids at the head of each mixed shelf and every clip's: what this Home showed, to be marked as seen. */
 internal fun shownAtTop(shelves: List<Shelf>): List<String> =
-    shelves.filter { it.kind.mixes }.flatMap { shelf -> shelf.videos.take(SHOWN_AT_TOP).map { it.id } }
+    shelves.filter { it.kind.mixes }.flatMap { shelf -> shelf.videos.take(SHOWN_AT_TOP).map { it.id } } +
+        shelves.flatMap { shelf -> shelf.clips.map { it.id } }

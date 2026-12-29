@@ -67,10 +67,10 @@ class PlexViewModelTest {
     @Test
     fun theTelevisionsRailHasSubscriptionsAndLibraryInPlaceOfHistory() {
         assertEquals(
-            listOf(Tab.Home, Tab.Films, Tab.Subscriptions, Tab.Library, Tab.Settings),
+            listOf(Tab.Home, Tab.Clips, Tab.Films, Tab.Subscriptions, Tab.Library, Tab.Settings),
             shellTabs(filmsShown = true, clipsShown = true, television = true),
         )
-        assertEquals(listOf(Tab.Home, Tab.Subscriptions, Tab.Library, Tab.Settings), shellTabs(filmsShown = false, clipsShown = true, television = true))
+        assertEquals(listOf(Tab.Home, Tab.Subscriptions, Tab.Library, Tab.Settings), shellTabs(filmsShown = false, clipsShown = false, television = true))
     }
 
     @Test

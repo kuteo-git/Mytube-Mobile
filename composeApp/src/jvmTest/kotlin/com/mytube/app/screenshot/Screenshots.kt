@@ -85,7 +85,7 @@ class Screenshots {
         for ((name, strings) in listOf("tv-films" to EnglishStrings, "tv-films-vi" to VietnameseStrings)) {
             tv.render(name, strings) {
                 CompositionLocalProvider(LocalTelevision provides true) {
-                    TvShell(Tab.Films, shellTabs(filmsShown = true, clipsShown = false, television = true), {}, {}, profileName = "KuTeo", onOpenProfile = {}, corner = null) {
+                    TvShell(Tab.Films, shellTabs(filmsShown = true, clipsShown = false, television = true), {}, {}, profileName = "KuTeo", onOpenProfile = {}, corner = null, bare = null) {
                         TvFilmsContent(FilmsState.Ready(shelves), "", {}, {}, {}, {}, onListen = {}, onSearch = {})
                     }
                 }

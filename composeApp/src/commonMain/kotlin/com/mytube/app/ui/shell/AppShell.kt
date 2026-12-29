@@ -111,11 +111,11 @@ enum class Tab {
  * The television's are YouTube's TV app's: Subscriptions on the rail, and
  * History inside Library with the playlists and Saved. The phone keeps
  * History as a tab, the shelf it reaches for most after Home. TikTok's clips
- * are upright and swiped: the phone's only, until switched off in Settings.
+ * are on both, until switched off in Settings.
  */
 fun shellTabs(filmsShown: Boolean, clipsShown: Boolean, television: Boolean): List<Tab> = Tab.entries.filter { tab ->
     when (tab) {
-        Tab.Clips -> clipsShown && !television
+        Tab.Clips -> clipsShown
         Tab.Films -> filmsShown
         Tab.History -> !television
         Tab.Subscriptions, Tab.Library -> television
