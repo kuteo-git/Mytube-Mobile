@@ -11021,3 +11021,11 @@ and no pause button. On branch `feat/tiktok`.
   the platform 90pt down. Seen twice in some thirty tries; of the frames a test
   tries in turn the first to do it is the thirteenth (`PlatformBarTest`). They stand outside
   what moves now.
+- **Measured on the iPhone 16e simulator**, the second round's build and this
+  one in turn, three times each, eight swipes up a run: frames later than 25 ms
+  89 / 85 / 85 against 91 / 89 / 89 of some 690, later than 50 ms none in
+  either. What the bar's glass costs a real iPhone's GPU is not measured.
+- **On the Android emulator** the 99th percentile of a swipe is 34 to 40 ms
+  (32 to 44 in the second round, another evening). `gfxinfo`'s janky share is
+  no measure of this tab: a clip playing with nobody touching it counts 77 %,
+  the longest of its frames 18 ms, against 0.15 % for History scrolled.
