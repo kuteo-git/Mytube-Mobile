@@ -53,33 +53,6 @@ actual fun TabGlyph(tab: Tab, selected: Boolean, tint: Color, modifier: Modifier
     }
 }
 
-/**
- * The names, and the vector each one translates.
- *
- * Chosen to be the obvious reading of the mark Android draws, because two icon
- * sets in one app have to agree about meaning — this charter records a stack of
- * cards that meant "playlist" and a sun that meant "brightness", both wrong and
- * both found on a phone.
- */
-private fun Tab.symbol(selected: Boolean): String = when (this) {
-    // A house. `house.fill` is the filled pair iOS itself uses for a tab bar.
-    Tab.Home -> if (selected) "house.fill" else "house"
-    Tab.Clips -> if (selected) "play.square.fill" else "play.square"
-    // A strip of film, filled on its own tab like the house.
-    Tab.Films -> if (selected) "film.fill" else "film"
-    // A clock with a counter-clockwise arrow: iOS's own "recents" mark, which is
-    // what Watch History is. No filled pair in the set, so the colour and the
-    // pill mark the chosen one, as `list.triangle` does.
-    Tab.History -> "clock.arrow.circlepath"
-    // A television's only; an iPhone never shows them.
-    Tab.Subscriptions -> "play.square.stack"
-    Tab.Library -> if (selected) "books.vertical.fill" else "books.vertical"
-    // Lines with a music note. No filled pair, so the colour and the pill mark
-    // the chosen one. (Was `list.triangle`; the household picked this.)
-    // A cog. `gearshape` rather than `gear`, which is the older heavier one.
-    Tab.Settings -> if (selected) "gearshape.fill" else "gearshape"
-}
-
 @OptIn(ExperimentalForeignApi::class)
 private fun symbolBitmap(name: String): ImageBitmap? {
     // 24 points, the size every other glyph in this bar is drawn at, asked for

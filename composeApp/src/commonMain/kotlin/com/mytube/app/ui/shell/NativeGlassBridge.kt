@@ -171,6 +171,8 @@ data class NativeGlassItem(
      * copy of it is a second place it can be wrong.
      */
     val tintArgb: Long,
+    /** The chosen one of a row, on a paler pill of its own: the tab the app is on. */
+    val lit: Boolean,
     /**
      * The rows of a menu this control opens, or empty for a plain button.
      *

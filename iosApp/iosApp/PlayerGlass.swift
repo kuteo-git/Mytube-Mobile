@@ -151,6 +151,12 @@ struct PlayerGlass: View {
     @ViewBuilder
     private func face(_ item: NativeGlassItem) -> some View {
         ZStack {
+            // `PILL_WASH` and the pill's inset in Kotlin.
+            Capsule()
+                .fill(.white.opacity(0.12))
+                .padding(4)
+                .opacity(item.lit ? 1 : 0)
+                .animation(.easeInOut(duration: 0.2), value: item.lit)
             if item.dot {
                 Circle().frame(width: item.width, height: item.height)
             } else if item.symbol.isEmpty {

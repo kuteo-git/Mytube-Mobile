@@ -1,7 +1,5 @@
 package com.mytube.app.ui
 
-import com.mytube.app.ui.watch.CONTROLS_FADE_MILLIS
-import androidx.compose.animation.core.Animatable
 import kotlin.time.Clock
 import androidx.compose.runtime.rememberUpdatedState
 import com.mytube.app.domain.model.AgentAbout
@@ -1044,12 +1042,6 @@ fun App(
             // The tab bar goes with everything else over a clip. Written and
             // read outside composition: it changes under a swipe.
             val clipsBare = remember { mutableStateOf(false) }
-            val clipsBar = remember { Animatable(0f) }
-            LaunchedEffect(clipsFront) {
-                snapshotFlow { clipsFront && clipsBare.value }.collectLatest { bare ->
-                    clipsBar.animateTo(if (bare) 1f else 0f, tween(CONTROLS_FADE_MILLIS))
-                }
-            }
             // The household's speakers. The store outlives every screen — a
             // speaker plays on whatever page is open — and stops asking while
             // the app is in the background. The two acts below reach the watch
@@ -1782,6 +1774,9 @@ fun App(
                     else -> Size.miniPlayer
                 },
                 LocalHeldOk provides heldOk,
+                // The platform draws its glass above every Compose pixel, a
+                // speaker's sheet and its notices included.
+                LocalGlassVisible provides !castCovering,
                 LocalBackdrop provides backdrop,
                 LocalFilmMenus provides FilmMenus { id, title, deletable ->
                     // No card on a television has a menu: a held OK is the
@@ -1790,6 +1785,12 @@ fun App(
                 },
                 LocalFilmDelete provides if (television) null else filmEdits::askDelete,
             ) {
+            // The TikTok tab is what is on the screen, at rest, with nothing over it.
+            val clipsAtRest = clipsArePlaying(
+                onTab = clipsFront && route is Route.Home,
+                tabsMoving = tabsMoving,
+                covered = agentOpen,
+            )
             // The tabs, as one piece, so the route switch below can draw them
             // where each platform needs them: inside the transition on a phone,
             // and on a television underneath every page reached from them —
@@ -1965,7 +1966,8 @@ fun App(
                     AppShell(
                         current = tab,
                         tabs = tabs,
-                        barsHidden = clipsBar::value,
+                        barLeaves = { clipsFront && clipsBare.value },
+                        platformBar = clipsAtRest,
                         topHidden = topHidden,
                         collapse = collapse,
                         paintsBars = tab == Tab.Clips,
@@ -2118,11 +2120,7 @@ fun App(
                                     viewModel = clipsForYou(),
                                     playersFactory = container.clipPlayers,
                                     mediaBaseUrl = baseUrl,
-                                    active = clipsArePlaying(
-                                        onTab = clipsFront && route is Route.Home,
-                                        tabsMoving = tabsMoving,
-                                        covered = agentOpen,
-                                    ),
+                                    active = clipsAtRest,
                                     videoOpen = watching?.minimised == false,
                                     bottomInset = tabBarFoot(),
                                     menu = clipsMenu(
@@ -3247,7 +3245,7 @@ fun App(
                             // The save sheet too: in fullscreen it opens over the
                             // controls, and on iOS 26 their platform glass is
                             // drawn above every Compose pixel, the sheet's included.
-                            LocalGlassVisible provides (LocalGlassVisible.current && !castCovering && !sheetOpen),
+                            LocalGlassVisible provides (LocalGlassVisible.current && !sheetOpen),
                         ) {
                             // A film deleted while it plays is closed; any other
                             // edit may have ticked one of its episodes.

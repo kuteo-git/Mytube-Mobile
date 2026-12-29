@@ -80,6 +80,8 @@ fun GlassPane(
     id: String,
     shape: GlassPaneShape,
     modifier: Modifier = Modifier,
+    /** What is pressed when the pane is, for one whose controls stand beside it and not in it. */
+    press: MutableInteractionSource? = null,
     content: @Composable () -> Unit,
 ) {
     // The pane is the button, so the pane is what blooms.
@@ -89,7 +91,7 @@ fun GlassPane(
     // ever move the glyph. Reported that way about the player's controls, and
     // measured: the changed box under a held finger was the icon's own bounds
     // to the pixel. See [LocalPressHost].
-    val pressSource = remember { MutableInteractionSource() }
+    val pressSource = press ?: remember { MutableInteractionSource() }
 
     if (!LocalNativeGlass.current) {
         Box(modifier.pressHost(pressSource).pictureGlass(shape.compose())) {
@@ -220,6 +222,8 @@ fun GlassItem(
     alignStart: Boolean = false,
     /** `0xAARRGGBB`, or 0 for white. */
     tintArgb: Long = 0L,
+    /** The chosen one of a row, on a paler pill of its own; see [NativeGlassItem.lit]. */
+    lit: Boolean = false,
     /**
      * A menu the platform opens from this control, or empty for none. Read only
      * where the platform draws the glass; elsewhere `content` opens its own
@@ -281,6 +285,7 @@ fun GlassItem(
                 badgeArgb = badgeArgb,
                 alignStart = alignStart,
                 tintArgb = tintArgb,
+                lit = lit,
                 menu = rows,
             )
         },
@@ -291,11 +296,11 @@ fun GlassItem(
     // key. A rectangle that has not moved fires no `onGloballyPositioned`, so a
     // clock whose text changed each second — and it does — would otherwise show
     // the time it had when the controls appeared.
-    LaunchedEffect(placed, on, symbol, text, opacity, badgeArgb, rows) {
+    LaunchedEffect(placed, on, symbol, text, opacity, badgeArgb, tintArgb, lit, rows) {
         if (placed.width > 0.0) {
             sink[id] = placed.copy(
                 on = on, symbol = symbol, text = text, opacity = opacity,
-                badgeArgb = badgeArgb, menu = rows,
+                badgeArgb = badgeArgb, tintArgb = tintArgb, lit = lit, menu = rows,
             )
         }
     }
@@ -388,5 +393,6 @@ private val EMPTY_ITEM = NativeGlassItem(
     badgeArgb = 0L,
     alignStart = false,
     tintArgb = 0L,
+    lit = false,
     menu = emptyList(),
 )
