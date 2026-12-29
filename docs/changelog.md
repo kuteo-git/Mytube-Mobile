@@ -11089,3 +11089,40 @@ come back to, and when the app was hidden and opened again.
 - **Tests**, red first: `ClipLeftTest` (the screen left and come back to, and a
   video opened over it), `ClipDeckTest` (a clip that fails goes on, with and
   without its clock) and `ClipsViewModelTest`.
+
+## TikTok's clips on the television (2026-12-29)
+
+The household's word: the phone's TikTok tab on the TV, and a shelf of short
+videos on its Home. The layout and the remote were agreed on a preview first.
+
+- **What plays is the phone's.** `rememberClipSitting` was taken out of
+  `ClipsScreen` and holds the pager, the players, the reader and who has the
+  sound; `TvClipsScreen` draws over it. A clip is whole in the middle of the
+  screen, its title on the left and its buttons on the right.
+- **Measured first on the Chromecast**, three players in a bench of their own
+  before any of it was written, from the turn to the next clip moving: a turn
+  every 2 s, median 96 ms, p90 112, worst 134; a turn every 0.45 s, 235, 306 and
+  337; with a 1080p video held in the corner, 94, 106 and 111. The next clip was
+  always on its first frame when it was asked for at 2 s. Every decoder was the
+  hardware's.
+- **A low-RAM television has two players.** The deck gives a decoder back
+  (`ClipPicture.letGo`) before it opens the next clip, so there are never three.
+  Not measured on such a television.
+- **The rail** is not drawn over a clip. It stays composed, unseen and without
+  semantics, and Back sends focus to it (`TvBareTab`); the clip stops while it is
+  open. Seen on the TV emulator and mended: the clip's title showed through the
+  open rail's words.
+- **Home's shelf** asks for thirty covers and shows ten, those not shown on an
+  earlier Home first (`clipCovers`). It is asked for with Home's other shelves
+  and holds none of them up. The gateway's `GET /api/clips/covers` chooses them
+  as it chooses the clips and writes nothing down, so a cover seen is not a clip
+  seen. A clip opened from it is reported as picked: what somebody chose from
+  ten pictures says nothing of the order the server would have played.
+- **Clips left waiting for more than six hours** are chosen again when the tab
+  is come back to: a television is left on for days.
+- **A clip nobody turned** went on being counted as watched for as long as the
+  television was on. What is told of one viewing stops at three rounds, or at
+  two minutes for a short clip.
+- **Tests**: `TvClipsRemoteTest` (each key, each layer Back takes away),
+  `TvClipShelfTest` (the remote's place on coming back), `TvHomeViewModelTest`,
+  `ClipDeckTest`, `ClipsViewModelTest`, `KeptClipViewsTest`.

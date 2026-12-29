@@ -128,7 +128,7 @@ to reach for ExoPlayer directly.
 - **`television` is decided once, by `MainActivity`, from the UI mode** — never
   the window's size — and passed to `App` with no default. `LocalTelevision`
   carries it. Only the shell, Home, Films, a film's page, the player, search, the
-  profile question, Library, a channel's page and its playlists, Subscriptions and Settings have
+  profile question, Library, a channel's page and its playlists, Subscriptions, TikTok's clips, the saved ones and Settings have
   TV versions (`ui/tv/`, Settings in `SettingsScreen`); every other page is the
   phone's, reached by focus.
 - **The player's `PlayerView` is a TextureView** (`player_view.xml`), on the TV
@@ -317,7 +317,7 @@ DELETE /api/videos/{id}/narration            cancel (204 whether or not running)
 
 ## 6. Scope
 
-**Tabs**: Home · TikTok (phone only, a switch in Settings) · Films ·
+**Tabs**: Home · TikTok (a switch in Settings) · Films ·
 History · Settings, with Search beside them, and
 on the phone one pager: a swipe past Home's last chip page goes on to
 TikTok, then Films, past Films' last genre to History, and back the same way, each tab
@@ -395,7 +395,7 @@ Playlists page Rename and Delete.
 
 On the TV, laid out as YouTube's TV app is (2026-12-23): a rail instead of
 the tab bar, the profile at its top (opening Profile), then Search · Home ·
-Films · Subscriptions · Library · Settings (`shellTabs(filmsShown,
+TikTok · Films · Subscriptions · Library · Settings (`shellTabs(filmsShown,
 television)`; History lives in Library, under a Playlist and a Saved tile);
 Home and Films under a fixed header (microphone, a Search pill, the
 clock, `HeaderClock`, its date the lunar one: "19/11 AL", with Tết, Rằm and
@@ -433,8 +433,8 @@ video that failed or ended is closed by Back, not kept (`fitsTheCorner`). The
 search agent over it is the general one, the video paused until it closes. A
 switch in Settings, on by default, per television; off, Back stops the video.
 
-**Home's shelves**, all asked for at once: Continue watching · Missed · a
-topic · Channels you watch most (30 days, 12 at most, a dot on one with new
+**Home's shelves**, all asked for at once: Continue watching · Missed · Short
+videos · a topic · Channels you watch most (30 days, 12 at most, a dot on one with new
 videos; OK opens it) · Today's music videos in Vietnam (the one chart, no
 ranks) · Recommended · a topic · Live · a topic · a Refresh card. The topics
 are the three the profile watched most in 15 days, made up with random ones,
@@ -471,8 +471,27 @@ two switches, shared both ways (`clipSubtitles`, `ClipReader`,
 all clips, Nháp until chosen; a clip in Vietnamese has its own words only.
 While it is on the
 screen the clips have the sound (`SoundOwner`): the video in the miniplayer is
-paused and out of sight, and back, still paused, when the tab is left. Not on
-the TV, the web or a speaker.
+paused and out of sight, and back, still paused, when the tab is left. Never on
+a speaker; the web has its own.
+
+**On the television** (v0.3.33, `TvClipsScreen`) a clip is whole in the middle,
+its channel and title on the left for the first 5 s, its buttons on the right,
+Share left out. Up and Down turn, Left and Right move 5 s, OK pauses and brings
+the buttons, whose arrows walk them (`buttonBeside`). Back takes one layer away
+at a time (`TvClipLayers`: a panel, the buttons), then brings the rail, which is
+not drawn before (`TvBareTab`) and stops the clip, then goes Home; a clip never
+plays in the corner, and the tab goes on from the clip and the second it was
+left at. Followed channels, Genres and Countries are panels at the right, as the
+player's (`TvSidePanel`); Saved clips is a page. What plays is the phone's
+(`rememberClipSitting`), with two players in place of three on a low-RAM
+television (`ClipDeck`, `twoAtMost`).
+
+**Home's "Short videos"** (after Missed, TV only): ten covers, nothing playing.
+OK opens the clips on that one (`Route.Clips`), Down goes on through the shelf
+and then as the tab does, and Back returns to the shelf, at the place of the
+cover opened. Clips seen leave it and others come in at its end. It is dealt
+again when Home is, never on coming back. A clip opened from it is told to the
+server as picked, and so counts for nothing in the trial of how clips are chosen.
 
 **Casting to the household's speakers** (the R1 and the Google Nest speakers),
 phone only, never the TV. *Was* "deliberately absent — there is no receiver";
@@ -603,7 +622,8 @@ press bloom is not clipped), `EdgeGuardTest` (a sideways row on the TV is
   `pictureOf`, `pageIn`, `mayFillTheScreen`, `clipScale`, `opensFilled`,
   `isWide`, `ticked`, `clipsArePlaying`, `clipSubtitles`,
   `storedSubtitles`, `captionsMenu`, `readsAnything`,
-  `ClipPaging`, `restingPage`, `everySaved`.
+  `ClipPaging`, `restingPage`, `everySaved`, `buttonBeside`, `clipCovers`,
+  `TvClipLayers`.
 - **Regression tests go red on the reported symptom first.** Test bodies for wire
   mapping are copied from the running gateway, not invented.
 - **A `jvm` target exists only to run tests.** It does not contradict "no desktop".
@@ -871,6 +891,8 @@ Everything on the external volume; `source env.sh` before working.
   profile, each country as much as it is watched and all of them shuffled. A
   clip goes on from where it was left when its tab is come back to; that a
   hidden app started one over, as reported, was not reproduced.
+- **TikTok's clips on the television** (v0.3.33, server v0.1.76): the tab after
+  Home on the rail, and a shelf of ten covers on Home (§6).
 - **Known open items**: an iOS-only one-frame flicker of the watch layer during
   the drag (changelog 2026-09-21, unconfirmed fixed); `X-User-Id` attached by hand
   at each call site; defaulted flags
@@ -1565,6 +1587,12 @@ the measurement. Search `docs/changelog.md` for it before arguing with the rule.
 - **A list beside a taller control does not let go on Down**: ending above the
   keyboard's last keys, the TV's search answer sent focus to Search. [A video
   plays on in the television's corner]
+- **A key held down turns one clip**, whatever it repeats: every clip run
+  through would count as seen and not come again. Between buttons a held arrow
+  runs on. [TikTok's clips on the television]
+- **A tab that draws no rail keeps it composed, unseen**, and sends focus to it
+  and back itself (`TvBareTab`): built on Back, it had nowhere to be entered.
+  [TikTok's clips on the television]
 - **Every pointer gesture has a key, or `focus-guard:` says why not.**
 - **A rim must read on a white surface** — white rim, dark hairline inside.
   Nothing grows under focus (2026-12-23, YouTube's TV app measured): a
