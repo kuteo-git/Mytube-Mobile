@@ -5,17 +5,24 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.itemsIndexed
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.mytube.app.domain.model.Clip
 import com.mytube.app.ui.clips.ClipListState
 import com.mytube.app.ui.clips.ClipListViewModel
 import com.mytube.app.ui.shell.EmptyState
 import com.mytube.app.ui.shell.ScreenTitle
+import com.mytube.app.ui.shell.awaitPlaced
 import com.mytube.app.ui.i18n.LocalStrings
 import com.mytube.app.ui.i18n.VietnameseStrings
 import com.mytube.app.ui.shell.LocalTelevision
@@ -37,7 +44,7 @@ internal fun TvSavedClipsScreen(
 }
 
 @Composable
-private fun TvSavedClipsContent(
+internal fun TvSavedClipsContent(
     state: ClipListState<Clip>,
     mediaBaseUrl: String,
     onOpenSettings: () -> Unit,
@@ -53,7 +60,18 @@ private fun TvSavedClipsContent(
             fullWidthItem("title") { ScreenTitle(strings.clipsSavedTitle) }
             if (state.rows.isEmpty()) fullWidthItem("empty") { EmptyState(strings.clipsNoSaved, strings.clipsNoSavedDetail) }
             itemsIndexed(state.rows, key = { _, clip -> clip.id }) { index, clip ->
-                TvClipCard(clip, mediaBaseUrl, Modifier, Modifier) { onOpen(state.rows, index) }
+                // A clip saved elsewhere moves the covers on, and the one the
+                // remote is on went to the next row, half below the screen.
+                val whole = remember { BringIntoViewRequester() }
+                var focused by remember { mutableStateOf(false) }
+                LaunchedEffect(index) {
+                    if (!focused) return@LaunchedEffect
+                    awaitPlaced()
+                    whole.bringIntoView()
+                }
+                TvClipCard(
+                    clip, mediaBaseUrl, Modifier.bringIntoViewRequester(whole).onFocusChanged { focused = it.hasFocus }, Modifier,
+                ) { onOpen(state.rows, index) }
             }
         }
     }

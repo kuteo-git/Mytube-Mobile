@@ -88,10 +88,11 @@ fun TvThumbnail(
             .aspectRatio(aspectRatio)
             // Before the clip, so the rim is not shaved by the corner it follows.
             .pressable(
-                enabled = !opening,
                 rimShape = RoundedCornerShape(Radius.thumbnail),
                 under = PressUnder.Still,
-                onClick = onClick,
+                // Not `enabled`, which takes focus off the card: the player opens
+                // next, and Back would have nowhere on the page to come back to.
+                onClick = { if (!opening) onClick() },
             )
             .clip(RoundedCornerShape(Radius.thumbnail))
             // Only where no picture will cover it. Under every loaded image it

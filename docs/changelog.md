@@ -11138,6 +11138,15 @@ videos on its Home. The layout and the remote were agreed on a preview first.
   (`ClipDeck.reopen`); Home opened on the clips after a change of profile; a
   clip seen while Home was mixed came with it; a channel unfollowed and followed
   at once could be told in the wrong order.
+- **Found in QA and mended**, each red first and seen on the emulator. The
+  assistant closed over a clip dropped focus on the rail and the clip stood
+  still under it: the clip takes focus back whenever a cover goes. Back from a
+  search result never opened before put focus on the microphone, on main too
+  (twice in two there, never on a video already in the library): its card was
+  disabled while the video was written in, and a disabled card gives focus away
+  (`TvThumbnail`). A clip saved on another device, arriving under the remote,
+  left the focused cover half below the screen.
 - **Tests**: `TvClipsRemoteTest` (each key, each layer Back takes away),
-  `TvClipShelfTest` (the remote's place on coming back), `TvHomeViewModelTest`,
+  `TvClipShelfTest` (the remote's place on coming back), `TvClipsScreenTest`,
+  `TvSavedClipsFocusTest`, `TvSearchFocusTest`, `TvHomeViewModelTest`,
   `ClipDeckTest`, `ClipsViewModelTest`, `KeptClipViewsTest`.

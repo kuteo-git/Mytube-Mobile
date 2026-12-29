@@ -1523,6 +1523,9 @@ the measurement. Search `docs/changelog.md` for it before arguing with the rule.
   of room, the part that may shrink is weighted (`fill = false`), so it is
   measured last. An unweighted column cuts short its *last* child, and on the
   TV player that was up next. [Up next is entered where it was left…]
+- **A card at work is never `enabled = false`**: disabled, it gives focus away,
+  and Back from the player it opens has nowhere on the page to come back to. It
+  ignores the press instead (`TvThumbnail`). [TikTok's clips on the television]
 - **A focused node that leaves the composition takes focus to the rail.** A
   refresh under the remote keeps the focused card (`keptInPlace`), and
   `scrollToItem` on a lazy state with no layout waits for ever

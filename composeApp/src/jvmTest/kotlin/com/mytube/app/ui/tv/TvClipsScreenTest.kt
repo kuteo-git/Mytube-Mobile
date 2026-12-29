@@ -1,6 +1,10 @@
 package com.mytube.app.ui.tv
 
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.ImageComposeScene
@@ -25,10 +29,12 @@ import com.mytube.app.ui.clips.FakeClips
 import com.mytube.app.ui.clips.FakePlayers
 import com.mytube.app.ui.onSwing
 import com.mytube.app.ui.shell.LocalTelevision
+import com.mytube.app.ui.shell.Tab
 import com.mytube.app.ui.theme.MytubeTheme
 import com.mytube.app.ui.watch.RecordedPasses
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 /** The clips on a television with their players, which its content alone is without. */
@@ -36,6 +42,7 @@ import kotlin.test.assertTrue
 class TvClipsScreenTest {
     private val clips = List(3) { previewClip("$it", "clip $it") }
     private val players = FakePlayers()
+    private var covered by mutableStateOf(false)
     private val owner = object : LifecycleOwner {
         val registry: LifecycleRegistry = LifecycleRegistry.createUnsafe(this)
         override val lifecycle: Lifecycle get() = registry
@@ -66,29 +73,56 @@ class TvClipsScreenTest {
         assertEquals("Play", focused())
     }
 
-    private fun screen(page: Int, test: Remote.() -> Unit) = onSwing {
+    /** The assistant closed over a clip drops focus on the rail, the first thing there is. */
+    @Test
+    fun uncoveredWithTheRemoteOnTheRailTheClipTakesItBack() = screen(page = 1, rail = TvBareTab()) {
+        covered = true
+        frames()
+        rail!!.rail.requestFocus()
+        frames()
+        assertTrue(rail.railOpen)
+
+        covered = false
+        frames()
+        assertFalse(rail.railOpen, "the clip is stopped under the rail")
+    }
+
+    @Test
+    fun theRailOpenedOverAClipStaysOpen() = screen(page = 1, rail = TvBareTab()) {
+        rail!!.rail.requestFocus()
+        frames()
+        assertTrue(rail.railOpen)
+    }
+
+    private fun screen(page: Int, rail: TvBareTab? = null, test: Remote.() -> Unit) = onSwing {
         coilReady
         owner.registry.currentState = Lifecycle.State.RESUMED
         val model = ClipsViewModel(FakeClips(), RecordedPasses(), Prefs(), ClipSource.Saved(clips, page), television = true)
         val scene = ImageComposeScene(width = 1920, height = 1080, density = Density(2f)) {
             CompositionLocalProvider(LocalTelevision provides true, LocalLifecycleOwner provides owner) {
                 MytubeTheme {
-                    TvClipsScreen(
-                        viewModel = model, pages = null, playersFactory = { players }, mediaBaseUrl = "http://lan",
-                        active = true, dropped = false, rail = null, onBackStep = {},
+                    val clips = @Composable {
+                        TvClipsScreen(
+                            viewModel = model, pages = null, playersFactory = { players }, mediaBaseUrl = "http://lan",
+                            active = !covered, dropped = false, rail = rail, onBackStep = {},
+                        )
+                    }
+                    if (rail == null) clips() else TvShell(
+                        current = Tab.Clips, tabs = listOf(Tab.Home, Tab.Clips), onSelect = {}, onSearch = {},
+                        profileName = "", onOpenProfile = {}, corner = null, bare = rail, content = clips,
                     )
                 }
             }
         }
         try {
-            Remote(scene).apply { frames() }.test()
+            Remote(scene, rail).apply { frames() }.test()
         } finally {
             Snapshot.sendApplyNotifications()
             scene.close()
         }
     }
 
-    private class Remote(private val scene: ImageComposeScene) {
+    private class Remote(private val scene: ImageComposeScene, val rail: TvBareTab?) {
         private var t = 0L
 
         fun frames() = repeat(24) {

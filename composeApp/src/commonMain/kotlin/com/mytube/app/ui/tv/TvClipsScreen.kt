@@ -248,6 +248,14 @@ internal fun TvClipsContent(
         layers.clear()
     }
 
+    // Nobody goes to the rail while something covers the clip: focus on it as
+    // the cover goes was dropped there, the assistant's by leaving the screen.
+    LaunchedEffect(active) {
+        if (!active) return@LaunchedEffect
+        awaitPlaced()
+        if (rail?.railOpen == true) surface.requestFocus()
+    }
+
     val offersRetry = clip == null && state.end == ClipsEnd.Unreachable
     LaunchedEffect(active, onRail, controls, layers.panel, shown, offersRetry) {
         if (!active || onRail) return@LaunchedEffect
