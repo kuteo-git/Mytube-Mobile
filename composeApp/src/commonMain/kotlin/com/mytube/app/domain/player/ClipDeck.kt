@@ -24,6 +24,9 @@ interface ClipPicture {
     val positionSeconds: Double
     var volume: Float
 
+    /** Frees what it is held open with. It draws nothing until it is opened again. */
+    fun letGo()
+
     /** Whether what is on the picture is a frame of what was opened last. */
     val hasFrame: Boolean
     val hasFailed: Boolean
@@ -54,6 +57,9 @@ fun clipScale(aspect: Float, screenAspect: Float, fill: Float): Float {
 /** The deck's three pictures as the platform draws them, and the sound they share. */
 interface ClipPlayers {
     val pictures: List<ClipPicture>
+
+    /** The device is too weak to have all three open at once. */
+    val twoAtMost: Boolean
 
     /** A call, another app or the headphones coming out took the sound. */
     var onSilenced: () -> Unit
@@ -92,6 +98,8 @@ fun pageIn(index: Int, position: Float): Int {
  * Three players for the clip showing and its neighbours: the next is open and
  * on its first frame before it is asked for, so turning to it is only play.
  *
+ * With [twoAtMost] those are the one showing and the next.
+ *
  * What it sounds like is the clip on the current page.
  *
  * Main thread, all of it.
@@ -103,6 +111,8 @@ class ClipDeck(
     private val leftAt: (DeckClip) -> Double,
     /** The clip on the current page will not play; the screen goes on to the next. */
     private val onGivenUp: (page: Int) -> Unit,
+    /** See [ClipPlayers.twoAtMost]. */
+    private val twoAtMost: Boolean,
     private val time: TimeSource = TimeSource.Monotonic,
 ) : VideoSound {
     init {
@@ -172,6 +182,7 @@ class ClipDeck(
             watchdog?.cancel()
             return
         }
+        if (twoAtMost) keepOnly(left, page)
         start()
     }
 
@@ -184,7 +195,8 @@ class ClipDeck(
 
     /** Opens the clip below, while the swipe to this one still settles: the next may be a moment away. */
     fun openNext() {
-        if (page < 0 || page + 1 !in clips.indices) return
+        // The clip just left is still on its way out of sight, and open.
+        if (twoAtMost || page < 0 || page + 1 !in clips.indices) return
         hold(page + 1, at = 0.0)
         refresh()
     }
@@ -193,16 +205,37 @@ class ClipDeck(
     fun openNeighbours() {
         // Before any is turned to, the first clip is nobody's neighbour.
         if (page < 0) return
-        for (near in listOf(page + 1, page - 1)) {
+        if (twoAtMost) keepOnly(page, page + 1)
+        for (near in if (twoAtMost) listOf(page + 1) else listOf(page + 1, page - 1)) {
             if (near !in clips.indices) continue
             if (!hold(near, at = 0.0)) pictures[pictureOf(near)].seekTo(0.0)
         }
         refresh()
     }
 
+    private fun keepOnly(vararg pages: Int) {
+        for (index in held.indices) {
+            if (held[index] == null || pages.any { it in clips.indices && held[index] == clips[it] }) continue
+            held[index] = null
+            pictures[index].letGo()
+        }
+        refresh()
+    }
+
+    /** Frees every picture; [setPlaying] opens the current one again, where it was left. */
+    fun letGo() {
+        setPlaying(false)
+        keepOnly()
+    }
+
     fun setPlaying(playing: Boolean) {
         if (this.playing == playing) return
         this.playing = playing
+        if (playing && page in clips.indices && held[pictureOf(page)] == null) {
+            start()
+            openNeighbours()
+            return
+        }
         current?.run { if (playing) play() else pause() }
         refresh()
         watch()

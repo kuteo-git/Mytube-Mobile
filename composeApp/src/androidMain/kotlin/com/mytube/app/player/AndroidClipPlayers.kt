@@ -1,6 +1,7 @@
 package com.mytube.app.player
 
 import android.annotation.SuppressLint
+import android.app.ActivityManager
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
@@ -121,6 +122,11 @@ class ExoClipPicture(context: Context) : FrameLayout(context), ClipPicture {
     override val positionSeconds: Double get() = player.currentPosition / 1000.0
     override var volume: Float by player::volume
 
+    override fun letGo() {
+        hasFrame = false
+        player.stop()
+    }
+
     fun dispose() {
         player.release()
         surface.release()
@@ -137,6 +143,9 @@ class ExoClipPicture(context: Context) : FrameLayout(context), ClipPicture {
 @UnstableApi
 class AndroidClipPlayers(private val app: Context) : ClipPlayers {
     override val pictures: List<ExoClipPicture> = List(DECK_PICTURES) { ExoClipPicture(app) }
+    // Not measured on a low-memory television. On the household's other one
+    // three decoders ran beside a fourth, a paused video's.
+    override val twoAtMost = app.getSystemService(ActivityManager::class.java).isLowRamDevice
     override var onSilenced: () -> Unit = {}
 
     private val audio = app.getSystemService(AudioManager::class.java)

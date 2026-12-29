@@ -39,6 +39,7 @@ class ClipLeftTest {
             hasFrame = true
             onChange()
         }
+        override fun letGo() { hasFrame = false }
         override fun play() = Unit
         override fun pause() = Unit
         override fun seekTo(seconds: Double) { positionSeconds = seconds }
@@ -46,6 +47,7 @@ class ClipLeftTest {
 
     private class Players : ClipPlayers {
         override val pictures = List(DECK_PICTURES) { Picture() }
+        override val twoAtMost = false
         override var onSilenced: () -> Unit = {}
         override fun takeSound() = true
         override fun leaveSound() = Unit
@@ -70,7 +72,7 @@ class ClipLeftTest {
 
     private fun drive(page: Int, block: (frames: () -> Unit) -> Unit) = onSwing {
         coilReady
-        val model = ClipsViewModel(FakeClips(), RecordedPasses(), Prefs(), ClipSource.Saved(clips, page))
+        val model = ClipsViewModel(FakeClips(), RecordedPasses(), Prefs(), ClipSource.Saved(clips, page), television = false)
         val scene = ImageComposeScene(width = 390, height = 800, density = Density(1f)) {
             HorizontalPager(tabs, beyondViewportPageCount = 0) { tab ->
                 if (tab == 1) ClipsScreen(

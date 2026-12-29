@@ -21,6 +21,7 @@ class ClipDeckTest {
         var playing = false
         var rewinds = 0
         var unreachable = false
+        var isOpen = false
         override var hasFrame = false
         override var hasFailed = false
         override var onChange: () -> Unit = {}
@@ -28,10 +29,12 @@ class ClipDeckTest {
             url = clip.url
             positionSeconds = at
             opens++
+            isOpen = true
             playing = false
             hasFrame = false
             hasFailed = unreachable
         }
+        override fun letGo() { isOpen = false; playing = false; hasFrame = false }
         override fun play() { playing = true }
         override fun pause() { playing = false }
         override fun seekTo(seconds: Double) { positionSeconds = seconds; if (seconds == 0.0) rewinds++ }
@@ -47,7 +50,7 @@ class ClipDeckTest {
     private var left: Pair<String, Double>? = null
     private val leftAt = { clip: DeckClip -> left?.takeIf { it.first == clip.id }?.second ?: 0.0 }
 
-    private fun deck(scope: CoroutineScope) = ClipDeck(pictures, scope, leftAt, givenUp::add, time).apply { deal(clips) }
+    private fun deck(scope: CoroutineScope) = ClipDeck(pictures, scope, leftAt, givenUp::add, twoAtMost = false, time).apply { deal(clips) }
     private val playingNow get() = pictures.filter { it.playing }.map { it.url }
 
     @Test
@@ -66,7 +69,7 @@ class ClipDeckTest {
 
     @Test
     fun aClipThatArrivesWhileItsPageIsWaitedOnPlays() = runTest {
-        val deck = ClipDeck(pictures, backgroundScope, leftAt, givenUp::add, time)
+        val deck = ClipDeck(pictures, backgroundScope, leftAt, givenUp::add, twoAtMost = false, time)
         deck.setPlaying(true)
         deck.turnTo(0)
         assertTrue(playingNow.isEmpty())
@@ -99,6 +102,40 @@ class ClipDeckTest {
         deck.turnTo(1)
         assertEquals(1, next.opens, "turned to, not opened again")
         assertEquals(listOf(clips[1].url), playingNow)
+    }
+
+    @Test
+    fun aWeakDeviceHasTwoOpenAtMost() = runTest {
+        val deck = ClipDeck(pictures, backgroundScope, leftAt, givenUp::add, twoAtMost = true, time).apply { deal(clips) }
+        val open = { pictures.indices.filter { pictures[it].isOpen }.toSet() }
+        deck.setPlaying(true)
+        for (page in listOf(0, 1, 2, 1, 0, 1, 5, 4)) {
+            deck.turnTo(page)
+            assertEquals(listOf(clips[page].url), playingNow, "at $page")
+            assertTrue(open().size <= 2, "turning to $page: ${open()}")
+            deck.openNext()
+            assertTrue(open().size <= 2, "arriving at $page: ${open()}")
+            deck.openNeighbours()
+            assertEquals(setOf(pictureOf(page), pictureOf(page + 1)), open(), "at rest on $page")
+            assertEquals(clips[page + 1].url, pictures[pictureOf(page + 1)].url)
+        }
+    }
+
+    @Test
+    fun letGoAndPlayedAgainAClipGoesOnFromWhereItWasLeft() = runTest {
+        val deck = deck(backgroundScope)
+        deck.setPlaying(true)
+        deck.turnTo(2)
+        deck.openNeighbours()
+        left = clips[2].id to 7.5
+        deck.letGo()
+        assertTrue(pictures.none { it.isOpen || it.playing })
+        assertEquals(emptySet(), deck.framed.value)
+
+        deck.setPlaying(true)
+        assertEquals(listOf(clips[2].url), playingNow)
+        assertEquals(7.5, deck.positionSeconds)
+        assertTrue(pictures.all { it.isOpen }, "both neighbours too")
     }
 
     @Test

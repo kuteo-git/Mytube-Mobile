@@ -18,6 +18,7 @@ interface IosClipPicture : ClipPicture {
 
 class IosClipPlayers(create: () -> IosClipPicture) : ClipPlayers {
     override val pictures: List<IosClipPicture> = List(DECK_PICTURES) { create() }
+    override val twoAtMost = false
     override var onSilenced: () -> Unit = {}
 
     private val session = AudioSessionHold()

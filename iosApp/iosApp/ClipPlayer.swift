@@ -145,6 +145,8 @@ final class ClipPlayer: NSObject, IosClipPicture {
         set { player.volume = newValue }
     }
 
+    func letGo() { close() }
+
     func dispose() { close() }
 
     private func close() {
