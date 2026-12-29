@@ -102,6 +102,14 @@ class ClipDeckTest {
     }
 
     @Test
+    fun nothingIsANeighbourUntilAClipIsTurnedTo() = runTest {
+        val deck = deck(backgroundScope)
+        deck.openNeighbours()
+        deck.openNext()
+        assertEquals(0, pictures.sumOf { it.opens })
+    }
+
+    @Test
     fun onlyOneClipPlaysHoweverFastTheSwipes() = runTest {
         val deck = deck(backgroundScope)
         deck.setPlaying(true)

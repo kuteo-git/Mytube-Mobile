@@ -184,13 +184,15 @@ class ClipDeck(
 
     /** Opens the clip below, while the swipe to this one still settles: the next may be a moment away. */
     fun openNext() {
-        if (page + 1 !in clips.indices) return
+        if (page < 0 || page + 1 !in clips.indices) return
         hold(page + 1, at = 0.0)
         refresh()
     }
 
     /** Opens both neighbours, on their first frames. For when the page rests: the one just left is out of sight. */
     fun openNeighbours() {
+        // Before any is turned to, the first clip is nobody's neighbour.
+        if (page < 0) return
         for (near in listOf(page + 1, page - 1)) {
             if (near !in clips.indices) continue
             if (!hold(near, at = 0.0)) pictures[pictureOf(near)].seekTo(0.0)

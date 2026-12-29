@@ -11072,6 +11072,11 @@ come back to, and when the app was hidden and opened again.
   one showing, so the players go with the tab. Those made on the way back opened
   the clip at its start; so did those made after a video had been opened over
   the clips.
+- **The first clip of the list needed a second fix**, seen only on the
+  simulator: with every test green it still started over. The deck was asked for
+  its neighbours before any clip had been turned to, at page -1, so it opened
+  clip 0 at its start as one of them, and then had it already. The tests had
+  stood on the second clip. Before a clip is turned to there are no neighbours.
 - **Found beside it.** `ClipDeck` opens a clip again when it fails while it
   plays, and that was at its start as well. iOS may fail the players of an app
   out of sight, which would be what was reported of the hidden app: inferred,

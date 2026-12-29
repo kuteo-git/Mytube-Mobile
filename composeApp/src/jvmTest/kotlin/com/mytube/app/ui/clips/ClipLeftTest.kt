@@ -1,5 +1,7 @@
 package com.mytube.app.ui.clips
 
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.PagerState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -57,32 +59,36 @@ class ClipLeftTest {
             override fun setSpeechVolume(level: Float) = Unit
             override fun silence() = Unit
         }
-        override fun release() = Unit
+        /** Nothing is open in a player let go, and its clock says 0. */
+        override fun release() = pictures.forEach { it.positionSeconds = 0.0 }
     }
 
     private val clips = List(4) { Clip("$it", "h$it", "h$it", "", aspect = 0.5f, durationSeconds = 30.0, likes = 1) }
     private val made = mutableListOf<Players>()
-    private var onScreen by mutableStateOf(true)
+    private val tabs = PagerState(currentPage = 1) { 2 }
     private var videoOpen by mutableStateOf(false)
 
-    private fun drive(block: (frames: () -> Unit) -> Unit) = onSwing {
+    private fun drive(page: Int, block: (frames: () -> Unit) -> Unit) = onSwing {
         coilReady
-        val model = ClipsViewModel(FakeClips(), RecordedPasses(), Prefs(), ClipSource.Saved(clips, 1))
+        val model = ClipsViewModel(FakeClips(), RecordedPasses(), Prefs(), ClipSource.Saved(clips, page))
         val scene = ImageComposeScene(width = 390, height = 800, density = Density(1f)) {
-            if (onScreen) ClipsScreen(
-                name = "clips",
-                viewModel = model,
-                playersFactory = { Players().also { made += it } },
-                mediaBaseUrl = "http://lan",
-                active = !videoOpen,
-                videoOpen = videoOpen,
-                bottomInset = 0.dp,
-                menu = emptyList(),
-                onBare = {},
-            )
+            HorizontalPager(tabs, beyondViewportPageCount = 0) { tab ->
+                if (tab == 1) ClipsScreen(
+                    name = "clips",
+                    viewModel = model,
+                    playersFactory = { Players().also { made += it } },
+                    mediaBaseUrl = "http://lan",
+                    active = !videoOpen && tabs.settledPage == 1 && !tabs.isScrollInProgress,
+                    videoOpen = videoOpen,
+                    bottomInset = 0.dp,
+                    menu = emptyList(),
+                    onBare = {},
+                )
+            }
         }
         var clock = 0L
         try {
+            shown = "$page"
             block { repeat(8) { clock += 16; scene.render(clock * 1_000_000) } }
         } finally {
             Snapshot.sendApplyNotifications()
@@ -90,23 +96,30 @@ class ClipLeftTest {
         }
     }
 
-    private val showing get() = made.last().pictures.single { it.id == "1" }
+    private var shown = ""
+    private val showing get() = made.last().pictures.single { it.id == shown }
 
     @Test
-    fun aClipGoesOnFromWhereItWasWhenItsTabIsComeBackTo() = drive { frames ->
+    fun aClipGoesOnFromWhereItWasWhenItsTabIsComeBackTo() = drive(page = 1, ::leftAndComeBackTo)
+
+    /** Nothing is above it, which had it opened as the neighbour of no clip at all. */
+    @Test
+    fun soDoesTheFirstClipOfAll() = drive(page = 0, ::leftAndComeBackTo)
+
+    private fun leftAndComeBackTo(frames: () -> Unit) {
         frames()
         val before = showing
         before.positionSeconds = 12.0
-        onScreen = false
+        tabs.requestScrollToPage(0)
         frames()
-        onScreen = true
+        tabs.requestScrollToPage(1)
         frames()
         assertNotSame(before, showing, "the players went with the tab")
         assertEquals(12.0, showing.positionSeconds)
     }
 
     @Test
-    fun aClipGoesOnFromWhereItWasAfterAVideoWasOpenedOverIt() = drive { frames ->
+    fun aClipGoesOnFromWhereItWasAfterAVideoWasOpenedOverIt() = drive(page = 0) { frames ->
         frames()
         showing.positionSeconds = 12.0
         videoOpen = true
