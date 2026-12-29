@@ -11029,3 +11029,17 @@ and no pause button. On branch `feat/tiktok`.
   (32 to 44 in the second round, another evening). `gfxinfo`'s janky share is
   no measure of this tab: a clip playing with nobody touching it counts 77 %,
   the longest of its frames 18 ms, against 0.15 % for History scrolled.
+
+## Pause has its button again, and Japan (2026-12-29)
+
+Two words from the household after a morning with the third round.
+
+- **The disc in the middle pauses a clip**, as in the second round and as in the
+  player, there with the other controls and gone with them. The third round's
+  tap on the bare middle was harder to use: nothing said where it was, and the
+  same tap a little to the side did something else. `PlayPauseZone` and
+  `PausedMark` are gone. Two fingers that land on the disc still only pinch
+  (`ClipTouchTest`).
+- **Japan** is a fourth country to tick; its name is all the app holds of it.
+- On the server, and seen here: a country has eight clips on end rather than
+  one, and clips for children and school pupils are not shown.

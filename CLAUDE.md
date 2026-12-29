@@ -450,16 +450,15 @@ server's order; a shelf that fails is absent until the next mix.
 
 **The TikTok tab** (2026-12-29, `ui/clips/`): short clips from the gateway's
 `/api/clips` and `/api/clip-channels`, dealt evenly from the countries the
-profile ticked (Việt Nam, Mỹ, Hàn Quốc, one at least; the first two until then), of
+profile ticked, a run of eight of each (Việt Nam, Mỹ, Hàn Quốc, Nhật Bản, one at least; the first two until then), of
 the profile's genres, none shown twice, each round and round until it is
 swiped away. A clip fills the screen from edge to edge, the bars lying on it,
 and a swipe up leaves nothing else on it (`ClipChrome`): the title, the corner
 menu (Saved clips, Followed channels, Genres, Countries), the avatar that
 follows, the capsule of Like, Dislike, Save, Share and captions, the time and
 the seek line, and the tab bar come back with a swipe down or a tap, and go by
-themselves after 5 s. A tap in the middle (a third of the width, half
-the height) pauses or plays, with no button there, only a faint mark while it
-is stopped (`PausedMark`); a tap to either side is for the controls. Two
+themselves after 5 s. Pause is the player's own disc in the middle, there with
+the other controls; a tap anywhere else is for them. Two
 fingers in show a clip whole and out fill the screen (`pinchToFill`,
 `clipScale`), kept on the device; a clip that is not upright is always whole.
 On iOS 26 the tab bar is the platform's glass while the tab is at rest
@@ -1403,6 +1402,9 @@ the measurement. Search `docs/changelog.md` for it before arguing with the rule.
   in `ClipChrome`): at the end of a list nothing turns, so nothing comes to
   rest and brings them back.
   [Real glass under the clips, countries, and two fingers]
+- **Pause over a clip is a button that is seen**: a tap in the middle of the
+  bare picture, with nothing there to say so, was tried for one morning and was
+  harder to use. [Pause has its button again, and Japan]
 - **Ticks are told to the server one after another** (`ClipListViewModel`), and
   a list read before one was pressed does not undo it.
   [Real glass under the clips, countries, and two fingers]

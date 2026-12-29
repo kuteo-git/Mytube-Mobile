@@ -997,6 +997,7 @@ object EnglishStrings : Strings {
         "vn" -> chartVietnam
         "us" -> chartUnitedStates
         "kr" -> "South Korea"
+        "jp" -> "Japan"
         else -> key
     }
 
@@ -1422,6 +1423,7 @@ object VietnameseStrings : Strings {
         "vn" -> chartVietnam
         "us" -> chartUnitedStates
         "kr" -> "Hàn Quốc"
+        "jp" -> "Nhật Bản"
         else -> key
     }
 

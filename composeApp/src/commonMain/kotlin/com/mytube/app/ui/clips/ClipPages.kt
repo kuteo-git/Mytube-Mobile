@@ -295,7 +295,7 @@ private fun GenresPreview() = InVietnamese {
     with(LocalStrings.current) { ClipChoices(clipsGenresTitle, clipsGenresDetail, rows, ::clipGenre) {} }
 }
 
-private val previewRegions = listOf(ClipChoice("vn", true), ClipChoice("us", true), ClipChoice("kr", false))
+private val previewRegions = listOf(ClipChoice("vn", true), ClipChoice("us", true), ClipChoice("kr", false), ClipChoice("jp", false))
 
 @Preview
 @Composable

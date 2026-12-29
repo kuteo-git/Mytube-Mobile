@@ -1,23 +1,16 @@
 package com.mytube.app.ui.clips
 
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.DragInteraction
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.pager.VerticalPager
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -40,7 +33,6 @@ import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -70,10 +62,8 @@ import com.mytube.app.ui.shell.GlassButton
 import com.mytube.app.ui.shell.MenuAction
 import com.mytube.app.ui.theme.MytubeTheme
 import com.mytube.app.ui.theme.Tokens
-import com.mytube.app.ui.watch.CONTROLS_FADE_MILLIS
 import com.mytube.app.ui.watch.KeepScreenOn
 import com.mytube.app.ui.watch.PictureFill
-import com.mytube.app.ui.watch.PlayIcon
 import com.mytube.app.ui.watch.SeekRippleOverlay
 import com.mytube.app.ui.watch.SubtitleOverlay
 import com.mytube.app.ui.watch.pinchToFill
@@ -358,11 +348,6 @@ internal fun ClipsContent(
             }
         }
         SeekRippleOverlay(taps.ripple, Modifier.matchParentSize())
-        PausedMark(state.current != null && paused, Modifier.align(Alignment.Center))
-        // Not during a run of double taps, whose next may land in the middle.
-        if (state.current != null && !taps.ripple.visible) {
-            PlayPauseZone(paused, actions.onPlayPause, Modifier.align(Alignment.Center))
-        }
         state.current?.let { clip ->
             ClipWords(
                 clip.id, reading.cues, active, position,
@@ -380,45 +365,12 @@ internal fun ClipsContent(
             reading = reading,
             mediaBaseUrl = mediaBaseUrl,
             active = active,
+            paused = paused,
             position = position,
             menu = menu,
             bottomInset = bottomInset,
             actions = actions,
         )
-    }
-}
-
-/**
- * The middle of the screen: a tap pauses the clip or plays it, where one to
- * either side brings the controls or puts them away.
- */
-@Composable
-private fun PlayPauseZone(paused: Boolean, onPlayPause: () -> Unit, modifier: Modifier) {
-    val strings = LocalStrings.current
-    Box(
-        modifier
-            .fillMaxWidth(1f / 3f)
-            .fillMaxHeight(0.5f)
-            .semantics { contentDescription = if (paused) strings.play else strings.pause }
-            // press-guard: the picture itself, with nothing painted to bloom.
-            // haptic-guard: the clip stopping under the finger says it, as a tap for the controls does.
-            .clickable(
-                interactionSource = remember { MutableInteractionSource() },
-                indication = null,
-                role = Role.Button,
-                onClick = onPlayPause,
-            ),
-    )
-}
-
-/** What says a clip was stopped, by a tap or by a call: a mark, and no button. */
-@Composable
-private fun PausedMark(shown: Boolean, modifier: Modifier) {
-    val seen by animateFloatAsState(if (shown) 1f else 0f, tween(CONTROLS_FADE_MILLIS), label = "paused")
-    Box(modifier.graphicsLayer { alpha = seen }, contentAlignment = Alignment.Center) {
-        // Its own shadow, or it is lost over a white picture.
-        Icon(PlayIcon, contentDescription = null, tint = Color.Black.copy(alpha = 0.25f), modifier = Modifier.size(84.dp))
-        Icon(PlayIcon, contentDescription = null, tint = Color.White.copy(alpha = 0.6f), modifier = Modifier.size(76.dp))
     }
 }
 

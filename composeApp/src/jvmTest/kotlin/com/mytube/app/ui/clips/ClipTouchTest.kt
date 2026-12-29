@@ -131,15 +131,32 @@ class ClipTouchTest {
     }
 
     @Test
-    fun aTapInTheMiddlePausesAtOnceAndLeavesTheControlsAsTheyWere() = drive {
+    fun theButtonInTheMiddlePausesAndPlaysAndTheControlsStay() = drive {
+        tap(middle)
+        frames(2)
+        assertTrue(paused, "at once, with no double tap waited for")
+        assertTrue(chrome.shown)
+        tap(middle)
+        frames(2)
+        assertFalse(paused)
+    }
+
+    @Test
+    fun withTheControlsAwayATapInTheMiddleBringsThemAndPausesNothing() = drive {
         chrome.show(false)
         frames(30)
         tap(middle)
-        assertTrue(paused, "at once, with no double tap waited for")
-        frames(40)
-        assertFalse(chrome.shown)
-        tap(middle)
+        outlastADoubleTap()
+        assertTrue(chrome.shown)
         assertFalse(paused)
+    }
+
+    @Test
+    fun aTapJustOverTheButtonPausesNothing() = drive {
+        tap(middle - Offset(0f, 200f))
+        outlastADoubleTap()
+        assertFalse(paused)
+        assertFalse(chrome.shown)
     }
 
     @Test
@@ -162,7 +179,7 @@ class ClipTouchTest {
         tap(side)
         frames(4)
         assertEquals(1, sought)
-        tap(middle - Offset(20f, 0f))
+        tap(middle - Offset(20f, 200f))
         outlastADoubleTap()
         assertEquals(2, sought)
         assertFalse(paused)
@@ -184,9 +201,10 @@ class ClipTouchTest {
         assertEquals(0f, fill.fraction)
         pinch(350f, 700f)
         assertEquals(1f, fill.fraction)
-        assertEquals(listOf(false, true), kept)
+        assertEquals(listOf(false, true), kept.toList())
         assertEquals(0, pager.currentPage)
-        assertFalse(paused, "two fingers in the middle are no tap")
+        pinch(150f, 500f)
+        assertFalse(paused, "two fingers on the button are no tap")
     }
 
     @Test
