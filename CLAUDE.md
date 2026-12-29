@@ -347,7 +347,8 @@ TV keeps its band, and the player's failed state keeps its arrow (the watch
 layer is not swiped back). **Routes**: Watch (a
 layer, not a route), Search, Channel, ChannelPlaylist, More, Live, Chart,
 Playlists, Playlist, Saved, Subscriptions, Profile, Voice, Language, Setup,
-Plex, FilmShelf, Film, SavedClips, SavedClip, ClipChannels, ClipGenres — and, on a television
+Plex, FilmShelf, Film, SavedClips, SavedClip, ClipChannels, ClipGenres,
+ClipRegions — and, on a television
 only, WhoIsWatching. The Channel page has a Videos/Playlists tab row on the phone
 (not the TV); ChannelPlaylist opens one of a channel's own YouTube playlists, its
 videos keeping each row's own uploader because a playlist mixes channels. The
@@ -448,16 +449,23 @@ chance; no video is on two shelves (`withoutRepeats`). Live keeps the
 server's order; a shelf that fails is absent until the next mix.
 
 **The TikTok tab** (2026-12-29, `ui/clips/`): short clips from the gateway's
-`/api/clips` and `/api/clip-channels`, half Vietnamese and half American, of
+`/api/clips` and `/api/clip-channels`, dealt evenly from the countries the
+profile ticked (Việt Nam, Mỹ, Hàn Quốc, one at least; the first two until then), of
 the profile's genres, none shown twice, each round and round until it is
 swiped away. A clip fills the screen from edge to edge, the bars lying on it,
 and a swipe up leaves nothing else on it (`ClipChrome`): the title, the corner
-menu (Saved clips, Followed channels, Genres), the pause disc, the avatar that
+menu (Saved clips, Followed channels, Genres, Countries), the avatar that
 follows, the capsule of Like, Dislike, Save, Share and captions, the time and
 the seek line, and the tab bar come back with a swipe down or a tap, and go by
-themselves after 5 s. They are the player's own controls (`GlassMenuItem`,
-`ClockPane`, `SeekBar`, `seekTaps`, a double tap being 5 s here and 10 there),
-never copies of them. Subtitles and the Vietnamese voice are the video's own
+themselves after 5 s. A tap in the middle (a third of the width, half
+the height) pauses or plays, with no button there, only a faint mark while it
+is stopped (`PausedMark`); a tap to either side is for the controls. Two
+fingers in show a clip whole and out fill the screen (`pinchToFill`,
+`clipScale`), kept on the device; a clip that is not upright is always whole.
+On iOS 26 the tab bar is the platform's glass while the tab is at rest
+(`PlatformBar`), and painted everywhere else. The controls are the player's own
+(`GlassMenuItem`, `ClockPane`, `SeekBar`, `seekTaps`, a double tap being 5 s
+here and 10 there), never copies of them. Subtitles and the Vietnamese voice are the video's own
 two switches, shared both ways (`clipSubtitles`, `ClipReader`,
 `WatchViewModel.readSwitches`); the voice a translation is read in is one for
 all clips, Nháp until chosen; a clip in Vietnamese has its own words only.
@@ -592,7 +600,8 @@ press bloom is not clipped), `EdgeGuardTest` (a sideways row on the TV is
   `editedQueue`, `queueMeta`, `libraryShelves`, `channelShelves`,
   `cardCacheKey`, `numberAt`, `recoveryWait`, `backAct`, `HeldOk`,
   `fitsTheCorner`, `rimRuns`, `rimBeat`, `sweepStops`, `clockParts`, `switchProfile`, `lunarDateOf`, `cornerAspect`,
-  `pictureOf`, `pageIn`, `fillsTheScreen`, `clipsArePlaying`, `clipSubtitles`,
+  `pictureOf`, `pageIn`, `mayFillTheScreen`, `clipScale`, `opensFilled`,
+  `isWide`, `ticked`, `clipsArePlaying`, `clipSubtitles`,
   `storedSubtitles`, `captionsMenu`, `readsAnything`,
   `ClipPaging`, `restingPage`, `everySaved`.
 - **Regression tests go red on the reported symptom first.** Test bodies for wire
@@ -1350,7 +1359,10 @@ the measurement. Search `docs/changelog.md` for it before arguing with the rule.
   is sent, and the video in the corner was filed in the next member's history.
   [The last video of one profile was filed under the next]
 - **Preferences per device** (subtitles language, narration, autoplay) live in
-  `PreferencesRepository`; a per-sitting choice (fill) does not persist.
+  `PreferencesRepository`. How much of the screen a picture fills is one of
+  them since 2026-12-29, the clips' (filled at first) apart from a sideways
+  video's (whole at first): a picture that is not wide opens whole and is
+  never the one that says how the next opens (`opensFilled`, `isWide`).
 
 - **Nothing is added to the screen, and no player changes picture, during a
   swipe**: the clips' stage is one platform view holding three pictures, a
@@ -1380,6 +1392,20 @@ the measurement. Search `docs/changelog.md` for it before arguing with the rule.
 - **A narrator is emptied before the clip it speaks over is changed**, and a
   playhead that goes back is a new round: it speaks again.
   [The clip takes the whole screen]
+- **The finger left on the glass after a pinch is still the pinch's**: not
+  taken, it turned the clip. [Real glass under the clips, countries, and two fingers]
+- **A platform pane is composed where it stands at rest, never inside what
+  moves it** (`PlatformBarTest`): one that appeared on the last frame of the
+  painted bar's way out kept that place, 90pt off the screen. What is painted
+  under it fades out, or it is what the glass blurs.
+  [Real glass under the clips, countries, and two fingers]
+- **Controls are put away by what moves, not by the finger** (`onPostScroll`
+  in `ClipChrome`): at the end of a list nothing turns, so nothing comes to
+  rest and brings them back.
+  [Real glass under the clips, countries, and two fingers]
+- **Ticks are told to the server one after another** (`ClipListViewModel`), and
+  a list read before one was pressed does not undo it.
+  [Real glass under the clips, countries, and two fingers]
 - **A pager whose last page is a placeholder has no key**: keyed, it follows
   that page down the list as rows arrive in its place. [TikTok's short
   videos…]

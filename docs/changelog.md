@@ -10989,3 +10989,35 @@ translation and narration a video has. On branch `feat/tiktok`.
   another taken in the same sitting. On the Android emulator, compiled ahead,
   3.4 to 5.8 % janky against the first round's 0.5 %, the 99th percentile 32 to
   44 ms against 34. Not measured on a phone.
+
+## Real glass under the clips, countries, and two fingers (2026-12-29)
+
+The third round on the TikTok tab: a tab bar that blurs the clip, the countries
+clips come from, a picture shown whole or filled by two fingers and kept so,
+and no pause button. On branch `feat/tiktok`.
+
+- **The tab bar over a clip is the platform's glass on iOS 26** (`PlatformBar`).
+  A clip is the platform's own view, so Compose's backdrop has none of it to
+  blur, and the bar was painted. Its touches stay Compose's. Painted still
+  while the tabs move, under the search overlay, and on Android.
+- **Countries** (`ClipRegionsScreen`), beside Genres in the corner menu: Việt
+  Nam, Mỹ, Hàn Quốc, dealt evenly, the profile's, the last tick not to be taken
+  away. The queue is dealt again behind the clip on the screen; an answer that
+  was on its way with the old ones is dropped (`ClipsViewModel.chooseAgain`).
+  Only a country some profile ticked is read (server).
+- **Two fingers in show a clip whole, out fill the screen** (`pinchToFill`,
+  `PictureFill`), and a video held sideways the same. Kept on the device, each
+  apart. A picture that is not wide opens whole sideways, and a pinch on it is
+  for it alone.
+- **The middle of a clip pauses it**, the sides are for the controls, and the
+  button is gone. While it is stopped a faint mark says so.
+- **Found by tests before anybody saw them**: the finger left after a pinch
+  turned the clip; two quick ticks reached the server in either order, and a
+  slow first read undid a tick.
+- **Found on the simulator.** With nothing left to turn to, a swipe up put
+  everything away and nothing brought it back (`ClipChrome`). And the bar was
+  missing until the tab was left: the platform's panes had appeared on the last
+  frame of the painted bar's way out, were placed with it, and were told to
+  the platform 90pt down. Seen twice in some thirty tries; of the frames a test
+  tries in turn the first to do it is the thirteenth (`PlatformBarTest`). They stand outside
+  what moves now.
