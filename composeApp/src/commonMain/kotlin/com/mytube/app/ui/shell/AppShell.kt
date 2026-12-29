@@ -453,17 +453,6 @@ private fun BottomBar(
     Box(
         modifier
             .fillMaxWidth()
-            // Moved as it is placed, for the top bar's reason, and gone, not
-            // placed at all: it takes no touch. The platform's glass drifts by
-            // itself, from where this stands.
-            .layout { measurable, constraints ->
-                val bar = measurable.measure(constraints)
-                layout(bar.width, bar.height) {
-                    val gone = hidden.value
-                    if (gone < 1f) bar.place(0, if (platformDrawn) 0 else (gone * height).roundToInt())
-                }
-            }
-            .graphicsLayer { alpha = painted * (1f - hidden.value) }
             // The margins are outside the pane and the home indicator's inset is
             // one of them: a floating capsule keeps its shape and moves, where
             // the full-width band it replaces stretched down to the screen's
@@ -519,7 +508,21 @@ private fun BottomBar(
         var dragAt by remember { mutableStateOf(currentIndex) }
 
         Row(
-            Modifier.fillMaxWidth().height(Size.topBar),
+            Modifier
+                .fillMaxWidth()
+                .height(Size.topBar)
+                // Moved as it is placed, for the top bar's reason, and gone,
+                // not placed at all: it takes no touch. Never the platform's
+                // panes with it: they are drawn where they stand at rest, and
+                // one that appeared as this moved was drawn off the screen.
+                .layout { measurable, constraints ->
+                    val bar = measurable.measure(constraints)
+                    layout(bar.width, bar.height) {
+                        val gone = hidden.value
+                        if (gone < 1f) bar.place(0, (gone * height).roundToInt())
+                    }
+                }
+                .graphicsLayer { alpha = painted * (1f - hidden.value) },
             verticalAlignment = Alignment.CenterVertically,
         ) {
             // **The whole capsule blooms, not the glyph inside it.**
