@@ -11043,3 +11043,14 @@ Two words from the household after a morning with the third round.
 - **Japan** is a fourth country to tick; its name is all the app holds of it.
 - On the server, and seen here: a country has eight clips on end rather than
   one, and clips for children and school pupils are not shown.
+
+## A country has the share it is watched for (2026-12-29)
+
+The household's word: the countries of the TikTok tab should follow what is
+watched, on YouTube at first. All of it is the server's (its charter, "Short
+TikTok videos"); the app only says so.
+
+- A new profile has Việt Nam alone, and no country is ticked for it.
+- Those ticked no longer share evenly: each has as many clips as its clips hold,
+  never under a tenth, in runs of 4 to 36 clips. The page Countries said
+  "evenly" and now says that those watched longer come more.
