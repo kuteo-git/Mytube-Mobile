@@ -672,7 +672,7 @@ Everything on the external volume; `source env.sh` before working.
   tap, not by remembered coordinates.
 - **When Data2 is not mounted, this project cannot be built.**
 
-## 10. Status (v0.3.31, 2026-12-28)
+## 10. Status (v0.3.32, 2026-12-29)
 
 - **Films** (v0.3.0, server v0.1.22; second round v0.3.1, server v0.1.23):
   the household's Plex as a tab on the phone. Three shelves (Continue
@@ -865,6 +865,12 @@ Everything on the external volume; `source env.sh` before working.
   scrolled back to, one shelf at most laid out again in a frame, a light round
   the corner's video while it plays. Measured on the Xiaomi; tried on the
   Chromecast, not measured there.
+- **TikTok's short videos, a tab after Home on the phone** (v0.3.32, server
+  v0.1.74; Settings switches it off per device): swiped as TikTok's are,
+  subtitles and the Vietnamese voice over them, countries and genres ticked per
+  profile, each country as much as it is watched and all of them shuffled. A
+  clip goes on from where it was left when its tab is come back to; that a
+  hidden app started one over, as reported, was not reproduced.
 - **Known open items**: an iOS-only one-frame flicker of the watch layer during
   the drag (changelog 2026-09-21, unconfirmed fixed); `X-User-Id` attached by hand
   at each call site; defaulted flags
