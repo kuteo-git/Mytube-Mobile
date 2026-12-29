@@ -11052,5 +11052,7 @@ TikTok videos"); the app only says so.
 
 - A new profile has Việt Nam alone, and no country is ticked for it.
 - Those ticked no longer share evenly: each has as many clips as its clips hold,
-  never under a tenth, in runs of 4 to 36 clips. The page Countries said
-  "evenly" and now says that those watched longer come more.
+  never under a tenth. The page Countries said "evenly" and now says that those
+  watched longer come more.
+- They are shuffled together, no longer a run of each: one after another felt
+  like a pattern.

@@ -451,8 +451,8 @@ server's order; a shelf that fails is absent until the next mix.
 **The TikTok tab** (2026-12-29, `ui/clips/`): short clips from the gateway's
 `/api/clips` and `/api/clip-channels`, from the countries the
 profile ticked (Việt Nam, Mỹ, Hàn Quốc, Nhật Bản, one at least; Việt Nam alone
-until then), a run of each in turn, as long as the server's share for it, of
-the profile's genres, none shown twice, each round and round until it is
+until then), shuffled together by the server's share for each, of the
+profile's genres, none shown twice, each round and round until it is
 swiped away. A clip fills the screen from edge to edge, the bars lying on it,
 and a swipe up leaves nothing else on it (`ClipChrome`): the title, the corner
 menu (Saved clips, Followed channels, Genres, Countries), the avatar that
