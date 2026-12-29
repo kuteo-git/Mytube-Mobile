@@ -61,6 +61,7 @@ class TvClipsRemoteTest {
     private val done = mutableListOf<String>()
     private var paused by mutableStateOf(false)
     private var state by mutableStateOf(ClipsState(listOf(previewClip("1", "one"), previewClip("2", "two"))))
+    private var keeps by mutableStateOf(true)
     private var overlay by mutableStateOf(false)
     private var step: () -> Boolean = { false }
     private val actions = ClipActions(
@@ -76,10 +77,47 @@ class TvClipsRemoteTest {
     }
 
     @Test
-    fun leftAndRightMoveFiveSeconds() = clips {
+    fun leftOrRightBringsTheButtonsAtLikeOverAPlayingClip() {
+        for (way in listOf(Key.DirectionRight, Key.DirectionLeft)) clips {
+            done.clear()
+            repeat(4) { key(KeyEventType.KeyDown, way) }
+            key(KeyEventType.KeyUp, way)
+            assertEquals("Like", focused())
+            assertEquals(emptyList(), done, "it plays on, where it was")
+            press(Key.DirectionDown)
+            assertEquals("Dislike", focused())
+            assertTrue(back())
+            assertEquals("", focused())
+        }
+    }
+
+    @Test
+    fun theTimeLineIsUnderTheButtonsAndItsLeftAndRightMoveFiveSeconds() = clips {
+        press(Key.DirectionRight)
+        repeat(5) { press(Key.DirectionDown) }
+        assertEquals("0:21 / 0:58", focused())
         press(Key.DirectionRight)
         press(Key.DirectionLeft)
         assertEquals(listOf("seek 26.0", "seek 16.0"), done)
+        press(Key.DirectionUp)
+        assertEquals("Pause", focused())
+        press(Key.DirectionDown)
+        assertEquals("0:21 / 0:58", focused(), "one press under the pause")
+        press(Key.DirectionCenter)
+        assertEquals("pause", done.last())
+        assertEquals("0:21 / 0:58", focused())
+        press(Key.DirectionDown)
+        assertEquals("turn 1", done.last())
+    }
+
+    /** It was as wide as an upright clip under every one of them. */
+    @Test
+    fun theTimeLineIsAsWideAsTheClip() = clips {
+        press(Key.DirectionCenter)
+        assertTrue(lineWidth() in 540f..607.5f, "${lineWidth()}")
+        state = state.copy(clips = state.clips.map { it.copy(aspect = 16f / 9f) })
+        frames()
+        assertTrue(lineWidth() > 1_600f, "${lineWidth()} of 1920")
     }
 
     @Test
@@ -91,28 +129,35 @@ class TvClipsRemoteTest {
         assertEquals("Like", focused())
         press(Key.DirectionDown)
         assertEquals("Dislike", focused())
-        press(Key.DirectionDown)
-        press(Key.DirectionDown)
-        press(Key.DirectionDown)
-        press(Key.DirectionDown)
-        assertEquals("Saved, channels, genres, countries", focused(), "the column ends there")
+        repeat(3) { press(Key.DirectionDown) }
+        assertEquals("Saved, channels, genres, countries", focused(), "the last of the column")
         press(Key.DirectionLeft)
         assertEquals("Play", focused())
-        press(Key.DirectionDown)
-        assertEquals(listOf("pause", "turn 1"), done)
+        press(Key.DirectionUp)
+        assertEquals(listOf("pause", "turn -1"), done)
     }
 
     @Test
-    fun okHeldDoesNothing() = clips {
-        repeat(5) { key(KeyEventType.KeyDown, Key.DirectionCenter) }
-        key(KeyEventType.KeyUp, Key.DirectionCenter)
+    fun okHeldPutsTheClipInTheCornerFromTheClipAndFromAButton() = clips {
+        hold()
+        assertEquals(listOf("leave"), done)
+        press(Key.DirectionRight)
+        hold()
+        assertEquals(listOf("leave", "leave"), done, "and nothing was liked")
+    }
+
+    @Test
+    fun okHeldDoesNothingWithTheCornerTurnedOff() = clips {
+        keeps = false
+        frames()
+        hold()
         assertEquals(emptyList(), done)
         press(Key.DirectionCenter)
         assertEquals(listOf("pause"), done, "and the next press is a press")
     }
 
     @Test
-    fun backTakesOneLayerAwayAtATimeThenShowsTheRailThenLeaves() = clips {
+    fun backTakesOneLayerAwayAtATimeThenLeaves() = clips {
         press(Key.DirectionCenter)
         press(Key.DirectionRight)
         repeat(4) { press(Key.DirectionDown) }
@@ -126,24 +171,10 @@ class TvClipsRemoteTest {
         assertTrue(back())
         assertEquals("Saved, channels, genres, countries", focused())
         assertTrue(back())
-        assertFalse(railSeen())
+        assertTrue("leave" !in done)
         assertTrue(back())
-        assertEquals("TikTok", focused())
-        assertTrue(railSeen())
-        assertFalse(back(), "the app goes Home")
-    }
-
-    @Test
-    fun theRailHandsFocusBackToTheClip() = clips {
-        for (way in listOf(Key.DirectionRight, Key.DirectionCenter)) {
-            assertTrue(back())
-            assertEquals("TikTok", focused())
-            press(way)
-            assertFalse(railSeen())
-            done.clear()
-            press(Key.DirectionDown)
-            assertEquals(listOf("turn 1"), done)
-        }
+        assertEquals("leave", done.last())
+        assertFalse(railSeen())
     }
 
     @Test
@@ -251,7 +282,7 @@ class TvClipsRemoteTest {
                             TvClipsContent(
                                 state = state, reading = ClipReading(), layers = layers, mediaBaseUrl = "", framed = emptySet(),
                                 late = false, active = !overlay, paused = paused, position = { 21.0 }, offersMenu = true, rail = bare,
-                                onBackStep = { step = it }, onTurn = { layers.clear(); done += "turn $it" }, onRetry = { done += "retry"; state = ClipsState(end = ClipsEnd.Asking) },
+                                onBackStep = { step = it }, onLeave = { done += "leave" }, keepsPlaying = keeps, onTurn = { layers.clear(); done += "turn $it" }, onRetry = { done += "retry"; state = ClipsState(end = ClipsEnd.Asking) },
                                 actions = actions,
                                 offset = { 0f }, stage = {}, pages = { modifier, page -> Box(modifier) { page(state.page) } },
                                 panel = { which, focus ->
@@ -310,6 +341,13 @@ class TvClipsRemoteTest {
             key(KeyEventType.KeyDown, key)
             key(KeyEventType.KeyUp, key)
         }
+
+        fun hold() {
+            repeat(5) { key(KeyEventType.KeyDown, Key.DirectionCenter) }
+            key(KeyEventType.KeyUp, Key.DirectionCenter)
+        }
+
+        fun lineWidth(): Float = nodes().last { it.said().startsWith("0:21 /") && it.config.getOrNull(SemanticsProperties.ContentDescription) != null }.size.width.toFloat()
 
         fun back(): Boolean = step().also { frames() }
 

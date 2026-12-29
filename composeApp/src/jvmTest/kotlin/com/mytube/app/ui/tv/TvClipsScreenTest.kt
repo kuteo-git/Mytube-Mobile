@@ -9,7 +9,10 @@ import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.ImageComposeScene
 import androidx.compose.ui.InternalComposeUiApi
+import androidx.compose.ui.focus.FocusDirection
+import androidx.compose.ui.focus.FocusManager
 import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.input.key.KeyEvent
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.semantics.SemanticsNode
@@ -42,6 +45,7 @@ import kotlin.test.assertTrue
 class TvClipsScreenTest {
     private val clips = List(3) { previewClip("$it", "clip $it") }
     private val players = FakePlayers()
+    private lateinit var focus: FocusManager
     private var covered by mutableStateOf(false)
     private val owner = object : LifecycleOwner {
         val registry: LifecycleRegistry = LifecycleRegistry.createUnsafe(this)
@@ -78,20 +82,23 @@ class TvClipsScreenTest {
     fun uncoveredWithTheRemoteOnTheRailTheClipTakesItBack() = screen(page = 1, rail = TvBareTab()) {
         covered = true
         frames()
-        rail!!.rail.requestFocus()
+        focus.moveFocus(FocusDirection.Next)
         frames()
-        assertTrue(rail.railOpen)
+        assertTrue(rail!!.railOpen)
 
         covered = false
         frames()
-        assertFalse(rail.railOpen, "the clip is stopped under the rail")
+        assertFalse(rail.railOpen)
     }
 
+    /** As a control that goes from under the remote does: the time line, turned from, opened the rail over the next clip. */
     @Test
-    fun theRailOpenedOverAClipStaysOpen() = screen(page = 1, rail = TvBareTab()) {
-        rail!!.rail.requestFocus()
+    fun focusDroppedOnTheRailOverAClipComesBackToIt() = screen(page = 1, rail = TvBareTab()) {
+        focus.moveFocus(FocusDirection.Next)
         frames()
-        assertTrue(rail.railOpen)
+        assertFalse(rail!!.railOpen)
+        press(Key.DirectionRight)
+        assertEquals("Like", focused())
     }
 
     private fun screen(page: Int, rail: TvBareTab? = null, test: Remote.() -> Unit) = onSwing {
@@ -101,10 +108,12 @@ class TvClipsScreenTest {
         val scene = ImageComposeScene(width = 1920, height = 1080, density = Density(2f)) {
             CompositionLocalProvider(LocalTelevision provides true, LocalLifecycleOwner provides owner) {
                 MytubeTheme {
+                    focus = LocalFocusManager.current
                     val clips = @Composable {
                         TvClipsScreen(
                             viewModel = model, pages = null, playersFactory = { players }, mediaBaseUrl = "http://lan",
                             active = !covered, dropped = false, rail = rail, onBackStep = {},
+                            onLeave = {}, keepsPlaying = true,
                         )
                     }
                     if (rail == null) clips() else TvShell(

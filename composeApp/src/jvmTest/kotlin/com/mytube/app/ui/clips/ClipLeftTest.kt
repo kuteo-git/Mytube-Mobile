@@ -26,6 +26,8 @@ import kotlin.test.assertNotSame
 
 internal class FakePicture : ClipPicture {
     var id = ""
+    var playing = false
+        private set
     override var hasFrame = false
     override val hasFailed = false
     override var onChange: () -> Unit = {}
@@ -33,13 +35,14 @@ internal class FakePicture : ClipPicture {
     override var positionSeconds = 0.0
     override fun open(clip: DeckClip, at: Double) {
         id = clip.id
+        playing = false
         positionSeconds = at
         hasFrame = true
         onChange()
     }
-    override fun letGo() { hasFrame = false }
-    override fun play() = Unit
-    override fun pause() = Unit
+    override fun letGo() { hasFrame = false; playing = false }
+    override fun play() { playing = true }
+    override fun pause() { playing = false }
     override fun seekTo(seconds: Double) { positionSeconds = seconds }
 }
 

@@ -25,4 +25,15 @@ class RouteTransitionTest {
         assertTrue(fadesBetween(Route.Home, Route.Search))
         assertTrue(fadesBetween(Route.Search, Route.Home))
     }
+
+    /** Slid and faded in, the cards of Home showed through a clip's black sides: a flash either side of it. */
+    @Test
+    fun aClipOnTheTelevisionTakesTheScreenInOneFrame() {
+        val saved = Route.SavedClip(emptyList(), 0)
+        for ((from, to) in listOf(Route.Home to Route.Clips, Route.Clips to Route.Home, Route.SavedClips to saved, saved to Route.SavedClips)) {
+            assertTrue(cutsBetween(from, to, television = true), "$from to $to")
+            assertFalse(cutsBetween(from, to, television = false))
+        }
+        assertFalse(cutsBetween(Route.Home, Route.SavedClips, television = true))
+    }
 }

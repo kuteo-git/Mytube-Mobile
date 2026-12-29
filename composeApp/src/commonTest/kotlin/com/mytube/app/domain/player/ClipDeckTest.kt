@@ -50,7 +50,7 @@ class ClipDeckTest {
     private var left: Pair<String, Double>? = null
     private val leftAt = { clip: DeckClip -> left?.takeIf { it.first == clip.id }?.second ?: 0.0 }
 
-    private fun deck(scope: CoroutineScope) = ClipDeck(pictures, scope, leftAt, givenUp::add, twoAtMost = false, time).apply { deal(clips) }
+    private fun deck(scope: CoroutineScope) = ClipDeck(pictures, scope, leftAt, givenUp::add, neighbours = listOf(+1, -1), time).apply { deal(clips) }
     private val playingNow get() = pictures.filter { it.playing }.map { it.url }
 
     @Test
@@ -69,7 +69,7 @@ class ClipDeckTest {
 
     @Test
     fun aClipThatArrivesWhileItsPageIsWaitedOnPlays() = runTest {
-        val deck = ClipDeck(pictures, backgroundScope, leftAt, givenUp::add, twoAtMost = false, time)
+        val deck = ClipDeck(pictures, backgroundScope, leftAt, givenUp::add, neighbours = listOf(+1, -1), time)
         deck.setPlaying(true)
         deck.turnTo(0)
         assertTrue(playingNow.isEmpty())
@@ -106,7 +106,7 @@ class ClipDeckTest {
 
     @Test
     fun aWeakDeviceHasTwoOpenAtMost() = runTest {
-        val deck = ClipDeck(pictures, backgroundScope, leftAt, givenUp::add, twoAtMost = true, time).apply { deal(clips) }
+        val deck = ClipDeck(pictures, backgroundScope, leftAt, givenUp::add, neighbours = listOf(+1), time).apply { deal(clips) }
         val open = { pictures.indices.filter { pictures[it].isOpen }.toSet() }
         deck.setPlaying(true)
         for (page in listOf(0, 1, 2, 1, 0, 1, 5, 4)) {
@@ -119,6 +119,17 @@ class ClipDeckTest {
             assertEquals(setOf(pictureOf(page), pictureOf(page + 1)), open(), "at rest on $page")
             assertEquals(clips[page + 1].url, pictures[pictureOf(page + 1)].url)
         }
+    }
+
+    @Test
+    fun aClipOnItsOwnOpensNoOther() = runTest {
+        val deck = ClipDeck(pictures, backgroundScope, leftAt, givenUp::add, neighbours = emptyList(), time).apply { deal(clips) }
+        deck.setPlaying(true)
+        deck.turnTo(2)
+        deck.openNext()
+        deck.openNeighbours()
+        assertEquals(listOf(pictureOf(2)), pictures.indices.filter { pictures[it].isOpen })
+        assertEquals(clips[2].id, deck.clipId)
     }
 
     @Test

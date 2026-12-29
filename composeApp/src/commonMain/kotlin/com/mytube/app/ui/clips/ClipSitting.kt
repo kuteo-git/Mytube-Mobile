@@ -9,6 +9,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.withFrameNanos
@@ -37,8 +38,8 @@ private fun deckClip(baseUrl: String, clip: Clip) =
 
 /** The clips as one screen plays them, whatever turns them and whatever is drawn over them. */
 @Stable
-internal class ClipSitting(val pager: PagerState, val paging: ClipPaging) {
-    var paused by mutableStateOf(false)
+internal class ClipSitting(val pager: PagerState, val paging: ClipPaging, paused: Boolean) {
+    var paused by mutableStateOf(paused)
 
     /** Clips whose own picture is up. */
     var framed by mutableStateOf(emptySet<String>())
@@ -64,6 +65,8 @@ internal class ClipSitting(val pager: PagerState, val paging: ClipPaging) {
  * The players exist only once this is at rest on the screen ([active] for the
  * first time) and go when a video takes the picture ([dropped]) or this
  * leaves: built as the page was still arriving, they would cost its way in.
+ *
+ * With [alone] it is one clip, never turned from, its neighbours not opened.
  */
 @Composable
 internal fun rememberClipSitting(
@@ -72,18 +75,22 @@ internal fun rememberClipSitting(
     mediaBaseUrl: String,
     active: Boolean,
     dropped: Boolean,
+    alone: ClipAlone?,
 ): ClipSitting {
     val state by viewModel.state.collectAsStateWithLifecycle()
     // Not rememberPagerState, which outlives the process: the clips it counted do not.
     val pager = remember(viewModel) { PagerState(currentPage = state.page) { state.clips.size + 1 } }
     val paging = clipPaging(pager)
-    val sitting = remember(paging) { ClipSitting(pager, paging) }
+    val sitting = remember(paging) { ClipSitting(pager, paging, paused = alone?.startsPaused == true) }
+    val givenUp by rememberUpdatedState(alone?.onGivenUp)
     val scope = rememberCoroutineScope()
     val television = LocalTelevision.current
 
     LifecycleStartEffect(viewModel, active) {
-        viewModel.setShowing(active)
-        onStopOrDispose { viewModel.setShowing(false) }
+        // Said only by the one that was showing: leaving the screen for the
+        // corner, one is taken down after the other has begun.
+        if (active) viewModel.setShowing(true)
+        onStopOrDispose { if (active) viewModel.setShowing(false) }
     }
     val dealt = remember(state.clips, mediaBaseUrl) { state.clips.map { deckClip(mediaBaseUrl, it) } }
     LaunchedEffect(sitting, active, dropped) {
@@ -96,8 +103,12 @@ internal fun rememberClipSitting(
                 pictures = current.pictures,
                 scope = scope,
                 leftAt = { viewModel.leftAt(it.id) },
-                onGivenUp = { page -> scope.launch { paging.goTo(page + 1) } },
-                twoAtMost = current.twoAtMost,
+                onGivenUp = { page -> givenUp?.invoke() ?: scope.launch { paging.goTo(page + 1) } },
+                neighbours = when {
+                    alone != null -> emptyList()
+                    current.twoAtMost -> listOf(+1)
+                    else -> listOf(+1, -1)
+                },
             )
         }
         val narrator = remember(deck) { Narrator(current.narrationHost(deck), scope) }
@@ -118,11 +129,13 @@ internal fun rememberClipSitting(
             if (!pager.isScrollInProgress) deck.openNeighbours()
         }
         LaunchedEffect(deck) {
+            var keepsPause = alone != null
             snapshotFlow { paging.heading }.collect { page ->
                 // Before the deck turns: it puts back the volume of the clip it spoke over.
                 narrator.setClips(emptyList())
                 val watched = deck.watchedSeconds
-                sitting.paused = false
+                if (!keepsPause) sitting.paused = false
+                keepsPause = false
                 deck.turnTo(page)
                 // What is said of a clip a frame after its picture: in one, they
                 // take three frames' time with the controls up.
@@ -150,7 +163,7 @@ internal fun rememberClipSitting(
             onStopOrDispose {
                 deck.setPlaying(false)
                 current.leaveSound()
-                viewModel.leave(deck.watchedSeconds, deck.positionSeconds)
+                if (active) viewModel.leave(deck.clipId, deck.watchedSeconds, deck.positionSeconds)
                 // A television has few decoders, and the app now on it wants them.
                 if (television && !lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) deck.letGo()
             }
@@ -168,6 +181,9 @@ internal fun rememberClipSitting(
     }
     return sitting
 }
+
+/** A clip in the television's corner. */
+internal class ClipAlone(val startsPaused: Boolean, /** It will not play. */ val onGivenUp: () -> Unit)
 
 /** How long a clip may be without its picture before the screen says so. */
 private const val LATE_MILLIS = 2_000L

@@ -476,15 +476,21 @@ a speaker; the web has its own.
 
 **On the television** (v0.3.33, `TvClipsScreen`) a clip is whole in the middle,
 its channel and title on the left for the first 5 s, its buttons on the right,
-Share left out. Up and Down turn, Left and Right move 5 s, OK pauses and brings
-the buttons, whose arrows walk them (`buttonBeside`). Back takes one layer away
-at a time (`TvClipLayers`: a panel, the buttons), then brings the rail, which is
-not drawn before (`TvBareTab`) and stops the clip, then goes Home; a clip never
-plays in the corner, and the tab goes on from the clip and the second it was
-left at. Followed channels, Genres and Countries are panels at the right, as the
+Share left out. Up and Down turn; Left or Right brings the buttons with the
+remote on Like, the clip playing on; OK pauses and brings them on Play. Their
+arrows walk them (`buttonBeside`), down to the time line, where Left and Right
+move 5 s. The foot is as wide as the clip (`wholeWidth`). Back takes one layer
+away at a time (`TvClipLayers`: a panel, the buttons), then leaves, the clip
+playing on in the corner as a video does (`TvClipCorner`: the same clip round
+and round, on a player of its own, 135x240 dp upright), "Now playing" and a held
+OK bringing it back; OK held over a clip puts it there too. One thing plays in
+the corner: a clip takes a video's place, its second kept, and a video a clip's.
+With the corner off in Settings the clip stops. The rail is never drawn over a
+clip (`TvBareTab`), and the tab goes on from the clip and the second it was left
+at. A clip's page comes and goes in one frame (`cutsBetween`). Followed channels, Genres and Countries are panels at the right, as the
 player's (`TvSidePanel`); Saved clips is a page. What plays is the phone's
 (`rememberClipSitting`), with two players in place of three on a low-RAM
-television (`ClipDeck`, `twoAtMost`).
+television (`ClipDeck`, `neighbours`).
 
 **Home's "Short videos"** (after Missed, TV only): ten covers, nothing playing.
 OK opens the clips on that one (`Route.Clips`), Down goes on through the shelf
@@ -623,7 +629,7 @@ press bloom is not clipped), `EdgeGuardTest` (a sideways row on the TV is
   `isWide`, `ticked`, `clipsArePlaying`, `clipSubtitles`,
   `storedSubtitles`, `captionsMenu`, `readsAnything`,
   `ClipPaging`, `restingPage`, `everySaved`, `buttonBeside`, `clipCovers`,
-  `TvClipLayers`.
+  `cutsBetween`, `wholeWidth`, `clipCornerSize`, `TvClipLayers`.
 - **Regression tests go red on the reported symptom first.** Test bodies for wire
   mapping are copied from the running gateway, not invented.
 - **A `jvm` target exists only to run tests.** It does not contradict "no desktop".
@@ -1595,9 +1601,10 @@ the measurement. Search `docs/changelog.md` for it before arguing with the rule.
 - **A key held down turns one clip**, whatever it repeats: every clip run
   through would count as seen and not come again. Between buttons a held arrow
   runs on. [TikTok's clips on the television]
-- **A tab that draws no rail keeps it composed, unseen**, and sends focus to it
-  and back itself (`TvBareTab`): built on Back, it had nowhere to be entered.
-  [TikTok's clips on the television]
+- **A tab that draws no rail takes focus back from it at once** (`TvBareTab`):
+  the rail stays composed under it, and it is what Android gives focus to when
+  the control under the remote goes. [A clip on the television goes to the
+  corner, and Like is one press away]
 - **Every pointer gesture has a key, or `focus-guard:` says why not.**
 - **A rim must read on a white surface** — white rim, dark hairline inside.
   Nothing grows under focus (2026-12-23, YouTube's TV app measured): a

@@ -11,8 +11,8 @@ import androidx.compose.runtime.setValue
 /** What is open at the right of a clip on a television. */
 internal enum class TvClipPanel { None, Captions, Menu, Channels, Genres, Regions }
 
-/** The buttons over a clip: pause in the middle, the others in a column at its right, top to bottom. */
-internal enum class TvClipButton { Play, Follow, Like, Dislike, Save, Captions, Menu }
+/** The buttons over a clip: pause in the middle, the others in a column at its right, top to bottom, and the time line under both. */
+internal enum class TvClipButton { Play, Follow, Like, Dislike, Save, Captions, Menu, Seek }
 
 /**
  * What lies over a clip on a television, and where the remote was in it.
@@ -36,9 +36,9 @@ internal class TvClipLayers(
     /** The row of the menu pressed last. */
     var menuRow by mutableStateOf(menuRow)
 
-    /** Entered on the pause; already there, the remote stays on its button. */
-    fun show() {
-        if (!controls) button = TvClipButton.Play
+    /** Entered at [first]; already there, the remote stays on its button. */
+    fun show(first: TvClipButton) {
+        if (!controls) button = first
         controls = true
     }
 
@@ -80,7 +80,7 @@ internal class TvClipLayers(
 @Composable
 internal fun rememberTvClipLayers(): TvClipLayers = rememberSaveable(saver = TvClipLayers.Saver) { TvClipLayers() }
 
-/** The button [by] below [from] among those [shown]; the ends hold. */
+/** The button [by] below [from] among those [shown], the time line last; the ends hold. */
 internal fun buttonBeside(from: TvClipButton, by: Int, shown: List<TvClipButton>): TvClipButton {
     val column = shown - TvClipButton.Play
     val at = column.indexOf(from)

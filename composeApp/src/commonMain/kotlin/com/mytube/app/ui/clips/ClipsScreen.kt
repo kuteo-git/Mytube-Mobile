@@ -90,7 +90,7 @@ fun ClipsScreen(
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val reading by viewModel.reading.collectAsStateWithLifecycle()
-    val sitting = rememberClipSitting(viewModel, playersFactory, mediaBaseUrl, active, dropped = videoOpen)
+    val sitting = rememberClipSitting(viewModel, playersFactory, mediaBaseUrl, active, dropped = videoOpen, alone = null)
     val pager = sitting.pager
     val paging = sitting.paging
     val scope = rememberCoroutineScope()

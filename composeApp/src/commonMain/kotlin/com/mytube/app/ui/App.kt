@@ -254,7 +254,10 @@ import com.mytube.app.ui.tv.TvSearchScreen
 import com.mytube.app.ui.tv.TvShell
 import com.mytube.app.ui.tv.TvBareTab
 import com.mytube.app.ui.tv.TvClipPages
+import com.mytube.app.ui.tv.ClipCorner
+import com.mytube.app.ui.tv.TvClipCorner
 import com.mytube.app.ui.tv.TvClipsScreen
+import com.mytube.app.ui.tv.room
 import com.mytube.app.ui.tv.TvSavedClipsScreen
 import com.mytube.app.ui.tv.HeldOk
 import com.mytube.app.ui.tv.LocalHeldOk
@@ -472,6 +475,14 @@ private const val ROUTE_MILLIS = 260
  */
 internal fun fadesBetween(from: Route, to: Route): Boolean =
     listOf(from, to).any { it is Route.Search || it is Route.FilmShelf }
+
+/**
+ * Whether one page takes the other's place in a single frame, on a television.
+ * A clip is black at its sides: slid and faded in, the cards it covers showed
+ * through them, a flash either side of the clip.
+ */
+internal fun cutsBetween(from: Route, to: Route, television: Boolean): Boolean =
+    television && listOf(from, to).any { it is Route.Clips || it is Route.SavedClip }
 
 private fun depth(route: Route): Int = when (route) {
     // Ground, with Home: it is where a television's evening starts, and Home
@@ -1039,8 +1050,16 @@ fun App(
             // again, still paused, once they are left.
             val clipsPage = route is Route.Clips || route is Route.SavedClip || route is Route.Home && tab == Tab.Clips
             val clipsFront = watching?.minimised != false && clipsPage
-            LaunchedEffect(clipsFront) {
-                if (clipsFront) {
+            // The clip in a television's corner, over every page but the clips'
+            // own; it and the video there take each other's place.
+            var clipCorner: ClipCorner? by remember { mutableStateOf(null) }
+            // The one the clips' page was opened on from there: its page plays
+            // on with it, and the way to it on the rail stays for Back.
+            var expandedClip: ClipCorner? by remember { mutableStateOf(null) }
+            LaunchedEffect(clipsPage) { if (clipsPage) clipCorner = null }
+            val clipsHaveSound = clipsFront || clipCorner != null
+            LaunchedEffect(clipsHaveSound) {
+                if (clipsHaveSound) {
                     SoundOwner.giveToClips()
                     pauseWatch()
                 } else {
@@ -1122,6 +1141,7 @@ fun App(
                 return true
             }
             fun playFrom(id: String, queue: List<QueueItem>, start: StartAt) {
+                clipCorner = null
                 // Before its player is there, which is at once.
                 SoundOwner.giveToVideo()
                 // A film plays here, and only here: the speakers are for music,
@@ -1218,9 +1238,8 @@ fun App(
                 }
                 awaitPlaced()
                 when {
-                    clipsPage -> tabsMark = FocusTrail.None
-                    // Home puts focus on the shelf the clip was opened from.
-                    from is Route.Clips && route is Route.Home -> tabsMark = FocusTrail.None
+                    // One brought back from the corner goes back to where that was asked.
+                    clipsPage -> if (expandedClip == null) tabsMark = FocusTrail.None
                     // Off the covered tabs at once, and onto the page when it
                     // has something to hold focus — see [claimFocus].
                     //
@@ -1229,6 +1248,8 @@ fun App(
                     // they open. Its state is kept with its visit, scroll
                     // included, so its first control is the one on show.
                     route !is Route.Home -> claimFocus(focusManager, pageEntry, pageFocus)
+                    // Nothing is marked for a clip opened from its cover: Home
+                    // puts focus on that shelf itself.
                     from !is Route.Home -> {
                         tabsMark.restore()
                         tabsMark = FocusTrail.None
@@ -1377,6 +1398,7 @@ fun App(
             fun openAs(profile: Profile) {
                 val lastPlace = stopWatch()
                 watching = null
+                clipCorner = null
                 trail.clear()
                 scope.launch {
                     switchProfile(lastPlace) { container.serverRepository.setProfileId(profile.id) }
@@ -1420,15 +1442,33 @@ fun App(
                 if (resume && resumeUnderTvAgent) playingOnTv?.play()
                 resumeUnderTvAgent = false
             }
-            // The corner's video, on the whole screen again: false with none.
+            // Off a television's clips, by Back or a held OK: into the corner,
+            // where a video that was there gives it its place, and to the page
+            // they were opened from; the tab goes Home.
+            fun leaveClips(viewModel: ClipsViewModel, page: Route, paused: Boolean) {
+                val clip = viewModel.state.value.current
+                if (tvMiniPlayer && clip != null) {
+                    closeWatch()
+                    clipCorner = ClipCorner(viewModel, clip, page, paused)
+                }
+                expandedClip = null
+                if (route is Route.Home) tab = Tab.Home else goBack()
+            }
+            // The corner's video or clip, on the whole screen again: false with none.
             fun expandCorner(): Boolean {
+                clipCorner?.let {
+                    closeAgent(resume = false)
+                    expandedClip = it
+                    navigate(it.page)
+                    return true
+                }
                 if (watching.place != VideoPlace.Small) return false
                 closeAgent(resume = true)
                 watching = watching?.copy(minimised = false)
                 return true
             }
             val heldOk = remember { HeldOk() }
-            val cornerVideo = remember { TvCornerVideo(expand = { expandCorner() }, turnOff = { closeWatch() }) }
+            val cornerVideo = remember { TvCornerVideo(expand = { expandCorner() }, turnOff = { closeWatch(); clipCorner = null }) }
             // A card opens where any of its kind opens: a YouTube row written
             // into the library first, a film by the rule its poster follows.
             // The overlay goes once the video is on its way.
@@ -1743,7 +1783,7 @@ fun App(
             // to do, the handler swallowed the gesture and trapped the app
             // open, for one build.
             fun nextBack(): BackAct? = backAct(
-                video = watching.place,
+                video = if (clipCorner != null) VideoPlace.Small else watching.place,
                 onPage = history.places.isNotEmpty() || (route !is Route.Home && route !is Route.WhoIsWatching),
                 onHomeTab = tab == Tab.Home,
                 television = television,
@@ -1775,7 +1815,7 @@ fun App(
                     }
                     BackAct.PreviousPage -> goBack()
                     BackAct.HomeTab -> tab = Tab.Home
-                    BackAct.CloseVideo -> closeWatch()
+                    BackAct.CloseVideo -> cornerVideo.turnOff()
                     null -> Unit
                 }
             }
@@ -1821,6 +1861,7 @@ fun App(
             val filmLabels = LocalStrings.current.let { FilmMenuLabels(it.filmMarkWatched, it.filmMarkUnwatched, it.filmDelete) }
             CompositionLocalProvider(
                 LocalMiniPlayerRoom provides when {
+                    clipCorner != null -> clipCorner?.room ?: 0.dp
                     watching.place != VideoPlace.Small -> 0.dp
                     television -> TV_MINI_ROOM
                     else -> Size.miniPlayer
@@ -1912,7 +1953,7 @@ fun App(
                             miniPlayer = if (television) tvMiniPlayer else null,
                             onMiniPlayerChange = {
                                 tvMiniPlayer = it
-                                if (!it && watching.place == VideoPlace.Small) closeWatch()
+                                if (!it && (clipCorner != null || watching.place == VideoPlace.Small)) cornerVideo.turnOff()
                                 scope.launch { container.preferencesRepository.setTvMiniPlayer(it) }
                             },
                         )
@@ -1948,21 +1989,26 @@ fun App(
                             onOpenProfile = { navigate(Route.Profile) },
                             // Under the whole screen too, where nobody sees it: gone while
                             // the video it opened was up, it could not be given focus back.
-                            corner = cornerVideo.takeIf { watching.place != VideoPlace.None },
+                            corner = cornerVideo.takeIf { watching.place != VideoPlace.None || clipCorner != null || expandedClip != null },
                             bare = tvBareTab.takeIf { tab == Tab.Clips },
                         ) {
                             when (tab) {
-                                Tab.Clips -> TvClipsScreen(
-                                    viewModel = clipsForYou(),
-                                    pages = tvClipPages(),
-                                    playersFactory = container.clipPlayers,
-                                    mediaBaseUrl = baseUrl,
-                                    active = clipsAtRest,
-                                    // It stays composed under a saved clip, which plays on players of its own.
-                                    dropped = tvPlayerUp || route is Route.SavedClip,
-                                    rail = tvBareTab,
-                                    onBackStep = { tvClipsBackStep = it },
-                                )
+                                Tab.Clips -> {
+                                    val clips = clipsForYou()
+                                    TvClipsScreen(
+                                        viewModel = clips,
+                                        pages = tvClipPages(),
+                                        playersFactory = container.clipPlayers,
+                                        mediaBaseUrl = baseUrl,
+                                        active = clipsAtRest,
+                                        // It stays composed under a saved clip, which plays on players of its own.
+                                        dropped = tvPlayerUp || route is Route.SavedClip,
+                                        rail = tvBareTab,
+                                        onBackStep = { tvClipsBackStep = it },
+                                        onLeave = { paused -> leaveClips(clips, Route.Clips, paused) },
+                                        keepsPlaying = tvMiniPlayer,
+                                    )
+                                }
 
                                 Tab.Home -> {
                                     val clips = clipsForYou()
@@ -1977,6 +2023,7 @@ fun App(
                                     front = route is Route.Home,
                                     seenClips = clips.seen,
                                     onOpenClip = { clip, covers ->
+                                        expandedClip = null
                                         clips.startFrom(clip, covers)
                                         navigate(Route.Clips)
                                     },
@@ -2309,7 +2356,9 @@ fun App(
                     transitionSpec = {
                         // Search and a See-all grid fade when opened and closed by
                         // a button, and slide under a back swipe like any page.
-                        if (fadesBetween(initialState, targetState) && !swiping) {
+                        if (cutsBetween(initialState, targetState, television)) {
+                            EnterTransition.None togetherWith ExitTransition.None
+                        } else if (fadesBetween(initialState, targetState) && !swiping) {
                             fadeIn(tween(ROUTE_MILLIS)) togetherWith fadeOut(tween(ROUTE_MILLIS))
                         } else {
                             // From what was done, not from the pages: back between
@@ -2577,26 +2626,34 @@ fun App(
                     onSaveToPlaylist = { openSaveSheet(saveTargetOf(it)) },
                 )
 
-                is Route.Clips -> TvClipsScreen(
-                    viewModel = clipsForYou(),
-                    pages = tvClipPages(),
-                    playersFactory = container.clipPlayers,
-                    mediaBaseUrl = baseUrl,
-                    active = clipsArePlaying(
-                        onTab = clipsFront && route == current,
-                        tabsMoving = transition.isRunning,
-                        covered = agentOpen,
-                    ),
-                    dropped = tvPlayerUp,
-                    rail = null,
-                    onBackStep = { tvClipsBackStep = it },
-                )
+                is Route.Clips -> {
+                    val clips = clipsForYou()
+                    TvClipsScreen(
+                        viewModel = clips,
+                        pages = tvClipPages(),
+                        playersFactory = container.clipPlayers,
+                        mediaBaseUrl = baseUrl,
+                        active = clipsArePlaying(
+                            onTab = clipsFront && route == current,
+                            tabsMoving = transition.isRunning,
+                            covered = agentOpen,
+                        ),
+                        dropped = tvPlayerUp,
+                        rail = null,
+                        onBackStep = { tvClipsBackStep = it },
+                        onLeave = { paused -> leaveClips(clips, current, paused) },
+                        keepsPlaying = tvMiniPlayer,
+                    )
+                }
                 is Route.SavedClips -> if (television) {
                     TvSavedClipsScreen(
                         viewModel = savedClips(),
                         mediaBaseUrl = baseUrl,
                         onOpenSettings = { navigate(Route.Setup) },
-                        onOpen = { clips, at -> navigate(Route.SavedClip(clips, at)) },
+                        onOpen = { clips, at ->
+                            expandedClip = null
+                            navigate(Route.SavedClip(clips, at))
+                        },
                     )
                 } else {
                     SavedClipsScreen(
@@ -2607,7 +2664,10 @@ fun App(
                     )
                 }
                 is Route.SavedClip -> {
-                    val saved = remember(current) { clipsViewModel(ClipSource.Saved(current.clips, current.at)) }
+                    val saved = remember(current) {
+                        expandedClip?.takeIf { it.page == current }?.viewModel
+                            ?: clipsViewModel(ClipSource.Saved(current.clips, current.at))
+                    }
                     val active = clipsArePlaying(
                         onTab = clipsFront && route == current,
                         tabsMoving = transition.isRunning,
@@ -2623,6 +2683,8 @@ fun App(
                             dropped = tvPlayerUp,
                             rail = null,
                             onBackStep = { tvClipsBackStep = it },
+                            onLeave = { paused -> leaveClips(saved, current, paused) },
+                            keepsPlaying = tvMiniPlayer,
                         )
                     } else {
                         ClipsScreen(
@@ -2937,6 +2999,17 @@ fun App(
                 // one — see [miniPlayerBottomInset] for what it cost when
                 // only this half knew about the search screen.
                 .padding(bottom = miniBottomInset)
+
+            clipCorner?.takeIf { browsing && !clipsPage }?.let { corner ->
+                TvClipCorner(
+                    corner,
+                    playersFactory = container.clipPlayers,
+                    mediaBaseUrl = baseUrl,
+                    active = !agentOpen,
+                    onGone = { clipCorner = null },
+                    Modifier.align(Alignment.BottomEnd),
+                )
+            }
 
             if (session != null) {
                 // `remember` and a DisposableEffect, not `viewModel()`. That
@@ -3632,6 +3705,10 @@ fun App(
                 }
                 DisposableEffect(picker) { onDispose { picker.stopSample() } }
                 val pickerState by picker.state.collectAsStateWithLifecycle()
+                val pauseWhatPlays = {
+                    pauseWatch()
+                    clipCorner = clipCorner?.copy(paused = true)
+                }
                 VoiceSheet(
                     state = pickerState,
                     visible = voicePickerOpen,
@@ -3642,8 +3719,8 @@ fun App(
                         voiceToWatch(chosen.trim())
                         cast.ttsVoiceChanged(chosen.trim())
                     },
-                    onToggleSample = { sampled -> picker.toggleSample(sampled, beforeSound = pauseWatch) },
-                    onPlaySample = { sampled -> picker.playSample(sampled, beforeSound = pauseWatch) },
+                    onToggleSample = { sampled -> picker.toggleSample(sampled, beforeSound = pauseWhatPlays) },
+                    onPlaySample = { sampled -> picker.playSample(sampled, beforeSound = pauseWhatPlays) },
                     onDismiss = {
                         picker.stopSample()
                         voicePickerOpen = false

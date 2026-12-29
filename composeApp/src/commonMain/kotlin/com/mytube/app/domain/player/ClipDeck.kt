@@ -98,7 +98,8 @@ fun pageIn(index: Int, position: Float): Int {
  * Three players for the clip showing and its neighbours: the next is open and
  * on its first frame before it is asked for, so turning to it is only play.
  *
- * With [twoAtMost] those are the one showing and the next.
+ * On a device too weak for three, [neighbours] is the next alone; for a clip
+ * on its own, none.
  *
  * What it sounds like is the clip on the current page.
  *
@@ -111,8 +112,8 @@ class ClipDeck(
     private val leftAt: (DeckClip) -> Double,
     /** The clip on the current page will not play; the screen goes on to the next. */
     private val onGivenUp: (page: Int) -> Unit,
-    /** See [ClipPlayers.twoAtMost]. */
-    private val twoAtMost: Boolean,
+    /** Which clips beside the one showing are kept open, the one wanted first to begin with. */
+    private val neighbours: List<Int>,
     private val time: TimeSource = TimeSource.Monotonic,
 ) : VideoSound {
     init {
@@ -132,6 +133,9 @@ class ClipDeck(
     private var playingSince: TimeMark? = null
 
     private val _framed = MutableStateFlow<Set<String>>(emptySet())
+
+    /** The clip on the current page; empty with none. */
+    val clipId: String get() = clips.getOrNull(page)?.id.orEmpty()
 
     /** Clips whose own picture is up, so their cover can go. */
     val framed: StateFlow<Set<String>> = _framed.asStateFlow()
@@ -182,7 +186,7 @@ class ClipDeck(
             watchdog?.cancel()
             return
         }
-        if (twoAtMost) keepOnly(left, page)
+        if (neighbours.size < BOTH) keepOnly(left, page)
         start()
     }
 
@@ -196,17 +200,18 @@ class ClipDeck(
     /** Opens the clip below, while the swipe to this one still settles: the next may be a moment away. */
     fun openNext() {
         // The clip just left is still on its way out of sight, and open.
-        if (twoAtMost || page < 0 || page + 1 !in clips.indices) return
+        if (neighbours.size < BOTH || page < 0 || page + 1 !in clips.indices) return
         hold(page + 1, at = 0.0)
         refresh()
     }
 
-    /** Opens both neighbours, on their first frames. For when the page rests: the one just left is out of sight. */
+    /** Opens the neighbours, on their first frames. For when the page rests: the one just left is out of sight. */
     fun openNeighbours() {
         // Before any is turned to, the first clip is nobody's neighbour.
         if (page < 0) return
-        if (twoAtMost) keepOnly(page, page + 1)
-        for (near in if (twoAtMost) listOf(page + 1) else listOf(page + 1, page - 1)) {
+        val beside = neighbours.map { page + it }
+        if (neighbours.size < BOTH) keepOnly(page, *beside.toIntArray())
+        for (near in beside) {
             if (near !in clips.indices) continue
             if (!hold(near, at = 0.0)) pictures[pictureOf(near)].seekTo(0.0)
         }
@@ -305,5 +310,7 @@ class ClipDeck(
         }
     }
 }
+
+private const val BOTH = 2
 
 const val NO_PICTURE_MILLIS = 4_000L

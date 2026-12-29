@@ -17,7 +17,8 @@ class TvClipButtonsTest {
     @Test
     fun theColumnEndsAtItsFirstAndLast() {
         assertEquals(TvClipButton.Follow, buttonBeside(TvClipButton.Follow, -1, silent))
-        assertEquals(TvClipButton.Menu, buttonBeside(TvClipButton.Menu, +1, silent))
+        assertEquals(TvClipButton.Seek, buttonBeside(TvClipButton.Menu, +1, silent), "the time line is under it")
+        assertEquals(TvClipButton.Seek, buttonBeside(TvClipButton.Seek, +1, silent))
     }
 
     @Test

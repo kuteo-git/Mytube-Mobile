@@ -20,11 +20,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.ui.input.key.Key
-import androidx.compose.ui.input.key.KeyEventType
-import androidx.compose.ui.input.key.key
-import androidx.compose.ui.input.key.onKeyEvent
-import androidx.compose.ui.input.key.type
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.unit.constrainWidth
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -188,11 +183,6 @@ fun TvShell(
                 .onFocusChanged { open = it.hasFocus }
                 // Over a picture it is there only while the remote is on it.
                 .then(if (bare != null && !open) Modifier.alpha(0f).clearAndSetSemantics {} else Modifier)
-                .onKeyEvent { event ->
-                    val leaves = bare != null && event.key == Key.DirectionRight && event.type == KeyEventType.KeyDown
-                    if (leaves) bare.page.requestFocus()
-                    leaves
-                }
                 // Redirected on the way in rather than restored: what is right
                 // is always the tab somebody is on, not the row they last
                 // pressed. `focusRestorer` with a fallback was tried first and
@@ -255,9 +245,7 @@ fun TvShell(
                             picked++
                         }
                     },
-                    modifier = Modifier
-                        .focusRequester(requesters.getValue(tab))
-                        .then(if (bare != null && tab == current) Modifier.focusRequester(bare.rail) else Modifier),
+                    modifier = Modifier.focusRequester(requesters.getValue(tab)),
                 ) { tint ->
                     TabGlyph(tab, selected = tab == current, tint = tint, modifier = Modifier.size(GLYPH))
                 }
@@ -272,15 +260,12 @@ fun TvShell(
  */
 class TvCornerVideo(val expand: () -> Unit, val turnOff: () -> Unit)
 
-/** The way between the rail and a tab that is all picture, which nothing on the screen leads to. */
+/** What the rail and a tab that is all picture, over which it is never drawn, know of each other. */
 class TvBareTab {
-    /** The tab's own row of the rail. */
-    val rail = FocusRequester()
-
     /** The picture. */
     val page = FocusRequester()
 
-    /** The remote is on the rail, over the picture. */
+    /** Focus is on the rail. */
     var railOpen by mutableStateOf(false)
         internal set
 }

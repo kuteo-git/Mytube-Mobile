@@ -34,6 +34,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -74,14 +75,7 @@ internal fun TvLoadingCover(
                     .size(width, height)
                     .build()
             }
-            // The card's own picture, already decoded, drawn until the large
-            // one has arrived: AsyncImage draws nothing, not even a
-            // placeholder, before its request starts, and those frames were black.
-            val cardPicture = remember(cover) {
-                SingletonImageLoader.get(context).memoryCache
-                    ?.get(MemoryCache.Key(cardCacheKey(imageModel(mediaBaseUrl, cover.thumbnailPath))))
-                    ?.image?.asPainter(context)
-            }
+            val cardPicture = rememberCardPicture(imageModel(mediaBaseUrl, cover.thumbnailPath))
             val picture = rememberAsyncImagePainter(model = request, onError = { sharper = null })
             val arrived by picture.state.collectAsState()
             Image(
@@ -108,6 +102,19 @@ internal fun TvLoadingCover(
                     .padding(start = TV_SAFE_HORIZONTAL, bottom = TV_SAFE_VERTICAL + 24.dp),
             )
         }
+    }
+}
+
+/**
+ * A card's own picture, already decoded, or null when no card showed [thumbnail].
+ * To be drawn until the large one has arrived: AsyncImage draws nothing, not even
+ * a placeholder, before its request starts, and those frames were black.
+ */
+@Composable
+internal fun rememberCardPicture(thumbnail: String): Painter? {
+    val context = LocalPlatformContext.current
+    return remember(thumbnail) {
+        SingletonImageLoader.get(context).memoryCache?.get(MemoryCache.Key(cardCacheKey(thumbnail)))?.image?.asPainter(context)
     }
 }
 

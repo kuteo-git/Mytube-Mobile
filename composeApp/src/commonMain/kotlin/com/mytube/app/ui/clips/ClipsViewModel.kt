@@ -147,9 +147,13 @@ class ClipsViewModel(
         askIfFew()
     }
 
-    /** The clips stopped being shown, the current one [watchedSeconds] watched and standing at [positionSeconds]. */
-    fun leave(watchedSeconds: Double, positionSeconds: Double) {
-        val clip = _state.value.current ?: return
+    /**
+     * The clips stopped being shown, [clipId] [watchedSeconds] watched and
+     * standing at [positionSeconds]. Named: another may have been picked by the
+     * time the corner it played in is gone.
+     */
+    fun leave(clipId: String, watchedSeconds: Double, positionSeconds: Double) {
+        val clip = _state.value.current?.takeIf { it.id == clipId } ?: return
         left = clip.id to positionSeconds
         watched(clip, watchedSeconds)
     }

@@ -11154,3 +11154,34 @@ videos on its Home. The layout and the remote were agreed on a preview first.
   `TvClipShelfTest` (the remote's place on coming back), `TvClipsScreenTest`,
   `TvSavedClipsFocusTest`, `TvSearchFocusTest`, `TvHomeViewModelTest`,
   `ClipDeckTest`, `ClipsViewModelTest`, `KeptClipViewsTest`.
+
+## A clip on the television goes to the corner, and Like is one press away (2026-12-29)
+
+Five things said by the household after an evening with it on the Chromecast.
+
+- **Home flashed at the clip's black sides** as a cover was opened, and again on
+  Back. The page slid and faded in as every page does, and its sides are bare
+  black: Home's cards showed through them for about 0.1 s (recorded on the TV
+  emulator, the sides' brightness 59.8 to 0.3 over 0.12 s). A clip's page comes
+  and goes in one frame now (`cutsBetween`). Cut like that, the first frames had
+  no picture at all: the cover is the shelf's own, already decoded
+  (`rememberCardPicture`, taken out of the player's loading cover).
+- **The dark foot and the time line of a sideways clip were an upright one's
+  width**, 552 of 1920 pixels in the test. They are the clip's (`wholeWidth`).
+- **Like took a pause first.** Left and Right moved 5 s, so the buttons were only
+  reached through OK. Either brings them now with the remote on Like, the clip
+  playing on, and they go by themselves after 5 s. Moving in the clip is on the
+  time line, below the buttons.
+- **Back leaves the clip playing in the corner**, and OK held does the same, as
+  for a video. It used to bring the rail and stop the clip. The corner's clip is
+  a second `rememberClipSitting` over the same view model with one player
+  (`ClipAlone`), so it goes on from the second it was left at and is told to the
+  server as any viewing is. Two sittings over one view model means only the one
+  that was on may say that a clip was left (`setShowing`, `leave`).
+- **Focus dropped on the rail over a clip comes back to it at once.** Seen on the
+  emulator: Down from the time line took the controls away from under the remote,
+  Android gave focus to the page's first control, and that was the unseen rail,
+  which then opened over the next clip.
+- **Tests**: `TvClipCornerTest`, `TvClipsRemoteTest`, `TvClipsScreenTest`,
+  `RouteTransitionTest`, `ClipDeckTest`, `ClipsViewModelTest`; the foot's width
+  and the rail red without their fixes.

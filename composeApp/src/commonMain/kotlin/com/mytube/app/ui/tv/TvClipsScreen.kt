@@ -6,6 +6,7 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
@@ -14,6 +15,7 @@ import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -23,7 +25,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.pager.VerticalPager
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -43,6 +44,8 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -56,6 +59,9 @@ import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -109,8 +115,8 @@ import org.jetbrains.compose.ui.tooling.preview.Preview
 
 /**
  * TikTok's clips on a television: one whole in the middle of the screen, the
- * remote's up and down turning them, its left and right moving five seconds,
- * OK stopping one and bringing its buttons.
+ * remote's up and down turning them, its left and right bringing the buttons
+ * over the clip as it plays, OK stopping it.
  *
  * It asks for focus itself whenever it is [active] and hands it to nobody: the
  * clip has no control on the screen most of the time, so nothing outside could
@@ -127,15 +133,18 @@ internal fun TvClipsScreen(
     active: Boolean,
     /** Another player has the picture. */
     dropped: Boolean,
-    /** The way to the rail and back from it; null where there is no rail. */
+    /** The rail beside this; null where there is none. */
     rail: TvBareTab?,
-    /** Told what takes the newest layer away while this has the screen; it answers false with none left. */
+    /** Told Back's step while this has the screen; it answers false when that is not its own. */
     onBackStep: (() -> Boolean) -> Unit,
+    /** Off the clips, by Back with nothing over them or by OK held. */
+    onLeave: (paused: Boolean) -> Unit,
+    /** A clip left goes on in the corner, so OK held puts it there. */
+    keepsPlaying: Boolean,
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val reading by viewModel.reading.collectAsStateWithLifecycle()
-    // The rail over a clip stops it.
-    val sitting = rememberClipSitting(viewModel, playersFactory, mediaBaseUrl, active && rail?.railOpen != true, dropped)
+    val sitting = rememberClipSitting(viewModel, playersFactory, mediaBaseUrl, active, dropped, alone = null)
     val pager = sitting.pager
     val scope = rememberCoroutineScope()
     val layers = rememberTvClipLayers()
@@ -173,6 +182,8 @@ internal fun TvClipsScreen(
         offersMenu = pages != null,
         rail = rail,
         onBackStep = onBackStep,
+        onLeave = { onLeave(sitting.paused) },
+        keepsPlaying = keepsPlaying,
         onTurn = turn,
         onRetry = viewModel::retry,
         actions = actions,
@@ -208,6 +219,8 @@ internal fun TvClipsContent(
     offersMenu: Boolean,
     rail: TvBareTab?,
     onBackStep: (() -> Boolean) -> Unit,
+    onLeave: () -> Unit,
+    keepsPlaying: Boolean,
     onTurn: (by: Int) -> Unit,
     onRetry: () -> Unit,
     actions: ClipActions,
@@ -228,7 +241,6 @@ internal fun TvClipsContent(
     val panelFocus = remember { FocusRequester() }
     val focusManager = LocalFocusManager.current
     val heldOk = LocalHeldOk.current
-    val onRail = rail?.railOpen == true
     // Each key press, so the wait before the controls leave starts again.
     var touched by remember { mutableIntStateOf(0) }
     var seeks by remember { mutableIntStateOf(0) }
@@ -241,24 +253,24 @@ internal fun TvClipsContent(
     }
 
     // Paused by anything, the headphones or another app included, it says so.
-    LaunchedEffect(paused) { if (paused) layers.show() }
+    LaunchedEffect(paused) { if (paused) layers.show(TvClipButton.Play) }
     LaunchedEffect(controls, open, touched, paused, active) {
         if (!controls || open || paused || !active) return@LaunchedEffect
         delay(HIDE_AFTER_MILLIS.milliseconds)
         layers.clear()
     }
 
-    // Nobody goes to the rail while something covers the clip: focus on it as
-    // the cover goes was dropped there, the assistant's by leaving the screen.
-    LaunchedEffect(active) {
-        if (!active) return@LaunchedEffect
+    // Nobody goes to the rail from a clip, Back being the way out: focus on it
+    // was dropped there, by a control or a cover that left the screen.
+    LaunchedEffect(active, rail?.railOpen) {
+        if (!active || rail?.railOpen != true) return@LaunchedEffect
         awaitPlaced()
-        if (rail?.railOpen == true) surface.requestFocus()
+        surface.requestFocus()
     }
 
     val offersRetry = clip == null && state.end == ClipsEnd.Unreachable
-    LaunchedEffect(active, onRail, controls, layers.panel, shown, offersRetry) {
-        if (!active || onRail) return@LaunchedEffect
+    LaunchedEffect(active, controls, layers.panel, shown, offersRetry) {
+        if (!active) return@LaunchedEffect
         if (layers.button !in shown) layers.button = TvClipButton.Play
         val target = when {
             open -> panelFocus
@@ -271,12 +283,8 @@ internal fun TvClipsContent(
     }
 
     val step by rememberUpdatedState {
-        when {
-            onRail -> false
-            layers.back() -> true
-            rail == null -> false
-            else -> { rail.rail.requestFocus(); true }
-        }
+        if (!layers.back()) onLeave()
+        true
     }
     DisposableEffect(active) {
         if (active) onBackStep { step() }
@@ -290,7 +298,7 @@ internal fun TvClipsContent(
     }
     val playPause = {
         actions.onPlayPause()
-        layers.show()
+        layers.show(TvClipButton.Play)
     }
     val go: (TvClipButton) -> Unit = {
         layers.button = it
@@ -302,8 +310,11 @@ internal fun TvClipsContent(
         Modifier
             .fillMaxSize()
             .background(Color.Black)
-            // Neither the corner nor a menu: a clip has no hold.
-            .onHeldOk(heldOk) { true }
+            // The app's own answer to a hold is the corner's, which is never up under this.
+            .onHeldOk(heldOk) {
+                if (keepsPlaying && clip != null) onLeave()
+                true
+            }
             .onPreviewKeyEvent { event ->
                 val press = keys.hears(event)
                 if (event.type == KeyEventType.KeyUp) {
@@ -329,20 +340,28 @@ internal fun TvClipsContent(
                 when (event.key) {
                     Key.DirectionUp, Key.DirectionDown -> {
                         val by = if (event.key == Key.DirectionUp) -1 else +1
-                        if (controls && layers.button != TvClipButton.Play) go(buttonBeside(layers.button, by, shown)) else if (first) onTurn(by)
+                        when {
+                            !controls -> if (first) onTurn(by)
+                            layers.button == TvClipButton.Play -> if (by > 0) go(TvClipButton.Seek) else if (first) onTurn(by)
+                            layers.button == TvClipButton.Seek -> if (by < 0) go(TvClipButton.Play) else if (first) onTurn(by)
+                            else -> go(buttonBeside(layers.button, by, shown))
+                        }
                         true
                     }
                     Key.DirectionLeft, Key.DirectionRight -> {
                         val by = if (event.key == Key.DirectionLeft) -1 else +1
                         when {
-                            !controls -> if (first && clip != null) seek(by)
-                            by < 0 -> go(TvClipButton.Play)
+                            clip == null -> Unit
+                            controls && layers.button == TvClipButton.Seek -> seek(by)
+                            !first -> Unit
+                            !controls -> layers.show(TvClipButton.Like)
                             layers.button == TvClipButton.Play -> go(TvClipButton.Like)
+                            by < 0 -> go(TvClipButton.Play)
                         }
                         true
                     }
                     Key.DirectionCenter, Key.Enter, Key.NumPadEnter -> when {
-                        controls || clip == null || heldOk.held -> false
+                        controls && layers.button != TvClipButton.Seek || clip == null || heldOk.held -> false
                         else -> { keys.pausesOnRelease(); true }
                     }
                     else -> false
@@ -360,13 +379,15 @@ internal fun TvClipsContent(
                 onRetry = { surface.requestFocus(); onRetry() },
                 Modifier.focusRequester(retry),
             ) else {
-                Cover(coverUrl(mediaBaseUrl, here), shown = here.id !in framed) { 1f }
+                TvClipCover(coverUrl(mediaBaseUrl, here), shown = here.id !in framed)
                 AvatarAhead(mediaBaseUrl, here)
             }
         }
         Box(Modifier.fillMaxSize().focusRequester(surface).focusable())
 
         if (clip == null) return@BoxWithConstraints
+        val pictureWidth = wholeWidth(clip.aspect, maxWidth, maxHeight)
+        val footMargin = if (pictureWidth < maxWidth) 14.dp else TV_SAFE_HORIZONTAL
         var wordsUp by remember { mutableStateOf(false) }
         LaunchedEffect(clip.id, active) {
             wordsUp = true
@@ -386,9 +407,17 @@ internal fun TvClipsContent(
                 .graphicsLayer { translationY = offset() * size.height },
         )
         Fading(foot, Modifier.align(Alignment.BottomCenter)) {
-            ClipFoot(clip, follows = foot && active, position, Modifier.width(clipWidth))
+            ClipFoot(
+                clip,
+                follows = foot && active,
+                position,
+                focused = controls && !open && layers.button == TvClipButton.Seek,
+                margin = footMargin,
+                Modifier.width(pictureWidth),
+                Modifier.focusRequester(buttons.getValue(TvClipButton.Seek)).focusable(),
+            )
         }
-        Fading((wordsUp || controls) && !onRail, Modifier.align(Alignment.BottomStart)) {
+        Fading(wordsUp || controls, Modifier.align(Alignment.BottomStart)) {
             Words(clip, underWords)
         }
         if (late && !controls) TvSpinner(Modifier.align(Alignment.Center))
@@ -420,6 +449,12 @@ internal fun TvClipsContent(
         }
     }
 }
+
+/** How wide a clip is drawn, whole on a screen [width] by [height]. One whose shape is not known is as a phone's. */
+internal fun wholeWidth(aspect: Float, width: Dp, height: Dp): Dp =
+    minOf(width, height * if (aspect > 0f) aspect else UPRIGHT)
+
+private const val UPRIGHT = 9f / 16f
 
 private fun buttonsOf(captions: ClipCaptions, offersMenu: Boolean): List<TvClipButton> = TvClipButton.entries.filter {
     when (it) {
@@ -458,6 +493,14 @@ private class ClipKeys {
 private fun Fading(shown: Boolean, modifier: Modifier, content: @Composable BoxScope.() -> Unit) =
     AnimatedVisibility(shown, modifier, enter = fadeIn(tween(FADE)), exit = fadeOut(tween(FADE))) { Box(content = content) }
 
+/** A clip's first frame until its picture is there: the shelf's own copy of it at once, where it was opened from its card. */
+@Composable
+internal fun TvClipCover(url: String, shown: Boolean) {
+    val card = rememberCardPicture(url)
+    if (shown && card != null) Image(card, contentDescription = null, contentScale = ContentScale.Fit, modifier = Modifier.fillMaxSize())
+    Cover(url, shown) { 1f }
+}
+
 /** Whose clip it is and what it says of itself, at the foot of the left side. */
 @Composable
 private fun Words(clip: Clip, underWords: Boolean) = Column(
@@ -465,7 +508,8 @@ private fun Words(clip: Clip, underWords: Boolean) = Column(
         .then(if (underWords) Modifier.scrim(FROM_START, ScrimAxis.Across) else Modifier)
         .fillMaxHeight()
         .width(SIDE)
-        .padding(start = TV_SAFE_HORIZONTAL, end = Space.xl, bottom = 40.dp),
+        // Over the picture its own time line may run under them.
+        .padding(start = TV_SAFE_HORIZONTAL, end = Space.xl, bottom = if (underWords) 76.dp else 40.dp),
     verticalArrangement = Arrangement.spacedBy(Space.sm, Alignment.Bottom),
 ) {
     Text(
@@ -487,31 +531,45 @@ private fun Words(clip: Clip, underWords: Boolean) = Column(
     )
 }
 
-/** The time and the line it moves along, in the width of an upright clip. */
+/** The time and the line it moves along, as wide as the clip. */
 @Composable
-private fun ClipFoot(clip: Clip, follows: Boolean, position: () -> Double, modifier: Modifier) {
+private fun ClipFoot(
+    clip: Clip,
+    follows: Boolean,
+    position: () -> Double,
+    /** The remote is on the line, and its left and right move along it. */
+    focused: Boolean,
+    margin: Dp,
+    modifier: Modifier,
+    line: Modifier,
+) {
     val place = rememberPlace(clip.id, follows, position)
     val length = clip.durationSeconds
     Column(
-        modifier.height(FOOT_HEIGHT).scrim(FROM_FOOT, ScrimAxis.Down).padding(horizontal = 14.dp).padding(bottom = 18.dp),
+        modifier.height(FOOT_HEIGHT).scrim(FROM_FOOT, ScrimAxis.Down).padding(horizontal = margin).padding(bottom = 10.dp),
         verticalArrangement = Arrangement.Bottom,
     ) {
+        val time = "${formatDuration(place.value.coerceAtMost(length).toInt())} / ${formatDuration(length.toInt())}"
         Text(
-            "${formatDuration(place.value.coerceAtMost(length).toInt())} / ${formatDuration(length.toInt())}",
+            time,
             color = Color.White,
             fontSize = 14.sp,
             lineHeight = 20.sp,
         )
-        Box(
-            Modifier
-                .padding(top = 6.dp)
+        // The room of the knob, there or not, so that the line does not move under the remote.
+        Spacer(
+            line
+                .semantics { contentDescription = time }
                 .fillMaxWidth()
-                .height(4.dp)
-                .clip(RoundedCornerShape(2.dp))
-                .background(Color.White.copy(alpha = 0.3f))
+                .height(20.dp)
                 .drawBehind {
                     val gone = if (length > 0) (place.value / length).toFloat().coerceIn(0f, 1f) else 0f
-                    drawRect(Tokens.brand, size = Size(size.width * gone, size.height))
+                    val thick = (if (focused) 6.dp else 4.dp).toPx()
+                    val top = Offset(0f, (size.height - thick) / 2)
+                    val round = CornerRadius(thick / 2)
+                    drawRoundRect(Color.White.copy(alpha = 0.3f), top, Size(size.width, thick), round)
+                    drawRoundRect(Tokens.brand, top, Size(size.width * gone, thick), round)
+                    if (focused) drawCircle(Color.White, KNOB.toPx() / 2, Offset(size.width * gone, size.height / 2))
                 },
         )
     }
@@ -529,10 +587,11 @@ private fun ClipColumn(
     modifier: Modifier,
 ) = Column(modifier, verticalArrangement = Arrangement.spacedBy(14.dp)) {
     val strings = LocalStrings.current
-    for (button in shown - TvClipButton.Play) {
+    for (button in shown) {
         val target = Modifier.focusRequester(focus.getValue(button))
         when (button) {
-            TvClipButton.Play -> Unit
+            // The disc in the middle, and the line at the foot.
+            TvClipButton.Play, TvClipButton.Seek -> continue
             TvClipButton.Follow -> Named(button, layers, "${if (clip.followed) strings.following else strings.follow} · ${clip.channelName}") {
                 FollowedAvatar(clip, mediaBaseUrl, target) { actions.onFollow(clip) }
             }
@@ -621,6 +680,7 @@ private fun Named(
 private val SIDE: Dp = 320.dp
 private val PLAY_DISC: Dp = 64.dp
 private val FOOT_HEIGHT: Dp = 100.dp
+private val KNOB: Dp = 18.dp
 private const val FADE = 200
 private const val SEEK_SHOWN_MILLIS = 1_500L
 private val FROM_START = Brush.horizontalGradient(0f to Color.Black.copy(alpha = 0.75f), 0.7f to Color.Black.copy(alpha = 0.6f), 1f to Color.Transparent)
@@ -646,6 +706,8 @@ private fun PreviewOf(state: ClipsState, layers: TvClipLayers = TvClipLayers(), 
                 offersMenu = true,
                 rail = null,
                 onBackStep = {},
+                onLeave = {},
+                keepsPlaying = true,
                 onTurn = {},
                 onRetry = {},
                 actions = ClipActions({}, {}, {}, { _, _ -> }, {}, {}, {}, {}, {}, {}),
