@@ -363,6 +363,7 @@ fun WatchContent(
     var settingsOpen by remember { mutableStateOf(false) }
     val watched = state as? WatchState.Playing
     val videoId = watched?.video?.id.orEmpty()
+    val agentOpen = videoAgent?.open == true && state is WatchState.Playing
     // How much of a sideways screen the picture fills. Where the last pinch
     // left it, for the next video and the next evening too: it was once this
     // video's alone, for fear of a choice made for one cutting the edges off
@@ -372,10 +373,11 @@ fun WatchContent(
     val sideways = fullscreen == Fullscreen.Landscape
     val aspect = watched?.playback?.pictureAspect ?: 0f
     var pinched by remember(videoId, sideways) { mutableStateOf<Boolean?>(null) }
-    val zoomedToFill = sideways && (pinched ?: opensFilled(watched?.fillsSideways == true, aspect))
+    // Whole beside the agent's panel, in a box about as wide as it is tall.
+    val mayFill = sideways && !agentOpen
+    val zoomedToFill = mayFill && (pinched ?: opensFilled(watched?.fillsSideways == true, aspect))
     val landscapeFill = remember { PictureFill(filled = false, scope) }
     LaunchedEffect(zoomedToFill) { landscapeFill.set(zoomedToFill) }
-    val agentOpen = videoAgent?.open == true && state is WatchState.Playing
     // The pane's, so a time seeks the speaker while one plays the video.
     val seekFor by rememberUpdatedState(videoAgent?.seek ?: { seconds: Int -> onSeek(seconds.toDouble()) })
     val goToMoment: (Int) -> Unit = remember { { seconds -> seekFor(seconds) } }
@@ -607,7 +609,7 @@ fun WatchContent(
                         // Sideways only: upright, filling the screen would crop
                         // a 16:9 picture to a sliver of its middle. And only a
                         // picture that is here, not one a speaker plays.
-                        mayPinch = { sideways && watched != null && cast == null },
+                        mayPinch = { mayFill && watched != null && cast == null },
                         fills = { true },
                         onFilled = {
                             pinched = it
@@ -723,8 +725,7 @@ fun WatchContent(
                             fill = {
                                 when (fullscreen) {
                                     Fullscreen.Portrait -> 0f
-                                    // Whole beside the agent's panel, in a box as wide as it is tall.
-                                    Fullscreen.Landscape -> if (agentOpen) 0f else landscapeFill.fraction
+                                    Fullscreen.Landscape -> landscapeFill.fraction
                                     Fullscreen.Off -> if (drag > 0f) 1f else 0f
                                 }
                             },
