@@ -78,6 +78,9 @@ data class NativeGlassPane(
      * sides run the same duration.
      */
     val visible: Boolean,
+    /** Where it goes as it fades, and comes back from, in points; see [LocalGlassDrift]. */
+    val driftX: Double,
+    val driftY: Double,
     val items: List<NativeGlassItem>,
     /**
      * A finger is on a control inside it, so the platform blooms the pane.
@@ -168,6 +171,8 @@ data class NativeGlassItem(
      * copy of it is a second place it can be wrong.
      */
     val tintArgb: Long,
+    /** The chosen one of a row, on a paler pill of its own: the tab the app is on. */
+    val lit: Boolean,
     /**
      * The rows of a menu this control opens, or empty for a plain button.
      *
@@ -190,6 +195,8 @@ data class NativeGlassMenuRow(
     val id: String,
     val label: String,
     val checked: Boolean,
+    /** The heading this row stands under, or empty; see [MenuAction.section]. */
+    val section: String,
 )
 
 /**

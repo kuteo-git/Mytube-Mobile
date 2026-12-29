@@ -558,6 +558,36 @@ interface Strings {
     val tvAgentHearing: String
     val tvAgentNotHeard: String
     val tvAgentType: String
+
+    /** The TikTok tab, and the pages its corner button opens. */
+    val navClips: String
+    val clipsMenu: String
+    /** The subtitles in the language a clip is spoken in. */
+    val clipsOriginalWords: String
+    val clipsAsking: String
+    val clipsAllSeen: String
+    val clipsAllSeenDetail: String
+    val clipsThatIsAll: String
+    val clipsSavedTitle: String
+    val clipsNoSaved: String
+    val clipsNoSavedDetail: String
+    val clipsFollowedTitle: String
+    val clipsNoFollowed: String
+    val clipsNoFollowedDetail: String
+    val clipsGenresTitle: String
+    val clipsGenresDetail: String
+    val clipsRegionsTitle: String
+    val clipsRegionsDetail: String
+    val follow: String
+    val following: String
+    val settingsClips: String
+    val settingsClipsDetail: String
+
+    /** A genre of clips by the server's key; the key itself for one this app does not know. */
+    fun clipGenre(key: String): String
+
+    /** A country clips come from, the same way. */
+    fun clipRegion(key: String): String
 }
 
 /** The units a relative time is expressed in, largest first. */
@@ -940,6 +970,58 @@ object EnglishStrings : Strings {
     override val settingsMiniPlayer = "Mini player"
     override val settingsMiniPlayerDetail = "Back, or OK held, keeps the video playing in the corner. Off: Back stops it"
     override val turnVideoOff = "Turn video off"
+
+    override val navClips = "TikTok"
+    override val clipsMenu = "Saved, channels, genres, countries"
+    override val clipsOriginalWords = "Original"
+    override val clipsAsking = "Finding clips"
+    override val clipsAllSeen = "No new clips right now"
+    override val clipsAllSeenDetail = "New ones are being fetched and will appear here."
+    override val clipsThatIsAll = "That is all of them"
+    override val clipsSavedTitle = "Saved clips"
+    override val clipsNoSaved = "No saved clips"
+    override val clipsNoSavedDetail = "Press Save on a TikTok clip and it stays here, kept at home."
+    override val clipsFollowedTitle = "Followed channels"
+    override val clipsNoFollowed = "No channels followed"
+    override val clipsNoFollowedDetail = "Follow a channel on a clip and its new clips come first."
+    override val clipsGenresTitle = "Genres"
+    override val clipsGenresDetail = "Most clips are from the genres ticked here. None ticked is all of them."
+    override val clipsRegionsTitle = "Countries"
+    override val clipsRegionsDetail = "Clips come from the countries ticked here, more of them from those watched longer. At least one stays ticked."
+    override val follow = "Follow"
+    override val following = "Following"
+    override val settingsClips = "TikTok tab"
+    override val settingsClipsDetail = "Short clips chosen for this profile"
+
+    override fun clipRegion(key: String) = when (key) {
+        "vn" -> chartVietnam
+        "us" -> chartUnitedStates
+        "kr" -> "South Korea"
+        "jp" -> "Japan"
+        else -> key
+    }
+
+    override fun clipGenre(key: String) = when (key) {
+        "animation" -> "Animation"
+        "entertainment" -> "Entertainment"
+        "beauty" -> "Beauty"
+        "games" -> "Games"
+        "comedy" -> "Comedy"
+        "life" -> "Everyday life"
+        "drama" -> "Stories and drama"
+        "fashion" -> "Fashion"
+        "food" -> "Food and travel"
+        "sport" -> "Sport"
+        "animals" -> "Animals"
+        "news" -> "News"
+        "cars" -> "Cars"
+        "knowledge" -> "Science and knowledge"
+        "health" -> "Health"
+        "tech" -> "Technology"
+        "music" -> "Music"
+        "trending" -> "Trending"
+        else -> key
+    }
 }
 
 object VietnameseStrings : Strings {
@@ -1314,6 +1396,58 @@ object VietnameseStrings : Strings {
     override val settingsMiniPlayer = "Thu nhỏ video"
     override val settingsMiniPlayerDetail = "Nút Back, hoặc giữ OK, cho video chạy tiếp ở góc màn hình. Tắt: Back dừng hẳn video"
     override val turnVideoOff = "Tắt video"
+
+    override val navClips = "TikTok"
+    override val clipsMenu = "Đã lưu, kênh, thể loại, quốc gia"
+    override val clipsOriginalWords = "Bản gốc"
+    override val clipsAsking = "Đang tìm clip"
+    override val clipsAllSeen = "Chưa có clip mới"
+    override val clipsAllSeenDetail = "Clip mới đang được tải về và sẽ hiện ở đây."
+    override val clipsThatIsAll = "Hết danh sách rồi"
+    override val clipsSavedTitle = "Clip đã lưu"
+    override val clipsNoSaved = "Chưa lưu clip nào"
+    override val clipsNoSavedDetail = "Bấm Lưu ở một clip TikTok, clip sẽ nằm ở đây và được giữ ở nhà."
+    override val clipsFollowedTitle = "Kênh đang theo dõi"
+    override val clipsNoFollowed = "Chưa theo dõi kênh nào"
+    override val clipsNoFollowedDetail = "Bấm Theo dõi ở một clip, clip mới của kênh đó sẽ được ưu tiên."
+    override val clipsGenresTitle = "Thể loại"
+    override val clipsGenresDetail = "Phần lớn clip thuộc các thể loại được chọn ở đây. Không chọn gì là lấy tất cả."
+    override val clipsRegionsTitle = "Quốc gia"
+    override val clipsRegionsDetail = "Clip được lấy từ các nước được chọn ở đây, nước nào xem lâu hơn thì ra nhiều hơn. Luôn phải chọn ít nhất một nước."
+    override val follow = "Theo dõi"
+    override val following = "Đang theo dõi"
+    override val settingsClips = "Tab TikTok"
+    override val settingsClipsDetail = "Clip ngắn chọn riêng cho hồ sơ này"
+
+    override fun clipRegion(key: String) = when (key) {
+        "vn" -> chartVietnam
+        "us" -> chartUnitedStates
+        "kr" -> "Hàn Quốc"
+        "jp" -> "Nhật Bản"
+        else -> key
+    }
+
+    override fun clipGenre(key: String) = when (key) {
+        "animation" -> "Hoạt hình"
+        "entertainment" -> "Giải trí"
+        "beauty" -> "Làm đẹp"
+        "games" -> "Game"
+        "comedy" -> "Hài"
+        "life" -> "Đời sống"
+        "drama" -> "Truyện và phim ngắn"
+        "fashion" -> "Thời trang"
+        "food" -> "Ẩm thực và du lịch"
+        "sport" -> "Thể thao"
+        "animals" -> "Động vật"
+        "news" -> "Tin tức"
+        "cars" -> "Xe"
+        "knowledge" -> "Khoa học và kiến thức"
+        "health" -> "Sức khoẻ"
+        "tech" -> "Công nghệ"
+        "music" -> "Âm nhạc"
+        "trending" -> "Đang thịnh hành"
+        else -> key
+    }
 }
 
 enum class Language(val code: String) {

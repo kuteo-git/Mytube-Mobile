@@ -11,6 +11,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.PointerType
 import androidx.compose.ui.unit.Density
+import com.mytube.app.ui.shell.restingPage
 import com.mytube.app.ui.shell.swipePaging
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -75,6 +76,28 @@ class TabSwipeGestureTest {
         }
         assertEquals(1, tabs.currentPage, "the tabs did not move on")
         assertEquals(4, chips.currentPage)
+    }
+
+    /** Else the clips play, and the video stops, under a finger that may yet go back. */
+    @Test
+    fun aTabHalfSwipedToIsNotTheOneAtRest() = onSwing {
+        val tabs = PagerState { 4 }
+        val chips = PagerState(currentPage = 4) { 5 }
+        drive(tabs, chips) { scene, frame ->
+            assertEquals(0, tabs.restingPage)
+            var at = Offset(width - 100f, 1000f)
+            scene.sendPointerEvent(PointerEventType.Press, at, timeMillis = 0, type = PointerType.Touch)
+            repeat(30) {
+                at -= Offset(25f, 0f)
+                scene.sendPointerEvent(PointerEventType.Move, at, timeMillis = 16L * (it + 1), type = PointerType.Touch)
+                frame()
+            }
+            assertEquals(1, tabs.currentPage, "the drag did not pass half way")
+            assertEquals(null, tabs.restingPage)
+            scene.sendPointerEvent(PointerEventType.Release, at, timeMillis = 600, type = PointerType.Touch)
+            repeat(60) { frame() }
+            assertEquals(1, tabs.restingPage)
+        }
     }
 
     @Test

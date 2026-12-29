@@ -1,8 +1,10 @@
 package com.mytube.app.ui.shell
 
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.runtime.rememberUpdatedState
@@ -36,6 +38,8 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.mutableStateMapOf
@@ -48,6 +52,7 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.lerp as lerpColor
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onSizeChanged
@@ -58,6 +63,8 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.DpOffset
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.lerp
@@ -68,6 +75,8 @@ import com.mytube.app.ui.home.Space
 import com.mytube.app.ui.i18n.LocalStrings
 import com.mytube.app.ui.shell.rememberSelectionTick
 import com.mytube.app.ui.theme.Tokens
+import com.mytube.app.ui.watch.CONTROLS_FADE_MILLIS
+import kotlinx.coroutines.flow.collectLatest
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.abs
@@ -91,7 +100,7 @@ import kotlin.math.roundToInt
  * capsule sits as a fifth cell the way Facebook's does.
  */
 enum class Tab {
-    Home, Films, History, Subscriptions, Library, Settings;
+    Home, Clips, Films, History, Subscriptions, Library, Settings;
 }
 
 /**
@@ -101,10 +110,12 @@ enum class Tab {
  *
  * The television's are YouTube's TV app's: Subscriptions on the rail, and
  * History inside Library with the playlists and Saved. The phone keeps
- * History as a tab, the shelf it reaches for most after Home.
+ * History as a tab, the shelf it reaches for most after Home. TikTok's clips
+ * are upright and swiped: the phone's only, until switched off in Settings.
  */
-fun shellTabs(filmsShown: Boolean, television: Boolean): List<Tab> = Tab.entries.filter { tab ->
+fun shellTabs(filmsShown: Boolean, clipsShown: Boolean, television: Boolean): List<Tab> = Tab.entries.filter { tab ->
     when (tab) {
+        Tab.Clips -> clipsShown && !television
         Tab.Films -> filmsShown
         Tab.History -> !television
         Tab.Subscriptions, Tab.Library -> television
@@ -128,49 +139,44 @@ fun AppShell(
     /** The held search button let go. */
     onSearchRelease: () -> Unit = {},
     /**
-     * How far the two bars have slid out of the way: 0 down, 1 gone.
-     *
-     * They leave while the reader is moving *down* a feed, which is the
-     * behaviour every phone app with floating chrome has and this one did not:
-     * two bars permanently occupying 136dp of a 2532px phone, on a screen whose
-     * entire purpose is a column of pictures. They come back the moment a scroll
-     * turns upward, so nothing is ever more than a flick away.
-     *
-     * **Animated by the caller, not here.** It was a boolean and the spring
-     * lived inside this composable, which meant the miniplayer — a sibling of
-     * the shell, not a child — had no way to read the same number, so it stayed
-     * put while the tab bar it sits on slid away and ended up floating over the
-     * feed. One value, animated once, used by everything that has to move with
-     * the bars.
+     * Whether the tab bar is to go: it leaves with everything else over a clip
+     * on the TikTok tab. Read outside composition, since it changes under a
+     * swipe.
      */
-    barsHidden: Float = 0f,
+    barLeaves: () -> Boolean,
+    /**
+     * What is behind the bar is the platform's own view, at rest: a clip, which
+     * no recording of Compose's holds. Where the platform can draw glass
+     * ([LocalNativeGlass]) it draws the bar's too, over the picture itself.
+     */
+    platformBar: Boolean,
     /**
      * How far the **top** bar and everything pinned under it have left, 0 to 1.
      *
-     * A second number, and the reason is that the two bars are asked to get out
-     * of the way for different reasons. `barsHidden` above is suppressed while
-     * the miniplayer is resting on the tab bar, because sliding that bar away
-     * takes the player with it. Nothing rests on the top bar, so nothing keeps
-     * it — and for a while it was handed `barsHidden` anyway, which meant a
-     * reader scrolling a feed with anything playing kept the chip row on screen
-     * for ever. See [barTravel].
+     * Its own number, not the bottom bar's: that one stays while the miniplayer
+     * rests on it, and nothing rests on this one. Handed the same, a reader
+     * scrolling a feed with anything playing kept the chip row on screen for
+     * ever. See [barTravel].
      *
-     * Defaulted to `barsHidden`'s own value by the caller rather than here:
-     * a default of 0 would leave a caller that forgot it with a top bar nailed
-     * open, which is the bug this parameter exists to end.
+     * No default: a caller that forgot it would have a top bar nailed open,
+     * which is the bug this parameter exists to end.
      */
-    topHidden: Float = barsHidden,
+    topHidden: Float,
     /**
      * How far the bar has narrowed to make room for the miniplayer: 0 whole,
      * 1 collapsed.
      *
-     * Separate from [barsHidden] because they are two answers to one question
-     * and only one can be right at a time — see `BottomBar`. Animated by the
-     * caller for [barsHidden]'s reason: the miniplayer is a sibling of this
-     * shell and has to move on the same number, and a spring living in here
-     * would be a number it cannot read.
+     * Animated by the caller: the miniplayer is a sibling of this shell and has
+     * to move on the same number, and a spring living in here would be a number
+     * it cannot read.
      */
     collapse: Float = 0f,
+    /**
+     * Paints the bar instead of sampling the page, and records nothing: the
+     * clips' picture is the platform's own view, which no recording holds, and
+     * recording around it would cost every frame of a swipe.
+     */
+    paintsBars: Boolean = false,
     /**
      * What the top bar holds, under the status inset. Empty on most tabs.
      *
@@ -202,7 +208,7 @@ fun AppShell(
     // composable, because the miniplayer is a *sibling* of the shell — it sits
     // over whichever screen is showing, including screens that are not this one
     // — and a state created here would be invisible to it.
-    val backdrop = LocalBackdrop.current
+    val backdrop = LocalBackdrop.current.takeUnless { paintsBars }
     // Withdrawn on the way out, like every page's — see [LocalGlassSourceActive].
     val source = if (backdrop != null && LocalGlassSourceActive.current) {
         Modifier.layerBackdrop(backdrop)
@@ -266,20 +272,23 @@ fun AppShell(
                     },
             )
 
-            BottomBar(
-                current = current,
-                tabs = tabs,
-                position = position,
-                onSelect = onSelect,
-                strings = { tab -> tabLabel(tab, strings) },
-                onSearch = onSearch,
-                onSearchHold = onSearchHold,
-                onSearchRelease = onSearchRelease,
-                searchLabel = strings.search,
-                hidden = barsHidden,
-                collapse = collapse,
-                modifier = Modifier.align(Alignment.BottomCenter),
-            )
+            CompositionLocalProvider(LocalBackdrop provides backdrop) {
+                BottomBar(
+                    current = current,
+                    tabs = tabs,
+                    position = position,
+                    onSelect = onSelect,
+                    strings = { tab -> tabLabel(tab, strings) },
+                    onSearch = onSearch,
+                    onSearchHold = onSearchHold,
+                    onSearchRelease = onSearchRelease,
+                    searchLabel = strings.search,
+                    leaves = barLeaves,
+                    platformDrawn = platformBar && LocalNativeGlass.current && collapse == 0f,
+                    collapse = collapse,
+                    modifier = Modifier.align(Alignment.BottomCenter),
+                )
+            }
         }
     }
 }
@@ -399,14 +408,16 @@ private fun BottomBar(
     onSearchHold: (() -> Unit)?,
     onSearchRelease: () -> Unit,
     searchLabel: String,
-    hidden: Float,
+    /** See `barLeaves` of [AppShell]. */
+    leaves: () -> Boolean,
+    /** Its glass and glyphs are the platform's ([PlatformBar]); what is here only takes the touches. */
+    platformDrawn: Boolean,
     /**
      * 0 while the bar is whole, 1 once it has narrowed to the selected tab.
      *
-     * Collapsing is a *shape*, not a disappearance. With nothing playing the bar
-     * slides off the bottom on scroll, which is what [hidden] does and what this
-     * app has always done; with the miniplayer up it cannot, because sliding
-     * would take away the one thing on screen saying something is still playing.
+     * Collapsing is a *shape*, not a disappearance: sliding away would take the
+     * miniplayer with it, the one thing on screen saying something is still
+     * playing.
      *
      * So the capsule narrows to a circle holding the selected glyph alone, the
      * other two tabs shrink to nothing, and the space that opens between it and
@@ -431,10 +442,17 @@ private fun BottomBar(
     // Taptic generators warming up for the same row.
     val tick = rememberSelectionTick()
 
+    val hidden = remember { Animatable(0f) }
+    val leaving by rememberUpdatedState(leaves)
+    LaunchedEffect(Unit) {
+        snapshotFlow { leaving() }.collectLatest { hidden.animateTo(if (it) 1f else 0f, tween(CONTROLS_FADE_MILLIS)) }
+    }
+    // Under the platform's glass there is to be the picture and nothing else.
+    val painted by animateFloatAsState(if (platformDrawn) 0f else 1f, tween(CONTROLS_FADE_MILLIS), label = "painted-bar")
+
     Box(
         modifier
             .fillMaxWidth()
-            .offset { IntOffset(0, (hidden * height).roundToInt()) }
             // The margins are outside the pane and the home indicator's inset is
             // one of them: a floating capsule keeps its shape and moves, where
             // the full-width band it replaces stretched down to the screen's
@@ -483,8 +501,28 @@ private fun BottomBar(
         val tabsWidth = lerp(tabsWhole, circle, collapse)
         val itemWhole = tabsWhole / tabs.size
 
+        val barPress = remember { MutableInteractionSource() }
+        val searchSource = remember { MutableInteractionSource() }
+        val currentIndex = tabs.indexOf(current)
+        var dragFrom by remember { mutableStateOf<Int?>(null) }
+        var dragAt by remember { mutableStateOf(currentIndex) }
+
         Row(
-            Modifier.fillMaxWidth().height(Size.topBar),
+            Modifier
+                .fillMaxWidth()
+                .height(Size.topBar)
+                // Moved as it is placed, for the top bar's reason, and gone,
+                // not placed at all: it takes no touch. Never the platform's
+                // panes with it: they are drawn where they stand at rest, and
+                // one that appeared as this moved was drawn off the screen.
+                .layout { measurable, constraints ->
+                    val bar = measurable.measure(constraints)
+                    layout(bar.width, bar.height) {
+                        val gone = hidden.value
+                        if (gone < 1f) bar.place(0, (gone * height).roundToInt())
+                    }
+                }
+                .graphicsLayer { alpha = painted * (1f - hidden.value) },
             verticalAlignment = Alignment.CenterVertically,
         ) {
             // **The whole capsule blooms, not the glyph inside it.**
@@ -496,7 +534,6 @@ private fun BottomBar(
             // what is painted. Here the capsule is painted by `BarBackdrop`
             // and the tabs inside draw a glyph and a word, so a press on a tab
             // could only ever move those. See [LocalPressHost].
-            val barPress = remember { MutableInteractionSource() }
             // One object, three readers: the capsule's squash, the capsule's
             // own material and the travelling pill. Two `rememberGlassPress`
             // calls on the same source would animate in step today and be two
@@ -507,9 +544,6 @@ private fun BottomBar(
             // while a finger is dragging across the bar: the pill is a picker
             // that follows the thumb, and the screen only changes when the
             // thumb lifts.
-            val currentIndex = tabs.indexOf(current)
-            var dragFrom by remember { mutableStateOf<Int?>(null) }
-            var dragAt by remember { mutableStateOf(currentIndex) }
             var leftItsTab by remember { mutableStateOf(false) }
             // Where the pages stand, so a swipe between tabs carries the pill
             // with the finger; at rest it is the current tab.
@@ -746,7 +780,6 @@ private fun BottomBar(
             // Square, so `GLASS_SHAPE` at 50 percent draws a circle. No label:
             // the tabs carry one because they name a place among three, and a
             // magnifier alone has never needed telling apart from anything.
-            val searchSource = remember { MutableInteractionSource() }
             val searchPress = rememberGlassPress(searchSource)
             // A hold that began, so its release is the agent's to hear.
             var holding by remember { mutableStateOf(false) }
@@ -796,9 +829,60 @@ private fun BottomBar(
                 )
             }
         }
+        if (platformDrawn) {
+            PlatformBar(tabs, lit = tabs[if (dragFrom != null) dragAt else currentIndex], itemWhole, leaves, barPress, searchSource)
+        }
         }
     }
 }
+
+/**
+ * The bar's two panes as the platform draws them, over the clip: the tabs, and
+ * search beside them. They measure what the bar under them measures and take
+ * no touch.
+ */
+@Composable
+private fun PlatformBar(
+    tabs: List<Tab>,
+    lit: Tab,
+    itemWidth: Dp,
+    leaves: () -> Boolean,
+    barPress: MutableInteractionSource,
+    searchPress: MutableInteractionSource,
+) = CompositionLocalProvider(
+    LocalGlassVisible provides (LocalGlassVisible.current && !leaves()),
+    LocalGlassDrift provides DpOffset(0.dp, BAR_DRIFT),
+) {
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+        GlassPane("bar-tabs", GlassPaneShape.Capsule, press = barPress) {
+            Row {
+                tabs.forEach { tab ->
+                    GlassItem(
+                        id = "bar-${tab.name}",
+                        symbol = tab.symbol(selected = tab == lit),
+                        pointSize = BAR_GLYPH_POINTS,
+                        tintArgb = (if (tab == lit) Tokens.brand else Tokens.text2).toArgb().toLong() and 0xFFFFFFFFL,
+                        lit = tab == lit,
+                    ) { Box(Modifier.size(itemWidth, Size.topBar)) }
+                }
+            }
+        }
+        GlassPane("bar-search", GlassPaneShape.Capsule, press = searchPress) {
+            GlassItem(
+                id = "bar-search-glyph",
+                symbol = "magnifyingglass",
+                pointSize = BAR_GLYPH_POINTS,
+                tintArgb = Tokens.text2.toArgb().toLong() and 0xFFFFFFFFL,
+            ) { Box(Modifier.size(Size.topBar)) }
+        }
+    }
+}
+
+/** How far the platform's bar goes down as it fades, as far as the controls over a clip go. */
+private val BAR_DRIFT = 40.dp
+
+/** An SF Symbol of this size fills what [TabGlyph] fills at 28dp. */
+private const val BAR_GLYPH_POINTS = 22.0
 
 @Composable
 private fun TabItem(

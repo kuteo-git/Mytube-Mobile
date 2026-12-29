@@ -196,9 +196,16 @@ final class AvEngine: NSObject, IosEngine {
 
 /// Holds the layer AVPlayer draws into, at its own size, without the quarter
 /// second CoreAnimation gives a layer added by hand.
-private final class PictureView: UIView {
+final class PictureView: UIView {
     var gravity: AVLayerVideoGravity = .resizeAspect {
         didSet { if gravity != oldValue { place() } }
+    }
+
+    /// How much larger than the view the layer is, about its middle. The layer
+    /// and not a transform of the view, whose frame moves at every frame of a
+    /// swipe and means nothing under one.
+    var zoom = 1.0 {
+        didSet { if zoom != oldValue { place() } }
     }
 
     var picture: AVPlayerLayer? {
@@ -227,7 +234,7 @@ private final class PictureView: UIView {
         CATransaction.begin()
         CATransaction.setDisableActions(true)
         picture?.videoGravity = gravity
-        picture?.frame = bounds
+        picture?.frame = bounds.insetBy(dx: bounds.width * (1 - zoom) / 2, dy: bounds.height * (1 - zoom) / 2)
         CATransaction.commit()
     }
 }
@@ -260,4 +267,5 @@ extension UIView {
 /// Handed to Kotlin through `MainViewController`.
 final class PlayerEngines: NSObject, IosEngineFactory {
     func create(film: Bool) -> IosEngine { film ? VlcKitEngine() : AvEngine() }
+    func createClip() -> IosClipPicture { ClipPlayer() }
 }

@@ -13,6 +13,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
  */
 internal fun tabIcon(tab: Tab): ImageVector = when (tab) {
     Tab.Home -> HomeIcon
+    Tab.Clips -> ClipsTabIcon
     Tab.Films -> FilmsTabIcon
     Tab.History -> HistoryTabIcon
     Tab.Subscriptions -> SubscriptionsTabIcon
@@ -114,6 +115,7 @@ private val SettingsIcon: ImageVector by lazy {
 /** A tab's name, for both shells' labels — the phone's bar and the television's rail. */
 fun tabLabel(tab: Tab, strings: Strings): String = when (tab) {
     Tab.Home -> strings.navHome
+    Tab.Clips -> strings.navClips
     Tab.Films -> strings.navFilms
     Tab.History -> strings.historyTitle
     Tab.Subscriptions -> strings.subscriptionsTitle
@@ -131,5 +133,16 @@ internal val SearchIcon: ImageVector by lazy {
         curveTo(4f, 7.1f, 7.1f, 4f, 11f, 4f)
         close()
         moveTo(16.2f, 16.2f); lineTo(21f, 21f)
+    }
+}
+
+/** A clip: a square with a play mark. */
+internal val ClipsTabIcon: ImageVector by lazy {
+    stroke("Clips") {
+        moveTo(7f, 4f); lineTo(17f, 4f); quadTo(20f, 4f, 20f, 7f)
+        lineTo(20f, 17f); quadTo(20f, 20f, 17f, 20f)
+        lineTo(7f, 20f); quadTo(4f, 20f, 4f, 17f)
+        lineTo(4f, 7f); quadTo(4f, 4f, 7f, 4f); close()
+        moveTo(10f, 8.5f); lineTo(15.5f, 12f); lineTo(10f, 15.5f); close()
     }
 }

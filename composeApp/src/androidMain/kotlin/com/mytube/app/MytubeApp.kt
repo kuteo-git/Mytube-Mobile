@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.res.Configuration
 import androidx.media3.common.util.UnstableApi
 import com.mytube.app.data.local.AndroidSettingsDataSource
+import com.mytube.app.player.AndroidClipPlayers
 import com.mytube.app.player.AndroidVideoPlayerFactory
 
 /**
@@ -27,6 +28,7 @@ object MytubeApp {
         instance ?: AppContainer(
             settings = AndroidSettingsDataSource(context),
             playerFactory = AndroidVideoPlayerFactory(context),
+            clipPlayers = { AndroidClipPlayers(context) },
             television = context.isTelevision(),
         ).also { instance = it }
     }

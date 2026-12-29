@@ -115,6 +115,7 @@ struct PlayerGlass: View {
                 // `CONTROLS_FADE_MILLIS` in `PlayerControls.kt`, 0.2 here, and
                 // both say so.
                 .opacity(pane.visible ? 1 : 0)
+                .offset(x: pane.visible ? 0 : pane.driftX, y: pane.visible ? 0 : pane.driftY)
                 .animation(.easeInOut(duration: 0.2), value: pane.visible)
                 .allowsHitTesting(false)
                 .transition(.opacity)
@@ -150,6 +151,12 @@ struct PlayerGlass: View {
     @ViewBuilder
     private func face(_ item: NativeGlassItem) -> some View {
         ZStack {
+            // `PILL_WASH` and the pill's inset in Kotlin.
+            Capsule()
+                .fill(.white.opacity(0.12))
+                .padding(4)
+                .opacity(item.lit ? 1 : 0)
+                .animation(.easeInOut(duration: 0.2), value: item.lit)
             if item.dot {
                 Circle().frame(width: item.width, height: item.height)
             } else if item.symbol.isEmpty {
@@ -350,11 +357,7 @@ private struct SystemMenu: UIViewRepresentable {
 
     func updateUIView(_ button: SystemMenuButton, context: Context) {
         button.itemId = item.id
-        let menu = UIMenu(children: item.menu.map { row in
-            UIAction(title: row.label, state: row.checked ? .on : .off) { _ in
-                NativeGlassBridge.shared.pressItem(id: row.id)
-            }
-        })
+        let menu = UIMenu(children: Self.elements(item.menu))
         // Opening presses the item, so Kotlin asks for fresh rows; they land
         // here while the menu is open and replace the ones on screen.
         if button.isOpen {
@@ -365,6 +368,26 @@ private struct SystemMenu: UIViewRepresentable {
         if !shown && button.isOpen {
             button.contextMenuInteraction?.dismissMenu()
         }
+    }
+}
+
+@available(iOS 26.0, *)
+extension SystemMenu {
+    /// The rows, those under one heading together beneath it.
+    fileprivate static func elements(_ rows: [NativeGlassMenuRow]) -> [UIMenuElement] {
+        var sections: [(title: String, rows: [UIAction])] = []
+        for row in rows {
+            let action = UIAction(title: row.label, state: row.checked ? .on : .off) { _ in
+                NativeGlassBridge.shared.pressItem(id: row.id)
+            }
+            if let last = sections.last, last.title == row.section {
+                sections[sections.count - 1].rows.append(action)
+            } else {
+                sections.append((row.section, [action]))
+            }
+        }
+        guard sections.count > 1 else { return sections.first?.rows ?? [] }
+        return sections.map { UIMenu(title: $0.title, options: .displayInline, children: $0.rows) }
     }
 }
 

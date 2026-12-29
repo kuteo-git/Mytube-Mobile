@@ -13,6 +13,7 @@
 		A1000106000000000000001 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = A1000207000000000000001 /* Assets.xcassets */; };
 		A1000107000000000000001 /* VlcEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000208000000000000001 /* VlcEngine.swift */; };
 		A100010D000000000000001 /* AvEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = A100020D000000000000001 /* AvEngine.swift */; };
+		A100010E000000000000001 /* ClipPlayer.swift in Sources */ = {isa = PBXBuildFile; fileRef = A100020E000000000000001 /* ClipPlayer.swift */; };
 		A1000108000000000000001 /* VlcInternals.m in Sources */ = {isa = PBXBuildFile; fileRef = A1000209000000000000001 /* VlcInternals.m */; };
 		A1000109000000000000001 /* MobileVLCKit.xcframework in Frameworks */ = {isa = PBXBuildFile; fileRef = A100020C000000000000001 /* MobileVLCKit.xcframework */; };
 		A100010A000000000000001 /* MobileVLCKit.xcframework in Embed Frameworks */ = {isa = PBXBuildFile; fileRef = A100020C000000000000001 /* MobileVLCKit.xcframework */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
@@ -25,6 +26,7 @@
 		A1000207000000000000001 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		A1000208000000000000001 /* VlcEngine.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VlcEngine.swift; sourceTree = "<group>"; };
 		A100020D000000000000001 /* AvEngine.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AvEngine.swift; sourceTree = "<group>"; };
+		A100020E000000000000001 /* ClipPlayer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ClipPlayer.swift; sourceTree = "<group>"; };
 		A1000209000000000000001 /* VlcInternals.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = VlcInternals.m; sourceTree = "<group>"; };
 		A100020A000000000000001 /* VlcInternals.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = VlcInternals.h; sourceTree = "<group>"; };
 		A100020B000000000000001 /* iosApp-Bridging-Header.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = "iosApp-Bridging-Header.h"; sourceTree = "<group>"; };
@@ -76,6 +78,7 @@
 				A1000206000000000000001 /* PlayerGlass.swift */,
 				A1000208000000000000001 /* VlcEngine.swift */,
 				A100020D000000000000001 /* AvEngine.swift */,
+				A100020E000000000000001 /* ClipPlayer.swift */,
 				A100020A000000000000001 /* VlcInternals.h */,
 				A1000209000000000000001 /* VlcInternals.m */,
 				A100020B000000000000001 /* iosApp-Bridging-Header.h */,
@@ -186,6 +189,7 @@
 				A1000105000000000000001 /* PlayerGlass.swift in Sources */,
 				A1000107000000000000001 /* VlcEngine.swift in Sources */,
 				A100010D000000000000001 /* AvEngine.swift in Sources */,
+				A100010E000000000000001 /* ClipPlayer.swift in Sources */,
 				A1000108000000000000001 /* VlcInternals.m in Sources */,
 				A1000101000000000000001 /* iOSApp.swift in Sources */,
 			);

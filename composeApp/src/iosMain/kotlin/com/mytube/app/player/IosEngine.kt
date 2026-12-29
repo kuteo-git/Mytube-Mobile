@@ -28,6 +28,9 @@ interface IosEngine : CoarseEngine {
 /** Builds the engine for a film, or for everything else. */
 interface IosEngineFactory {
     fun create(film: Boolean): IosEngine
+
+    /** One of the clips tab's three players. */
+    fun createClip(): IosClipPicture
 }
 
 /**

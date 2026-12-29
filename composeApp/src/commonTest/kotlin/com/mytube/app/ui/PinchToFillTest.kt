@@ -1,5 +1,6 @@
 package com.mytube.app.ui
 
+import com.mytube.app.ui.watch.opensFilled
 import com.mytube.app.ui.watch.pinchFraction
 import com.mytube.app.ui.watch.settlesFilled
 import kotlin.test.Test
@@ -37,5 +38,15 @@ class PinchToFillTest {
         assertFalse(settlesFilled(pinchFraction(zoom = 1.05f, filled = false)))
         assertFalse(settlesFilled(pinchFraction(zoom = 0.85f, filled = true)))
         assertTrue(settlesFilled(pinchFraction(zoom = 0.97f, filled = true)))
+    }
+
+    @Test
+    fun aVideoOpensAsTheLastPinchLeftThemUnlessItIsNotWide() {
+        assertTrue(opensFilled(remembered = true, aspect = 16f / 9f))
+        assertTrue(opensFilled(remembered = true, aspect = 2.39f))
+        assertFalse(opensFilled(remembered = false, aspect = 16f / 9f))
+        assertFalse(opensFilled(remembered = true, aspect = 4f / 3f))
+        assertFalse(opensFilled(remembered = true, aspect = 9f / 16f))
+        assertFalse(opensFilled(remembered = true, aspect = 0f), "a shape not known yet")
     }
 }

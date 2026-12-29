@@ -20,6 +20,7 @@ import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
 
 /**
@@ -79,6 +80,8 @@ fun GlassPane(
     id: String,
     shape: GlassPaneShape,
     modifier: Modifier = Modifier,
+    /** What is pressed when the pane is, for one whose controls stand beside it and not in it. */
+    press: MutableInteractionSource? = null,
     content: @Composable () -> Unit,
 ) {
     // The pane is the button, so the pane is what blooms.
@@ -88,7 +91,7 @@ fun GlassPane(
     // ever move the glyph. Reported that way about the player's controls, and
     // measured: the changed box under a held finger was the icon's own bounds
     // to the pixel. See [LocalPressHost].
-    val pressSource = remember { MutableInteractionSource() }
+    val pressSource = press ?: remember { MutableInteractionSource() }
 
     if (!LocalNativeGlass.current) {
         Box(modifier.pressHost(pressSource).pictureGlass(shape.compose())) {
@@ -117,6 +120,8 @@ fun GlassPane(
                     height = (layout.size.height / density).toDouble(),
                     cornerRadius = shape.radius,
                     visible = true,
+                    driftX = 0.0,
+                    driftY = 0.0,
                     items = emptyList(),
                     pressed = false,
                 )
@@ -147,9 +152,18 @@ fun GlassPane(
     // beside it had already gone. The flag is pushed at the *start* of the fade,
     // and both sides run the same duration.
     val visible = LocalGlassVisible.current
-    LaunchedEffect(pane, contents, visible, pressed) {
+    val drift = LocalGlassDrift.current
+    LaunchedEffect(pane, contents, visible, pressed, drift) {
         if (pane.width > 0.0) {
-            NativeGlassRegistry.put(pane.copy(items = contents, visible = visible, pressed = pressed))
+            NativeGlassRegistry.put(
+                pane.copy(
+                    items = contents,
+                    visible = visible,
+                    pressed = pressed,
+                    driftX = drift.x.value.toDouble(),
+                    driftY = drift.y.value.toDouble(),
+                ),
+            )
         }
     }
 
@@ -208,6 +222,8 @@ fun GlassItem(
     alignStart: Boolean = false,
     /** `0xAARRGGBB`, or 0 for white. */
     tintArgb: Long = 0L,
+    /** The chosen one of a row, on a paler pill of its own; see [NativeGlassItem.lit]. */
+    lit: Boolean = false,
     /**
      * A menu the platform opens from this control, or empty for none. Read only
      * where the platform draws the glass; elsewhere `content` opens its own
@@ -238,7 +254,7 @@ fun GlassItem(
     val rows = menu.mapIndexed { i, action ->
         val rowId = "$id/menu/$i"
         NativeGlassRegistry.presses[rowId] = { tick(); action.onClick() }
-        NativeGlassMenuRow(id = rowId, label = action.label, checked = action.checked)
+        NativeGlassMenuRow(id = rowId, label = action.label, checked = action.checked, section = action.section)
     }
 
     // Re-registered on every recomposition, because the lambda is usually a new
@@ -269,6 +285,7 @@ fun GlassItem(
                 badgeArgb = badgeArgb,
                 alignStart = alignStart,
                 tintArgb = tintArgb,
+                lit = lit,
                 menu = rows,
             )
         },
@@ -279,11 +296,11 @@ fun GlassItem(
     // key. A rectangle that has not moved fires no `onGloballyPositioned`, so a
     // clock whose text changed each second — and it does — would otherwise show
     // the time it had when the controls appeared.
-    LaunchedEffect(placed, on, symbol, text, opacity, badgeArgb, rows) {
+    LaunchedEffect(placed, on, symbol, text, opacity, badgeArgb, tintArgb, lit, rows) {
         if (placed.width > 0.0) {
             sink[id] = placed.copy(
                 on = on, symbol = symbol, text = text, opacity = opacity,
-                badgeArgb = badgeArgb, menu = rows,
+                badgeArgb = badgeArgb, tintArgb = tintArgb, lit = lit, menu = rows,
             )
         }
     }
@@ -346,11 +363,18 @@ val LocalNativeGlass = compositionLocalOf { false }
  */
 val LocalGlassVisible = compositionLocalOf { true }
 
+/**
+ * How far the panes under this point move as they fade out: the controls over
+ * a TikTok clip leave towards the edge they stand by. Read only where the
+ * platform draws the glass, which is not moved by a layer Compose moves.
+ */
+val LocalGlassDrift = compositionLocalOf { DpOffset.Zero }
+
 internal val LocalGlassItems =
     compositionLocalOf<SnapshotStateMap<String, NativeGlassItem>?> { null }
 
 private val EMPTY_RECT =
-    NativeGlassPane("", 0.0, 0.0, 0.0, 0.0, -1.0, true, emptyList(), pressed = false)
+    NativeGlassPane("", 0.0, 0.0, 0.0, 0.0, -1.0, true, 0.0, 0.0, emptyList(), pressed = false)
 
 private val EMPTY_ITEM = NativeGlassItem(
     id = "",
@@ -369,5 +393,6 @@ private val EMPTY_ITEM = NativeGlassItem(
     badgeArgb = 0L,
     alignStart = false,
     tintArgb = 0L,
+    lit = false,
     menu = emptyList(),
 )

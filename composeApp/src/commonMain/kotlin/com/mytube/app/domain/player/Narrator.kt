@@ -98,6 +98,9 @@ class Narrator(
     /** What is speaking now, so a clip is started once rather than on every tick. */
     private var speaking: NarrationClip? = null
 
+    /** Where the playhead was a tick ago; see [tickRecorded]. */
+    private var last = 0.0
+
     /** The address handed to [NarrationHost.prepare], so it is handed over once. */
     private var prepared: String = ""
 
@@ -167,7 +170,7 @@ class Narrator(
     fun setClips(clips: List<NarrationClip>) {
         this.clips = clips
         if (clips.isEmpty()) {
-            stop()
+            if (ticker != null) stop()
             return
         }
         if (ticker == null) start()
@@ -210,7 +213,12 @@ class Narrator(
     }
 
     private fun tickRecorded() {
-        val due = clipAt(clips, host.videoPositionSeconds)
+        val at = host.videoPositionSeconds
+        // Gone back into the line being said, it is said again: a TikTok clip
+        // comes round to its start, and one line may be all there is in it.
+        if (at < last - GONE_BACK_SECONDS && speaking != null) hush()
+        last = at
+        val due = clipAt(clips, at)
         if (due == null) {
             if (speaking != null) hush()
             return
@@ -323,6 +331,9 @@ class Narrator(
          * half, and it is four comparisons against a list, not four requests.
          */
         const val TICK_MILLIS = 100L
+
+        /** Further than any player's clock steps back on its own. */
+        const val GONE_BACK_SECONDS = 1.0
 
         /**
          * How far behind the newest line a broadcast's queue may run.

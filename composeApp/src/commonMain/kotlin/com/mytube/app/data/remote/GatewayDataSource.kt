@@ -2,6 +2,15 @@ package com.mytube.app.data.remote
 
 import com.mytube.app.domain.model.CastSong
 import com.mytube.app.data.remote.dto.ChartDto
+import com.mytube.app.data.remote.dto.ClipChannelsDto
+import com.mytube.app.data.remote.dto.ClipChoicesBody
+import com.mytube.app.data.remote.dto.ClipGenresDto
+import com.mytube.app.data.remote.dto.ClipRegionsDto
+import com.mytube.app.data.remote.dto.ClipReactionBody
+import com.mytube.app.data.remote.dto.ClipViewBody
+import com.mytube.app.data.remote.dto.ClipsDto
+import com.mytube.app.data.remote.dto.wireName
+import com.mytube.app.domain.model.ClipReaction
 import com.mytube.app.data.remote.dto.FilmDetailDto
 import com.mytube.app.data.remote.dto.FilmHomeDto
 import com.mytube.app.data.remote.dto.FilmSearchDto
@@ -411,6 +420,76 @@ class GatewayDataSource(private val client: HttpClient) {
             identify(userId)
             parameter("region", region.wireName)
         }.orThrow().body()
+
+    suspend fun nextClips(baseUrl: String, userId: String, count: Int, have: List<String>): ClipsDto =
+        client.get("${baseUrl.trimEnd('/')}/api/clips/next") {
+            identify(userId)
+            parameter("count", count)
+            if (have.isNotEmpty()) parameter("have", have.joinToString(","))
+        }.orThrow().body()
+
+    suspend fun clipWatched(baseUrl: String, userId: String, clipId: String, seconds: Double, loops: Int) {
+        client.post("${baseUrl.trimEnd('/')}/api/clips/$clipId/view") {
+            identify(userId)
+            contentType(ContentType.Application.Json)
+            setBody(ClipViewBody(seconds, loops))
+        }.orThrow()
+    }
+
+    suspend fun prepareClipSpeech(baseUrl: String, userId: String, clipId: String, style: String, ttsVoice: String) {
+        client.post("${baseUrl.trimEnd('/')}/api/clips/$clipId/speech") {
+            identify(userId)
+            parameter("style", style)
+            ttsVoice(ttsVoice)
+        }.orThrow()
+    }
+
+    suspend fun reactToClip(baseUrl: String, userId: String, clipId: String, reaction: ClipReaction) {
+        client.put("${baseUrl.trimEnd('/')}/api/clips/$clipId/reaction") {
+            identify(userId)
+            contentType(ContentType.Application.Json)
+            setBody(ClipReactionBody(reaction.wireName))
+        }.orThrow()
+    }
+
+    suspend fun saveClip(baseUrl: String, userId: String, clipId: String, saved: Boolean) {
+        val url = "${baseUrl.trimEnd('/')}/api/clips/$clipId/saved"
+        (if (saved) client.put(url) { identify(userId) } else client.delete(url) { identify(userId) }).orThrow()
+    }
+
+    suspend fun savedClips(baseUrl: String, userId: String, offset: Int): ClipsDto =
+        client.get("${baseUrl.trimEnd('/')}/api/clips/saved") {
+            identify(userId)
+            parameter("offset", offset)
+        }.orThrow().body()
+
+    suspend fun followClipChannel(baseUrl: String, userId: String, handle: String, followed: Boolean) {
+        val url = "${baseUrl.trimEnd('/')}/api/clip-channels/$handle"
+        (if (followed) client.put(url) { identify(userId) } else client.delete(url) { identify(userId) }).orThrow()
+    }
+
+    suspend fun clipChannels(baseUrl: String, userId: String): ClipChannelsDto =
+        client.get("${baseUrl.trimEnd('/')}/api/clip-channels") { identify(userId) }.orThrow().body()
+
+    suspend fun clipGenres(baseUrl: String, userId: String): ClipGenresDto =
+        client.get("${baseUrl.trimEnd('/')}/api/clips/genres") { identify(userId) }.orThrow().body()
+
+    suspend fun chooseClipGenres(baseUrl: String, userId: String, keys: List<String>) =
+        chooseOfClips(baseUrl, userId, "genres", keys)
+
+    suspend fun clipRegions(baseUrl: String, userId: String): ClipRegionsDto =
+        client.get("${baseUrl.trimEnd('/')}/api/clips/regions") { identify(userId) }.orThrow().body()
+
+    suspend fun chooseClipRegions(baseUrl: String, userId: String, keys: List<String>) =
+        chooseOfClips(baseUrl, userId, "regions", keys)
+
+    private suspend fun chooseOfClips(baseUrl: String, userId: String, what: String, keys: List<String>) {
+        client.put("${baseUrl.trimEnd('/')}/api/clips/$what") {
+            identify(userId)
+            contentType(ContentType.Application.Json)
+            setBody(ClipChoicesBody(keys))
+        }.orThrow()
+    }
 
     /** The Films tab's shelves, from the server's copy of the household's Plex. */
     suspend fun films(baseUrl: String, userId: String, language: String): FilmHomeDto =

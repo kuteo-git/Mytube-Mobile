@@ -13,6 +13,8 @@ import androidx.compose.ui.graphics.toComposeImageBitmap
 import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 import com.mytube.app.ui.onSwing
 import com.mytube.app.ui.theme.Tokens
 import kotlin.test.Test
@@ -30,7 +32,7 @@ class SeekBarRenderTest {
     private val width = 200
     private val height = 100
 
-    private fun scene(onSeekFraction: (Double) -> Unit) =
+    private fun scene(reachBelow: Dp = 0.dp, onSeekFraction: (Double) -> Unit) =
         ImageComposeScene(width = width, height = height, density = Density(1f)) {
             Box(Modifier.fillMaxSize().background(Color.Black), contentAlignment = Alignment.BottomCenter) {
                 SeekBar(
@@ -42,6 +44,7 @@ class SeekBarRenderTest {
                     onScrub = {},
                     onSeekFraction = onSeekFraction,
                     onInteract = {},
+                    reachBelow = reachBelow,
                 )
             }
         }
@@ -81,14 +84,20 @@ class SeekBarRenderTest {
     }
 
     @Test
-    fun aDragThirtyDpAboveTheLineSeeksWhereItWasLetGo() = onSwing {
+    fun aDragThirtyDpAboveTheLineSeeksWhereItWasLetGo() = dragged(above = 30f) { scene(onSeekFraction = it) }
+
+    /** The TikTok tab's line is over a bar: under it, a drag turned to another tab. */
+    @Test
+    fun aDragUnderTheLineSeeksWhereThereIsRoomForOne() = dragged(above = 3f) { scene(8.dp, it) }
+
+    private fun dragged(above: Float, scene: ((Double) -> Unit) -> ImageComposeScene) = onSwing {
         var sought: Double? = null
         val scene = scene { sought = it }
         try {
             var t = 0L
             fun frames(n: Int) = repeat(n) { scene.render(t); t += 16_000_000L }
             frames(3)
-            val y = height - 30f
+            val y = height - above
             scene.sendPointerEvent(PointerEventType.Press, Offset(width * 0.25f, y), timeMillis = t / 1_000_000)
             for (x in listOf(0.35f, 0.5f, 0.65f, 0.75f)) {
                 frames(1)

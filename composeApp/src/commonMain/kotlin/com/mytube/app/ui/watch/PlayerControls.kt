@@ -14,11 +14,8 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
-import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -60,7 +57,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -91,7 +87,6 @@ import com.mytube.app.ui.shell.GlassItem
 import com.mytube.app.ui.shell.GlassPane
 import com.mytube.app.ui.shell.GlassPaneShape
 import com.mytube.app.ui.shell.LocalGlassVisible
-import com.mytube.app.ui.shell.glassSurface
 import com.mytube.app.ui.shell.pressable
 import com.mytube.app.ui.shell.rememberSelectionTick
 import com.mytube.app.ui.theme.Tokens
@@ -106,7 +101,7 @@ import kotlin.math.min
  * with — on a mouse the controls come back the moment it moves, and on a phone
  * they come back only when somebody taps, which costs a tap.
  */
-private const val HIDE_AFTER_MILLIS = 5_000L
+internal const val HIDE_AFTER_MILLIS = 5_000L
 
 /**
  * What the picture has just arrived as. The controls start hidden each time it
@@ -148,7 +143,7 @@ internal fun hidesOnItsOwn(visible: Boolean, playing: Boolean, menuOpen: Boolean
  * out and the buttons stayed a beat longer, because the platform pane left only
  * when Compose disposed it — after its own fade had finished.
  */
-private const val CONTROLS_FADE_MILLIS = 200
+internal const val CONTROLS_FADE_MILLIS = 200
 
 /** How far the skip buttons jump. The number every player on the device uses. */
 const val SKIP_SECONDS = 10.0
@@ -312,7 +307,6 @@ fun PlayerControls(
     // restarts the countdown rather than letting the controls vanish under a
     // finger that is still using them.
     var lastTouch by remember { mutableStateOf(0) }
-    val tick = rememberSelectionTick()
     var scrub by scrubState
     // Let go when the controls are, as the state did when it lived here: a
     // gesture torn down mid-drag would otherwise leave the reflection on a still.
@@ -362,70 +356,32 @@ fun PlayerControls(
         visible = false
     }
 
-    // The double-tap jump, and the badge that says what it did.
-    //
-    // `taps` accumulates so a run reads 10, 20, 30 rather than flashing "10"
-    // three times, and it is cleared by a coroutine rather than by the fade:
-    // how it looks and how long it may still be added to are two different
-    // durations, and tying them together makes a badge that cannot be caught.
-    var ripple by remember { mutableStateOf(SeekRipple()) }
-    LaunchedEffect(ripple.taps) {
-        if (!ripple.visible) return@LaunchedEffect
-        kotlinx.coroutines.delay(RIPPLE_LINGER_MILLIS)
-        // The side is carried over, not defaulted: it is what the fade-out is
-        // still drawn on.
-        ripple = ripple.copy(seconds = 0)
-    }
+    val taps = rememberSeekTaps()
 
     Box(
         modifier
             .fillMaxSize()
-            // One `detectTapGestures` with both, not a clickable beside it.
-            //
-            // Two recognisers would each see the first tap and the toggle would
-            // fire *and* the jump — which is the fault this screen already paid
-            // for once on the seek bar, where a tap derived from a drag stopped
-            // working. Here it costs the opposite: the single tap waits for the
-            // double-tap window to expire before showing the controls, about
-            // 300ms. That delay is the price of the two gestures never
-            // disagreeing, and it is what the reference does too.
-            .pointerInput(Unit) {
-                // focus-guard: the phone's player. The television's is `TvWatchScreen`, which reads the remote itself.
-                // Read when the finger comes down, not when the tap is
-                // decided: a single tap is decided a double-tap window later,
-                // and by then the run it belonged to may have closed.
-                var running = false
-                fun jumpOrToggle(offset: Offset, double: Boolean) {
-                    val forward = offset.x >= size.width / 2f
-                    val jump = tapJump(running, double, forward)
+            .seekTaps(
+                taps,
+                step = SKIP_SECONDS,
+                onToggle = {
                     lastTouch++
-                    if (jump == 0.0) {
-                        visible = !visible
-                        return
-                    }
-                    tick()
-                    onSkip(jump)
-                    // Only added to while the run is going the same way. A
-                    // tap on the other side is a new intention, not twenty
-                    // seconds less of this one.
-                    val sofar = if (ripple.visible && ripple.forward == forward) ripple.seconds else 0
-                    ripple = SeekRipple(sofar + jump.toInt(), forward, ripple.taps + 1)
-                    // Deliberately not touching `visible`. Double-tapping a
-                    // bare picture on the reference jumps and leaves it bare;
-                    // showing the controls here would put the transport discs
-                    // under a finger that is still tapping.
-                }
-                detectTapGestures(
-                    onPress = { running = ripple.visible },
-                    onTap = { jumpOrToggle(it, double = false) },
-                    onDoubleTap = { jumpOrToggle(it, double = true) },
-                )
-            },
+                    visible = !visible
+                },
+                // Deliberately not touching `visible`. Double-tapping a bare
+                // picture on YouTube jumps and leaves it bare; showing the
+                // controls here would put the transport discs under a finger
+                // that is still tapping.
+                onJump = {
+                    lastTouch++
+                    onSkip(it)
+                },
+            ),
     ) {
         // Under the controls, over the picture. A finger doing this is often
         // still on the screen, so it must take no pointer events of its own —
         // see the note on `SeekRippleOverlay`.
-        SeekRippleOverlay(ripple, Modifier.matchParentSize())
+        SeekRippleOverlay(taps.ripple, Modifier.matchParentSize())
         // Out of the way while scrubbing. YouTube does this and the reason is
         // plain on a phone: the transport discs sit in the middle of the frame,
         // which is the half of the picture somebody dragging the bar is trying
@@ -722,11 +678,7 @@ fun PlayerControls(
                         ),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    GlassPane("player-clock", GlassPaneShape.Capsule) {
-                    Row(
-                        Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
+                    ClockPane("player-clock") {
                         if (isLive) {
                             // Rewound inside the window, the pill stops being a
                             // readout and becomes the way back: the dot goes
@@ -789,13 +741,8 @@ fun PlayerControls(
                             )
                             }
                         } else {
-                            val clock = formatDuration(playback.positionSeconds.toInt()) +
-                                " / " + formatDuration(playback.durationSeconds.toInt())
-                            GlassItem(id = "clock", text = clock, pointSize = 13.0) {
-                            Text(text = clock, color = Color.White, fontSize = 13.sp)
-                            }
+                            ClockReadout("clock", playback.positionSeconds, playback.durationSeconds)
                         }
-                    }
                     }
                     Spacer(Modifier.weight(1f))
                     GlassPane("player-zoom", GlassPaneShape.Capsule) {
@@ -883,6 +830,7 @@ fun PlayerControls(
                         lastTouch++
                     },
                     onInteract = { lastTouch++ },
+                    reachBelow = 0.dp,
                     modifier = if (fullscreen) {
                         // The real inset, not 34dp: an iPhone with a home
                         // indicator reports 34 and a phone with buttons reports
@@ -1220,6 +1168,8 @@ internal fun SeekBar(
      * the target was not small, it was disappearing.
      */
     onInteract: () -> Unit,
+    /** How far under the line a finger still takes it. */
+    reachBelow: Dp,
     modifier: Modifier = Modifier,
 ) {
     var width by remember { mutableStateOf(1f) }
@@ -1280,7 +1230,7 @@ internal fun SeekBar(
             // Named, because the row above the bar has to keep clear of *this*
             // and not of the line: two copies of the number is how the shrink
             // button ended up drawn on top of the slider.
-            .height(SEEK_TARGET)
+            .height(SEEK_TARGET + reachBelow)
             .onSizeChanged { width = it.width.toFloat().coerceAtLeast(1f) }
             // Only a drag seeks. The target sits along the bottom of the
             // picture, so a tap meant for the picture lands here often enough,
@@ -1304,7 +1254,8 @@ internal fun SeekBar(
                     },
                     onHorizontalDrag = { change, _ -> move(change.position.x) },
                 )
-            },
+            }
+            .padding(bottom = reachBelow),
         // Along the bottom edge, not centred in the target. At rest the line is
         // the boundary of the picture, which is where every player draws it.
         contentAlignment = Alignment.BottomCenter,
@@ -1437,44 +1388,86 @@ internal fun TranslationStyleItem(
     onChoose: (TranslationStyle) -> Unit,
 ) {
     val strings = LocalStrings.current
+    GlassMenuItem(
+        id = "translation-style",
+        // The app's own glyph (`ImproveTranslationIcon`), from the iOS asset
+        // catalog: no SF Symbol draws it.
+        symbol = if (restyling) "asset:TranslateFilled" else "asset:Translate",
+        icon = if (restyling) ImproveTranslationFilledIcon else ImproveTranslationIcon,
+        label = strings.translationStyle,
+        rows = translationMenu(translation, strings, onChoose),
+        marked = translation.style == TranslationStyle.Draft,
+        onOpen = onOpen,
+        onClosed = onClosed,
+    )
+}
+
+/**
+ * A control in a pane of the player's glass that opens a menu: the system's on
+ * iOS 26, [MenuHost]'s elsewhere. [marked] puts a red dot on its glyph.
+ */
+@Composable
+internal fun GlassMenuItem(
+    id: String,
+    symbol: String,
+    icon: ImageVector,
+    label: String,
+    rows: List<MenuAction>,
+    marked: Boolean,
+    onOpen: () -> Unit,
+    onClosed: () -> Unit,
+    width: Dp = 56.dp,
+) {
     val (anchor, show) = rememberMenuAnchor()
-    val draft = translation.style == TranslationStyle.Draft
     // Whether the menu standing open is this one: the answer the press asked
     // for lands after it opened, and its rows are a copy taken at the press.
     var showing by remember { mutableStateOf(false) }
     val open: () -> Unit = {
         onOpen()
         showing = true
-        show(translationMenu(translation, strings, onChoose))
+        show(rows)
     }
-    LaunchedEffect(translation, MenuHost.open) {
+    LaunchedEffect(rows.map { it.label to it.checked }, MenuHost.open) {
         if (!MenuHost.open && showing) {
             showing = false
             onClosed()
-        } else if (showing) show(translationMenu(translation, strings, onChoose))
+        } else if (showing) show(rows)
     }
     GlassItem(
-        id = "translation-style",
-        // The app's own glyph (`ImproveTranslationIcon`), from the iOS asset
-        // catalog: no SF Symbol draws it.
-        symbol = if (restyling) "asset:TranslateFilled" else "asset:Translate",
+        id = id,
+        symbol = symbol,
         // Where the platform draws this control (iOS 26), it draws the menu
         // too, and opening it presses the item: only the fresh rows are
         // asked for here, and [open]'s Compose menu is never shown.
         onPress = onOpen,
         modifier = anchor,
-        badgeArgb = if (draft) Tokens.brand.toArgb().toLong() and 0xFFFFFFFFL else 0L,
-        menu = translationMenu(translation, strings, onChoose),
+        badgeArgb = if (marked) Tokens.brand.toArgb().toLong() and 0xFFFFFFFFL else 0L,
+        menu = rows,
         onMenuClosed = onClosed,
     ) {
         Box {
-            ControlButton(
-                icon = if (restyling) ImproveTranslationFilledIcon else ImproveTranslationIcon,
-                label = strings.translationStyle,
-                onClick = open,
-            )
-            if (draft) BadgeDot(Modifier.align(Alignment.Center))
+            ControlButton(icon = icon, label = label, onClick = open, width = width)
+            if (marked) BadgeDot(Modifier.align(Alignment.Center))
         }
+    }
+}
+
+/** The pill of glass the time stands in. */
+@Composable
+internal fun ClockPane(id: String, content: @Composable () -> Unit) {
+    GlassPane(id, GlassPaneShape.Capsule) {
+        Row(
+            Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) { content() }
+    }
+}
+
+@Composable
+internal fun ClockReadout(id: String, positionSeconds: Double, durationSeconds: Double) {
+    val clock = formatDuration(positionSeconds.toInt()) + " / " + formatDuration(durationSeconds.toInt())
+    GlassItem(id = id, text = clock, pointSize = 13.0) {
+        Text(text = clock, color = Color.White, fontSize = 13.sp)
     }
 }
 

@@ -10881,3 +10881,211 @@ new ones alternated; medians, the runs in brackets.
   and back is the same frame. Server v0.1.72.
 - A script that opened Films eight seconds after launch pressed OK on Home's first
   card instead when the page was slower to load, and paused the film it had opened.
+
+## TikTok's short videos, a tab swiped as TikTok's is (2026-12-29)
+
+Asked for by the household: short clips of the kinds each profile likes, half
+from Vietnam and half from the United States, none shown twice, "as smooth as
+TikTok or better". On branch `feat/tiktok`, with the server's new `clips`
+service (its own changelog has where clips come from and how they are kept).
+
+- **What it is.** A tab after Home, on the phone only and for every profile,
+  switched off per device in Settings. A clip fills the page and goes round
+  until it is swiped away; a tap pauses it. Like, Dislike (goes on to the
+  next), Save, Follow the channel, and Share the original link; nothing is
+  sent to TikTok. The button in its corner opens Saved clips, Followed
+  channels and Genres. When everything has been seen the page after the last
+  says so while the server finds more; nothing is played again.
+- **How a swipe stays smooth.** One platform view, never added to or taken
+  from during a swipe, holds three pictures, one player each, for the clip
+  before, the one showing and the next (`ClipDeck`, `ClipStage`). A page's
+  picture is its number modulo three (`pictureOf`), so a swipe moves pictures
+  and hands no player over. The next clip is open and standing on its first
+  frame before it is asked for; turning to it is `play()`, called as the
+  finger lifts, never while it drags. Under a picture with no frame yet is the
+  clip's cover, its own first frame cut by the server. Compose's
+  `VerticalPager` has the gesture; the stage reads its position in the update
+  of the interop view, so the two move in one transaction.
+- **One swipe is one clip** however fast they come (`ClipPaging`): a flick
+  during the last one's settling counts from the clip already headed to.
+- **One place says who has the sound** (`SoundOwner`). A new `WatchSession`
+  has its player before the last one's is gone, so a flag on either misses
+  the other. While the clips have it, no video plays, whatever asks, and its
+  entry leaves the lock screen, where a play button would have done nothing.
+- **What was seen is kept on the phone until the server has it**
+  (`KeptClipViews`), with the profile that saw it, and named in the next
+  request for clips. One the server refuses is dropped: the simulator held a
+  view of a clip the server did not know, and every view behind it waited
+  for ever on that 404 (`aViewTheServerWillNeverTakeHoldsNoOtherUp`, red
+  first).
+- **The bars are painted on this tab, and it records nothing**: a clip is the
+  platform's own view, which no recording holds. The search overlay over it
+  is painted too, for the same reason.
+- **With the wifi gone, one clip is passed and no more.** A clip with no
+  picture is opened again after 4 s and passed after 8. Passing the next as
+  well would use up every clip waiting, each counted as seen, with nobody
+  watching: that one is tried until a picture is back
+  (`withTheWifiGoneOneClipIsPassedAndNoMoreUntilAPictureIsBack`).
+- **Found in review, before anybody saw them** (two reviewers, seventeen
+  findings, a red test first wherever one could be written): a chip pager's
+  drag into the tab played the clips and stopped the video with the finger
+  still down, for `settledPage` names the nearest page during a drag handed
+  on, so the tab is now the page the pager rests on (`restingPage`); a paused
+  video did not come back to the lock screen after the tab was left; a clip
+  whose player failed half way stood still; a disliked channel's clips
+  already in the queue still came; Saved clips stopped at sixty.
+- **Faults met on the Android emulator.** The stage drew the waiting clip over
+  the tab bar (`clipToBounds`), and the tab's filled glyph was a plain square:
+  `tools/tab-glyph.swift` painted every layer of a symbol white, the play mark
+  cut out of it too.
+- **Faults met on the simulator.** A keyed pager followed its last page, the
+  "finding clips" one, down the list as clips arrived in its place, and stayed
+  there: no key. White glyphs were lost over a white shirt: what stands on a
+  clip has its own dark disc or a shadow.
+
+## The clip takes the whole screen, with subtitles and the Vietnamese voice (2026-12-29)
+
+The second round on the TikTok tab, asked for after the first evening with it:
+the clip from edge to edge with the bars lying on it, nothing left over it when
+it is swiped, the buttons in one group at the right, and the subtitles,
+translation and narration a video has. On branch `feat/tiktok`.
+
+- **The player's own controls, not copies.** `GlassMenuItem`, `ClockPane`,
+  `ClockReadout`, `SeekBar` and `seekTaps` were taken out of `PlayerControls`
+  and are used by both, so the two screens cannot drift apart. A double tap is
+  5 s on a clip, 10 on a video.
+- **One set of controls outside the pager** (`ClipControls`), not one a page.
+  The drag is the parent's (`turnsClips`), so a swipe begun on a button turns
+  the clip and presses nothing.
+- **What puts them away** (`ClipChrome`): a finger going up, a tap, five
+  seconds. What brings them back: a finger going down, a tap, and anything that
+  leaves a still screen (a pause, the end of the list, a clip two seconds late
+  with its picture). They fade and drift to their own edge, by `offset` and
+  alpha only; a pane of the platform's glass is given its drift as a number
+  (`LocalGlassDrift`), being placed by the layout.
+- **Subtitles and narration** (`ClipReader`): the video's own two switches,
+  read again by a waiting video when the tab is left
+  (`WatchViewModel.readSwitches`). Nothing is asked for a clip flicked past
+  (0.3 s), and the speech of the next three is made ready. The narrator speaks
+  again when the clip comes round.
+- **Found on the simulator.** A drag begun in the 8 dp between the seek line and
+  the tab bar turned to Home (`reachBelow`). With the controls up, the picture
+  and everything said of it changed in one frame, 50 to 67 ms: the words now
+  come a frame later, and the next clip's avatar is read ahead, for it was a
+  black disc first.
+- **A clip refused outright stood black for ever on the iPhone**, from the first
+  round: `AVPlayerLooper` queues nothing it could not reach, so the player had
+  no item to fail, and nothing asked again when the server was back. Shown by a
+  thirty-line program outside the app: refused, the queue is empty and only the
+  looper says failed. `ClipPlayer` now listens to the looper.
+- **A menu with nothing sampled under it is solid**, as it was on the
+  television: on Android the buttons read through it.
+- **Measured on the iPhone 16e simulator** (screen recorded, ten swipes up a
+  run, frames later than 25 / 35 / 50 ms). The first round: 32 / 2 / 0 and
+  38 / 2 / 0; this one, the same evening: 26 / 3 / 0. After the simulator was
+  started again the same swipes gave three times as many, and the build before
+  the last fix gave as many as the one after it (eight swipes, in turn: 93 and
+  88 against 76 and 86 later than 25 ms), so a number is only good beside
+  another taken in the same sitting. On the Android emulator, compiled ahead,
+  3.4 to 5.8 % janky against the first round's 0.5 %, the 99th percentile 32 to
+  44 ms against 34. Not measured on a phone.
+
+## Real glass under the clips, countries, and two fingers (2026-12-29)
+
+The third round on the TikTok tab: a tab bar that blurs the clip, the countries
+clips come from, a picture shown whole or filled by two fingers and kept so,
+and no pause button. On branch `feat/tiktok`.
+
+- **The tab bar over a clip is the platform's glass on iOS 26** (`PlatformBar`).
+  A clip is the platform's own view, so Compose's backdrop has none of it to
+  blur, and the bar was painted. Its touches stay Compose's. Painted still
+  while the tabs move, under the search overlay, and on Android.
+- **Countries** (`ClipRegionsScreen`), beside Genres in the corner menu: Việt
+  Nam, Mỹ, Hàn Quốc, dealt evenly, the profile's, the last tick not to be taken
+  away. The queue is dealt again behind the clip on the screen; an answer that
+  was on its way with the old ones is dropped (`ClipsViewModel.chooseAgain`).
+  Only a country some profile ticked is read (server).
+- **Two fingers in show a clip whole, out fill the screen** (`pinchToFill`,
+  `PictureFill`), and a video held sideways the same. Kept on the device, each
+  apart. A picture that is not wide opens whole sideways, and a pinch on it is
+  for it alone.
+- **The middle of a clip pauses it**, the sides are for the controls, and the
+  button is gone. While it is stopped a faint mark says so.
+- **Found by tests before anybody saw them**: the finger left after a pinch
+  turned the clip; two quick ticks reached the server in either order, and a
+  slow first read undid a tick.
+- **Found on the simulator.** With nothing left to turn to, a swipe up put
+  everything away and nothing brought it back (`ClipChrome`). And the bar was
+  missing until the tab was left: the platform's panes had appeared on the last
+  frame of the painted bar's way out, were placed with it, and were told to
+  the platform 90pt down. Seen twice in some thirty tries; of the frames a test
+  tries in turn the first to do it is the thirteenth (`PlatformBarTest`). They stand outside
+  what moves now.
+- **Measured on the iPhone 16e simulator**, the second round's build and this
+  one in turn, three times each, eight swipes up a run: frames later than 25 ms
+  89 / 85 / 85 against 91 / 89 / 89 of some 690, later than 50 ms none in
+  either. What the bar's glass costs a real iPhone's GPU is not measured.
+- **On the Android emulator** the 99th percentile of a swipe is 34 to 40 ms
+  (32 to 44 in the second round, another evening). `gfxinfo`'s janky share is
+  no measure of this tab: a clip playing with nobody touching it counts 77 %,
+  the longest of its frames 18 ms, against 0.15 % for History scrolled.
+
+## Pause has its button again, and Japan (2026-12-29)
+
+Two words from the household after a morning with the third round.
+
+- **The disc in the middle pauses a clip**, as in the second round and as in the
+  player, there with the other controls and gone with them. The third round's
+  tap on the bare middle was harder to use: nothing said where it was, and the
+  same tap a little to the side did something else. `PlayPauseZone` and
+  `PausedMark` are gone. Two fingers that land on the disc still only pinch
+  (`ClipTouchTest`).
+- **Japan** is a fourth country to tick; its name is all the app holds of it.
+- On the server, and seen here: a country has eight clips on end rather than
+  one, and clips for children and school pupils are not shown.
+
+## A country has the share it is watched for (2026-12-29)
+
+The household's word: the countries of the TikTok tab should follow what is
+watched, on YouTube at first. All of it is the server's (its charter, "Short
+TikTok videos"); the app only says so.
+
+- A new profile has Việt Nam alone, and no country is ticked for it.
+- Those ticked no longer share evenly: each has as many clips as its clips hold,
+  never under a tenth. The page Countries said "evenly" and now says that those
+  watched longer come more.
+- They are shuffled together, no longer a run of each: one after another felt
+  like a pattern.
+
+## A clip goes on from where it was left (2026-12-29)
+
+Reported on the iPhone: a clip playing started over when its tab was left and
+come back to, and when the app was hidden and opened again.
+
+- **Reproduced** on the iPhone 16e simulator, reading the time over the seek
+  line before and after. Home, History and Settings: left at 0:32, 0:10 and
+  0:10, back at 0:01 each time. The app hidden for 4 s, for 45 s, and with the
+  gateway stopped meanwhile: it played on. **The hidden app starting a clip over
+  was not reproduced**, and neither the phone's crash reports nor its memory
+  reports of the day show the app ended while it was hidden.
+- **Cause of the first.** The tabs are a pager that composes no page but the
+  one showing, so the players go with the tab. Those made on the way back opened
+  the clip at its start; so did those made after a video had been opened over
+  the clips.
+- **The first clip of the list needed a second fix**, seen only on the
+  simulator: with every test green it still started over. The deck was asked for
+  its neighbours before any clip had been turned to, at page -1, so it opened
+  clip 0 at its start as one of them, and then had it already. The tests had
+  stood on the second clip. Before a clip is turned to there are no neighbours.
+- **Found beside it.** `ClipDeck` opens a clip again when it fails while it
+  plays, and that was at its start as well. iOS may fail the players of an app
+  out of sight, which would be what was reported of the hidden app: inferred,
+  not seen.
+- **Fix.** `ClipsViewModel` outlives the players and keeps where its clip was
+  left (`leftAt`), until another is turned to. `ClipPicture.open` says where to
+  open, and only the clip on the current page is opened part way in: its
+  neighbours, and one swiped back to, start from their beginnings as before. On
+  iOS its cover stays, and it is not heard, until the player is there.
+- **Tests**, red first: `ClipLeftTest` (the screen left and come back to, and a
+  video opened over it), `ClipDeckTest` (a clip that fails goes on, with and
+  without its clock) and `ClipsViewModelTest`.

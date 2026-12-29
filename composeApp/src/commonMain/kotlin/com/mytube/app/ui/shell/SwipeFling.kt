@@ -51,6 +51,15 @@ fun pageAfterSwipe(origin: Int, moved: Float, velocityDpPerSecond: Float, pageCo
 }
 
 /**
+ * The page this stands still on, null while it moves.
+ *
+ * Not `settledPage`: a drag handed on by a chip pager is no scroll of the
+ * tabs' own, so that one names the nearest page with the finger still down.
+ */
+val PagerState.restingPage: Int?
+    get() = currentPage.takeIf { !isScrollInProgress && abs(currentPageOffsetFraction) < 0.01f }
+
+/**
  * How a pager of tabs or chips settles after a finger lets go, by
  * [pageAfterSwipe]: [fling] for the pager's `flingBehavior` and [fingers] on
  * the pager itself. Compose's own wants half a page or a 400dp/s flick.
@@ -115,26 +124,30 @@ class SwipePaging internal constructor(private val state: PagerState, private va
             val target = pageAfterSwipe(from, position - from, velocity / density, state.pageCount)
             val pageSize = (state.layoutInfo.pageSize + state.layoutInfo.pageSpacing).toFloat()
             val distance = (target - position) * pageSize
-            var done = 0f
-            var blocked = false
-            if (abs(distance) >= 0.5f) {
-                animate(
-                    initialValue = 0f,
-                    targetValue = distance,
-                    initialVelocity = velocity,
-                    animationSpec = spring(Spring.DampingRatioNoBouncy, Spring.StiffnessMediumLow),
-                ) { value, _ ->
-                    if (blocked) return@animate
-                    val step = value - done
-                    val taken = scrollBy(step)
-                    done += taken
-                    onRemainingDistanceUpdated(distance - done)
-                    blocked = abs(taken - step) > 0.5f
-                }
-            }
+            glideBy(distance, velocity, onRemainingDistanceUpdated)
             onRemainingDistanceUpdated(0f)
             return 0f
         }
+    }
+}
+
+/** Carries a pager [distance] px to its page, taking up the finger's own [velocity]. */
+internal suspend fun ScrollScope.glideBy(distance: Float, velocity: Float, onRemaining: (Float) -> Unit) {
+    if (abs(distance) < 0.5f) return
+    var done = 0f
+    var blocked = false
+    animate(
+        initialValue = 0f,
+        targetValue = distance,
+        initialVelocity = velocity,
+        animationSpec = spring(Spring.DampingRatioNoBouncy, Spring.StiffnessMediumLow),
+    ) { value, _ ->
+        if (blocked) return@animate
+        val step = value - done
+        val taken = scrollBy(step)
+        done += taken
+        onRemaining(distance - done)
+        blocked = abs(taken - step) > 0.5f
     }
 }
 

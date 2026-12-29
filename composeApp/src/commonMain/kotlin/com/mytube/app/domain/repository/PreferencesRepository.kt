@@ -2,6 +2,7 @@ package com.mytube.app.domain.repository
 
 import com.mytube.app.domain.model.Video
 import com.mytube.app.domain.model.FilmChoice
+import com.mytube.app.domain.model.TranslationStyle
 import com.mytube.app.domain.model.ChartRegion
 
 /**
@@ -138,6 +139,22 @@ interface PreferencesRepository {
      */
     suspend fun agentSearch(): Boolean
     suspend fun setAgentSearch(on: Boolean)
+
+    /** Whether the TikTok tab is on the phone's bar. On until switched off on this device. */
+    suspend fun clipsTab(): Boolean
+    suspend fun setClipsTab(on: Boolean)
+
+    /** The voice every clip's translation is read in: one for them all, where a video has its own. */
+    suspend fun clipStyle(): TranslationStyle
+    suspend fun setClipStyle(style: TranslationStyle)
+
+    /** Whether clips fill the screen or are shown whole, as two fingers last left one. Filled until then. */
+    suspend fun clipsFill(): Boolean
+    suspend fun setClipsFill(on: Boolean)
+
+    /** The same for a video on a phone held sideways, apart from the clips. Whole until then. */
+    suspend fun videoFill(): Boolean
+    suspend fun setVideoFill(on: Boolean)
 
     /**
      * Whether Back from a television's full-screen video keeps it playing in

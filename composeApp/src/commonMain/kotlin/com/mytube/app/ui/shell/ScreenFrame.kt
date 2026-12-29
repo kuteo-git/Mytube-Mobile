@@ -190,6 +190,11 @@ val LocalTopBarHeight = compositionLocalOf { 0.dp }
 val LocalTopBarBottom = compositionLocalOf { 0.dp }
 
 
+/** What the tab bar and its margin take of the screen's foot. */
+@Composable
+fun tabBarFoot(): Dp =
+    WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() + Size.miniGap + Size.topBar
+
 @Composable
 private fun tabContentPadding(miniPlayer: Dp): PaddingValues = PaddingValues(
     // Measured, not computed. See [LocalTopBarHeight]: the bar's height is now a
@@ -207,8 +212,7 @@ private fun tabContentPadding(miniPlayer: Dp): PaddingValues = PaddingValues(
     // the same reason the bar's height is: a list that stops at the bar's
     // *pane* stops six units too low, and the last row of a feed is the one
     // nobody can scroll past to reach.
-    bottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() +
-        Size.miniGap + Size.topBar + miniPlayer,
+    bottom = tabBarFoot() + miniPlayer,
 )
 
 /** A heading over a tab's list, at the size the design system gives a section. */

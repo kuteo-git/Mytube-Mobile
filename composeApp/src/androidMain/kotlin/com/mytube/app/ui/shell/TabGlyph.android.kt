@@ -45,6 +45,7 @@ actual fun TabGlyph(tab: Tab, selected: Boolean, tint: Color, modifier: Modifier
 private fun Tab.drawable(selected: Boolean): Int = when (this) {
     Tab.Home -> if (selected) R.drawable.ic_tab_house_fill else R.drawable.ic_tab_house
     // Rendered by tools/tab-glyph.swift.
+    Tab.Clips -> if (selected) R.drawable.ic_tab_clips_fill else R.drawable.ic_tab_clips
     Tab.Films -> if (selected) R.drawable.ic_tab_film_fill else R.drawable.ic_tab_film
     // `clock.arrow.circlepath` has no filled pair, so the colour and the pill
     // mark it, as `list.triangle` is marked.

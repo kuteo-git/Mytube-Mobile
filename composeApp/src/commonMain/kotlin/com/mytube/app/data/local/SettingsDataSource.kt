@@ -52,4 +52,17 @@ object SettingsKeys {
 
     /** Followed by the profile id: what the television's Home showed that profile, see `SeenCards`. */
     const val TV_SEEN = "tv.seen."
+
+    /** Whether the TikTok tab is on the bar. On until switched off. */
+    const val CLIPS_TAB = "clips.tab"
+
+    /** The voice the clips' translations are read in, by its wire name. */
+    const val CLIP_STYLE = "clips.translationStyle"
+
+    /** Whether clips, and videos held sideways, fill the screen. */
+    const val CLIPS_FILL = "clips.fill"
+    const val VIDEO_FILL = "player.fill"
+
+    /** Clips watched here and not yet told to the server; see [KeptClipViews]. */
+    const val CLIP_VIEWS = "clips.unsentViews"
 }

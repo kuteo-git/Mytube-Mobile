@@ -68,7 +68,13 @@ import kotlin.math.roundToInt
  * row that is the current choice, in a menu that is a choice of one: a tick
  * beside it, a change of kind rather than of shade.
  */
-data class MenuAction(val label: String, val checked: Boolean, val onClick: () -> Unit)
+data class MenuAction(
+    val label: String,
+    val checked: Boolean,
+    /** The heading it stands under with the rows beside it that say the same, or empty for none. */
+    val section: String = "",
+    val onClick: () -> Unit,
+)
 
 /**
  * The one menu that can be open, and where it is anchored.
@@ -232,12 +238,12 @@ fun BoxScope.GlassMenu() {
         ) {
             // Real glass: this node is a sibling of the recording, so it may
             // sample it. That is the whole change.
-            // A television samples nothing (see the charter's "The television"),
-            // and the wash a pane falls back to let the card title under the
-            // menu read through it, a word away from the menu's own. A
-            // solid pane there: nothing behind a menu opened from a card is
-            // worth seeing through to.
-            if (LocalTelevision.current) Box(
+            // Where nothing is sampled (a television, a clip of the TikTok tab
+            // on Android, the effects switched off), the wash a pane falls back
+            // to let the card title or the buttons under the menu read through
+            // it, a word away from the menu's own. A solid pane there: nothing
+            // behind a menu is worth seeing through to.
+            if (LocalTelevision.current || MenuHost.over == null) Box(
                 Modifier.matchParentSize().clip(GlassRadius.menu).background(Tokens.surface),
             ) else GlassBackdrop(
                 Modifier.matchParentSize(),
@@ -267,7 +273,16 @@ fun BoxScope.GlassMenu() {
                     .width(IntrinsicSize.Max)
                     .padding(vertical = EDGE_PADDING),
             ) {
-                MenuHost.actions.forEach { action ->
+                MenuHost.actions.forEachIndexed { index, action ->
+                    if (action.section.isNotEmpty() && action.section != MenuHost.actions.getOrNull(index - 1)?.section) {
+                        Text(
+                            text = action.section,
+                            color = Tokens.text2,
+                            fontSize = 12.sp,
+                            lineHeight = 16.sp,
+                            modifier = Modifier.padding(start = Space.lg, end = Space.lg, top = Space.md, bottom = Space.xs),
+                        )
+                    }
                     // The row squashes under a finger like every other control
                     // — one movement for one gesture, whatever it is on.
                     val source = remember { MutableInteractionSource() }
