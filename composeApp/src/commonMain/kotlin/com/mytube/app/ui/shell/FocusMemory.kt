@@ -93,8 +93,8 @@ private fun FocusRequester.tryFocus(): Boolean =
     runCatching { requestFocus(FocusDirection.Enter) }.getOrDefault(false)
 
 /**
- * Take focus off whatever has it, then ask this control every frame until it
- * takes it, for up to ten seconds.
+ * Ask this control for focus; when it cannot take it yet, take focus off
+ * whatever has it and ask every frame until it can, for up to ten seconds.
  *
  * For something arriving whose controls come with its data — a page, a sheet:
  * asked once, two frames in, the playlist page showed only its skeleton,
@@ -106,6 +106,11 @@ suspend fun FocusRequester.claimFocus(focusManager: FocusManager): Boolean = cla
 
 /** The same, taking the first of [candidates] that can take focus on each frame. */
 suspend fun claimFocus(focusManager: FocusManager, vararg candidates: FocusRequester): Boolean {
+    // Asked before anything is cleared: a page that is ready takes it as it is
+    // entered. Cleared first, Android put focus back into that page by itself,
+    // on the card it was left on, and asked again from inside it the page gave
+    // its first card.
+    if (candidates.any { it.tryFocus() }) return true
     // Unforced first: only that runs the groups' exits, and a `focusRestorer`
     // saves the control it is left from in its exit. Forced alone, no page
     // gone back to on the television could put focus back on its card.
