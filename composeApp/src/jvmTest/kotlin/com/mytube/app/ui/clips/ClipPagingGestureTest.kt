@@ -30,7 +30,8 @@ import kotlin.test.assertTrue
 @OptIn(ExperimentalComposeUiApi::class)
 class ClipPagingGestureTest {
     private val height = 800 * 3
-    private val pager = PagerState { 10 }
+    private var pages = 10
+    private val pager = PagerState { pages }
     private lateinit var paging: ClipPaging
     private lateinit var scene: ImageComposeScene
     private lateinit var chrome: ClipChrome
@@ -138,6 +139,16 @@ class ClipPagingGestureTest {
         swipe(-0.2f, steps = 5)
         assertEquals(0, pager.currentPage)
         assertTrue(chrome.shown)
+    }
+
+    @Test
+    fun aFingerGoingUpWithNothingLeftToTurnToHidesNothing() {
+        pages = 1
+        drive {
+            swipe(0.2f, steps = 5) { assertTrue(chrome.shown) }
+            frames(60)
+            assertTrue(chrome.shown)
+        }
     }
 
     @Test

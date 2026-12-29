@@ -10,8 +10,12 @@ import kotlin.test.assertTrue
 class ClipChromeTest {
     private val chrome = ClipChrome(slop = 10f)
 
-    private fun drag(vararg by: Float) = by.forEach {
-        assertEquals(Offset.Zero, chrome.onPreScroll(Offset(0f, it), NestedScrollSource.UserInput), "it takes none of the drag")
+    private fun drag(vararg by: Float) = by.forEach { move(it, NestedScrollSource.UserInput) }
+
+    private fun move(by: Float, source: NestedScrollSource) {
+        val moved = Offset(0f, by)
+        assertEquals(Offset.Zero, chrome.onPreScroll(moved, source), "it takes none of the drag")
+        assertEquals(Offset.Zero, chrome.onPostScroll(consumed = moved, available = Offset.Zero, source))
     }
 
     @Test
@@ -59,7 +63,7 @@ class ClipChromeTest {
 
     @Test
     fun theSettlingOfASwipeSaysNothing() {
-        chrome.onPreScroll(Offset(0f, -500f), NestedScrollSource.SideEffect)
+        move(-500f, NestedScrollSource.SideEffect)
         assertTrue(chrome.shown)
     }
 }

@@ -63,11 +63,20 @@ class ClipChrome(private val slop: Float) : NestedScrollConnection {
 
     // Before the scroll, so a finger moving back brings them on the first clip too, where nothing scrolls.
     override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
-        if (source == NestedScrollSource.UserInput && available.y != 0f) {
-            if (sign(available.y) != sign(dragged)) dragged = 0f
-            dragged += available.y
-            if (abs(dragged) > slop) shown = dragged > 0
-        }
+        if (available.y > 0) dragged(available.y, source)
         return Offset.Zero
+    }
+
+    // And after it, so one moving on takes them away only from what it moves: there is nothing past the last page.
+    override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset {
+        if (consumed.y < 0) dragged(consumed.y, source)
+        return Offset.Zero
+    }
+
+    private fun dragged(by: Float, source: NestedScrollSource) {
+        if (source != NestedScrollSource.UserInput) return
+        if (sign(by) != sign(dragged)) dragged = 0f
+        dragged += by
+        if (abs(dragged) > slop) shown = dragged > 0
     }
 }
