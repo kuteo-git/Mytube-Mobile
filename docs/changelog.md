@@ -11146,6 +11146,10 @@ videos on its Home. The layout and the remote were agreed on a preview first.
   disabled while the video was written in, and a disabled card gives focus away
   (`TvThumbnail`). A clip saved on another device, arriving under the remote,
   left the focused cover half below the screen.
+  A saved clip opened, no longer saved and gone back from took its cover, and
+  focus with it: below the first row nothing on the page had focus and the
+  remote was dead but for Back. The cover in its place has it now
+  (`SavedCovers`, by the shelves' own `rowEntryIndex`).
 - **Tests**: `TvClipsRemoteTest` (each key, each layer Back takes away),
   `TvClipShelfTest` (the remote's place on coming back), `TvClipsScreenTest`,
   `TvSavedClipsFocusTest`, `TvSearchFocusTest`, `TvHomeViewModelTest`,
