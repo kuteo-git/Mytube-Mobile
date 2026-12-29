@@ -373,7 +373,7 @@ internal fun TvClipsContent(
         Fading(foot, Modifier.align(Alignment.BottomCenter)) {
             ClipFoot(clip, follows = foot && active, position, Modifier.width(clipWidth))
         }
-        Fading(wordsUp || controls, Modifier.align(Alignment.BottomStart)) {
+        Fading((wordsUp || controls) && !onRail, Modifier.align(Alignment.BottomStart)) {
             Words(clip, underWords)
         }
         if (late && !controls) TvSpinner(Modifier.align(Alignment.Center))
@@ -596,7 +596,7 @@ private fun Named(
         color = if (here) Color.White else Tokens.text2,
         fontSize = 15.sp,
         lineHeight = 20.sp,
-        maxLines = 1,
+        maxLines = 2,
         overflow = TextOverflow.Ellipsis,
         modifier = Modifier.widthIn(max = 200.dp),
     )
