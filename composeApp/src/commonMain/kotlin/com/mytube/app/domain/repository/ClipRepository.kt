@@ -17,6 +17,13 @@ interface ClipRepository {
     suspend fun next(count: Int, have: List<String>): List<Clip>
 
     /**
+     * Up to [count] clips to pick from by their covers: those of [keep] this
+     * profile may still be shown, in that order, then others. None is one whose
+     * view is on its way to the server. Being here is not being seen.
+     */
+    suspend fun covers(count: Int, keep: List<String>): List<Clip>
+
+    /**
      * Kept on the device until the server has it, under the profile that
      * watched: a view lost is a clip shown twice.
      */

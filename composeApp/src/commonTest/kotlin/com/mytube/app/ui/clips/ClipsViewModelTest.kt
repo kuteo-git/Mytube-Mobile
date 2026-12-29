@@ -44,6 +44,7 @@ internal class FakeClips : ClipRepository {
         delay(takes)
         return answer
     }
+    override suspend fun covers(count: Int, keep: List<String>): List<Clip> = answers.removeFirstOrNull().orEmpty()
     override suspend fun watched(watch: ClipWatch) { watched += watch }
     override suspend fun react(clipId: String, reaction: ClipReaction) { if (refuses) error("no answer") }
     override suspend fun save(clipId: String, saved: Boolean) { if (refuses) error("no answer") }
@@ -62,12 +63,13 @@ internal class FakeClips : ClipRepository {
 class ClipsViewModelTest {
     private val dispatcher = StandardTestDispatcher()
     private val clips = FakeClips()
+    private var now = 0L
 
     @BeforeTest fun setUp() = Dispatchers.setMain(dispatcher)
     @AfterTest fun tearDown() = Dispatchers.resetMain()
 
     private fun page(from: Int, count: Int = 10) = (from until from + count).map { clip("$it") }
-    private fun model(source: ClipSource = ClipSource.ForYou) = ClipsViewModel(clips, RecordedPasses(), Prefs(), source)
+    private fun model(source: ClipSource = ClipSource.ForYou) = ClipsViewModel(clips, RecordedPasses(), Prefs(), source, television = false, nowMillis = { now })
 
     @Test
     fun nothingIsAskedForUntilTheTabIsOnTheScreen() = runTest(dispatcher) {
@@ -106,8 +108,8 @@ class ClipsViewModelTest {
         model.turnTo(1, 25.0)
         runCurrent()
         // The first is seen once its list is there, with no swipe.
-        assertTrue(ClipWatch("0", 25.0, 2) in clips.watched)
-        assertTrue(ClipWatch("1", 0.0, 0) in clips.watched)
+        assertTrue(ClipWatch("0", 25.0, 2, picked = false) in clips.watched)
+        assertTrue(ClipWatch("1", 0.0, 0, picked = false) in clips.watched)
     }
 
     @Test
@@ -131,7 +133,7 @@ class ClipsViewModelTest {
         clips.answers += page(0)
         model().setShowing(true)
         runCurrent()
-        assertEquals(listOf(ClipWatch("0", 0.0, 0)), clips.watched)
+        assertEquals(listOf(ClipWatch("0", 0.0, 0, picked = false)), clips.watched)
     }
 
     @Test
@@ -187,7 +189,7 @@ class ClipsViewModelTest {
         val model = model()
         model.setShowing(true)
         runCurrent()
-        model.follow(model.state.value.clips[0], true)
+        model.follow(model.state.value.clips[0].handle, true, refused = {})
         assertEquals(listOf(true, false, true), model.state.value.clips.map { it.followed })
     }
 
@@ -209,6 +211,99 @@ class ClipsViewModelTest {
         val model = model(ClipSource.Saved(listOf(clip("0", "bad"), clip("1", "bad")), at = 0))
         model.react(model.state.value.clips[0], ClipReaction.Dislike)
         assertEquals(2, model.state.value.clips.size)
+    }
+
+    @Test
+    fun aCoverPickedGoesOnThroughTheRestThenWhatWasWaiting() = runTest(dispatcher) {
+        clips.answers += page(0)
+        val model = model()
+        model.setShowing(true)
+        runCurrent()
+        model.turnTo(1, 3.0)
+        model.setShowing(false)
+        val covers = listOf(clip("a"), clip("b"), clip("3"), clip("c"))
+        model.startFrom(covers[1], covers)
+        model.setShowing(true)
+        runCurrent()
+        assertEquals("b", model.state.value.current?.id)
+        assertEquals(listOf("a", "b", "3", "c", "2", "4", "5"), model.state.value.clips.take(7).map { it.id }, "the two seen are gone, and none is there twice")
+        assertEquals(setOf("0", "1", "b"), model.seen)
+        assertTrue(clips.watched.last() == ClipWatch("b", 0.0, 0, picked = true))
+        model.turnTo(4, 5.0)
+        runCurrent()
+        assertTrue(ClipWatch("b", 5.0, 0, picked = true) in clips.watched, "to the end")
+        assertTrue(ClipWatch("2", 0.0, 0, picked = false) in clips.watched, "what was waiting was dealt")
+    }
+
+    @Test
+    fun aCoverThatLeftTheShelfAsItWasPressedStillOpens() = runTest(dispatcher) {
+        val model = model()
+        model.startFrom(clip("gone"), listOf(clip("a")))
+        assertEquals("gone", model.state.value.current?.id)
+    }
+
+    @Test
+    fun anAnswerOnItsWayDoesNotLandAmongTheCovers() = runTest(dispatcher) {
+        clips.takes = 1_000
+        clips.answers += page(0)
+        val model = model()
+        model.setShowing(true)
+        runCurrent()
+        model.startFrom(clip("a"), listOf(clip("a"), clip("b")))
+        advanceTimeBy(1_500)
+        assertEquals(listOf("a", "b"), model.state.value.clips.map { it.id })
+        // Off the screen, or it asks again for as long as the test's clock can run.
+        model.setShowing(false)
+    }
+
+    @Test
+    fun clipsLeftWaitingForHoursAreChosenAgainAfterTheOneOnTheScreen() = runTest(dispatcher) {
+        clips.answers += page(0)
+        clips.answers += page(20)
+        val model = model()
+        model.setShowing(true)
+        runCurrent()
+        model.setShowing(false)
+        now += 60 * 60 * 1000
+        model.setShowing(true)
+        runCurrent()
+        assertEquals("1", model.state.value.clips[1].id, "an hour is nothing")
+        model.setShowing(false)
+        now += 7 * 60 * 60 * 1000
+        model.setShowing(true)
+        runCurrent()
+        assertEquals(listOf("0", "20"), model.state.value.clips.take(2).map { it.id })
+    }
+
+    /** Six hours on, what waited here goes, and never the covers just picked from. */
+    @Test
+    fun aCoverPickedHoursLaterStillGoesOnThroughTheRestOfThem() = runTest(dispatcher) {
+        clips.answers += page(0)
+        val model = model()
+        model.setShowing(true)
+        runCurrent()
+        model.setShowing(false)
+        now += 7 * 60 * 60 * 1000L
+
+        val covers = listOf(clip("a"), clip("b"), clip("c"))
+        model.startFrom(covers[0], covers)
+        clips.answers += page(20)
+        model.setShowing(true)
+        runCurrent()
+
+        assertEquals(listOf("a", "b", "c") + (20..29).map { "$it" }, model.state.value.clips.map { it.id })
+    }
+
+    @Test
+    fun aTelevisionLeftOnCountsAClipForThreeRoundsOrTwoMinutes() = runTest(dispatcher) {
+        val long = clip("long").copy(durationSeconds = 100.0)
+        val model = ClipsViewModel(clips, RecordedPasses(), Prefs(), ClipSource.Saved(listOf(clip("0"), long), 0), television = true)
+        model.setShowing(true)
+        model.turnTo(1, 8 * 3600.0)
+        model.leave(8 * 3600.0, 0.0)
+        runCurrent()
+        assertTrue(ClipWatch("0", 120.0, 12, picked = false) in clips.watched, "${clips.watched}")
+        assertTrue(ClipWatch("long", 300.0, 3, picked = false) in clips.watched)
     }
 
     @Test

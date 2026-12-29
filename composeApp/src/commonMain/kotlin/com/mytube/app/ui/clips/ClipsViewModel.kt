@@ -10,6 +10,7 @@ import com.mytube.app.domain.model.TranslationStyle
 import com.mytube.app.domain.repository.ClipRepository
 import com.mytube.app.domain.repository.NarrationRepository
 import com.mytube.app.domain.repository.PreferencesRepository
+import kotlin.time.Clock
 import kotlin.time.Duration.Companion.milliseconds
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
@@ -55,6 +56,15 @@ private const val FEW_LEFT = 6
 /** Few enough that a clip liked or passed over counts for the ones asked for soon after. */
 private const val PAGE = 5
 
+/** Left this long, the clips waiting may be gone from the server, which keeps them a day at most. */
+private const val STALE_MILLIS = 6 * 60 * 60 * 1000L
+
+/**
+ * The most of a watch that counts on a television, where a clip goes round and
+ * round before an empty sofa: three rounds of it, or two minutes.
+ */
+internal fun mostWatched(durationSeconds: Double): Double = maxOf(3 * durationSeconds, 120.0)
+
 /** While every clip has been seen, how often the server is asked for new ones. */
 private const val ASK_AGAIN_MILLIS = 10_000L
 
@@ -63,6 +73,9 @@ class ClipsViewModel(
     narration: NarrationRepository,
     private val preferences: PreferencesRepository,
     private val source: ClipSource,
+    /** Whether a clip may be left going round with nobody there; see [mostWatched]. */
+    private val television: Boolean,
+    private val nowMillis: () -> Long = { Clock.System.now().toEpochMilliseconds() },
 ) : ViewModel() {
     private val reader = ClipReader(repository, narration, preferences, viewModelScope)
 
@@ -85,6 +98,14 @@ class ClipsViewModel(
     private var asking: Job? = null
     private var showing = false
     private var shown = ""
+    private var hiddenAt = Long.MAX_VALUE
+
+    /** Every clip that has been on the screen here. */
+    private val seenHere = mutableSetOf<String>()
+    val seen: Set<String> get() = seenHere
+
+    /** Those come to by their cover. */
+    private val picked = mutableSetOf<String>()
 
     /** The clip the screen was last left on, and where in it; none once another is turned to. */
     private var left: Pair<String, Double>? = null
@@ -95,13 +116,22 @@ class ClipsViewModel(
     /** The tab is on the screen, or has left it. */
     fun setShowing(showing: Boolean) {
         this.showing = showing
-        if (!showing) return reader.rest()
+        if (!showing) {
+            hiddenAt = nowMillis()
+            return reader.rest()
+        }
+        if (isStale()) {
+            outdated = true
+            asking?.cancel()
+        }
         reader.readSwitches()
         viewModelScope.launch { _fills.value = preferences.clipsFill() }
         read()
         report()
         askIfFew()
     }
+
+    private fun isStale() = source is ClipSource.ForYou && nowMillis() - hiddenAt > STALE_MILLIS
 
     /** A finger has turned to [page], [watchedSeconds] after the last one was turned to. */
     fun turnTo(page: Int, watchedSeconds: Double) {
@@ -126,6 +156,33 @@ class ClipsViewModel(
     fun leftAt(clipId: String): Double = left?.takeIf { (id, _) -> id == clipId }?.second ?: 0.0
 
     fun retry() = askIfFew()
+
+    /**
+     * Goes on from [clip], one of the [covers] it was picked from: through the
+     * rest of them, then through what was waiting here.
+     */
+    fun startFrom(clip: Clip, covers: List<Clip>) {
+        asking?.cancel()
+        val from = if (covers.any { it.id == clip.id }) covers else listOf(clip) + covers
+        picked += from.map { it.id }
+        left = null
+        // What waited too long goes now: later, the covers would go with it.
+        val dropsWaiting = outdated || isStale()
+        outdated = false
+        hiddenAt = Long.MAX_VALUE
+        _state.update { now ->
+            val waiting = if (dropsWaiting) emptyList() else now.clips.filterNot { it.id in seenHere }
+            now.copy(
+                clips = (from + waiting).distinctBy { it.id },
+                page = from.indexOfFirst { it.id == clip.id },
+            )
+        }
+        if (showing) {
+            read()
+            report()
+            askIfFew()
+        }
+    }
 
     /**
      * What clips are chosen from has changed on the server: those after the
@@ -175,11 +232,18 @@ class ClipsViewModel(
         back = { if (it.id == clip.id) it.copy(saved = clip.saved) else it },
     ) { repository.save(clip.id, saved) }
 
-    /** Every clip of the channel says so, not only the one pressed. */
-    fun follow(clip: Clip, followed: Boolean) = change(
-        to = { if (it.handle == clip.handle) it.copy(followed = followed) else it },
-        back = { if (it.handle == clip.handle) it.copy(followed = clip.followed) else it },
-    ) { repository.follow(clip.handle, followed) }
+    /** Every clip of the channel says so, not only the one pressed. [refused] when the server would not have it. */
+    fun follow(handle: String, followed: Boolean, refused: () -> Unit) = change(
+        to = { if (it.handle == handle) it.copy(followed = followed) else it },
+        back = { if (it.handle == handle) it.copy(followed = !followed) else it },
+    ) {
+        try {
+            repository.follow(handle, followed)
+        } catch (e: Throwable) {
+            if (e !is CancellationException) refused()
+            throw e
+        }
+    }
 
     /** Shown at once, and put back when the server would not have it. */
     private fun change(to: (Clip) -> Clip, back: (Clip) -> Clip, tell: suspend () -> Unit) {
@@ -200,12 +264,14 @@ class ClipsViewModel(
         val clip = _state.value.current ?: return
         if (!showing || shown == clip.id) return
         shown = clip.id
+        seenHere += clip.id
         watched(clip, 0.0)
     }
 
     private fun watched(clip: Clip, seconds: Double) {
-        val loops = if (clip.durationSeconds > 0) (seconds / clip.durationSeconds).toInt() else 0
-        viewModelScope.launch { repository.watched(ClipWatch(clip.id, seconds, loops)) }
+        val counted = if (television) seconds.coerceAtMost(mostWatched(clip.durationSeconds)) else seconds
+        val loops = if (clip.durationSeconds > 0) (counted / clip.durationSeconds).toInt() else 0
+        viewModelScope.launch { repository.watched(ClipWatch(clip.id, counted, loops, picked = clip.id in picked)) }
     }
 
     private fun askIfFew() {

@@ -360,7 +360,7 @@ private fun LikeCount(id: String, count: String) = Box(Modifier.layout { measura
 
 /** The channel, with a plus on its picture until it is followed and a tick after. */
 @Composable
-private fun FollowedAvatar(clip: Clip, mediaBaseUrl: String, modifier: Modifier, onFollow: () -> Unit) {
+internal fun FollowedAvatar(clip: Clip, mediaBaseUrl: String, modifier: Modifier, onFollow: () -> Unit) {
     val strings = LocalStrings.current
     val says = "${clip.channelName}, ${if (clip.followed) strings.following else strings.follow}"
     Box(

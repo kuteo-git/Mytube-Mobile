@@ -8,13 +8,11 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.pager.VerticalPager
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -23,7 +21,6 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
-import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
@@ -41,18 +38,13 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
 import com.mytube.app.domain.model.Clip
 import com.mytube.app.domain.model.ClipCaptions
 import com.mytube.app.domain.model.ClipReaction
 import com.mytube.app.domain.model.SubtitleCue
-import com.mytube.app.domain.player.ClipDeck
-import com.mytube.app.domain.player.ClipPlayers
 import com.mytube.app.domain.player.ClipPlayersFactory
-import com.mytube.app.domain.player.DeckClip
-import com.mytube.app.domain.player.Narrator
 import com.mytube.app.domain.player.clipScale
 import com.mytube.app.domain.player.mayFillTheScreen
 import com.mytube.app.ui.home.Space
@@ -62,7 +54,6 @@ import com.mytube.app.ui.shell.GlassButton
 import com.mytube.app.ui.shell.MenuAction
 import com.mytube.app.ui.theme.MytubeTheme
 import com.mytube.app.ui.theme.Tokens
-import com.mytube.app.ui.watch.KeepScreenOn
 import com.mytube.app.ui.watch.PictureFill
 import com.mytube.app.ui.watch.SeekRippleOverlay
 import com.mytube.app.ui.watch.SubtitleOverlay
@@ -70,18 +61,8 @@ import com.mytube.app.ui.watch.pinchToFill
 import com.mytube.app.ui.watch.rememberSeekTaps
 import com.mytube.app.ui.watch.rememberShare
 import com.mytube.app.ui.watch.seekTaps
-import kotlin.time.Duration.Companion.milliseconds
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.ui.tooling.preview.Preview
-
-internal fun clipUrl(baseUrl: String, clip: Clip, what: String) = "${baseUrl.trimEnd('/')}/api/clips/${clip.id}/$what"
-
-/** The clip's own first frame, cut by the server. */
-internal fun coverUrl(baseUrl: String, clip: Clip) = clipUrl(baseUrl, clip, "cover")
-
-private fun deckClip(baseUrl: String, clip: Clip) =
-    DeckClip(clip.id, clipUrl(baseUrl, clip, "file"))
 
 /**
  * Short clips, one to a screen, a swipe apart, each round and round until it
@@ -109,92 +90,15 @@ fun ClipsScreen(
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val reading by viewModel.reading.collectAsStateWithLifecycle()
-    // Not rememberPagerState, which outlives the process: the clips it counted do not.
-    val pager = remember(viewModel) { PagerState(currentPage = state.page) { state.clips.size + 1 } }
-    val paging = clipPaging(pager)
+    val sitting = rememberClipSitting(viewModel, playersFactory, mediaBaseUrl, active, dropped = videoOpen)
+    val pager = sitting.pager
+    val paging = sitting.paging
     val scope = rememberCoroutineScope()
-    var paused by remember { mutableStateOf(false) }
-    var framed by remember { mutableStateOf(emptySet<String>()) }
-    var players by remember { mutableStateOf<ClipPlayers?>(null) }
-    var playing by remember { mutableStateOf<ClipDeck?>(null) }
     val slop = with(LocalDensity.current) { 12.dp.toPx() }
     val chrome = remember(viewModel, slop) { ClipChrome(slop) }
     val fills by viewModel.fills.collectAsStateWithLifecycle()
     val fill = remember(viewModel) { PictureFill(fills, scope) }
     LaunchedEffect(fill, fills) { fill.set(fills) }
-
-    LifecycleStartEffect(viewModel, active) {
-        viewModel.setShowing(active)
-        onStopOrDispose { viewModel.setShowing(false) }
-    }
-    val dealt = remember(state.clips, mediaBaseUrl) { state.clips.map { deckClip(mediaBaseUrl, it) } }
-    LaunchedEffect(active, videoOpen) {
-        if (videoOpen) players = null else if (active && players == null) players = playersFactory.create()
-    }
-
-    players?.let { current ->
-        val deck = remember(current) {
-            ClipDeck(
-                pictures = current.pictures,
-                scope = scope,
-                leftAt = { viewModel.leftAt(it.id) },
-                onGivenUp = { page -> scope.launch { paging.goTo(page + 1) } },
-            )
-        }
-        val narrator = remember(deck) { Narrator(current.narrationHost(deck), scope) }
-        DisposableEffect(deck) {
-            playing = deck
-            current.onSilenced = { paused = true }
-            onDispose {
-                playing = null
-                narrator.release()
-                deck.close()
-                current.release()
-                framed = emptySet()
-            }
-        }
-        LaunchedEffect(deck) { deck.framed.collect { framed = it } }
-        LaunchedEffect(deck, dealt) {
-            deck.deal(dealt)
-            if (!pager.isScrollInProgress) deck.openNeighbours()
-        }
-        LaunchedEffect(deck) {
-            snapshotFlow { paging.heading }.collect { page ->
-                // Before the deck turns: it puts back the volume of the clip it spoke over.
-                narrator.setClips(emptyList())
-                val watched = deck.watchedSeconds
-                paused = false
-                deck.turnTo(page)
-                // What is said of a clip a frame after its picture: in one, they
-                // take three frames' time with the controls up.
-                withFrameNanos {}
-                viewModel.turnTo(page, watched)
-            }
-        }
-        LaunchedEffect(narrator) {
-            viewModel.reading.collect {
-                narrator.setLevels(it.voiceLevel, it.duckLevel)
-                narrator.setClips(it.lines)
-            }
-        }
-        LaunchedEffect(deck) {
-            snapshotFlow { paging.arriving }.collect { arriving -> if (arriving) deck.openNext() }
-        }
-        LaunchedEffect(deck) {
-            snapshotFlow { pager.isScrollInProgress }.collect { moving -> if (!moving) deck.openNeighbours() }
-        }
-        // By the lifecycle, not by a state it sets: composition stops with the app on iOS.
-        LifecycleStartEffect(deck, active, paused) {
-            val play = active && !paused
-            if (play && !current.takeSound()) paused = true else deck.setPlaying(play)
-            onStopOrDispose {
-                deck.setPlaying(false)
-                current.leaveSound()
-                viewModel.leave(deck.watchedSeconds, deck.positionSeconds)
-            }
-        }
-    }
-    KeepScreenOn(active && !paused && state.current != null)
 
     LaunchedEffect(chrome) {
         var from = paging.heading
@@ -209,39 +113,30 @@ fun ClipsScreen(
         snapshotFlow { pager.isScrollInProgress }.collect { moving -> if (!moving) chrome.rested(paging.heading != from) }
     }
     LaunchedEffect(chrome, active) { if (active) chrome.show(true) }
-    val current = state.current?.id
-    val drawn = current in framed
-    var late by remember(current, drawn) { mutableStateOf(false) }
-    LaunchedEffect(current, drawn) {
-        if (drawn) return@LaunchedEffect
-        delay(LATE_MILLIS.milliseconds)
-        late = true
-    }
-    val still = paused || late || current == null
+    val still = sitting.paused || sitting.isLate || state.current == null
     LaunchedEffect(chrome, still) { chrome.stand(still) }
     val tell by rememberUpdatedState(onBare)
     LaunchedEffect(chrome) { snapshotFlow { chrome.shown }.collect { tell(!it) } }
 
     val share = rememberShare()
-    val position = { playing?.positionSeconds ?: 0.0 }
     ClipsContent(
         name = name,
         state = state,
         reading = reading,
         chrome = chrome,
         mediaBaseUrl = mediaBaseUrl,
-        framed = framed,
+        framed = sitting.framed,
         fill = fill,
         mayPinch = { !pager.isScrollInProgress },
         active = active,
-        paused = paused,
-        position = position,
+        paused = sitting.paused,
+        position = sitting::positionSeconds,
         menu = menu,
         bottomInset = bottomInset,
         turns = Modifier.nestedScroll(chrome).turnsClips(pager, paging),
         offset = { state.page - pager.currentPage - pager.currentPageOffsetFraction },
         stage = { zoom, modifier ->
-            players?.let { ClipStage(it, { pager.currentPage + pager.currentPageOffsetFraction }, zoom, modifier) }
+            sitting.players?.let { ClipStage(it, { pager.currentPage + pager.currentPageOffsetFraction }, zoom, modifier) }
         },
         pages = { modifier, page ->
             VerticalPager(
@@ -255,15 +150,15 @@ fun ClipsScreen(
         },
         onRetry = viewModel::retry,
         actions = ClipActions(
-            onPlayPause = { paused = !paused },
+            onPlayPause = { sitting.paused = !sitting.paused },
             onFill = viewModel::keepFill,
-            onSeek = { playing?.seekTo(it) },
+            onSeek = sitting::seekTo,
             onReact = { clip, reaction ->
                 viewModel.react(clip, reaction)
                 if (reaction == ClipReaction.Dislike) scope.launch { paging.goTo(paging.heading + 1) }
             },
             onSave = { viewModel.save(it, !it.saved) },
-            onFollow = { viewModel.follow(it, !it.followed) },
+            onFollow = { viewModel.follow(it.handle, !it.followed, refused = {}) },
             onShare = { share(it.originalUrl) },
             onNarrate = viewModel::toggleNarration,
             onSubtitles = viewModel::chooseSubtitles,
@@ -272,11 +167,8 @@ fun ClipsScreen(
     )
 }
 
-/** How long a clip may be without its picture before the screen says so. */
-private const val LATE_MILLIS = 2_000L
-
 /** What a double tap on either side of a clip moves it by; a video, longer, by twice this. */
-private const val STEP_SECONDS = 5.0
+internal const val STEP_SECONDS = 5.0
 
 /** Where a clip's subtitles stand, clear of the time and the seek line whether or not those are up. */
 private val SUBTITLES_LIFT = 76.dp
@@ -343,7 +235,7 @@ internal fun ClipsContent(
         stage(zoom, Modifier.fillMaxSize())
         pages(Modifier.fillMaxSize()) { page ->
             val clip = state.clips.getOrNull(page)
-            if (clip == null) EndPage(state.end, onRetry) else {
+            if (clip == null) EndPage(state.end, onRetry, retry = Modifier) else {
                 Cover(coverUrl(mediaBaseUrl, clip), shown = clip.id !in framed) { zoom(page) }
                 AvatarAhead(mediaBaseUrl, clip)
             }
@@ -377,7 +269,7 @@ internal fun ClipsContent(
 
 /** A clip's first frame, until its picture has one of its own, and as large as that is. */
 @Composable
-private fun Cover(url: String, shown: Boolean, zoom: () -> Float) = AsyncImage(
+internal fun Cover(url: String, shown: Boolean, zoom: () -> Float) = AsyncImage(
     model = url,
     contentDescription = null,
     contentScale = ContentScale.Fit,
@@ -393,14 +285,14 @@ private fun Cover(url: String, shown: Boolean, zoom: () -> Float) = AsyncImage(
 )
 
 @Composable
-private fun ClipWords(clipId: String, cues: List<SubtitleCue>, active: Boolean, position: () -> Double, modifier: Modifier) {
+internal fun ClipWords(clipId: String, cues: List<SubtitleCue>, active: Boolean, position: () -> Double, modifier: Modifier) {
     if (cues.isEmpty()) return
     val place by rememberPlace(clipId, follows = active, position)
     SubtitleOverlay(cues, place, modifier)
 }
 
 @Composable
-private fun EndPage(end: ClipsEnd, onRetry: () -> Unit) {
+internal fun EndPage(end: ClipsEnd, onRetry: () -> Unit, retry: Modifier) {
     val strings = LocalStrings.current
     Column(
         Modifier.fillMaxSize().background(Color.Black).padding(Space.xl),
@@ -425,7 +317,7 @@ private fun EndPage(end: ClipsEnd, onRetry: () -> Unit) {
         if (end == ClipsEnd.AllSeen) {
             Text(strings.clipsAllSeenDetail, color = Tokens.text2, fontSize = 14.sp, textAlign = TextAlign.Center)
         }
-        if (end == ClipsEnd.Unreachable) GlassButton(strings.tryAgain, onRetry)
+        if (end == ClipsEnd.Unreachable) GlassButton(strings.tryAgain, onRetry, retry)
     }
 }
 

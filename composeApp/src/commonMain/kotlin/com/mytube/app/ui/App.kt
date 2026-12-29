@@ -1023,7 +1023,7 @@ fun App(
             var voiceToWatch: (String) -> Unit by remember { mutableStateOf({}) }
             var switchesToWatch: () -> Unit by remember { mutableStateOf({}) }
             val clipsViewModel: (ClipSource) -> ClipsViewModel = { source ->
-                ClipsViewModel(container.clipRepository, container.narrationRepository, container.preferencesRepository, source)
+                ClipsViewModel(container.clipRepository, container.narrationRepository, container.preferencesRepository, source, television)
             }
             // The clips are what is on the screen: the video on the bar is
             // paused and put out of sight for as long as they are, and there
