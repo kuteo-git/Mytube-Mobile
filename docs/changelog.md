@@ -11172,7 +11172,7 @@ Five things said by the household after an evening with it on the Chromecast.
   and was laid out a frame or two later. The server has always said the shape,
   so the view is given it as the clip is opened (`DeckClip.aspect`). The emulator
   is too quick to show it: with the player's word held back 200 ms, three first
-  frames of ten were drawn at 1920x1080 before, none after. On a phone too.
+  frames of eleven were drawn at 1920x1080 before, none of ten after. On a phone too.
 - **The dark foot and the time line of a sideways clip were an upright one's
   width**, 552 of 1920 pixels in the test. They are the clip's (`wholeWidth`).
 - **Like took a pause first.** Left and Right moved 5 s, so the buttons were only
