@@ -11182,6 +11182,13 @@ Five things said by the household after an evening with it on the Chromecast.
   emulator: Down from the time line took the controls away from under the remote,
   Android gave focus to the page's first control, and that was the unseen rail,
   which then opened over the next clip.
+- **Found in review and mended.** A page leaving after its clip went to the
+  corner took the window's keep-screen-on flag from the corner's
+  (`KeepScreenOn`, cleared only by the one that asked). A clip in the corner as
+  another member was chosen could be told as that member's: a view goes out
+  under the profile its view model was made for. One still in the corner as
+  another cover was opened was not told at all. Back pressed before the clips'
+  page answers for itself left "Now playing" on the rail with nothing behind it.
 - **Tests**: `TvClipCornerTest`, `TvClipsRemoteTest`, `TvClipsScreenTest`,
   `RouteTransitionTest`, `ClipDeckTest`, `ClipsViewModelTest`; the foot's width
   and the rail red without their fixes.

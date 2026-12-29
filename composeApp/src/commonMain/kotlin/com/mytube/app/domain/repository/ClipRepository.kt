@@ -24,10 +24,11 @@ interface ClipRepository {
     suspend fun covers(count: Int, keep: List<String>): List<Clip>
 
     /**
-     * Kept on the device until the server has it, under the profile that
-     * watched: a view lost is a clip shown twice.
+     * Kept on the device until the server has it, under [profileId], the one that
+     * watched: a view lost is a clip shown twice. Empty is the one this device
+     * has stored, for a clip watched before the screen has read it.
      */
-    suspend fun watched(watch: ClipWatch)
+    suspend fun watched(profileId: String, watch: ClipWatch)
 
     /** The captions at [path], one of [ClipCaptions.Spoken]'s two. */
     suspend fun captions(path: String): List<SubtitleCue>

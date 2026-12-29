@@ -75,7 +75,7 @@ class ClipLeftTest {
 
     private fun drive(page: Int, block: (frames: () -> Unit) -> Unit) = onSwing {
         coilReady
-        val model = ClipsViewModel(FakeClips(), RecordedPasses(), Prefs(), ClipSource.Saved(clips, page), television = false)
+        val model = ClipsViewModel(FakeClips(), RecordedPasses(), Prefs(), ClipSource.Saved(clips, page), "u_a", television = false)
         val scene = ImageComposeScene(width = 390, height = 800, density = Density(1f)) {
             HorizontalPager(tabs, beyondViewportPageCount = 0) { tab ->
                 if (tab == 1) ClipsScreen(

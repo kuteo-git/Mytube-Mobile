@@ -75,6 +75,8 @@ class ClipsViewModel(
     narration: NarrationRepository,
     private val preferences: PreferencesRepository,
     private val source: ClipSource,
+    /** Whose clips these are: a clip still playing as another member is chosen is not that member's. */
+    private val profileId: String,
     /** Whether a clip may be left going round with nobody there; see [mostWatched]. */
     private val television: Boolean,
     private val nowMillis: () -> Long = { Clock.System.now().toEpochMilliseconds() },
@@ -103,8 +105,8 @@ class ClipsViewModel(
     private var hiddenAt = Long.MAX_VALUE
 
     /** Every clip that has been on the screen here. */
-    private val seenHere = mutableSetOf<String>()
-    val seen: Set<String> get() = seenHere
+    private val seenHere = mutableMapOf<String, Clip>()
+    val seen: Set<String> get() = seenHere.keys
 
     /** Those come to by their cover. */
     private val picked = mutableSetOf<String>()
@@ -153,8 +155,8 @@ class ClipsViewModel(
      * time the corner it played in is gone.
      */
     fun leave(clipId: String, watchedSeconds: Double, positionSeconds: Double) {
-        val clip = _state.value.current?.takeIf { it.id == clipId } ?: return
-        left = clip.id to positionSeconds
+        val clip = seenHere[clipId] ?: return
+        if (_state.value.current?.id == clipId) left = clipId to positionSeconds
         watched(clip, watchedSeconds)
     }
 
@@ -273,14 +275,14 @@ class ClipsViewModel(
         val clip = _state.value.current ?: return
         if (!showing || shown == clip.id) return
         shown = clip.id
-        seenHere += clip.id
+        seenHere[clip.id] = clip
         watched(clip, 0.0)
     }
 
     private fun watched(clip: Clip, seconds: Double) {
         val counted = if (television) seconds.coerceAtMost(mostWatched(clip.durationSeconds)) else seconds
         val loops = if (clip.durationSeconds > 0) (counted / clip.durationSeconds).toInt() else 0
-        viewModelScope.launch { repository.watched(ClipWatch(clip.id, counted, loops, picked = clip.id in picked)) }
+        viewModelScope.launch { repository.watched(profileId, ClipWatch(clip.id, counted, loops, picked = clip.id in picked)) }
     }
 
     private fun askIfFew() {

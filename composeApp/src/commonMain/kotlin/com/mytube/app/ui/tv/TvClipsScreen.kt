@@ -265,7 +265,7 @@ internal fun TvClipsContent(
     LaunchedEffect(active, rail?.railOpen) {
         if (!active || rail?.railOpen != true) return@LaunchedEffect
         awaitPlaced()
-        surface.requestFocus()
+        (if (open) panelFocus else surface).requestFocus()
     }
 
     val offersRetry = clip == null && state.end == ClipsEnd.Unreachable

@@ -1042,9 +1042,6 @@ fun App(
             var openWatchAgain: (List<QueueItem>, StartAt) -> Boolean by remember { mutableStateOf({ _, _ -> false }) }
             var voiceToWatch: (String) -> Unit by remember { mutableStateOf({}) }
             var switchesToWatch: () -> Unit by remember { mutableStateOf({}) }
-            val clipsViewModel: (ClipSource) -> ClipsViewModel = { source ->
-                ClipsViewModel(container.clipRepository, container.narrationRepository, container.preferencesRepository, source, television)
-            }
             // The clips are what is on the screen: the video on the bar is
             // paused and put out of sight for as long as they are, and there
             // again, still paused, once they are left.
@@ -1361,6 +1358,9 @@ fun App(
             // answering, and for a house of one there is nothing to pick.
             var profiles: List<Profile> by remember { mutableStateOf(emptyList()) }
             var profileId by remember { mutableStateOf("") }
+            val clipsViewModel: (ClipSource) -> ClipsViewModel = { source ->
+                ClipsViewModel(container.clipRepository, container.narrationRepository, container.preferencesRepository, source, profileId, television)
+            }
             // The tab's own, wherever it is asked for: the countries page changes what comes next on it.
             val clipsForYou: @Composable () -> ClipsViewModel = {
                 viewModel(key = "clips-$baseUrl-$profileId") { clipsViewModel(ClipSource.ForYou) }
@@ -1813,7 +1813,15 @@ fun App(
                         !television -> collapseWatch()
                         !tvWatchBackStep() -> putTvPlayerDown()
                     }
-                    BackAct.PreviousPage -> goBack()
+                    BackAct.PreviousPage -> {
+                        // Pressed before the clips' page answers for itself: the
+                        // clip goes back to the corner it was opened from.
+                        if (clipsPage) {
+                            clipCorner = expandedClip
+                            expandedClip = null
+                        }
+                        goBack()
+                    }
                     BackAct.HomeTab -> tab = Tab.Home
                     BackAct.CloseVideo -> cornerVideo.turnOff()
                     null -> Unit

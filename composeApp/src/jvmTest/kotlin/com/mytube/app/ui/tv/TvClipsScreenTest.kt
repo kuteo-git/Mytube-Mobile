@@ -104,7 +104,7 @@ class TvClipsScreenTest {
     private fun screen(page: Int, rail: TvBareTab? = null, test: Remote.() -> Unit) = onSwing {
         coilReady
         owner.registry.currentState = Lifecycle.State.RESUMED
-        val model = ClipsViewModel(FakeClips(), RecordedPasses(), Prefs(), ClipSource.Saved(clips, page), television = true)
+        val model = ClipsViewModel(FakeClips(), RecordedPasses(), Prefs(), ClipSource.Saved(clips, page), "u_a", television = true)
         val scene = ImageComposeScene(width = 1920, height = 1080, density = Density(2f)) {
             CompositionLocalProvider(LocalTelevision provides true, LocalLifecycleOwner provides owner) {
                 MytubeTheme {

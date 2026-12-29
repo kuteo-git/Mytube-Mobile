@@ -40,8 +40,8 @@ class ClipRepositoryImpl(
     private suspend fun unheard(profile: String): Set<String> =
         views.waiting().filter { it.profile == profile }.mapTo(HashSet()) { it.clip }
 
-    override suspend fun watched(watch: ClipWatch) {
-        views.keep(server.profileId(), watch)
+    override suspend fun watched(profileId: String, watch: ClipWatch) {
+        views.keep(profileId.ifEmpty { server.profileId() }, watch)
         send()
     }
 

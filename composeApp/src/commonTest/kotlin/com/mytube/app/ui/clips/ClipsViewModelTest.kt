@@ -49,7 +49,10 @@ internal class FakeClips : ClipRepository {
         return answer
     }
     override suspend fun covers(count: Int, keep: List<String>): List<Clip> = answers.removeFirstOrNull().orEmpty()
-    override suspend fun watched(watch: ClipWatch) { watched += watch }
+    override suspend fun watched(profileId: String, watch: ClipWatch) {
+        assertEquals(PROFILE, profileId)
+        watched += watch
+    }
     override suspend fun react(clipId: String, reaction: ClipReaction) { if (refuses) error("no answer") }
     override suspend fun save(clipId: String, saved: Boolean) { if (refuses) error("no answer") }
     override suspend fun saved(offset: Int): List<Clip> = answers.removeFirstOrNull().orEmpty()
@@ -76,7 +79,7 @@ class ClipsViewModelTest {
     @AfterTest fun tearDown() = Dispatchers.resetMain()
 
     private fun page(from: Int, count: Int = 10) = (from until from + count).map { clip("$it") }
-    private fun model(source: ClipSource = ClipSource.ForYou) = ClipsViewModel(clips, RecordedPasses(), Prefs(), source, television = false, nowMillis = { now })
+    private fun model(source: ClipSource = ClipSource.ForYou) = ClipsViewModel(clips, RecordedPasses(), Prefs(), source, PROFILE, television = false, nowMillis = { now })
 
     @Test
     fun nothingIsAskedForUntilTheTabIsOnTheScreen() = runTest(dispatcher) {
@@ -303,20 +306,21 @@ class ClipsViewModelTest {
 
     /** The corner's clip is taken down after another has been opened from its cover. */
     @Test
-    fun whatIsSaidOfAClipLeftIsNotSaidOfTheOnePickedSince() = runTest(dispatcher) {
-        val model = ClipsViewModel(clips, RecordedPasses(), Prefs(), ClipSource.Saved(listOf(clip("0")), 0), television = true)
+    fun aClipLeftAfterAnotherWasPickedIsStillToldAndTheOtherStartsAtItsStart() = runTest(dispatcher) {
+        val model = ClipsViewModel(clips, RecordedPasses(), Prefs(), ClipSource.Saved(listOf(clip("0")), 0), PROFILE, television = true)
         model.setShowing(true)
         model.startFrom(clip("9"), listOf(clip("9")))
         model.leave("0", watchedSeconds = 25.0, positionSeconds = 5.0)
         runCurrent()
         assertEquals(0.0, model.leftAt("9"))
         assertTrue(clips.watched.none { it.clipId == "9" && it.seconds > 0 }, "${clips.watched}")
+        assertTrue(ClipWatch("0", 25.0, 2, picked = false) in clips.watched, "${clips.watched}")
     }
 
     @Test
     fun aTelevisionLeftOnCountsAClipForThreeRoundsOrTwoMinutes() = runTest(dispatcher) {
         val long = clip("long").copy(durationSeconds = 100.0)
-        val model = ClipsViewModel(clips, RecordedPasses(), Prefs(), ClipSource.Saved(listOf(clip("0"), long), 0), television = true)
+        val model = ClipsViewModel(clips, RecordedPasses(), Prefs(), ClipSource.Saved(listOf(clip("0"), long), 0), PROFILE, television = true)
         model.setShowing(true)
         model.turnTo(1, 8 * 3600.0)
         model.leave("long", 8 * 3600.0, 0.0)
@@ -428,3 +432,5 @@ class ClipsViewModelTest {
         assertEquals(listOf(false, true), clips.follows)
     }
 }
+
+private const val PROFILE = "u_a"

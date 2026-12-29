@@ -32,7 +32,7 @@ import kotlin.test.assertTrue
 class TvClipCornerTest {
     private val clips = List(4) { previewClip("$it", "clip $it") }
     private val made = mutableListOf<FakePlayers>()
-    private val model = ClipsViewModel(FakeClips(), RecordedPasses(), Prefs(), ClipSource.Saved(clips, 1), television = true)
+    private val model = ClipsViewModel(FakeClips(), RecordedPasses(), Prefs(), ClipSource.Saved(clips, 1), "u_a", television = true)
     private var corner by mutableStateOf<ClipCorner?>(null)
     private var covered by mutableStateOf(false)
     private val playing get() = made.last().pictures.filter { it.playing }
