@@ -16,6 +16,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshots.SnapshotStateMap
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
@@ -82,8 +83,8 @@ fun GlassPane(
     modifier: Modifier = Modifier,
     /** What is pressed when the pane is, for one whose controls stand beside it and not in it. */
     press: MutableInteractionSource? = null,
-    /** Drawn over every other pane; see [NativeGlassPane.menu]. */
-    menu: Boolean = false,
+    /** The button a menu opened from, in the root's pixels; see [NativeGlassPane.menuFrom]. */
+    menuFrom: Rect? = null,
     content: @Composable () -> Unit,
 ) {
     // The pane is the button, so the pane is what blooms.
@@ -125,7 +126,14 @@ fun GlassPane(
                     driftX = 0.0,
                     driftY = 0.0,
                     items = emptyList(),
-                    menu = menu,
+                    menuFrom = menuFrom?.let {
+                        NativeGlassRect(
+                            x = (it.left / density).toDouble(),
+                            y = (it.top / density).toDouble(),
+                            width = (it.width / density).toDouble(),
+                            height = (it.height / density).toDouble(),
+                        )
+                    },
                     pressed = false,
                 )
             }
@@ -227,18 +235,6 @@ fun GlassItem(
     tintArgb: Long = 0L,
     /** The chosen one of a row, on a paler pill of its own; see [NativeGlassItem.lit]. */
     lit: Boolean = false,
-    /**
-     * A menu the platform opens from this control, or empty for none. Read only
-     * where the platform draws the glass; elsewhere `content` opens its own
-     * ([MenuHost]). See [NativeGlassItem.menu].
-     */
-    menu: List<MenuAction> = emptyList(),
-    /**
-     * Called when the platform's [menu] closes, however it closed: a row
-     * chosen, a tap outside, or the item leaving the screen. Opening it is
-     * [onPress].
-     */
-    onMenuClosed: (() -> Unit)? = null,
     content: @Composable () -> Unit,
 ) {
     val sink = LocalGlassItems.current
@@ -246,24 +242,6 @@ fun GlassItem(
         Box(modifier, content = { content() })
         return
     }
-
-    // A control with a menu is pressed by the platform, which opens the menu
-    // over it, so the tick `content`'s press modifier gives is given here: on
-    // iOS 26 those controls and every row of their menus pressed in silence.
-    // Every other control is pressed in Compose (see [NativeGlassPane.pressed]).
-    val tick = rememberSelectionTick()
-
-    // Each row presses an id of its own, in the same registry as the item.
-    val rows = menu.mapIndexed { i, action ->
-        val rowId = "$id/menu/$i"
-        NativeGlassRegistry.presses[rowId] = { tick(); action.onClick() }
-        NativeGlassMenuRow(id = rowId, label = action.label, checked = action.checked, section = action.section)
-    }
-
-    // Re-registered on every recomposition, because the lambda is usually a new
-    // object each time and the stale one closes over stale state.
-    if (onPress != null && menu.isNotEmpty()) NativeGlassRegistry.presses[id] = { tick(); onPress() }
-    if (onMenuClosed != null) NativeGlassRegistry.presses["$id/menu/closed"] = onMenuClosed
 
     val density = LocalDensity.current.density
     var placed by remember { mutableStateOf(EMPTY_ITEM) }
@@ -289,7 +267,6 @@ fun GlassItem(
                 alignStart = alignStart,
                 tintArgb = tintArgb,
                 lit = lit,
-                menu = rows,
             )
         },
         content = { content() },
@@ -299,12 +276,12 @@ fun GlassItem(
     // key. A rectangle that has not moved fires no `onGloballyPositioned`, so a
     // clock whose text changed each second — and it does — would otherwise show
     // the time it had when the controls appeared.
-    LaunchedEffect(placed, on, symbol, text, opacity, tintArgb, lit, rows) {
+    LaunchedEffect(placed, on, symbol, text, opacity, tintArgb, lit) {
         // A bar may be of no width: a slider at nothing.
         if (placed.width > 0.0 || placed.bar) {
             sink[id] = placed.copy(
                 on = on, symbol = symbol, text = text, opacity = opacity,
-                tintArgb = tintArgb, lit = lit, menu = rows,
+                tintArgb = tintArgb, lit = lit,
             )
         }
     }
@@ -312,8 +289,6 @@ fun GlassItem(
     DisposableEffect(id) {
         onDispose {
             sink.remove(id)
-            NativeGlassRegistry.presses.remove(id)
-            NativeGlassRegistry.presses.keys.removeAll { it.startsWith("$id/menu/") }
         }
     }
 }
@@ -378,7 +353,7 @@ internal val LocalGlassItems =
     compositionLocalOf<SnapshotStateMap<String, NativeGlassItem>?> { null }
 
 private val EMPTY_RECT =
-    NativeGlassPane("", 0.0, 0.0, 0.0, 0.0, -1.0, true, 0.0, 0.0, emptyList(), menu = false, pressed = false)
+    NativeGlassPane("", 0.0, 0.0, 0.0, 0.0, -1.0, true, 0.0, 0.0, emptyList(), menuFrom = null, pressed = false)
 
 private val EMPTY_ITEM = NativeGlassItem(
     id = "",
@@ -398,5 +373,4 @@ private val EMPTY_ITEM = NativeGlassItem(
     alignStart = false,
     tintArgb = 0L,
     lit = false,
-    menu = emptyList(),
 )

@@ -199,9 +199,20 @@ class CaptionsMenuTouchTest {
         val screen = IntSize(390, 844)
         val high = Rect(300f, 40f, 350f, 84f)
         val low = Rect(300f, 700f, 350f, 744f)
-        assertEquals(Offset(100f, 88f), menuPlace(screen, high, IntSize(250, 400), gap = 4f, margin = 12f))
-        assertEquals(Offset(100f, 296f), menuPlace(screen, low, IntSize(250, 400), gap = 4f, margin = 12f))
-        assertEquals(844 - 12 - 84 - 4, menuRoom(844, high, 4f, 12f))
-        assertEquals(700 - 4 - 12, menuRoom(844, low, 4f, 12f))
+        assertEquals(Offset(100f, 88f), menuPlace(screen, high, IntSize(250, 400), gap = 4f, margin = 12f, beside = false))
+        assertEquals(Offset(100f, 296f), menuPlace(screen, low, IntSize(250, 400), gap = 4f, margin = 12f, beside = false))
+        assertEquals(844 - 12 - 84 - 4, menuRoom(844, high, 4f, 12f, beside = false))
+        assertEquals(700 - 4 - 12, menuRoom(844, low, 4f, 12f, beside = false))
+    }
+
+    @Test
+    fun aMenuBesideItsButtonCoversNoneOfTheColumnItStandsIn() {
+        val screen = IntSize(390, 844)
+        val foot = Rect(330f, 530f, 378f, 578f)
+        assertEquals(Offset(76f, 178f), menuPlace(screen, foot, IntSize(250, 400), gap = 4f, margin = 12f, beside = true))
+        assertEquals(Offset(76f, 12f), menuPlace(screen, foot, IntSize(250, 600), gap = 4f, margin = 12f, beside = true), "off the top")
+        val corner = Rect(330f, 51f, 378f, 99f)
+        assertEquals(Offset(126f, 51f), menuPlace(screen, corner, IntSize(200, 188), gap = 4f, margin = 12f, beside = true))
+        assertEquals(844 - 24, menuRoom(844, foot, 4f, 12f, beside = true))
     }
 }

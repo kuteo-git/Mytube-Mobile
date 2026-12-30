@@ -11259,3 +11259,23 @@ on, a small red slider under its row that turns the video down.
   its translation, one without (the first Vietnamese line within 12 s of
   choosing it), a Vietnamese clip and a foreign one. The voice against the
   lowered video has not been listened to: the Mac was muted.
+
+## One dark menu, out of its button (2026-12-30)
+
+Reported from the iPhone an hour after v0.3.33: the captions menu had lost the
+system menu's animation, on the TikTok tab it lay over the buttons it opens
+from, and beside it the corner's menu, still the system's, was another colour.
+
+- **It grows from its button** (`MenuGlass` in `PlayerGlass.swift`), where it
+  faded in. Taken from the system's menu, recorded at 60 frames a second on the
+  simulator: a drop, round until it is half grown, a little past its size and
+  back, its words coming into focus; closing, the same way in without the
+  overshoot. The row the voice brings makes it taller on a spring.
+- **On the TikTok tab it stands at the left of the capsule** (`MenuHost.beside`,
+  `menuPlace`): feet level with its button's in the lower half of the screen,
+  tops level in the upper. The bubble stays in sight to be pressed again.
+- **The corner's menu is the same menu**, in the same type and the same dark
+  glass. The system's (`SystemMenu`, `GlassItem(menu =)`, `pressItem`) had no
+  other caller and is gone.
+- A clearer glass and the system's popover, which can hold the system's slider,
+  were looked at and put down at the household's word: the menu stays as it was.

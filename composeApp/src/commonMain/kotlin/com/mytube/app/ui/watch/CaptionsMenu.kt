@@ -114,6 +114,7 @@ internal fun CaptionsItem(
     onOpen: () -> Unit,
     onClosed: () -> Unit,
     width: Dp = 56.dp,
+    beside: Boolean = false,
 ) {
     val strings = LocalStrings.current
     GlassMenuItem(
@@ -125,6 +126,7 @@ internal fun CaptionsItem(
         onOpen = onOpen,
         onClosed = onClosed,
         width = width,
+        beside = beside,
     )
 }
 

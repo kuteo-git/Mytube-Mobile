@@ -250,6 +250,8 @@ private fun BoxScope.TopWords(
                             onOpen = onMenu.opened,
                             onClosed = onMenu.closed,
                             width = 48.dp,
+                            // Under it is the avatar that follows.
+                            beside = true,
                         )
                     }
                 }
@@ -329,6 +331,8 @@ private fun BoxScope.ClipButtons(
                             onOpen = onMenu.opened,
                             onClosed = onMenu.closed,
                             width = BUTTON,
+                            // Over it is the capsule it is the foot of.
+                            beside = true,
                         )
                     }
                 }

@@ -33,105 +33,8 @@ struct PlayerGlass: View {
         // hosting view's coordinates, which is the whole screen, and `.position`
         // takes a centre in the parent's space.
         GeometryReader { _ in
-            ForEach(panes, id: \.id) { pane in
-                // No `Color.clear` filling this stack.
-                //
-                // There was one, to give the stack a size before `.frame` below
-                // did — and a `Color` in SwiftUI is a shape that fills its
-                // space **and takes touches**. So every tap that landed on a
-                // pane was swallowed by it: the button under the finger never
-                // fired, and neither did the Compose control still composed
-                // beneath. Measured on the simulator — the gear could not be
-                // opened at all, and a tap on the pause disc fell through to the
-                // picture and merely hid the controls.
-                ZStack(alignment: .topLeading) {
-                    // Sizes the stack, and takes no touches.
-                    //
-                    // It was removed outright once, because a bare `Color` in
-                    // SwiftUI is a shape that fills its space *and* swallows
-                    // every tap that lands on it. Removing it fixed that and
-                    // broke the buttons a different way: every item is placed
-                    // with `.position`, which reports the size it was offered
-                    // rather than contributing one, so with nothing else in the
-                    // stack it laid out at zero. The `.frame` below then drew
-                    // the pane at the right size over content whose hit-test
-                    // region had already been decided at 0x0 — glyphs visible,
-                    // presses landing nowhere. Measured on the simulator: CC,
-                    // the gear and all three transport discs were dead while
-                    // taps on the picture still worked.
-                    //
-                    // `allowsHitTesting(false)` is the whole difference: it
-                    // sizes the stack, as it always did, and refuses the touches
-                    // it was deleted for taking.
-                    Color.clear.allowsHitTesting(false)
-                    ForEach(pane.items, id: \.id) { item in
-                        // A glyph only. The control under it is Compose's,
-                        // which takes the touch (see `pressed` below); one
-                        // with a menu is opened from above: see `SystemMenu`.
-                        face(item)
-                        .foregroundStyle(tint(item))
-                        // Relative to the pane, because that is what the ZStack
-                        // is anchored to. Kotlin reports both in screen
-                        // coordinates and the subtraction happens here rather
-                        // than there: the pane is what moves, and an item that
-                        // carried an absolute position would need re-reporting
-                        // every time its pane did.
-                        .position(
-                            x: item.x - pane.x + item.width / 2,
-                            y: item.y - pane.y + item.height / 2
-                        )
-                    }
-                }
-                .frame(width: pane.width, height: pane.height)
-                // A menu scrolls, and what scrolls is cut at its edge.
-                .clipShape(pane.menu ? shape(pane) : AnyShape(Rectangle().inset(by: -Self.uncut)))
-                .environment(\.colorScheme, .dark)
-                .glassEffect(.regular.tint(Self.tint), in: shape(pane))
-                // The pane blooms, because the pane is the button. Compose
-                // says when it is pressed: it takes every touch here, so a
-                // drag that starts on a disc is the picture's drag. A SwiftUI
-                // `Button` kept such a drag from Compose, and upright
-                // fullscreen could not be left by a swipe up from the pause
-                // disc (2026-12-19).
-                //
-                // The springs mirror Kotlin's: `StiffnessHigh` with
-                // `DampingRatioMediumBouncy` going down, `StiffnessMedium`
-                // with `DampingRatioLowBouncy` coming back, as responses
-                // (2π/√k): 0.06s and 0.16s. 6dp, as `pressSquish` grows.
-                .scaleEffect(pane.pressed ? Self.bloom(pane) : 1)
-                .zIndex(pane.menu ? 2 : pane.pressed ? 1 : 0)
-                .animation(
-                    pane.pressed
-                        ? .spring(response: 0.06, dampingFraction: 0.5)
-                        : .spring(response: 0.16, dampingFraction: 0.35),
-                    value: pane.pressed
-                )
-                .position(x: pane.x + pane.width / 2, y: pane.y + pane.height / 2)
-                // Kotlin says when to start fading, not when it has finished.
-                //
-                // Compose fades its own controls and drops the composable at the
-                // end of that; a pane that waited for the disposal stayed solid
-                // through the whole fade — measured on the phone in fullscreen
-                // as the seek bar leaving a beat before the buttons. So the flag
-                // arrives at the start and both sides run the same duration:
-                // `CONTROLS_FADE_MILLIS` in `PlayerControls.kt`, 0.2 here, and
-                // both say so.
-                .opacity(pane.visible ? 1 : 0)
-                .offset(x: pane.visible ? 0 : pane.driftX, y: pane.visible ? 0 : pane.driftY)
-                .animation(.easeInOut(duration: 0.2), value: pane.visible)
-                .allowsHitTesting(false)
-                .transition(.opacity)
-            }
-            // The menus, over the glyphs their panes draw. See `SystemMenu`.
-            ForEach(panes, id: \.id) { pane in
-                ForEach(pane.items.filter { $0.interactive && !$0.menu.isEmpty }, id: \.id) { item in
-                    SystemMenu(item: item, shown: pane.visible)
-                        .frame(width: item.width, height: item.height)
-                        .position(x: item.x + item.width / 2, y: item.y + item.height / 2)
-                }
-            }
+            ForEach(panes.filter { $0.menuFrom == nil }, id: \.id) { standing($0) }
         }
-        .ignoresSafeArea(.all)
         // The panes fade rather than vanish.
         //
         // Compose fades its own controls out and then drops the composable; the
@@ -143,6 +46,109 @@ struct PlayerGlass: View {
         // is playing (the clock is a pane's width) and animating on those would
         // slide every control every second.
         .animation(.easeInOut(duration: 0.2), value: panes.map(\.id))
+        // Over them, and outside their fade: a menu's glass came in as slowly as
+        // that, and was half grown before it showed.
+        .overlay {
+            GeometryReader { _ in
+                ForEach(panes.filter { $0.menuFrom != nil }, id: \.id) { pane in
+                    if let from = pane.menuFrom { MenuGlass(pane: pane, from: from, contents: contents(pane)) }
+                }
+            }
+        }
+        .ignoresSafeArea(.all)
+    }
+
+    /// A pane where it stands: the player's discs, its pill, the bar.
+    private func standing(_ pane: NativeGlassPane) -> some View {
+        contents(pane)
+            .environment(\.colorScheme, .dark)
+            .glassEffect(.regular.tint(Self.tint), in: shape(pane))
+            // The pane blooms, because the pane is the button. Compose
+            // says when it is pressed: it takes every touch here, so a
+            // drag that starts on a disc is the picture's drag. A SwiftUI
+            // `Button` kept such a drag from Compose, and upright
+            // fullscreen could not be left by a swipe up from the pause
+            // disc (2026-12-19).
+            //
+            // The springs mirror Kotlin's: `StiffnessHigh` with
+            // `DampingRatioMediumBouncy` going down, `StiffnessMedium`
+            // with `DampingRatioLowBouncy` coming back, as responses
+            // (2π/√k): 0.06s and 0.16s. 6dp, as `pressSquish` grows.
+            .scaleEffect(pane.pressed ? Self.bloom(pane) : 1)
+            .zIndex(pane.pressed ? 1 : 0)
+            .animation(
+                pane.pressed
+                    ? .spring(response: 0.06, dampingFraction: 0.5)
+                    : .spring(response: 0.16, dampingFraction: 0.35),
+                value: pane.pressed
+            )
+            .position(x: pane.x + pane.width / 2, y: pane.y + pane.height / 2)
+            // Kotlin says when to start fading, not when it has finished.
+            //
+            // Compose fades its own controls and drops the composable at the
+            // end of that; a pane that waited for the disposal stayed solid
+            // through the whole fade — measured on the phone in fullscreen
+            // as the seek bar leaving a beat before the buttons. So the flag
+            // arrives at the start and both sides run the same duration:
+            // `CONTROLS_FADE_MILLIS` in `PlayerControls.kt`, 0.2 here, and
+            // both say so.
+            .opacity(pane.visible ? 1 : 0)
+            .offset(x: pane.visible ? 0 : pane.driftX, y: pane.visible ? 0 : pane.driftY)
+            .animation(.easeInOut(duration: 0.2), value: pane.visible)
+            .allowsHitTesting(false)
+            .transition(.opacity)
+    }
+
+    /// What a pane holds, laid out from its top left corner.
+    private func contents(_ pane: NativeGlassPane) -> some View {
+        // No `Color.clear` filling this stack.
+        //
+        // There was one, to give the stack a size before `.frame` below
+        // did — and a `Color` in SwiftUI is a shape that fills its
+        // space **and takes touches**. So every tap that landed on a
+        // pane was swallowed by it: the button under the finger never
+        // fired, and neither did the Compose control still composed
+        // beneath. Measured on the simulator — the gear could not be
+        // opened at all, and a tap on the pause disc fell through to the
+        // picture and merely hid the controls.
+        ZStack(alignment: .topLeading) {
+            // Sizes the stack, and takes no touches.
+            //
+            // It was removed outright once, because a bare `Color` in
+            // SwiftUI is a shape that fills its space *and* swallows
+            // every tap that lands on it. Removing it fixed that and
+            // broke the buttons a different way: every item is placed
+            // with `.position`, which reports the size it was offered
+            // rather than contributing one, so with nothing else in the
+            // stack it laid out at zero. The `.frame` below then drew
+            // the pane at the right size over content whose hit-test
+            // region had already been decided at 0x0 — glyphs visible,
+            // presses landing nowhere. Measured on the simulator: CC,
+            // the gear and all three transport discs were dead while
+            // taps on the picture still worked.
+            //
+            // `allowsHitTesting(false)` is the whole difference: it
+            // sizes the stack, as it always did, and refuses the touches
+            // it was deleted for taking.
+            Color.clear.allowsHitTesting(false)
+            ForEach(pane.items, id: \.id) { item in
+                // A glyph only. The control under it is Compose's,
+                // which takes the touch (see `pressed` below).
+                face(item)
+                .foregroundStyle(tint(item))
+                // Relative to the pane, because that is what the ZStack
+                // is anchored to. Kotlin reports both in screen
+                // coordinates and the subtraction happens here rather
+                // than there: the pane is what moves, and an item that
+                // carried an absolute position would need re-reporting
+                // every time its pane did.
+                .position(
+                    x: item.x - pane.x + item.width / 2,
+                    y: item.y - pane.y + item.height / 2
+                )
+            }
+        }
+        .frame(width: pane.width, height: pane.height)
     }
 
     /// A glyph, a word, or a dot — whichever this item is.
@@ -262,10 +268,7 @@ struct PlayerGlass: View {
     /// reason: `.regular` takes its colour from what passes under it, and over a
     /// bright frame an untinted pane goes nearly white and takes the white glyphs
     /// with it. This is the platform's `TINT_GLASS`.
-    private static let tint = Color.black.opacity(0.55)
-
-    /// Room around any other pane, whose glyphs are never cut.
-    private static let uncut: CGFloat = 100
+    fileprivate static let tint = Color.black.opacity(0.55)
 
     /// How far a pressed pane grows past each edge, as a scale.
     ///
@@ -279,6 +282,91 @@ struct PlayerGlass: View {
         let byHeight = pane.height > 0 ? (pane.height + inset * 2) / pane.height : 1
         return min(byWidth, byHeight)
     }
+}
+
+/// A menu Kotlin lays out, moved as the system moves its own: the glass comes out
+/// of the button that opened it, and goes back into it.
+@available(iOS 26.0, *)
+private struct MenuGlass<Contents: View>: View {
+    let pane: NativeGlassPane
+    let from: NativeGlassRect
+    let contents: Contents
+
+    @State private var open = false
+
+    var body: some View {
+        GrowingGlass(
+            grown: open ? 1 : 0, height: pane.height,
+            pane: pane, from: from, contents: contents
+        )
+        // The row the voice brings makes the menu taller, not another menu.
+        .animation(.spring(response: 0.3, dampingFraction: 0.85), value: pane.height)
+        .allowsHitTesting(false)
+        // It grows, so it does not fade in over that as the other panes do.
+        .transition(.identity)
+        // A moment after it arrives, or its glass is first drawn part grown.
+        .task {
+            try? await Task.sleep(for: .milliseconds(20))
+            move(pane.visible)
+        }
+        .onChange(of: pane.visible) { _, visible in move(visible) }
+    }
+
+    /// Closing is as long as `NATIVE_MENU_CLOSE_MILLIS` keeps the menu composed.
+    private func move(_ visible: Bool) {
+        withAnimation(visible ? .spring(response: 0.36, dampingFraction: 0.7) : .spring(response: 0.26, dampingFraction: 0.95)) {
+            open = visible
+        }
+    }
+}
+
+/// A menu part of the way out of its button: a drop, round until it is half
+/// grown, then the menu's own corners.
+@available(iOS 26.0, *)
+private struct GrowingGlass<Contents: View>: View, Animatable {
+    /// 0 in the button, 1 where Kotlin put the menu, a little past it on the way.
+    var grown: CGFloat
+    /// The menu's, on its way to `pane.height` when a row comes or goes.
+    var height: CGFloat
+    let pane: NativeGlassPane
+    let from: NativeGlassRect
+    let contents: Contents
+
+    var animatableData: AnimatablePair<CGFloat, CGFloat> {
+        get { AnimatablePair(grown, height) }
+        set { (grown, height) = (newValue.first, newValue.second) }
+    }
+
+    var body: some View {
+        let below = pane.y + pane.height / 2 > from.y + from.height / 2
+        let size = CGSize(width: max(1, between(from.width, pane.width)), height: max(1, between(from.height, height)))
+        // From the edge at the button, so a row coming in leaves that edge where it is.
+        let middle = below ? pane.y + height / 2 : pane.y + pane.height - height / 2
+        let settled = min(max(grown * 2 - 1, 0), 1)
+        let round = min(size.width, size.height) / 2
+        let shape = RoundedRectangle(cornerRadius: round + (min(pane.cornerRadius, round) - round) * settled)
+        let shown = min(max(grown * 1.6 - 0.2, 0), 1)
+        contents
+            .scaleEffect(0.5 + 0.5 * grown, anchor: UnitPoint(x: 1, y: below ? 0 : 1))
+            .blur(radius: 8 * (1 - shown))
+            .opacity(shown)
+            .frame(width: size.width, height: size.height, alignment: below ? .topTrailing : .bottomTrailing)
+            // A menu scrolls, and what scrolls is cut at its edge.
+            .clipShape(shape)
+            .environment(\.colorScheme, .dark)
+            .glassEffect(.regular.tint(PlayerGlass.tint), in: shape)
+            // Glass fades itself in as it arrives, unless told not to.
+            .glassEffectTransition(.identity)
+            // The button has its own glass, so the drop is gone once it is back in:
+            // all but, since glass at nothing is made anew, late, on the way out.
+            .opacity(min(max(grown * 6, 0.02), 1))
+            .position(
+                x: between(from.x + from.width / 2, pane.x + pane.width / 2),
+                y: between(from.y + from.height / 2, middle)
+            )
+    }
+
+    private func between(_ start: CGFloat, _ end: CGFloat) -> CGFloat { start + (end - start) * grown }
 }
 
 /// What Kotlin pushes, held where SwiftUI can watch it.
@@ -296,106 +384,5 @@ final class PlayerGlassModel {
         NativeGlassBridge.shared.onPanes = { [weak self] panes in
             self?.panes = panes
         }
-    }
-}
-
-/// A control that opens a menu, drawn by the system.
-///
-/// For a menu of plain acts. One that holds a slider, or stays open at a press,
-/// is a pane Kotlin lays out like any other (`NativeGlassPane.menu`). A row is
-/// an action with its state on or off, the tick placed by iOS.
-///
-/// # A clear button over the glyph, outside the pane's glass
-///
-/// A menu inside a `.glassEffect` grows out of that glass on iOS 26 and shrinks
-/// back into it, and while it does the system holds the whole pane where it
-/// stood when the menu opened. Reported from the phone: a pull on the page with
-/// the menu open left the pill at the top as the picture moved down. So the
-/// pane draws the glyph and this lies over it, clear.
-///
-/// # UIKit, not SwiftUI's `Menu`
-///
-/// SwiftUI's `Menu` says when it opens and never when it closes (its content's
-/// `onDisappear` does not fire; measured), and cannot be closed from outside.
-/// Both are needed: the menu goes with the controls, at the first frame of a
-/// drag (`shown`), and Kotlin holds the controls up while it is open, so their
-/// own timer never takes it from somebody reading it (`hidesOnItsOwn`). A
-/// `UIButton` showing its menu as its primary action says both and can be
-/// told to close.
-@available(iOS 26.0, *)
-private struct SystemMenu: UIViewRepresentable {
-    let item: NativeGlassItem
-    /// The pane is showing. When it stops, the menu closes.
-    let shown: Bool
-
-    func makeUIView(context: Context) -> SystemMenuButton {
-        let button = SystemMenuButton(type: .custom)
-        button.showsMenuAsPrimaryAction = true
-        // In the order Kotlin lists them, not reversed when the menu opens
-        // upward: the voices are always read in one order.
-        button.preferredMenuElementOrder = .fixed
-        return button
-    }
-
-    func updateUIView(_ button: SystemMenuButton, context: Context) {
-        button.itemId = item.id
-        let menu = UIMenu(children: Self.elements(item.menu))
-        // Opening presses the item, so Kotlin asks for fresh rows; they land
-        // here while the menu is open and replace the ones on screen.
-        if button.isOpen {
-            button.contextMenuInteraction?.updateVisibleMenu { _ in menu }
-        }
-        button.menu = menu
-        button.isUserInteractionEnabled = shown
-        if !shown && button.isOpen {
-            button.contextMenuInteraction?.dismissMenu()
-        }
-    }
-}
-
-@available(iOS 26.0, *)
-extension SystemMenu {
-    /// The rows, those under one heading together beneath it.
-    fileprivate static func elements(_ rows: [NativeGlassMenuRow]) -> [UIMenuElement] {
-        var sections: [(title: String, rows: [UIAction])] = []
-        for row in rows {
-            let action = UIAction(title: row.label, state: row.checked ? .on : .off) { _ in
-                NativeGlassBridge.shared.pressItem(id: row.id)
-            }
-            if let last = sections.last, last.title == row.section {
-                sections[sections.count - 1].rows.append(action)
-            } else {
-                sections.append((row.section, [action]))
-            }
-        }
-        guard sections.count > 1 else { return sections.first?.rows ?? [] }
-        return sections.map { UIMenu(title: $0.title, options: .displayInline, children: $0.rows) }
-    }
-}
-
-@available(iOS 26.0, *)
-final class SystemMenuButton: UIButton {
-    var itemId = ""
-    private(set) var isOpen = false
-
-    override func contextMenuInteraction(
-        _ interaction: UIContextMenuInteraction,
-        willDisplayMenuFor configuration: UIContextMenuConfiguration,
-        animator: (any UIContextMenuInteractionAnimating)?
-    ) {
-        super.contextMenuInteraction(interaction, willDisplayMenuFor: configuration, animator: animator)
-        isOpen = true
-        NativeGlassBridge.shared.pressItem(id: itemId)
-    }
-
-    override func contextMenuInteraction(
-        _ interaction: UIContextMenuInteraction,
-        willEndFor configuration: UIContextMenuConfiguration,
-        animator: (any UIContextMenuInteractionAnimating)?
-    ) {
-        super.contextMenuInteraction(interaction, willEndFor: configuration, animator: animator)
-        isOpen = false
-        // `GlassItem(onMenuClosed =)` on the Kotlin side.
-        NativeGlassBridge.shared.pressItem(id: "\(itemId)/menu/closed")
     }
 }
