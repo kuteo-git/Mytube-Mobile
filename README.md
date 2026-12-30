@@ -20,7 +20,7 @@ APK, on the television, with a remote.
 <p align="center">
   <img src="docs/screenshots/home.png" width="30%" alt="Home on the All chip: Missed, All, Gaming, Music and More along the top, the miniplayer still playing over the floating tab bar" />
   <img src="docs/screenshots/watch.png" width="30%" alt="The watch screen: transport controls on glass over the picture, the whole title, the channel row, the description and comments" />
-  <img src="docs/screenshots/player-settings.png" width="30%" alt="The player's settings sheet: subtitles, Vietnamese voice, autoplay and the equaliser" />
+  <img src="docs/screenshots/player-settings.png" width="30%" alt="The player's settings sheet: subtitles, Vietnamese voice and autoplay" />
 </p>
 <p align="center">
   <img src="docs/screenshots/missed.png" width="30%" alt="The Missed chip: what followed channels posted in the last day that nobody has watched" />
@@ -28,6 +28,25 @@ APK, on the television, with a remote.
 </p>
 <p align="center">
   <em>iPhone 16e simulator, v0.3.15 (Missed from an earlier version).</em>
+</p>
+
+### Short videos
+
+TikTok's clips a swipe apart, as a tab beside Home, on the phone and on the
+television. Each profile ticks its countries and genres and follows channels;
+what it watches out and what it skips decide what comes next.
+
+<p align="center">
+  <img src="docs/screenshots/clips.jpg" width="30%" alt="The Short videos tab: a clip filling the screen, its title above, Follow, Like, Dislike, Save, Share and captions in a column on the right, the time and the seek line over the tab bar" />
+  <img src="docs/screenshots/clips-menu.jpg" width="30%" alt="The captions menu over a clip, beside its buttons: the Vietnamese voice with a slider for the clip&#39;s own sound, the subtitles, and the voice of the translation" />
+  <img src="docs/screenshots/clips-saved.jpg" width="30%" alt="Saved clips, a grid of covers three across" />
+</p>
+<p align="center">
+  <img src="docs/screenshots/tv-clips-shelf.jpg" width="48%" alt="Home on a television with its shelf of short videos: upright covers, the focused one ringed in white" />
+  <img src="docs/screenshots/tv-clips.jpg" width="48%" alt="A clip on a television: upright in the middle, the channel and title on the left, its buttons on the right" />
+</p>
+<p align="center">
+  <em>iPhone 16e simulator and Android TV emulator, v0.3.34.</em>
 </p>
 
 ### Films
@@ -78,7 +97,7 @@ The same APK, on Android TV and Google TV, laid out for a remote.
   back, as in Telegram, and Android's own back still works. A short swipe let
   go puts the page back where it was. A swipe left opens again the page just
   gone back from, as in Slack, scrolled to where it was left. The tabs page the same way as their
-  chips: a swipe past Home's last chip goes on to Films and then to History,
+  chips: a swipe past Home's last chip goes on to Short videos, Films and History,
   and each tab stays on the chip it was left on.
 - **Playlists**, made and edited here. The saved shelf is the first row of the
   same dialog the bookmark opens.
@@ -110,10 +129,6 @@ The same APK, on Android TV and Google TV, laid out for a remote.
   deletes it (with its file, after an alert). The Plex address and token are
   set in Settings → Plex and kept by the gateway; without a Plex that answers,
   the tab is not there at all.
-- **An equaliser**, on the iPhone, the Android phone and the television, for
-  every video: Settings → Sound, laid out like the R1 speaker's app, a boost
-  up to +8 dB and five bands, heard at once with no break. Narration is never
-  shaped.
 - **English and Vietnamese**, chosen per device.
 - **The television**, from the same APK on Android TV and Google TV: a rail
   instead of the tab bar, Home as shelves, a full-screen player with D-pad

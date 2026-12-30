@@ -19,7 +19,7 @@ thoại đi quanh nhà — và, cùng một APK đó, xem trên TV bằng remote
 <p align="center">
   <img src="docs/screenshots/home.png" width="30%" alt="Trang chủ ở chip All: Bỏ lỡ, All, Gaming, Music và More ở trên, miniplayer vẫn chạy trên thanh tab nổi" />
   <img src="docs/screenshots/watch.png" width="30%" alt="Màn hình xem: nút điều khiển trên kính đè lên hình, tiêu đề đầy đủ, hàng kênh, mô tả và bình luận" />
-  <img src="docs/screenshots/player-settings.png" width="30%" alt="Bảng cài đặt của trình phát: phụ đề, giọng Việt, tự phát và bộ chỉnh âm" />
+  <img src="docs/screenshots/player-settings.png" width="30%" alt="Bảng cài đặt của trình phát: phụ đề, giọng Việt và tự phát" />
 </p>
 <p align="center">
   <img src="docs/screenshots/missed.png" width="30%" alt="Chip Bỏ lỡ: những gì các kênh đang theo dõi đã đăng trong một ngày qua mà chưa ai xem" />
@@ -27,6 +27,25 @@ thoại đi quanh nhà — và, cùng một APK đó, xem trên TV bằng remote
 </p>
 <p align="center">
   <em>Simulator iPhone 16e, bản v0.3.15 (ảnh Bỏ lỡ từ bản trước).</em>
+</p>
+
+### Video ngắn
+
+Clip TikTok vuốt từng cái, thành một tab cạnh Trang chủ, trên điện thoại và trên
+TV. Mỗi hồ sơ chọn quốc gia, thể loại và theo dõi kênh; clip nào xem hết, clip nào
+bỏ qua sẽ quyết định clip kế tiếp.
+
+<p align="center">
+  <img src="docs/screenshots/clips.jpg" width="30%" alt="Tab Video ngắn: clip phủ hết màn hình, tiêu đề ở trên, cột nút bên phải gồm Theo dõi, Thích, Không thích, Lưu, Chia sẻ và phụ đề, thời gian và thanh tua nằm trên thanh tab" />
+  <img src="docs/screenshots/clips-menu.jpg" width="30%" alt="Menu phụ đề trên clip, nằm cạnh cột nút: thuyết minh kèm thanh kéo âm lượng của clip, phụ đề, và giọng dịch" />
+  <img src="docs/screenshots/clips-saved.jpg" width="30%" alt="Clip đã lưu, lưới ảnh bìa ba cột" />
+</p>
+<p align="center">
+  <img src="docs/screenshots/tv-clips-shelf.jpg" width="48%" alt="Trang chủ trên TV với kệ video ngắn: ảnh bìa dọc, ảnh đang chọn có viền trắng" />
+  <img src="docs/screenshots/tv-clips.jpg" width="48%" alt="Một clip trên TV: dựng đứng ở giữa, tên kênh và tiêu đề bên trái, cột nút bên phải" />
+</p>
+<p align="center">
+  <em>Simulator iPhone 16e và emulator Android TV, bản v0.3.34.</em>
 </p>
 
 ### Phim
@@ -73,7 +92,7 @@ Cùng một APK, chạy trên Android TV và Google TV, bố cục cho remote.
 - **Không có nút Back trên điện thoại.** Vuốt sang phải ở bất kỳ đâu trên trang
   để quay lại, như Telegram; vuốt sang trái để mở lại trang vừa rời, như Slack,
   đúng chỗ đang đọc. Các tab cũng vuốt qua lại như chip: vuốt quá chip cuối của
-  Trang chủ là sang Phim, rồi Lịch sử.
+  Trang chủ là sang Video ngắn, rồi Phim, rồi Lịch sử.
 - **Màn hình xem**, đúng kiểu app YouTube: nút điều khiển trên nền kính đè lên
   hình, thanh tua chạy dọc mép dưới, bình luận chỉ đọc, và dải "tiếp theo" cũng
   chính là hàng chờ phát.
@@ -103,9 +122,6 @@ Cùng một APK, chạy trên Android TV và Google TV, bố cục cho remote.
   poster để đánh dấu đã xem, chưa xem, hoặc xoá (cả tệp, sau một hộp hỏi lại).
   Địa chỉ và token Plex đặt trong Cài đặt → Plex và do gateway giữ; không có
   Plex nào trả lời thì tab này không hiện.
-- **Equaliser**, trên iPhone, điện thoại Android và TV, cho mọi video: Cài đặt →
-  Âm thanh, bố cục giống app của loa R1, tăng tới +8 dB và năm dải, nghe thấy
-  ngay không ngắt quãng. Giọng thuyết minh không bao giờ bị chỉnh.
 - **Tiếng Anh và tiếng Việt**, chọn theo từng máy.
 - **TV**, cùng một APK trên Android TV và Google TV: thanh rail thay cho thanh
   tab, trang chủ dạng kệ, trình phát toàn màn hình tua bằng D-pad có ảnh xem
