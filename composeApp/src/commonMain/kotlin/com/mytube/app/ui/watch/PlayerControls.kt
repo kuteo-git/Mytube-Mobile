@@ -2,7 +2,6 @@ package com.mytube.app.ui.watch
 
 import androidx.compose.foundation.layout.offset
 import com.mytube.app.ui.shell.MenuAction
-import com.mytube.app.ui.shell.LocalNativeGlass
 import com.mytube.app.ui.shell.MenuHost
 import com.mytube.app.ui.shell.rememberMenuAnchor
 import androidx.compose.animation.AnimatedVisibility
@@ -1354,9 +1353,8 @@ internal fun NarrationItem(id: String, narrating: Boolean, onToggle: () -> Unit,
  * A control in a pane of the player's glass that opens a menu, and pressed
  * again closes it.
  *
- * On iOS 26 a menu of plain acts is the system's. A choice is [MenuHost]'s, as
- * elsewhere: the system's cannot stay open at a press nor hold a slider, and
- * [captionsMenu] is one menu whichever of its rows a video has.
+ * [MenuHost]'s on every platform. The system's own on iOS holds no slider, and
+ * beside [captionsMenu] a second kind of menu read as another app's.
  */
 @Composable
 internal fun GlassMenuItem(
@@ -1368,9 +1366,10 @@ internal fun GlassMenuItem(
     onOpen: () -> Unit,
     onClosed: () -> Unit,
     width: Dp = 56.dp,
+    /** Its menu stands at its left: see [MenuHost.beside]. */
+    beside: Boolean = false,
 ) {
-    val systemDraws = LocalNativeGlass.current && rows.none { it.checked }
-    val (anchor, show) = rememberMenuAnchor(inPane = true)
+    val (anchor, show) = rememberMenuAnchor(inPane = true, beside = beside)
     // Whether the menu standing open is this one: the answer the press asked
     // for lands after it opened, and its rows are a copy taken at the press.
     var showing by remember { mutableStateOf(false) }
@@ -1394,12 +1393,8 @@ internal fun GlassMenuItem(
     GlassItem(
         id = id,
         symbol = symbol,
-        // Where the system draws the menu, opening it presses the item: only
-        // the fresh rows are asked for here.
-        onPress = if (systemDraws) onOpen else press,
+        onPress = press,
         modifier = anchor,
-        menu = if (systemDraws) rows else emptyList(),
-        onMenuClosed = onClosed.takeIf { systemDraws },
     ) { ControlButton(icon = icon, label = label, onClick = press, width = width) }
 }
 

@@ -6,7 +6,7 @@ import androidx.compose.runtime.mutableStateMapOf
  * What crosses between Compose and a platform layer that draws glass over it.
  *
  * The second seam of this kind, and deliberately the same shape as
- * [ShellBridge]: one object, callbacks outward, one call inward. That one is the
+ * [ShellBridge]: one object and callbacks outward. That one is the
  * tab bar; this one is every pane of glass over the picture.
  *
  * # Why a registry rather than a parameter
@@ -36,20 +36,6 @@ object NativeGlassBridge {
      * languages.
      */
     var onPanes: ((List<NativeGlassPane>) -> Unit)? = null
-
-    /**
-     * Swift presses a control.
-     *
-     * The id is the [GlassItem] id, and it means the same thing on both sides
-     * because Kotlin chose it. Routed through the registry rather than through a
-     * handler this object holds: the pane that drew the control is the one that
-     * knows what pressing it means, and it registers that alongside its
-     * rectangle. An id with nothing behind it does nothing — which is the state
-     * during the frame after a pane has left and before Swift has been told.
-     */
-    fun pressItem(id: String) {
-        NativeGlassRegistry.presses[id]?.invoke()
-    }
 }
 
 /**
@@ -82,8 +68,14 @@ data class NativeGlassPane(
     val driftX: Double,
     val driftY: Double,
     val items: List<NativeGlassItem>,
-    /** A menu: over every other pane, and what scrolls in it is cut at its edge. */
-    val menu: Boolean,
+    /**
+     * The button this menu opened from, or null for a pane that is no menu.
+     *
+     * A menu grows out of that rectangle and shrinks back into it, as the
+     * system's own do, stands over every other pane, and cuts what scrolls in
+     * it at its edge.
+     */
+    val menuFrom: NativeGlassRect?,
     /**
      * A finger is on a control inside it, so the platform blooms the pane.
      *
@@ -95,6 +87,9 @@ data class NativeGlassPane(
      */
     val pressed: Boolean,
 )
+
+/** A rectangle in the panes' coordinates. */
+data class NativeGlassRect(val x: Double, val y: Double, val width: Double, val height: Double)
 
 /**
  * One thing inside a pane, in the same coordinates.
@@ -168,26 +163,6 @@ data class NativeGlassItem(
     val tintArgb: Long,
     /** The chosen one of a row, on a paler pill of its own: the tab the app is on. */
     val lit: Boolean,
-    /**
-     * The rows of a menu this control opens, or empty for a plain button.
-     *
-     * The system draws this one. It holds no slider and closes at every press,
-     * so a menu that needs either is [GlassMenu]'s, whose pane the platform
-     * draws like any other ([NativeGlassPane.menu]).
-     *
-     * Opening it presses the item itself ([NativeGlassBridge.pressItem] with
-     * [id]), so the control can ask for fresh rows; a row presses its own id.
-     */
-    val menu: List<NativeGlassMenuRow>,
-)
-
-/** One row of a platform-drawn menu: what it says, and whether it is the choice. */
-data class NativeGlassMenuRow(
-    val id: String,
-    val label: String,
-    val checked: Boolean,
-    /** The heading this row stands under, or empty; see [MenuAction.section]. */
-    val section: String,
 )
 
 /**
@@ -199,15 +174,6 @@ data class NativeGlassMenuRow(
  */
 internal object NativeGlassRegistry {
     val panes = mutableStateMapOf<String, NativeGlassPane>()
-
-    /**
-     * What each item does, kept beside where it is drawn.
-     *
-     * An ordinary map, not snapshot state: nothing recomposes when a callback is
-     * replaced, and making it observable would recompose the whole shell every
-     * time a lambda is re-created — which is every recomposition of the player.
-     */
-    val presses = mutableMapOf<String, () -> Unit>()
 
     fun put(pane: NativeGlassPane) {
         panes[pane.id] = pane

@@ -15,7 +15,6 @@ import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.setProgress
-import com.mytube.app.ui.watch.CONTROLS_FADE_MILLIS
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.draw.clip
@@ -155,10 +154,15 @@ object MenuHost {
     var fromPane by mutableStateOf(false)
         private set
 
-    fun show(at: Rect, over: Backdrop?, items: List<MenuAction>, fromPane: Boolean) {
+    /** Hung from the button's left side: under it, or over it, is a column of others. */
+    var beside by mutableStateOf(false)
+        private set
+
+    fun show(at: Rect, over: Backdrop?, items: List<MenuAction>, fromPane: Boolean, beside: Boolean) {
         if (items.isEmpty()) return
         anchor = at
         this.fromPane = fromPane
+        this.beside = beside
         this.over = over
         actions.clear()
         actions.addAll(items)
@@ -215,14 +219,14 @@ fun BoxScope.GlassMenu() {
     // Placed as it is measured, so a menu that hangs above its button and grows
     // by a row is never drawn for a frame where the shorter one stood.
     val place = Modifier.layout { measurable, limits ->
-        val room = menuRoom(container.height, anchor, gap, margin)
+        val room = menuRoom(container.height, anchor, gap, margin, MenuHost.beside)
         val menu = measurable.measure(limits.copy(minWidth = 0, minHeight = 0, maxHeight = room))
-        val at = menuPlace(container, anchor, IntSize(menu.width, menu.height), gap, margin)
+        val at = menuPlace(container, anchor, IntSize(menu.width, menu.height), gap, margin, MenuHost.beside)
         // Published for the root's watcher — see [dismissMenuOnOutsidePress].
         MenuHost.pane = Rect(at, Size(menu.width.toFloat(), menu.height.toFloat()))
         origin = TransformOrigin(
             pivotFractionX = ((anchor.center.x - at.x) / menu.width).coerceIn(0f, 1f),
-            pivotFractionY = if (at.y >= anchor.bottom) 0f else 1f,
+            pivotFractionY = ((anchor.center.y - at.y) / menu.height).coerceIn(0f, 1f),
         )
         layout(container.width, container.height) { menu.place(at.x.roundToInt(), at.y.roundToInt()) }
     }
@@ -233,8 +237,9 @@ fun BoxScope.GlassMenu() {
         // control makes when it is let go — see [GlassPress]. A menu that eases
         // in linearly is an animation playing; one that arrives past its size
         // and settles is a thing made of something.
-        // The platform fades a pane it draws, and would be told of one that is
-        // still growing: there this only keeps it composed until it has faded.
+        // The platform moves a menu it draws out of its button and back, and would
+        // be told of one that is still growing: there this only keeps it
+        // composed until it is back in.
         enter = if (native) EnterTransition.None else fadeIn(spring(stiffness = Spring.StiffnessHigh)) +
             scaleIn(
                 initialScale = 0.85f,
@@ -244,13 +249,13 @@ fun BoxScope.GlassMenu() {
                     stiffness = Spring.StiffnessMediumLow,
                 ),
             ),
-        exit = if (native) fadeOut(tween(CONTROLS_FADE_MILLIS)) else fadeOut() + scaleOut(targetScale = 0.85f, transformOrigin = origin),
+        exit = if (native) fadeOut(tween(NATIVE_MENU_CLOSE_MILLIS)) else fadeOut() + scaleOut(targetScale = 0.85f, transformOrigin = origin),
         // A modal for the remote on a television — see [tvModal].
         modifier = place.tvModal(MenuHost.open),
     ) {
         if (native) {
             CompositionLocalProvider(LocalGlassVisible provides MenuHost.open) {
-                GlassPane("menu", GlassPaneShape.Radius(MENU_RADIUS.value.toDouble()), menu = true) { MenuRows(MenuHost.actions.toList()) }
+                GlassPane("menu", GlassPaneShape.Radius(MENU_RADIUS.value.toDouble()), menuFrom = anchor) { MenuRows(MenuHost.actions.toList()) }
             }
             return@AnimatedVisibility
         }
@@ -316,7 +321,9 @@ fun BoxScope.GlassMenu() {
 internal fun MenuRows(rows: List<MenuAction>) {
     val tick = rememberSelectionTick()
     val choice = rows.any { it.checked }
-    val start = if (choice) TICK_COLUMN else Space.lg
+    // Over the picture the two kinds stand on one screen, in one type.
+    val large = choice || MenuHost.fromPane
+    val start = if (choice) TICK_COLUMN else if (large) Space.xl else Space.lg
     // `IntrinsicSize.Max` so the rows may fill a pane that is itself only as
     // wide as the widest of them. Without it `fillMaxWidth` inside a wrapped
     // column measures against the screen, and a two-item menu becomes the width
@@ -349,7 +356,7 @@ internal fun MenuRows(rows: List<MenuAction>) {
                     // one people press twice — and the empty half of the
                     // row is exactly where a thumb lands.
                     .fillMaxWidth()
-                    .height(if (choice) CHOICE_ROW_HEIGHT else ROW_HEIGHT)
+                    .height(if (large) LARGE_ROW_HEIGHT else ROW_HEIGHT)
                     .clickable(interactionSource = source, indication = null) {
                         tick()
                         // Closed first. An action that opens a sheet would
@@ -360,7 +367,7 @@ internal fun MenuRows(rows: List<MenuAction>) {
                         action.onClick()
                     }
                     .semantics { if (choice) selected = action.checked }
-                    .padding(end = Space.lg),
+                    .padding(end = if (large) Space.xl else Space.lg),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Box(Modifier.width(start), contentAlignment = Alignment.Center) {
@@ -368,7 +375,7 @@ internal fun MenuRows(rows: List<MenuAction>) {
                         Icon(CheckIcon, contentDescription = null, tint = Tokens.text, modifier = Modifier.size(18.dp))
                     }
                 }
-                val size = if (choice) 17 else 15
+                val size = if (large) 17 else 15
                 GlassItem("menu-$index-label", text = action.label, pointSize = size.toDouble(), alignStart = true) {
                     Text(
                         text = action.label,
@@ -378,7 +385,7 @@ internal fun MenuRows(rows: List<MenuAction>) {
                         // with no line height carries the font's own leading,
                         // with more slack under the glyphs than over them.
                         lineHeight = (size + 1).sp,
-                        fontWeight = if (choice) FontWeight.Normal else FontWeight.Medium,
+                        fontWeight = if (large) FontWeight.Normal else FontWeight.Medium,
                     )
                 }
             }
@@ -386,6 +393,9 @@ internal fun MenuRows(rows: List<MenuAction>) {
         }
     }
 }
+
+/** As long as `MenuGlass` in `PlayerGlass.swift` takes to shrink into its button. */
+private const val NATIVE_MENU_CLOSE_MILLIS = 350
 
 /** What parts a menu's rows. */
 @Composable
@@ -418,10 +428,11 @@ private fun MenuSlider(level: MenuLevel, modifier: Modifier) {
 /**
  * The most height a menu hung from [anchor] may take: the roomier side of it,
  * so its button stays in sight, but never less than half the screen — a button
- * as tall as a card in the middle of it leaves neither side enough.
+ * as tall as a card in the middle of it leaves neither side enough. [beside]
+ * its button it has the whole screen.
  */
-internal fun menuRoom(screen: Int, anchor: Rect, gap: Float, margin: Float): Int =
-    maxOf(screen - margin - anchor.bottom - gap, anchor.top - gap - margin, screen / 2f).toInt().coerceAtLeast(0)
+internal fun menuRoom(screen: Int, anchor: Rect, gap: Float, margin: Float, beside: Boolean): Int =
+    if (beside) (screen - margin * 2).toInt().coerceAtLeast(0) else maxOf(screen - margin - anchor.bottom - gap, anchor.top - gap - margin, screen / 2f).toInt().coerceAtLeast(0)
 
 /**
  * Where a menu of [size] hung from [anchor] stands.
@@ -430,8 +441,16 @@ internal fun menuRoom(screen: Int, anchor: Rect, gap: Float, margin: Float): Int
  * edge instead would put a 200dp panel off the side of the phone for a button
  * that sits 8dp from it. Below when it fits, above when it does not: a menu
  * opened on the last card of a list would otherwise be drawn off the bottom.
+ *
+ * [beside] its button, at its left: their tops level when the button is in the
+ * upper half of the screen, their feet when it is in the lower.
  */
-internal fun menuPlace(screen: IntSize, anchor: Rect, size: IntSize, gap: Float, margin: Float): Offset {
+internal fun menuPlace(screen: IntSize, anchor: Rect, size: IntSize, gap: Float, margin: Float, beside: Boolean): Offset {
+    if (beside) return Offset(
+        x = (anchor.left - gap - size.width).coerceAtLeast(margin),
+        y = (if (anchor.center.y < screen.height / 2f) anchor.top else anchor.bottom - size.height)
+            .coerceIn(margin, (screen.height - size.height - margin).coerceAtLeast(margin)),
+    )
     val below = anchor.bottom + gap
     return Offset(
         x = (anchor.right - size.width).coerceIn(margin, (screen.width - size.width - margin).coerceAtLeast(margin)),
@@ -450,6 +469,8 @@ internal fun menuPlace(screen: IntSize, anchor: Rect, size: IntSize, gap: Float,
 fun rememberMenuAnchor(
     /** The control stands in a [GlassPane]: see [MenuHost.fromPane]. */
     inPane: Boolean = false,
+    /** See [MenuHost.beside]. */
+    beside: Boolean = false,
 ): Pair<Modifier, (List<MenuAction>) -> Unit> {
     // Where the anchor is, asked only when the menu opens. Kept as bounds from
     // `onGloballyPositioned` it was a walk up the tree and a state write for
@@ -460,7 +481,7 @@ fun rememberMenuAnchor(
     val over = LocalPictureBackdrop.current ?: LocalBackdrop.current
     return modifier to { items: List<MenuAction> ->
         val bounds = placed.coordinates?.takeIf { it.isAttached }?.boundsInRoot() ?: Rect.Zero
-        MenuHost.show(bounds, over, items, inPane)
+        MenuHost.show(bounds, over, items, inPane, beside)
     }
 }
 
@@ -502,7 +523,7 @@ private val MAX_WIDTH = 280.dp
 /** A menu that is a choice: the system's measures, approved from a drawing of it. */
 private val TICK_COLUMN = 43.dp
 private val CHOICE_WIDTH = 250.dp
-private val CHOICE_ROW_HEIGHT = 42.dp
+private val LARGE_ROW_HEIGHT = 42.dp
 
 /**
  * Close the menu on the first touch outside it, without eating that touch.

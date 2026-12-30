@@ -1074,26 +1074,20 @@ the measurement. Search `docs/changelog.md` for it before arguing with the rule.
   Check error/empty/fresh-install states — they are where Material survived.
 - **Only one place paints the status bar region**, last child of the root Box;
   `SystemBarStyle` names the background, not the glyphs.
-- **A menu over the picture on iOS 26 is the system's** (`GlassItem(menu =)`,
-  a `UIButton` menu): a Compose menu there samples a recording without the
-  video and sits under the platform's discs. [A menu over the picture on iOS
-  26 is the system's] It is opened from a clear button above the pane, never
-  from inside its `.glassEffect`: the system holds a pane a menu grew out of
-  in place until the menu has shrunk back. [A system menu is opened from
-  above the glass] UIKit, not SwiftUI's `Menu`, which never says it closed and
-  cannot be closed: the menu goes with the controls, and the controls' timer
-  waits while it is open (`hidesOnItsOwn`). [The menu goes when the page is
-  pulled] **A menu that is a choice is not**: the system's closes at every
-  press and holds no slider, so that one is laid out and touched in Compose and
-  painted by the platform, a pane over the others (`NativeGlassPane.menu`).
-  [One captions menu over a video and a clip]
+- **There is one kind of menu, ours, on iOS too** (`MenuHost`): the system's
+  holds no slider, and one of each on a screen read as two apps. It is laid out
+  and touched in Compose and painted by the platform, a pane over the others
+  that comes out of its button as a drop and goes back in (`MenuGlass`,
+  `NativeGlassPane.menuFrom`). A menu whose button stands in a column opens at
+  its left (`MenuHost.beside`), never over the column. [One dark menu, out of
+  its button]
 - **A menu over the picture has a ground under its glass** (`MenuHost.fromPane`):
   the player records the picture alone, and past its foot the page's words
   stood between the menu's. [One captions menu over a video and a clip]
 - **A platform-drawn pane takes no touch**: the Compose control under it
   does, and says when it is pressed (`NativeGlassPane.pressed`), so a drag
-  that starts on a disc is the picture's drag, as on Android. Only a menu's
-  clear button stays the system's. [A drag from a disc on iOS 26]
+  that starts on a disc is the picture's drag, as on Android.
+  [A drag from a disc on iOS 26]
 - **A hand-added `CALayer` animates implicitly** — gesture-driven layers wrap
   frame changes in `withoutImplicitAnimation`. Symptom: the right value, late.
 - **Two `VideoSurface`s on one player steal it**; exactly one holds the surface.
