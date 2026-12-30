@@ -79,6 +79,11 @@ Cùng một APK, chạy trên Android TV và Google TV, bố cục cho remote.
   chính là hàng chờ phát.
 - **Playlist**, tạo và sửa ngay tại đây. Kệ "Đã lưu" là hàng đầu tiên trong cùng
   cái sheet mà nút dấu trang mở ra.
+- **Video ngắn**, clip TikTok vuốt từng cái, theo quốc gia và thể loại mỗi hồ sơ
+  chọn và các kênh hồ sơ đó theo dõi, có phụ đề và thuyết minh tiếng Việt. Có cả
+  trên TV, kèm một kệ ảnh bìa ở trang chủ. Tắt được trong Cài đặt.
+- **Một nút phụ đề** cho cả video và clip: thuyết minh, kèm thanh kéo để giảm âm
+  lượng video khi giọng đang đọc, phụ đề, và giọng dịch.
 - **Phụ đề**, nạp từ các tệp nằm cạnh video.
 - **Thuyết minh tiếng Việt**: máy chủ đọc phụ đề, dịch và tổng hợp giọng; app này
   phát các đoạn tiếng đó đè lên video và hạ tiếng gốc xuống trong lúc đang nói.

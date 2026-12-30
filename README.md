@@ -82,6 +82,13 @@ The same APK, on Android TV and Google TV, laid out for a remote.
   and each tab stays on the chip it was left on.
 - **Playlists**, made and edited here. The saved shelf is the first row of the
   same dialog the bookmark opens.
+- **Short videos**, TikTok's clips a swipe apart, for the countries and genres
+  each profile ticks and the channels it follows, with subtitles and the
+  Vietnamese voice over them. On the television too, with a shelf of covers on
+  Home. A switch in Settings takes the tab away.
+- **One captions button** over a video and over a clip: the Vietnamese voice,
+  with a slider that turns the video down while it speaks, the subtitles, and
+  the voice they are translated in.
 - **Subtitles**, side-loaded from the files beside the video.
 - **Vietnamese narration**: the server reads the captions, translates them and
   speaks them; this app plays the clips over the video and ducks the original
