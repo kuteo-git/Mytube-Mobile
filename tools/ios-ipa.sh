@@ -28,6 +28,8 @@ work=${TMPDIR:-/tmp}/mytube-ios-ipa.$$
 archive=$work/Mytube.xcarchive
 
 mkdir -p "$work" "$out"
+# The zip is written from inside $work.
+out=$(cd "$out" && pwd)
 trap 'rm -rf "$work"' EXIT
 
 echo "==> archiving"
