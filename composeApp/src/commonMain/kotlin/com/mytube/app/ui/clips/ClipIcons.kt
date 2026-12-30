@@ -13,7 +13,17 @@ internal val ClipsMenuIcon: ImageVector by lazy {
     }
 }
 
-/** A bubble with two lines cut out of it: a clip's words are being read. */
+/** The same bubble in outline: nothing is read. */
+internal val CaptionsOffIcon: ImageVector by lazy {
+    stroke("CaptionsOff") {
+        moveTo(4.5f, 5.5f); lineTo(19.5f, 5.5f); lineTo(19.5f, 17f)
+        lineTo(12f, 17f); lineTo(8f, 20.2f); lineTo(8f, 17f); lineTo(4.5f, 17f); close()
+        moveTo(8f, 9.5f); lineTo(16f, 9.5f)
+        moveTo(8f, 13f); lineTo(13f, 13f)
+    }
+}
+
+/** A bubble with two lines cut out of it: a video's or a clip's words are being read. */
 internal val CaptionsOnIcon: ImageVector by lazy {
     filled("CaptionsOn") {
         moveTo(3.5f, 4.5f); lineTo(20.5f, 4.5f); lineTo(20.5f, 17.5f)

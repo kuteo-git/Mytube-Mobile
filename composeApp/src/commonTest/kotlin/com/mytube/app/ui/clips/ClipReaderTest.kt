@@ -46,6 +46,7 @@ class ClipReaderTest {
             asked += "start $videoId ${style.wire}"
             lines = 0
         }
+        override suspend fun chooseStyle(videoId: String, style: TranslationStyle) = error("a clip's voice is the device's")
         override suspend fun translation(videoId: String) = translated.let {
             if (it == null) VideoTranslation.Unknown else VideoTranslation(it, true, listOf(StyleProgress(it, 3, 3)))
         }

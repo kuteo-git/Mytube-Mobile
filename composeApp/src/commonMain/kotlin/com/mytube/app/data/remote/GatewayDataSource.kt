@@ -17,6 +17,7 @@ import com.mytube.app.data.remote.dto.FilmSearchDto
 import com.mytube.app.data.remote.dto.PlexErrorDto
 import com.mytube.app.data.remote.dto.PlexStatusDto
 import com.mytube.app.data.remote.dto.FilmShelfDto
+import com.mytube.app.data.remote.dto.TranslationChoiceBody
 import com.mytube.app.data.remote.dto.VideoTranslationDto
 import com.mytube.app.data.remote.dto.SpeakRequestDto
 import com.mytube.app.data.remote.dto.VoiceListDto
@@ -622,6 +623,13 @@ class GatewayDataSource(private val client: HttpClient) {
     suspend fun translation(baseUrl: String, userId: String, videoId: String): VideoTranslationDto =
         client.get("${baseUrl.trimEnd('/')}/api/videos/$videoId/translation") {
             identify(userId)
+        }.orThrow().body()
+
+    suspend fun chooseTranslation(baseUrl: String, userId: String, videoId: String, style: String): VideoTranslationDto =
+        client.put("${baseUrl.trimEnd('/')}/api/videos/$videoId/translation") {
+            identify(userId)
+            contentType(ContentType.Application.Json)
+            setBody(TranslationChoiceBody(style))
         }.orThrow().body()
 
     /** Cancel a running pass. Answers 204 whether or not one was running. */

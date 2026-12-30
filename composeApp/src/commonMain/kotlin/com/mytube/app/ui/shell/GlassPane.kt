@@ -82,6 +82,8 @@ fun GlassPane(
     modifier: Modifier = Modifier,
     /** What is pressed when the pane is, for one whose controls stand beside it and not in it. */
     press: MutableInteractionSource? = null,
+    /** Drawn over every other pane; see [NativeGlassPane.menu]. */
+    menu: Boolean = false,
     content: @Composable () -> Unit,
 ) {
     // The pane is the button, so the pane is what blooms.
@@ -123,6 +125,7 @@ fun GlassPane(
                     driftX = 0.0,
                     driftY = 0.0,
                     items = emptyList(),
+                    menu = menu,
                     pressed = false,
                 )
             }
@@ -139,10 +142,10 @@ fun GlassPane(
     }
 
     // Sorted by x so the platform receives them in reading order rather than in
-    // whatever order they were measured. Nothing depends on it today; a list
-    // that reshuffles between pushes is the kind of thing that costs an
-    // afternoon later.
-    val contents = items.values.sortedBy { it.x }
+    // whatever order they were measured. It draws them in this order, so the
+    // bars come first, by name where they start together: a slider's fill lies
+    // on its track and under its knob.
+    val contents = items.values.sortedWith(compareBy({ !it.bar }, { it.x }, { it.id }))
     // Whether the platform should be drawing it *now*, which is not the same as
     // whether it is composed.
     //
@@ -210,8 +213,8 @@ fun GlassItem(
     opacity: Double = 1.0,
     /** A filled circle rather than a glyph — the live badge. */
     dot: Boolean = false,
-    /** A small dot at the glyph's top right, or 0; see [NativeGlassItem.badgeArgb]. */
-    badgeArgb: Long = 0L,
+    /** A bar filling its rectangle: see [NativeGlassItem.bar]. */
+    bar: Boolean = false,
     /**
      * Draw the words from the left of their rectangle instead of the middle.
      *
@@ -282,7 +285,7 @@ fun GlassItem(
                 opacity = opacity,
                 interactive = onPress != null,
                 dot = dot,
-                badgeArgb = badgeArgb,
+                bar = bar,
                 alignStart = alignStart,
                 tintArgb = tintArgb,
                 lit = lit,
@@ -296,11 +299,12 @@ fun GlassItem(
     // key. A rectangle that has not moved fires no `onGloballyPositioned`, so a
     // clock whose text changed each second — and it does — would otherwise show
     // the time it had when the controls appeared.
-    LaunchedEffect(placed, on, symbol, text, opacity, badgeArgb, tintArgb, lit, rows) {
-        if (placed.width > 0.0) {
+    LaunchedEffect(placed, on, symbol, text, opacity, tintArgb, lit, rows) {
+        // A bar may be of no width: a slider at nothing.
+        if (placed.width > 0.0 || placed.bar) {
             sink[id] = placed.copy(
                 on = on, symbol = symbol, text = text, opacity = opacity,
-                badgeArgb = badgeArgb, tintArgb = tintArgb, lit = lit, menu = rows,
+                tintArgb = tintArgb, lit = lit, menu = rows,
             )
         }
     }
@@ -374,7 +378,7 @@ internal val LocalGlassItems =
     compositionLocalOf<SnapshotStateMap<String, NativeGlassItem>?> { null }
 
 private val EMPTY_RECT =
-    NativeGlassPane("", 0.0, 0.0, 0.0, 0.0, -1.0, true, 0.0, 0.0, emptyList(), pressed = false)
+    NativeGlassPane("", 0.0, 0.0, 0.0, 0.0, -1.0, true, 0.0, 0.0, emptyList(), menu = false, pressed = false)
 
 private val EMPTY_ITEM = NativeGlassItem(
     id = "",
@@ -390,7 +394,7 @@ private val EMPTY_ITEM = NativeGlassItem(
     opacity = 1.0,
     interactive = false,
     dot = false,
-    badgeArgb = 0L,
+    bar = false,
     alignStart = false,
     tintArgb = 0L,
     lit = false,

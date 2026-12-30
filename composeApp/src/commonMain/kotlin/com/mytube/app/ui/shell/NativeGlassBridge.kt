@@ -82,6 +82,8 @@ data class NativeGlassPane(
     val driftX: Double,
     val driftY: Double,
     val items: List<NativeGlassItem>,
+    /** A menu: over every other pane, and what scrolls in it is cut at its edge. */
+    val menu: Boolean,
     /**
      * A finger is on a control inside it, so the platform blooms the pane.
      *
@@ -105,9 +107,7 @@ data class NativeGlassPane(
 data class NativeGlassItem(
     val id: String,
     /**
-     * An SF Symbol name, `asset:<name>` for an image in the iOS asset catalog
-     * (a glyph of the app's own that no symbol draws), or empty when this item
-     * is [text] or a [dot].
+     * An SF Symbol name, or empty when this item is [text], a [dot] or a [bar].
      */
     val symbol: String,
     /** The words, when there is no symbol. */
@@ -131,15 +131,10 @@ data class NativeGlassItem(
     val opacity: Double,
     /** False for a readout — the clock and the fullscreen title take no press. */
     val interactive: Boolean,
-    /** A filled circle instead of a glyph: the live badge, and nothing else. */
+    /** A filled circle instead of a glyph: the live badge, and a slider's knob. */
     val dot: Boolean,
-    /**
-     * A small dot at the glyph's top right in this colour (`0xAARRGGBB`), or 0
-     * for none: something about this control wants a look. The translation
-     * control wears it, in the brand red, while the video is read in the draft.
-     * A colour rather than a flag for the reason [tintArgb] is one.
-     */
-    val badgeArgb: Long,
+    /** A bar filling its rectangle, round at its ends: a slider's track, and what parts a menu's rows. */
+    val bar: Boolean,
     /**
      * Put this text at the **left** of its rectangle rather than the middle.
      *
@@ -176,13 +171,9 @@ data class NativeGlassItem(
     /**
      * The rows of a menu this control opens, or empty for a plain button.
      *
-     * The platform draws the menu, not Compose. A Compose menu over the picture
-     * on iOS 26 was wrong twice over: the glass sampled the shell's recording,
-     * which does not hold the video (an `AVPlayerLayer` is not Compose's to
-     * record), so it showed a smear of something else; and the discs this
-     * layer draws sit above the whole Compose scene, so the fullscreen button
-     * covered the menu's corner. The system's menu is drawn in its own layer
-     * above both, in the system's glass, over the real picture.
+     * The system draws this one. It holds no slider and closes at every press,
+     * so a menu that needs either is [GlassMenu]'s, whose pane the platform
+     * draws like any other ([NativeGlassPane.menu]).
      *
      * Opening it presses the item itself ([NativeGlassBridge.pressItem] with
      * [id]), so the control can ask for fresh rows; a row presses its own id.

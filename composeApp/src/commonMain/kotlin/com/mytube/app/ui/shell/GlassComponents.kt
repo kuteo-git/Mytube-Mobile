@@ -41,6 +41,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.draw.clip
@@ -114,7 +115,7 @@ object GlassRadius {
      * the shape — and the only exception, written here so the next panel does
      * not copy it.
      */
-    val menu: CornerBasedShape = RoundedCornerShape(28.dp)
+    val menu: CornerBasedShape = RoundedCornerShape(MENU_RADIUS)
 
     /**
      * A sheet's corners — all four of them.
@@ -144,6 +145,9 @@ object GlassRadius {
  */
 val PANEL_RADIUS = 32.dp
 
+/** See [GlassRadius.menu]. */
+internal val MENU_RADIUS = 28.dp
+
 /**
  * A slider made of the same glass as everything else.
  *
@@ -169,6 +173,8 @@ fun GlassSlider(
     modifier: Modifier = Modifier,
     /** How many notches the travel ticks through under a finger; a level in decibels ticks once per decibel. */
     notches: Int = SLIDER_NOTCHES,
+    /** It lies on a pane of glass, where a track of the same glass is not seen: a pale one there. */
+    onGlass: Boolean = false,
 ) {
     val span = (valueRange.endInclusive - valueRange.start).coerceAtLeast(0.0001f)
     val fraction = ((value - valueRange.start) / span).coerceIn(0f, 1f)
@@ -239,32 +245,33 @@ fun GlassSlider(
                 },
             contentAlignment = Alignment.CenterStart,
         ) {
-            Box(
-                Modifier
-                    .fillMaxWidth()
-                    .height(SLIDER_TRACK)
-                    .glassControl(GlassRadius.control),
-            ) {
+            // Named in the order they lie on each other: in a menu the platform
+            // draws them (see [GlassPane]).
+            GlassItem("slider-1-track", bar = true, tintArgb = SLIDER_TRACK_TINT, modifier = Modifier.fillMaxWidth()) {
                 Box(
-                    Modifier
-                        .fillMaxWidth(fraction)
-                        .fillMaxHeight()
-                        .clip(GlassRadius.control)
-                        .background(Tokens.brand),
+                    Modifier.fillMaxWidth().height(SLIDER_TRACK).then(
+                        if (onGlass) Modifier.clip(GlassRadius.control).background(Color(SLIDER_TRACK_TINT))
+                        else Modifier.glassControl(GlassRadius.control),
+                    ),
                 )
+            }
+            GlassItem(
+                "slider-2-fill", bar = true, tintArgb = Tokens.brand.toArgb().toLong() and 0xFFFFFFFFL,
+                modifier = Modifier.fillMaxWidth(fraction),
+            ) {
+                Box(Modifier.fillMaxWidth().height(SLIDER_TRACK).clip(GlassRadius.control).background(Tokens.brand))
             }
 
             // Centred on the value, and allowed to reach the very ends: the
             // offset is measured from the track's start, so a knob at 0 sits
             // half outside it — which is what every platform draws and what
             // makes "off" look like off.
-            Box(
-                Modifier
-                    .offset(x = width * fraction - SLIDER_KNOB / 2)
-                    .size(SLIDER_KNOB)
-                    .clip(GlassRadius.control)
-                    .background(Tokens.text),
-            )
+            GlassItem(
+                "slider-3-knob", dot = true,
+                modifier = Modifier.offset(x = width * fraction - SLIDER_KNOB / 2),
+            ) {
+                Box(Modifier.size(SLIDER_KNOB).clip(GlassRadius.control).background(Tokens.text))
+            }
         }
     }
 }
@@ -480,6 +487,9 @@ fun GlassRefreshIndicator(
 private const val SLIDER_NOTCHES = 20
 private val SLIDER_TOUCH = 44.dp
 private val SLIDER_TRACK = 4.dp
+
+/** The track on a pane of glass: white, a quarter solid. */
+private const val SLIDER_TRACK_TINT = 0x44FFFFFFL
 private val SLIDER_KNOB = 20.dp
 private val FIELD_HEIGHT: Dp = 48.dp
 private val REFRESH_SIZE = 40.dp

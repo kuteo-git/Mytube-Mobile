@@ -124,6 +124,9 @@ internal class ClipReader(
         ask()
     }
 
+    /** Heard at once; kept by whoever holds the device's levels. */
+    fun setVideoLevel(level: Float) = _state.update { it.copy(duckLevel = level) }
+
     fun chooseSubtitles(chosen: ClipSubtitles) {
         val captions = spoken(showing.value?.clip) ?: return
         val language = storedSubtitles(chosen, _state.value.subtitleLanguage, captions)

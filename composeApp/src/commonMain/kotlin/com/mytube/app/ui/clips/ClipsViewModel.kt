@@ -144,6 +144,7 @@ class ClipsViewModel(
     }
 
     fun toggleNarration() = reader.toggleNarration()
+    fun setVideoLevel(level: Float) = reader.setVideoLevel(level)
     fun chooseSubtitles(chosen: ClipSubtitles) = reader.chooseSubtitles(chosen)
     fun chooseStyle(style: TranslationStyle) = reader.chooseStyle(style)
 

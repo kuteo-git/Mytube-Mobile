@@ -82,10 +82,3 @@ fun filmOpening(source: FilmSource.Plex, sittingQuality: FilmQuality, choice: Fi
     return FilmPlaying.Film(source, quality, audio, FilmPage.Unknown)
 }
 
-/**
- * Whether a film reads its own Vietnamese subtitles aloud. It then has no
- * translation to choose a voice for: the words are the subtitler's.
- */
-fun readsOwnVietnamese(isFilm: Boolean, subtitleLanguages: List<String>): Boolean =
-    isFilm && "vi" in subtitleLanguages
-

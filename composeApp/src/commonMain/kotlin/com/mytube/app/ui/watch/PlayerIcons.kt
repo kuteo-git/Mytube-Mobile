@@ -145,67 +145,6 @@ internal val NarrationIcon: ImageVector by lazy {
     }
 }
 
-/**
- * A character and a Latin A: a translation, and a better one asked for from
- * it. Lucide's `languages`, from the household's own `Frame.svg`. Drawn in
- * line when it can be asked for; while a voice is being written the A's head
- * is filled, a change of kind rather than of shade.
- */
-internal val ImproveTranslationIcon: ImageVector by lazy {
-    stroke("ImproveTranslation") {
-        character()
-        latinA()
-    }
-}
-
-internal val ImproveTranslationFilledIcon: ImageVector by lazy {
-    ImageVector.Builder(
-        name = "ImproveTranslationFilled",
-        defaultWidth = 24.dp,
-        defaultHeight = 24.dp,
-        viewportWidth = 24f,
-        viewportHeight = 24f,
-    ).apply {
-        path(
-            stroke = SolidColor(Color.White),
-            strokeLineWidth = 2f,
-            strokeLineCap = StrokeCap.Round,
-            strokeLineJoin = StrokeJoin.Round,
-        ) {
-            character()
-            latinA()
-        }
-        path(fill = SolidColor(Color.White)) { latinAHead() }
-    }.build()
-}
-
-/** The left glyph: a stroke-drawn character under a bar and a dot. */
-private fun PathBuilder.character() {
-    moveTo(5f, 8f); lineTo(10f, 13f)
-    moveTo(7.5f, 10.5f); lineTo(4f, 14f)
-    moveTo(7.5f, 10.5f); lineTo(10f, 8f); lineTo(12f, 5f)
-    moveTo(2f, 5f); lineTo(14f, 5f)
-    moveTo(7f, 2f); lineTo(8f, 2f)
-}
-
-/** The right glyph: an A, its apex rounded as the SVG draws it. */
-private fun PathBuilder.latinA() {
-    moveTo(12.913f, 17f); lineTo(20.087f, 17f)
-    moveTo(22f, 21f); lineTo(17.2217f, 11.009f)
-    curveTo(16.9907f, 10.526f, 16.8753f, 10.2849f, 16.7174f, 10.2086f)
-    curveTo(16.5801f, 10.1423f, 16.4199f, 10.1423f, 16.2826f, 10.2086f)
-    curveTo(16.1247f, 10.2849f, 16.0093f, 10.526f, 15.7787f, 11.0081f)
-    lineTo(11f, 21f)
-}
-
-/** The A above its bar, filled while a voice is being written. */
-private fun PathBuilder.latinAHead() {
-    moveTo(16.5f, 10.16f)
-    lineTo(20.087f, 17f)
-    lineTo(12.913f, 17f)
-    close()
-}
-
 /** The same glyph worn on: the head filled, the voice still drawn in line. */
 internal val NarrationFilledIcon: ImageVector by lazy {
     ImageVector.Builder(

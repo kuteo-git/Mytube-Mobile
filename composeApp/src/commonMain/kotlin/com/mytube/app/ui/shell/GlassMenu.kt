@@ -1,5 +1,21 @@
 package com.mytube.app.ui.shell
 
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.progressBarRangeInfo
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.setProgress
+import com.mytube.app.ui.watch.CONTROLS_FADE_MILLIS
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.draw.clip
@@ -18,7 +34,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.IntrinsicSize
@@ -30,7 +45,6 @@ import com.mytube.app.ui.home.stroke
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.material3.Icon
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.Row
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -47,13 +61,11 @@ import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.foundation.layout.BoxWithConstraints
 import com.kyant.backdrop.Backdrop
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.mytube.app.ui.home.Space
@@ -73,8 +85,15 @@ data class MenuAction(
     val checked: Boolean,
     /** The heading it stands under with the rows beside it that say the same, or empty for none. */
     val section: String = "",
+    /** Pressing it leaves the menu open: a switch somebody watches turn, not a choice made. */
+    val staysOpen: Boolean = false,
+    /** A slider under the row, or null for none. */
+    val level: MenuLevel? = null,
     val onClick: () -> Unit,
 )
+
+/** A level dragged in a menu, from 0 to 1. [says] names it for a screen reader: nothing is drawn beside it. */
+data class MenuLevel(val says: String, val value: Float, val onChange: (Float) -> Unit)
 
 /**
  * The one menu that can be open, and where it is anchored.
@@ -128,9 +147,18 @@ object MenuHost {
     var over by mutableStateOf<Backdrop?>(null)
         private set
 
-    fun show(at: Rect, over: Backdrop?, items: List<MenuAction>) {
+    /**
+     * Opened from a control in a [GlassPane]. Pressed again that control closes
+     * the menu, so the root leaves the press alone; and where the platform
+     * draws those panes it draws the menu too, or they would lie over it.
+     */
+    var fromPane by mutableStateOf(false)
+        private set
+
+    fun show(at: Rect, over: Backdrop?, items: List<MenuAction>, fromPane: Boolean) {
         if (items.isEmpty()) return
         anchor = at
+        this.fromPane = fromPane
         this.over = over
         actions.clear()
         actions.addAll(items)
@@ -157,7 +185,6 @@ fun BoxScope.GlassMenu() {
     // target: an `if` around the node removes the thing the exit animates on, so
     // the menu would vanish rather than fade.
     val shown = remember { MutableTransitionState(false) }
-    val tick = rememberSelectionTick()
     shown.targetState = MenuHost.open
     if (!shown.targetState && !shown.currentState) return
 
@@ -170,29 +197,11 @@ fun BoxScope.GlassMenu() {
     BoxWithConstraints(Modifier.matchParentSize()) {
     val container = IntSize(constraints.maxWidth, constraints.maxHeight)
     val density = LocalDensity.current
-    var size by remember { mutableStateOf(IntOffset.Zero) }
+    val native = LocalNativeGlass.current && MenuHost.fromPane
 
     val margin = with(density) { Space.md.toPx() }
     val gap = with(density) { Space.xs.toPx() }
     val anchor = MenuHost.anchor
-
-    // Right edges aligned, then pulled back inside the screen. Aligning the left
-    // edge instead would put a 200dp panel off the side of the phone for a
-    // button that sits 8dp from it.
-    val x = (anchor.right - size.x)
-        .coerceIn(margin, (container.width - size.x - margin).coerceAtLeast(margin))
-    // Below when it fits, above when it does not. The flip is the whole of what
-    // a popup's position provider was doing that is worth keeping: a menu opened
-    // on the last card of a list would otherwise be drawn off the bottom.
-    val below = anchor.bottom + gap
-    val y = if (below + size.y <= container.height - margin) {
-        below
-    } else {
-        (anchor.top - gap - size.y).coerceAtLeast(margin)
-    }
-
-    // Published for the root's watcher — see [dismissMenuOnOutsidePress].
-    MenuHost.pane = Rect(x, y, x + size.x, y + size.y)
 
     // Which corner of the pane the button is at, as a fraction of the pane.
     //
@@ -201,10 +210,22 @@ fun BoxScope.GlassMenu() {
     // menu. The anchor is already known — it is what places the pane — so the
     // origin costs nothing but this arithmetic, and it stays correct when the
     // pane flips above the button rather than below it.
-    val origin = TransformOrigin(
-        pivotFractionX = if (size.x > 0) ((anchor.center.x - x) / size.x).coerceIn(0f, 1f) else 1f,
-        pivotFractionY = if (y >= anchor.bottom) 0f else 1f,
-    )
+    var origin by remember { mutableStateOf(TransformOrigin(1f, 0f)) }
+
+    // Placed as it is measured, so a menu that hangs above its button and grows
+    // by a row is never drawn for a frame where the shorter one stood.
+    val place = Modifier.layout { measurable, limits ->
+        val room = menuRoom(container.height, anchor, gap, margin)
+        val menu = measurable.measure(limits.copy(minWidth = 0, minHeight = 0, maxHeight = room))
+        val at = menuPlace(container, anchor, IntSize(menu.width, menu.height), gap, margin)
+        // Published for the root's watcher — see [dismissMenuOnOutsidePress].
+        MenuHost.pane = Rect(at, Size(menu.width.toFloat(), menu.height.toFloat()))
+        origin = TransformOrigin(
+            pivotFractionX = ((anchor.center.x - at.x) / menu.width).coerceIn(0f, 1f),
+            pivotFractionY = if (at.y >= anchor.bottom) 0f else 1f,
+        )
+        layout(container.width, container.height) { menu.place(at.x.roundToInt(), at.y.roundToInt()) }
+    }
 
     AnimatedVisibility(
         visibleState = shown,
@@ -212,7 +233,9 @@ fun BoxScope.GlassMenu() {
         // control makes when it is let go — see [GlassPress]. A menu that eases
         // in linearly is an animation playing; one that arrives past its size
         // and settles is a thing made of something.
-        enter = fadeIn(spring(stiffness = Spring.StiffnessHigh)) +
+        // The platform fades a pane it draws, and would be told of one that is
+        // still growing: there this only keeps it composed until it has faded.
+        enter = if (native) EnterTransition.None else fadeIn(spring(stiffness = Spring.StiffnessHigh)) +
             scaleIn(
                 initialScale = 0.85f,
                 transformOrigin = origin,
@@ -221,10 +244,16 @@ fun BoxScope.GlassMenu() {
                     stiffness = Spring.StiffnessMediumLow,
                 ),
             ),
-        exit = fadeOut() + scaleOut(targetScale = 0.85f, transformOrigin = origin),
+        exit = if (native) fadeOut(tween(CONTROLS_FADE_MILLIS)) else fadeOut() + scaleOut(targetScale = 0.85f, transformOrigin = origin),
         // A modal for the remote on a television — see [tvModal].
-        modifier = Modifier.offset { IntOffset(x.roundToInt(), y.roundToInt()) }.tvModal(MenuHost.open),
+        modifier = place.tvModal(MenuHost.open),
     ) {
+        if (native) {
+            CompositionLocalProvider(LocalGlassVisible provides MenuHost.open) {
+                GlassPane("menu", GlassPaneShape.Radius(MENU_RADIUS.value.toDouble()), menu = true) { MenuRows(MenuHost.actions.toList()) }
+            }
+            return@AnimatedVisibility
+        }
         Box(
             Modifier
                 // Wrapped to its widest row, as a menu is everywhere.
@@ -234,8 +263,13 @@ fun BoxScope.GlassMenu() {
                 // popup. Only the cap stays: a label long enough to reach it is
                 // one that should wrap rather than run off the phone.
                 .widthIn(max = MAX_WIDTH)
-                .onSizeChanged { size = IntOffset(it.width, it.height) },
+                // What scrolls in it is cut at its edge, not at a square around it.
+                .clip(GlassRadius.menu),
         ) {
+            // The player's recording is the picture alone, and a menu hung from
+            // the picture is taller than it: past its foot there is nothing to
+            // sample, and the page's own words stood between the menu's.
+            if (MenuHost.fromPane) Box(Modifier.matchParentSize().background(Tokens.bg))
             // Real glass: this node is a sibling of the recording, so it may
             // sample it. That is the whole change.
             // Where nothing is sampled (a television, a clip of the TikTok tab
@@ -264,86 +298,145 @@ fun BoxScope.GlassMenu() {
                 // over the same thumbnails these rows cross.
                 tint = TINT_GLASS,
             )
-            // `IntrinsicSize.Max` so the rows may fill a pane that is itself
-            // only as wide as the widest of them. Without it `fillMaxWidth`
-            // inside a wrapped column measures against the screen, and a
-            // two-item menu becomes the width of the phone.
-            Column(
-                Modifier
-                    .width(IntrinsicSize.Max)
-                    .padding(vertical = EDGE_PADDING),
-            ) {
-                MenuHost.actions.forEachIndexed { index, action ->
-                    if (action.section.isNotEmpty() && action.section != MenuHost.actions.getOrNull(index - 1)?.section) {
-                        Text(
-                            text = action.section,
-                            color = Tokens.text2,
-                            fontSize = 12.sp,
-                            lineHeight = 16.sp,
-                            modifier = Modifier.padding(start = Space.lg, end = Space.lg, top = Space.md, bottom = Space.xs),
-                        )
-                    }
-                    // The row squashes under a finger like every other control
-                    // — one movement for one gesture, whatever it is on.
-                    val source = remember { MutableInteractionSource() }
-                    val press = rememberGlassPress(source)
-                    Box(
-                        Modifier
-                            .pressSquish(press)
-                            // The whole row, not the width of its label. A menu
-                            // item that only answers where the letters are is
-                            // one people press twice — and the empty half of the
-                            // row is exactly where a thumb lands.
-                            .fillMaxWidth()
-                            .height(ROW_HEIGHT)
-                            .clickable(
-                                interactionSource = source,
-                                indication = null,
-                            ) {
-                                // Closed first. An action that opens a sheet
-                                // would otherwise leave the menu standing under
-                                // it, and the sheet is drawn later in the same
-                                // Box — so it would be a menu on top of the
-                                // thing it opened.
-                                tick()
-                                MenuHost.dismiss()
-                                action.onClick()
-                            }
-                            .padding(horizontal = Space.lg),
-                        contentAlignment = Alignment.CenterStart,
-                    ) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(
-                            text = action.label,
-                            color = Tokens.text,
-                            fontSize = 15.sp,
-                            // Without this the row's ink sits high in it.
-                            //
-                            // A `Text` with no line height carries the font's
-                            // own leading, and for 15sp that is about 21sp with
-                            // more slack under the glyphs than over them — so a
-                            // row padded evenly *looks* padded unevenly, which
-                            // is how it was reported. The tab bar's 10sp labels
-                            // had the same fault and the same fix.
-                            lineHeight = 15.sp,
-                            fontWeight = FontWeight.Medium,
-                        )
-                        if (action.checked) {
-                            Spacer(Modifier.width(Space.lg))
-                            Icon(
-                                CheckIcon,
-                                contentDescription = null,
-                                tint = Tokens.text,
-                                modifier = Modifier.size(18.dp),
-                            )
-                        }
-                        }
-                    }
-                }
-            }
+            MenuRows(MenuHost.actions.toList())
         }
     }
     }
+}
+
+/**
+ * The rows, each under its heading, scrolled when the screen is too low for
+ * them all.
+ *
+ * A menu that is a choice is set as the system sets one: its ticks in a column
+ * at the left, larger type, a line between its parts. One of plain acts has
+ * none of these to line up.
+ */
+@Composable
+internal fun MenuRows(rows: List<MenuAction>) {
+    val tick = rememberSelectionTick()
+    val choice = rows.any { it.checked }
+    val start = if (choice) TICK_COLUMN else Space.lg
+    // `IntrinsicSize.Max` so the rows may fill a pane that is itself only as
+    // wide as the widest of them. Without it `fillMaxWidth` inside a wrapped
+    // column measures against the screen, and a two-item menu becomes the width
+    // of the phone.
+    Column(
+        (if (choice) Modifier.width(CHOICE_WIDTH) else Modifier.width(IntrinsicSize.Max))
+            .verticalScroll(rememberScrollState())
+            .padding(vertical = EDGE_PADDING),
+    ) {
+        rows.forEachIndexed { index, action ->
+            val before = rows.getOrNull(index - 1)
+            if (before != null && before.section != action.section) MenuLine("menu-$index-line")
+            if (action.section.isNotEmpty() && action.section != before?.section) {
+                GlassItem(
+                    "menu-$index-heading", text = action.section, pointSize = 13.0, opacity = 0.55, alignStart = true,
+                    modifier = Modifier.padding(start = start, end = Space.lg, top = Space.sm, bottom = Space.xs),
+                ) {
+                    Text(action.section, color = Tokens.text2, fontSize = 13.sp, lineHeight = 17.sp)
+                }
+            }
+            // The row squashes under a finger like every other control
+            // — one movement for one gesture, whatever it is on.
+            val source = remember { MutableInteractionSource() }
+            val press = rememberGlassPress(source)
+            Row(
+                Modifier
+                    .pressSquish(press)
+                    // The whole row, not the width of its label. A menu
+                    // item that only answers where the letters are is
+                    // one people press twice — and the empty half of the
+                    // row is exactly where a thumb lands.
+                    .fillMaxWidth()
+                    .height(if (choice) CHOICE_ROW_HEIGHT else ROW_HEIGHT)
+                    .clickable(interactionSource = source, indication = null) {
+                        tick()
+                        // Closed first. An action that opens a sheet would
+                        // otherwise leave the menu standing under it, and the
+                        // sheet is drawn later in the same Box — so it would be
+                        // a menu on top of the thing it opened.
+                        if (!action.staysOpen) MenuHost.dismiss()
+                        action.onClick()
+                    }
+                    .semantics { if (choice) selected = action.checked }
+                    .padding(end = Space.lg),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Box(Modifier.width(start), contentAlignment = Alignment.Center) {
+                    if (action.checked) GlassItem("menu-$index-tick", symbol = "checkmark", pointSize = 15.0) {
+                        Icon(CheckIcon, contentDescription = null, tint = Tokens.text, modifier = Modifier.size(18.dp))
+                    }
+                }
+                val size = if (choice) 17 else 15
+                GlassItem("menu-$index-label", text = action.label, pointSize = size.toDouble(), alignStart = true) {
+                    Text(
+                        text = action.label,
+                        color = Tokens.text,
+                        fontSize = size.sp,
+                        // Without this the row's ink sits high in it: a `Text`
+                        // with no line height carries the font's own leading,
+                        // with more slack under the glyphs than over them.
+                        lineHeight = (size + 1).sp,
+                        fontWeight = if (choice) FontWeight.Normal else FontWeight.Medium,
+                    )
+                }
+            }
+            action.level?.let { MenuSlider(it, Modifier.padding(start = start, end = Space.xl)) }
+        }
+    }
+}
+
+/** What parts a menu's rows. */
+@Composable
+private fun MenuLine(id: String) = GlassItem(
+    id, bar = true, tintArgb = 0x22FFFFFFL,
+    modifier = Modifier.padding(horizontal = Space.xl, vertical = 6.dp).fillMaxWidth(),
+) { Box(Modifier.fillMaxWidth().height(1.dp).background(Color.White.copy(alpha = 0.13f))) }
+
+/**
+ * The slider under a row. Where the finger has it is kept here: what it changes
+ * comes back a frame or two later, and would pull the knob after it.
+ */
+@Composable
+private fun MenuSlider(level: MenuLevel, modifier: Modifier) {
+    var value by remember { mutableStateOf(level.value) }
+    val set: (Float) -> Unit = { value = it; level.onChange(it) }
+    GlassSlider(
+        value = value,
+        onValueChange = set,
+        valueRange = 0f..1f,
+        onGlass = true,
+        modifier = modifier.semantics {
+            contentDescription = level.says
+            progressBarRangeInfo = ProgressBarRangeInfo(value.coerceIn(0f, 1f), 0f..1f)
+            setProgress { set(it.coerceIn(0f, 1f)); true }
+        },
+    )
+}
+
+/**
+ * The most height a menu hung from [anchor] may take: the roomier side of it,
+ * so its button stays in sight, but never less than half the screen — a button
+ * as tall as a card in the middle of it leaves neither side enough.
+ */
+internal fun menuRoom(screen: Int, anchor: Rect, gap: Float, margin: Float): Int =
+    maxOf(screen - margin - anchor.bottom - gap, anchor.top - gap - margin, screen / 2f).toInt().coerceAtLeast(0)
+
+/**
+ * Where a menu of [size] hung from [anchor] stands.
+ *
+ * Right edges aligned, then pulled back inside the screen: aligning the left
+ * edge instead would put a 200dp panel off the side of the phone for a button
+ * that sits 8dp from it. Below when it fits, above when it does not: a menu
+ * opened on the last card of a list would otherwise be drawn off the bottom.
+ */
+internal fun menuPlace(screen: IntSize, anchor: Rect, size: IntSize, gap: Float, margin: Float): Offset {
+    val below = anchor.bottom + gap
+    return Offset(
+        x = (anchor.right - size.width).coerceIn(margin, (screen.width - size.width - margin).coerceAtLeast(margin)),
+        y = if (below + size.height <= screen.height - margin) below else (anchor.top - gap - size.height).coerceAtLeast(margin),
+    )
 }
 
 /**
@@ -354,7 +447,10 @@ fun BoxScope.GlassMenu() {
  * within.
  */
 @Composable
-fun rememberMenuAnchor(): Pair<Modifier, (List<MenuAction>) -> Unit> {
+fun rememberMenuAnchor(
+    /** The control stands in a [GlassPane]: see [MenuHost.fromPane]. */
+    inPane: Boolean = false,
+): Pair<Modifier, (List<MenuAction>) -> Unit> {
     // Where the anchor is, asked only when the menu opens. Kept as bounds from
     // `onGloballyPositioned` it was a walk up the tree and a state write for
     // every card on screen on every frame of a scroll — and on a television
@@ -364,7 +460,7 @@ fun rememberMenuAnchor(): Pair<Modifier, (List<MenuAction>) -> Unit> {
     val over = LocalPictureBackdrop.current ?: LocalBackdrop.current
     return modifier to { items: List<MenuAction> ->
         val bounds = placed.coordinates?.takeIf { it.isAttached }?.boundsInRoot() ?: Rect.Zero
-        MenuHost.show(bounds, over, items)
+        MenuHost.show(bounds, over, items, inPane)
     }
 }
 
@@ -403,6 +499,11 @@ private val ROW_HEIGHT = 40.dp
 private val EDGE_PADDING = 10.dp
 private val MAX_WIDTH = 280.dp
 
+/** A menu that is a choice: the system's measures, approved from a drawing of it. */
+private val TICK_COLUMN = 43.dp
+private val CHOICE_WIDTH = 250.dp
+private val CHOICE_ROW_HEIGHT = 42.dp
+
 /**
  * Close the menu on the first touch outside it, without eating that touch.
  *
@@ -428,7 +529,9 @@ fun Modifier.dismissMenuOnOutsidePress(): Modifier = this.pointerInput(Unit) {
         while (true) {
             val event = awaitPointerEvent(PointerEventPass.Initial)
             if (event.type != PointerEventType.Press || !MenuHost.open) continue
-            if (!MenuHost.pane.contains(event.changes.first().position)) MenuHost.dismiss()
+            val at = event.changes.first().position
+            if (MenuHost.pane.contains(at) || MenuHost.fromPane && MenuHost.anchor.contains(at)) continue
+            MenuHost.dismiss()
         }
     }
 }

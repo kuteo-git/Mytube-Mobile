@@ -1,5 +1,6 @@
 package com.mytube.app.ui.clips
 
+import com.mytube.app.ui.watch.CaptionsActions
 import androidx.compose.foundation.background
 import androidx.compose.foundation.interaction.DragInteraction
 import androidx.compose.foundation.layout.Arrangement
@@ -106,6 +107,8 @@ fun ClipsScreen(
     menu: List<MenuAction>,
     /** Told when nothing but the clip is on the screen, and when there is again. */
     onBare: (Boolean) -> Unit,
+    /** Keeps how loud a picture is left under the voice: this device's, for videos too. */
+    onVideoLevel: (Float) -> Unit,
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val reading by viewModel.reading.collectAsStateWithLifecycle()
@@ -265,9 +268,12 @@ fun ClipsScreen(
             onSave = { viewModel.save(it, !it.saved) },
             onFollow = { viewModel.follow(it, !it.followed) },
             onShare = { share(it.originalUrl) },
-            onNarrate = viewModel::toggleNarration,
-            onSubtitles = viewModel::chooseSubtitles,
-            onStyle = viewModel::chooseStyle,
+            captions = CaptionsActions(
+                onNarrate = viewModel::toggleNarration,
+                onVideoLevel = { viewModel.setVideoLevel(it); onVideoLevel(it) },
+                onSubtitles = viewModel::chooseSubtitles,
+                onStyle = viewModel::chooseStyle,
+            ),
         ),
     )
 }
@@ -462,7 +468,7 @@ private fun PreviewOf(state: ClipsState, paused: Boolean = false, reading: ClipR
         stage = { _, _ -> },
         pages = { modifier, page -> Box(modifier) { page(state.page) } },
         onRetry = {},
-        actions = ClipActions({}, {}, {}, { _, _ -> }, {}, {}, {}, {}, {}, {}),
+        actions = ClipActions({}, {}, {}, { _, _ -> }, {}, {}, {}, CaptionsActions({}, {}, {}, {})),
     )
 }
 

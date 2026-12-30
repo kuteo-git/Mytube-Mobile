@@ -1275,6 +1275,12 @@ fun App(
             // for the household's default.
             var voiceLevel by remember { mutableStateOf(DEFAULT_VOICE_LEVEL) }
             var duckLevel by remember { mutableStateOf(DEFAULT_DUCK_LEVEL) }
+            // One level, dragged in Settings and in the captions menu over a
+            // video and over a clip.
+            val onDuckLevel: (Float) -> Unit = { level ->
+                duckLevel = level
+                scope.launch { container.preferencesRepository.setDuckLevel(level) }
+            }
             var voice by remember { mutableStateOf("") }
             // What was open when the app was last closed, put back as the
             // miniplayer.
@@ -2131,6 +2137,7 @@ fun App(
                                         onRegions = { navigate(Route.ClipRegions) },
                                     ),
                                     onBare = { clipsBare.value = it },
+                                    onVideoLevel = onDuckLevel,
                                 )
 
                                 // The watch-history shelf, a tab again — the one
@@ -2367,10 +2374,7 @@ fun App(
                             voiceLevel = level
                             scope.launch { container.preferencesRepository.setVoiceLevel(level) }
                         },
-                        onDuckLevel = { level ->
-                            duckLevel = level
-                            scope.launch { container.preferencesRepository.setDuckLevel(level) }
-                        },
+                        onDuckLevel = onDuckLevel,
                         onOpenVoices = {
                             voicePickerSession++
                             voicePickerOpen = true
@@ -2525,6 +2529,7 @@ fun App(
                     bottomInset = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding(),
                     menu = emptyList(),
                     onBare = {},
+                    onVideoLevel = onDuckLevel,
                 )
                 is Route.ClipChannels -> FollowedClipChannelsScreen(
                     viewModel = viewModel(key = "clips-channels-$baseUrl-$profileId") {
@@ -3348,6 +3353,7 @@ fun App(
                             WatchScreen(
                                 viewModel = watch,
                                 videoAgent = videoAgentPane,
+                                onVideoLevel = onDuckLevel,
                                 mediaBaseUrl = baseUrl,
                                 onBack = { collapseWatch() },
                                 onOpenVideo = openFromRail,

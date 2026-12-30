@@ -693,6 +693,7 @@ class WatchQueueTest {
         override suspend fun startIn(videoId: String, fromSeconds: Double, style: TranslationStyle, ttsVoice: String) {
             restyled += style
         }
+        override suspend fun chooseStyle(videoId: String, style: TranslationStyle) = DraftOnly.copy(style = style)
         override suspend fun translation(videoId: String) = translation
         override suspend fun stop(videoId: String, ttsVoice: String) {}
         override suspend fun state(videoId: String, ttsVoice: String) = answers[minOf(polls++, answers.lastIndex)]
@@ -711,6 +712,7 @@ class WatchQueueTest {
         val stopped = mutableListOf<String>()
         override suspend fun start(videoId: String, fromSeconds: Double, ttsVoice: String) {}
         override suspend fun startIn(videoId: String, fromSeconds: Double, style: TranslationStyle, ttsVoice: String) {}
+        override suspend fun chooseStyle(videoId: String, style: TranslationStyle) = DraftOnly.copy(style = style)
         override suspend fun translation(videoId: String) = DraftOnly
         override suspend fun stop(videoId: String, ttsVoice: String) {
             stopped += videoId

@@ -1,5 +1,6 @@
 package com.mytube.app.ui.watch
 
+import com.mytube.app.domain.model.ClipSubtitles
 import com.mytube.app.domain.model.StartAt
 import com.mytube.app.domain.repository.FeedPage
 import com.mytube.app.StubVideoRepository
@@ -97,6 +98,38 @@ class WatchTranslatedTrackTest {
         assertTrue(!playing(model).restyling, "still translating after the pass was done")
     }
 
+    /** Its row is offered before the video is translated: choosing it has it translated, and shows it as it is written. */
+    @Test
+    fun `Vietnamese subtitles chosen on a video not translated yet are written and shown, in silence`() = runTest(dispatcher) {
+        val pass = TranslatesInBatches()
+        val library = Library { pass.polls > 0 }.apply { written = pass::written }
+        val model = open(library, pass, Prefs(narration = false))
+        assertEquals(0, pass.polls)
+
+        model.chooseSubtitles(ClipSubtitles.Vietnamese)
+        advanceUntilIdle()
+
+        val shown = playing(model)
+        assertEquals("vi-x-mt", shown.subtitleLanguage)
+        assertEquals(pass.written(), shown.subtitleCues.map { it.text })
+        assertTrue(!shown.narrating, "choosing the words switched the voice on")
+    }
+
+    @Test
+    fun `subtitles already written are shown without another pass`() = runTest(dispatcher) {
+        val passes = RecordedPasses()
+        val model = open(Library { true }, passes, Prefs(narration = false))
+
+        model.chooseSubtitles(ClipSubtitles.Vietnamese)
+        model.chooseSubtitles(ClipSubtitles.Vietnamese)
+        advanceUntilIdle()
+        assertEquals("vi-x-mt", playing(model).subtitleLanguage, "the row pressed twice went off")
+        assertTrue(passes.started.isEmpty() && passes.restyled.isEmpty())
+
+        model.chooseSubtitles(ClipSubtitles.Off)
+        assertEquals("", playing(model).subtitleLanguage)
+    }
+
     private fun playing(model: WatchViewModel) = model.state.value as WatchState.Playing
 
     private fun Prefs(narration: Boolean) = Prefs(narration, subtitles = "")
@@ -132,6 +165,7 @@ class WatchTranslatedTrackTest {
         var spoke = false
         override suspend fun start(videoId: String, fromSeconds: Double, ttsVoice: String) {}
         override suspend fun startIn(videoId: String, fromSeconds: Double, style: TranslationStyle, ttsVoice: String) {}
+        override suspend fun chooseStyle(videoId: String, style: TranslationStyle) = DraftOnly.copy(style = style)
         override suspend fun translation(videoId: String) = DraftOnly
         override suspend fun stop(videoId: String, ttsVoice: String) {}
         override suspend fun state(videoId: String, ttsVoice: String): Narration {
@@ -152,6 +186,7 @@ class WatchTranslatedTrackTest {
         fun written() = batches.take(polls.coerceAtMost(batches.size))
         override suspend fun start(videoId: String, fromSeconds: Double, ttsVoice: String) {}
         override suspend fun startIn(videoId: String, fromSeconds: Double, style: TranslationStyle, ttsVoice: String) {}
+        override suspend fun chooseStyle(videoId: String, style: TranslationStyle) = DraftOnly.copy(style = style)
         override suspend fun translation(videoId: String) = DraftOnly
         override suspend fun stop(videoId: String, ttsVoice: String) {}
         override suspend fun state(videoId: String, ttsVoice: String): Narration {

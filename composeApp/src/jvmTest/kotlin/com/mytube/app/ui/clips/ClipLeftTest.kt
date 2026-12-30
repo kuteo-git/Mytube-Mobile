@@ -83,6 +83,7 @@ class ClipLeftTest {
                     bottomInset = 0.dp,
                     menu = emptyList(),
                     onBare = {},
+                    onVideoLevel = {},
                 )
             }
         }

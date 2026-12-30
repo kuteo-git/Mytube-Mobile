@@ -88,6 +88,7 @@ import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import com.mytube.app.ui.films.LocalFilmDelete
 import com.mytube.app.ui.shell.BackdropRecordings
 import com.mohamedrejeb.calf.ui.progress.AdaptiveCircularProgressIndicator
+import com.mytube.app.domain.model.ClipSubtitles
 import com.mytube.app.domain.model.TranslationStyle
 import com.mytube.app.domain.model.Channel
 import com.mytube.app.domain.model.NarrationStatus
@@ -207,6 +208,8 @@ fun WatchScreen(
     cast: WatchCast?,
     /** The agent asked about this video; null (switched off) draws no pill and no panel. */
     videoAgent: VideoAgentPane?,
+    /** How loud the video is left under the voice: this device's, the one Settings has. */
+    onVideoLevel: (Float) -> Unit,
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
 
@@ -236,6 +239,8 @@ fun WatchScreen(
         onSetFilmWatched = viewModel::setFilmWatched,
         onToggleNarration = viewModel::toggleNarration,
         onChooseTranslationStyle = viewModel::chooseTranslationStyle,
+        onChooseSubtitles = viewModel::chooseSubtitles,
+        onVideoLevel = onVideoLevel,
         onTranslationMenu = viewModel::refreshTranslation,
         onToggleAutoplay = viewModel::toggleAutoplay,
         onKeepFill = viewModel::keepFill,
@@ -283,6 +288,8 @@ fun WatchContent(
     onSetFilmWatched: (Boolean) -> Unit,
     onToggleNarration: () -> Unit,
     onChooseTranslationStyle: (TranslationStyle) -> Unit,
+    onChooseSubtitles: (ClipSubtitles) -> Unit,
+    onVideoLevel: (Float) -> Unit,
     onTranslationMenu: () -> Unit,
     onToggleAutoplay: () -> Unit,
     /** A pinch sideways has left the picture filled or whole, for the videos after it too. */
@@ -821,25 +828,16 @@ fun WatchContent(
                         settingsOpen = settingsOpen,
                         onPlayNext = onPlayNext,
                         onPlayPrevious = onPlayPrevious,
-                        // A shortcut beside the gear, not a replacement for
-                        // the sheet: the sheet still holds narration with
-                        // captions and autoplay. The rule for when it can be
-                        // offered is the sheet's own.
-                        onToggleNarration = onToggleNarration,
-                        // Offered while the translation is in use, and once
-                        // the server has said there is something to translate.
-                        onChooseTranslationStyle = if (state.readsTranslation && state.translation.translates) {
-                            onChooseTranslationStyle
-                        } else {
-                            null
-                        },
-                        onTranslationMenu = onTranslationMenu,
-                        translation = state.translation,
-                        restyling = state.restyling,
+                        captions = captionsChoice(state),
+                        captionsActions = CaptionsActions(
+                            onNarrate = onToggleNarration,
+                            onVideoLevel = onVideoLevel,
+                            onSubtitles = onChooseSubtitles,
+                            onStyle = onChooseTranslationStyle,
+                        ),
+                        onCaptionsMenu = onTranslationMenu,
                         hasNext = state.nextId.isNotEmpty(),
                         hasPrevious = hasPrevious,
-                        canNarrate = state.canNarrate,
-                        narrating = state.narrating,
                         // Nor for a film: the speakers play music, and the
                         // server casts nothing of Plex's.
                         onCast = if (state.isLive || state.film is FilmPlaying.Film) null else onCast,
@@ -1481,6 +1479,8 @@ private fun preview(state: WatchState) {
             onSetFilmWatched = {},
             onToggleNarration = {},
             onChooseTranslationStyle = {},
+            onChooseSubtitles = {},
+            onVideoLevel = {},
             onTranslationMenu = {},
             onToggleAutoplay = {},
             onKeepFill = {},

@@ -65,6 +65,9 @@ class NarrationRepositoryImpl(
     override suspend fun startIn(videoId: String, fromSeconds: Double, style: TranslationStyle, ttsVoice: String) =
         gateway.startNarration(server.requireBaseUrl(), server.profileId(), videoId, fromSeconds, style = style.wire, ttsVoice)
 
+    override suspend fun chooseStyle(videoId: String, style: TranslationStyle): VideoTranslation =
+        gateway.chooseTranslation(server.requireBaseUrl(), server.profileId(), videoId, style.wire).toDomain()
+
     override suspend fun translation(videoId: String): VideoTranslation =
         gateway.translation(server.requireBaseUrl(), server.profileId(), videoId).toDomain()
 

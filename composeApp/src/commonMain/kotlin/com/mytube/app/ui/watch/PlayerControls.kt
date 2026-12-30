@@ -1,13 +1,10 @@
 package com.mytube.app.ui.watch
 
 import androidx.compose.foundation.layout.offset
-import androidx.compose.ui.graphics.toArgb
-import com.mytube.app.ui.i18n.Strings
 import com.mytube.app.ui.shell.MenuAction
+import com.mytube.app.ui.shell.LocalNativeGlass
 import com.mytube.app.ui.shell.MenuHost
 import com.mytube.app.ui.shell.rememberMenuAnchor
-import com.mytube.app.domain.model.TranslationStyle
-import com.mytube.app.domain.model.VideoTranslation
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.tween
@@ -236,28 +233,16 @@ fun PlayerControls(
     onOpenSettings: () -> Unit,
     onPlayNext: () -> Unit,
     onPlayPrevious: () -> Unit,
-    /** Narration on or off — the Vietnamese voice, a press from the picture. */
-    onToggleNarration: () -> Unit,
     /**
-     * Read the translation in another voice, from here. Null draws no control:
-     * offered only while a recorded video's translation is in use.
+     * What of the video is read, aloud and in writing, for the menu behind the
+     * bubble. Null draws no control: a broadcast, and a video with no captions.
      */
-    onChooseTranslationStyle: ((TranslationStyle) -> Unit)?,
+    captions: CaptionsChoice?,
+    captionsActions: CaptionsActions,
     /** The menu is about to open: ask the server how far each voice has got. */
-    onTranslationMenu: () -> Unit,
-    /** The voice in use and each voice's progress: the menu's rows. */
-    translation: VideoTranslation,
-    /** A pass is translating into a newly chosen voice: the control is filled. */
-    restyling: Boolean,
+    onCaptionsMenu: () -> Unit,
     hasNext: Boolean,
     hasPrevious: Boolean,
-    /**
-     * Whether narration can be offered for what is playing: not a broadcast,
-     * and only with a caption track to read. Absent rather than disabled
-     * otherwise, the settings panel's rule.
-     */
-    canNarrate: Boolean,
-    narrating: Boolean,
     /**
      * Whether the player's own settings sheet is up.
      *
@@ -529,22 +514,13 @@ fun PlayerControls(
                             )
                         }
                     }
-                    // Narration, where captions used to be — the household
-                    // reaches for the voice far more than for captions, and it
-                    // was two presses deep in the gear's sheet; captions stay in
-                    // that sheet. On and off are a speaking head's two glyphs,
-                    // filled and drawn in outline: a change of kind, the
-                    // charter's rule for a state.
-                    if (canNarrate) {
-                        NarrationItem("narration", narrating, onToggle = { onToggleNarration(); lastTouch++ })
-                    }
-                    if (onChooseTranslationStyle != null) {
-                        TranslationStyleItem(
-                            translation = translation,
-                            restyling = restyling,
-                            onOpen = { onTranslationMenu(); menuOpen = true; lastTouch++ },
+                    if (captions != null) {
+                        CaptionsItem(
+                            id = "captions",
+                            choice = captions,
+                            actions = captionsActions,
+                            onOpen = { onCaptionsMenu(); menuOpen = true; lastTouch++ },
                             onClosed = { menuOpen = false; lastTouch++ },
-                            onChoose = { onChooseTranslationStyle(it); lastTouch++ },
                         )
                     }
                     GlassItem(
@@ -1361,7 +1337,8 @@ private const val NOTCHES = 100
 
 /**
  * The narration switch in a pill of the player's glass: the filled glyph
- * while narrating, the outline while not. The player's and the speaker's.
+ * while narrating, the outline while not. The speaker's; the player's is in
+ * [captionsMenu].
  */
 @Composable
 internal fun NarrationItem(id: String, narrating: Boolean, onToggle: () -> Unit, width: Dp = 56.dp) {
@@ -1374,37 +1351,12 @@ internal fun NarrationItem(id: String, narrating: Boolean, onToggle: () -> Unit,
 }
 
 /**
- * The translation control: a spark that opens a menu of the four voices, the
- * one in use ticked and one left half done saying how far it got. A red dot
- * marks a video still read in the draft, the local model's work.
- */
-@Composable
-internal fun TranslationStyleItem(
-    translation: VideoTranslation,
-    restyling: Boolean,
-    onOpen: () -> Unit,
-    /** The menu closed, however it closed. */
-    onClosed: () -> Unit,
-    onChoose: (TranslationStyle) -> Unit,
-) {
-    val strings = LocalStrings.current
-    GlassMenuItem(
-        id = "translation-style",
-        // The app's own glyph (`ImproveTranslationIcon`), from the iOS asset
-        // catalog: no SF Symbol draws it.
-        symbol = if (restyling) "asset:TranslateFilled" else "asset:Translate",
-        icon = if (restyling) ImproveTranslationFilledIcon else ImproveTranslationIcon,
-        label = strings.translationStyle,
-        rows = translationMenu(translation, strings, onChoose),
-        marked = translation.style == TranslationStyle.Draft,
-        onOpen = onOpen,
-        onClosed = onClosed,
-    )
-}
-
-/**
- * A control in a pane of the player's glass that opens a menu: the system's on
- * iOS 26, [MenuHost]'s elsewhere. [marked] puts a red dot on its glyph.
+ * A control in a pane of the player's glass that opens a menu, and pressed
+ * again closes it.
+ *
+ * On iOS 26 a menu of plain acts is the system's. A choice is [MenuHost]'s, as
+ * elsewhere: the system's cannot stay open at a press nor hold a slider, and
+ * [captionsMenu] is one menu whichever of its rows a video has.
  */
 @Composable
 internal fun GlassMenuItem(
@@ -1413,43 +1365,42 @@ internal fun GlassMenuItem(
     icon: ImageVector,
     label: String,
     rows: List<MenuAction>,
-    marked: Boolean,
     onOpen: () -> Unit,
     onClosed: () -> Unit,
     width: Dp = 56.dp,
 ) {
-    val (anchor, show) = rememberMenuAnchor()
+    val systemDraws = LocalNativeGlass.current && rows.none { it.checked }
+    val (anchor, show) = rememberMenuAnchor(inPane = true)
     // Whether the menu standing open is this one: the answer the press asked
     // for lands after it opened, and its rows are a copy taken at the press.
     var showing by remember { mutableStateOf(false) }
-    val open: () -> Unit = {
-        onOpen()
-        showing = true
-        show(rows)
+    val press: () -> Unit = {
+        if (showing && MenuHost.open) {
+            MenuHost.dismiss()
+        } else {
+            onOpen()
+            showing = true
+            show(rows)
+        }
     }
-    LaunchedEffect(rows.map { it.label to it.checked }, MenuHost.open) {
+    LaunchedEffect(rows.map { listOf(it.label, it.checked, it.level?.value) }, MenuHost.open) {
         if (!MenuHost.open && showing) {
             showing = false
             onClosed()
         } else if (showing) show(rows)
     }
+    // It goes with the control it hangs from.
+    DisposableEffect(Unit) { onDispose { if (showing) MenuHost.dismiss() } }
     GlassItem(
         id = id,
         symbol = symbol,
-        // Where the platform draws this control (iOS 26), it draws the menu
-        // too, and opening it presses the item: only the fresh rows are
-        // asked for here, and [open]'s Compose menu is never shown.
-        onPress = onOpen,
+        // Where the system draws the menu, opening it presses the item: only
+        // the fresh rows are asked for here.
+        onPress = if (systemDraws) onOpen else press,
         modifier = anchor,
-        badgeArgb = if (marked) Tokens.brand.toArgb().toLong() and 0xFFFFFFFFL else 0L,
-        menu = rows,
-        onMenuClosed = onClosed,
-    ) {
-        Box {
-            ControlButton(icon = icon, label = label, onClick = open, width = width)
-            if (marked) BadgeDot(Modifier.align(Alignment.Center))
-        }
-    }
+        menu = if (systemDraws) rows else emptyList(),
+        onMenuClosed = onClosed.takeIf { systemDraws },
+    ) { ControlButton(icon = icon, label = label, onClick = press, width = width) }
 }
 
 /** The pill of glass the time stands in. */
@@ -1469,48 +1420,6 @@ internal fun ClockReadout(id: String, positionSeconds: Double, durationSeconds: 
     GlassItem(id = id, text = clock, pointSize = 13.0) {
         Text(text = clock, color = Color.White, fontSize = 13.sp)
     }
-}
-
-/** The menu's rows, in the order the voices are listed everywhere. */
-internal fun translationMenu(
-    translation: VideoTranslation,
-    strings: Strings,
-    onChoose: (TranslationStyle) -> Unit,
-): List<MenuAction> = TranslationStyle.entries.map { style ->
-    MenuAction(
-        label = styleRowLabel(style, translation.progressOf(style).partialPercent, strings),
-        checked = style == translation.style,
-        onClick = { onChoose(style) },
-    )
-}
-
-/** "Lầy · 40%" for a voice left half done, the bare name otherwise. */
-internal fun styleRowLabel(style: TranslationStyle, partialPercent: Int, strings: Strings): String {
-    val name = styleName(style, strings)
-    return if (partialPercent > 0) "$name · $partialPercent%" else name
-}
-
-internal fun styleName(style: TranslationStyle, strings: Strings): String = when (style) {
-    TranslationStyle.Draft -> strings.styleDraft
-    TranslationStyle.Standard -> strings.styleStandard
-    TranslationStyle.Playful -> strings.stylePlayful
-    TranslationStyle.Crude -> strings.styleCrude
-}
-
-/**
- * The draft's mark, beside the glyph rather than in it: a tint repaints every
- * path (§11), so a two-tone glyph is not an option. Placed where the iOS 26
- * glass draws its own (`PlayerGlass.swift`, `badgeArgb`).
- */
-@Composable
-private fun BadgeDot(modifier: Modifier) {
-    Box(
-        modifier
-            .offset(x = 10.dp, y = (-9).dp)
-            .size(7.dp)
-            .clip(CircleShape)
-            .background(Tokens.brand),
-    )
 }
 
 /** How tall a player control is: its buttons, and the title's pane beside them. */
