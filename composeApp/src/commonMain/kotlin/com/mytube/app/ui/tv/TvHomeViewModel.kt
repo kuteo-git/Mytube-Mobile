@@ -4,6 +4,7 @@ import com.mytube.app.ui.toScreenState
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.mytube.app.domain.model.ChartKind
+import com.mytube.app.domain.model.Clip
 import com.mytube.app.domain.model.ChartRegion
 import com.mytube.app.domain.model.Topic
 import com.mytube.app.domain.model.Video
@@ -15,6 +16,7 @@ import com.mytube.app.domain.model.WatchedChannel
 import kotlinx.coroutines.awaitAll
 import kotlin.random.Random
 import kotlin.time.Clock
+import kotlin.time.Duration.Companion.seconds
 import com.mytube.app.ui.UpstreamOpener
 import com.mytube.app.ui.appendNew
 import com.mytube.app.ui.watch.QueueItem
@@ -30,6 +32,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 
 /**
  * What one shelf on the television's Home is a shelf *of*.
@@ -47,6 +50,11 @@ sealed interface ShelfKind {
     /** The phone's Missed chip: absent when nothing was missed. */
     data object Missed : ShelfKind {
         override val key = "__missed"
+    }
+
+    /** TikTok's clips by their covers: absent with the tab off or nothing new to see. */
+    data object Clips : ShelfKind {
+        override val key = "__clips"
     }
 
     /** The phone's Live chip: absent when nothing is on air. */
@@ -93,13 +101,18 @@ data class Shelf(
     val loadingMore: Boolean = false,
     /** The channels of [ShelfKind.MostWatchedChannels]; empty on every other shelf. */
     val channels: List<WatchedChannel> = emptyList(),
+    /** The covers of [ShelfKind.Clips]; empty on every other shelf. */
+    val clips: List<Clip> = emptyList(),
 ) {
     /**
      * Whether the row is drawn at all: not once it has nothing in it. A titled
      * row with no cards under it is the empty grid a chip with no videos would
      * have led to, which the phone refuses for the same reason.
      */
-    val shows: Boolean get() = videos.isNotEmpty() || channels.isNotEmpty()
+    val shows: Boolean get() = videos.isNotEmpty() || channels.isNotEmpty() || clips.isNotEmpty()
+
+    /** Every card of the row, in order. */
+    val cardIds: List<String> get() = videos.map { it.id } + channels.map { it.channel.id } + clips.map { it.id }
 
     val canLoadMore: Boolean get() = !loadingMore && nextPageToken.isNotEmpty()
 }
@@ -127,6 +140,8 @@ class TvHomeViewModel(
     private val videos: VideoRepository,
     private val charts: ChartRepository,
     private val seenCards: SeenCardsRepository,
+    /** So many of the profile's clips it has not seen, those of the ids given first; none with the tab off. */
+    private val clips: suspend (count: Int, keep: List<String>) -> List<Clip>,
     private val profileId: String,
     private val nowMillis: () -> Long = { Clock.System.now().toEpochMilliseconds() },
     private val random: Random = Random.Default,
@@ -158,6 +173,10 @@ class TvHomeViewModel(
      */
     private var loading: Job? = null
     private var catchingUp: Job? = null
+    private var fillingClips: Job? = null
+
+    /** Clips that have been on the screen, for a Home whose covers were chosen before they were. */
+    private var clipsSeen = emptySet<String>()
     private val shelfJobs = mutableMapOf<String, Job>()
 
     init {
@@ -175,6 +194,7 @@ class TvHomeViewModel(
     fun mix() {
         val before = _state.value as? TvHomeState.Ready ?: return load()
         catchingUp?.cancel()
+        fillingClips?.cancel()
         loading?.cancel()
         loading = viewModelScope.launch {
             val fresh = optional { fetch() } ?: return@launch
@@ -202,9 +222,34 @@ class TvHomeViewModel(
         }
     }
 
+    /**
+     * The clips in [seen] leave their shelf, the rest keep their places and new
+     * ones join at its end: what coming back to Home does. A Home being mixed
+     * brings its own.
+     */
+    fun dropSeenClips(seen: Set<String>) {
+        clipsSeen = seen
+        if (_state.value !is TvHomeState.Ready || loading?.isActive == true) return
+        updateShelf(ShelfKind.Clips) { shelf -> shelf.copy(clips = shelf.clips.filterNot { it.id in seen }) }
+        val rest = shelf(ShelfKind.Clips)?.clips.orEmpty().map { it.id }
+        fillingClips?.cancel()
+        fillingClips = viewModelScope.launch {
+            val filled = optional { clips(CLIP_COVERS, rest) } ?: return@launch
+            updateShelf(ShelfKind.Clips) { it.copy(clips = filled.distinctBy { clip -> clip.id }.filterNot { clip -> clip.id in seen }) }
+        }
+    }
+
+    val showsClips: Boolean get() = shelf(ShelfKind.Clips)?.shows == true
+
+    /** Waits until the clips shelf has been filled up again, or could not be. */
+    suspend fun awaitClips() {
+        fillingClips?.join()
+    }
+
     private fun load() {
         loading?.cancel()
         catchingUp?.cancel()
+        fillingClips?.cancel()
         shelfJobs.values.forEach { it.cancel() }
         shelfJobs.clear()
         _state.value = TvHomeState.Loading
@@ -234,6 +279,7 @@ class TvHomeViewModel(
         }
         val channels = async { optional { videos.mostWatchedChannels(CHANNEL_DAYS, CHANNEL_LIMIT) } }
         val seen = async { seenCards.seenCards(profileId) }
+        val covers = async { optional { withTimeoutOrNull(COVERS_WAIT) { clips(CLIPS_DEALT_FROM, emptyList()) } } }
 
         val now = nowMillis()
         val watched = history.await()
@@ -253,6 +299,7 @@ class TvHomeViewModel(
                 topicShelves = topicShelves,
                 channels = channels.await().orEmpty(),
                 daily = daily.await().orEmpty(),
+                clips = clipCovers(covers.await().orEmpty().filterNot { it.id in clipsSeen }, seen.await(), now),
             ),
             seen.await(),
             taste,
@@ -345,6 +392,12 @@ private suspend fun <T> optional(block: suspend () -> T): T? =
 /** As much history as the catalogue gives in one page: the taste reads fifteen days of it. */
 private const val HISTORY_LIMIT = 100
 private const val CONTINUE_WATCHING_SIZE = 12
+
+/** Enough clips that a Home mixed again shows others. */
+private const val CLIPS_DEALT_FROM = 30
+
+/** The covers are drawn with Home or not at all: Home does not stand on its skeleton for them. */
+private val COVERS_WAIT = 3.seconds
 
 /** The channels shelf: the last month, at most a dozen. */
 private const val CHANNEL_DAYS = 30

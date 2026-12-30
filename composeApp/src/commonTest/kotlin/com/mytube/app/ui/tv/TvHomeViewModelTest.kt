@@ -6,6 +6,7 @@ import com.mytube.app.domain.model.Chart
 import com.mytube.app.domain.model.ChartEntry
 import com.mytube.app.domain.model.ChartKind
 import com.mytube.app.domain.model.ChartRegion
+import com.mytube.app.domain.model.Clip
 import com.mytube.app.domain.model.RankMove
 import com.mytube.app.domain.model.SeenCards
 import com.mytube.app.domain.model.Topic
@@ -75,7 +76,7 @@ class TvHomeViewModelTest {
         )
         advance()
 
-        val kinds = ready(model).shelves.map { it.kind }
+        val kinds = ready(model).shelves.map { it.kind } - ShelfKind.Clips
         assertEquals(
             listOf(ShelfKind.ContinueWatching, ShelfKind.Missed),
             kinds.take(2),
@@ -538,7 +539,112 @@ class TvHomeViewModelTest {
         assertEquals(ShelfKind.DailyChart.key, model.openFailedOn.value)
     }
 
+    // --- the short clips -----------------------------------------------------
+
+    @Test
+    fun `the clips come after Missed, ten of them, those not shown in three days first`() = runTest(dispatcher) {
+        val seen = FakeSeen(mutableMapOf("u_test" to SeenCards((1..25).associate { "k$it" to now - day })))
+        val model = home(FakeVideos(missed = mapOf("" to page("m", next = ""))), seen = seen, clips = FakeCovers(clips(1..30)))
+        advance()
+
+        assertEquals(listOf(ShelfKind.Missed, ShelfKind.Clips), ready(model).shelves.filter { it.shows }.map { it.kind }.take(2))
+        assertEquals((26..30).map { "k$it" } + (1..5).map { "k$it" }, covers(model))
+        assertTrue(seen.stored.getValue("u_test").seenRecently("k30", now))
+    }
+
+    @Test
+    fun `with the tab off, or a server that has none, there is no clips shelf`() = runTest(dispatcher) {
+        for (covers in listOf(FakeCovers(emptyList()), FakeCovers(emptyList(), fails = true))) {
+            val model = home(FakeVideos(missed = mapOf("" to page("m", next = ""))), clips = covers)
+            advance()
+            assertTrue(ready(model).shelves.none { it.kind == ShelfKind.Clips && it.shows })
+        }
+    }
+
+    @Test
+    fun `coming back, the clips seen leave, the rest keep their places and others join at the end`() = runTest(dispatcher) {
+        val source = FakeCovers(clips(1..10))
+        val model = home(FakeVideos(), clips = source)
+        advance()
+
+        source.answer = clips(3..12)
+        model.dropSeenClips(setOf("k1", "k2"))
+        assertEquals((3..10).map { "k$it" }, covers(model), "the seen ones wait for no server")
+        advance()
+
+        assertEquals((3..10).map { "k$it" }, source.kept.last())
+        assertEquals((3..12).map { "k$it" }, covers(model))
+    }
+
+    @Test
+    fun `a server that does not answer leaves the clips not seen where they are`() = runTest(dispatcher) {
+        val source = FakeCovers(clips(1..10))
+        val model = home(FakeVideos(), clips = source)
+        advance()
+        source.fails = true
+        model.dropSeenClips(setOf("k1"))
+        advance()
+        assertEquals((2..10).map { "k$it" }, covers(model))
+    }
+
+    @Test
+    fun `an answer that has not heard what was seen shows none of it`() = runTest(dispatcher) {
+        val source = FakeCovers(clips(1..10))
+        val model = home(FakeVideos(), clips = source)
+        advance()
+        model.dropSeenClips(setOf("k1"))
+        advance()
+        assertEquals((2..10).map { "k$it" }, covers(model))
+    }
+
+    @Test
+    fun `a fresh Home wins over a shelf being filled up`() = runTest(dispatcher) {
+        val source = FakeCovers(clips(1..10))
+        val model = home(FakeVideos(), clips = source)
+        advance()
+        source.answer = clips(21..30)
+        model.dropSeenClips(setOf("k1"))
+        model.mix()
+        model.dropSeenClips(setOf("k2"))
+        advance()
+        assertEquals((21..30).map { "k$it" }, covers(model))
+    }
+
+    @Test
+    fun `a clip seen while Home was being mixed is not on it`() = runTest(dispatcher) {
+        val source = FakeCovers(clips(1..10))
+        val model = home(FakeVideos(), clips = source)
+        advance()
+        model.mix()
+        model.dropSeenClips(setOf("k1"))
+        advance()
+        assertEquals((2..10).map { "k$it" }, covers(model))
+    }
+
+    @Test
+    fun `clips that take their time do not hold Home up`() = runTest(dispatcher) {
+        val model = home(FakeVideos(missed = mapOf("" to page("m", next = ""))), clips = FakeCovers(clips(1..10), takes = 15_000))
+        testScheduler.advanceTimeBy(5_000)
+        assertTrue(ready(model).shelves.none { it.kind == ShelfKind.Clips && it.shows })
+        assertTrue(shelf(model, ShelfKind.Missed).shows)
+    }
+
     // --- helpers -------------------------------------------------------------
+
+    private fun clips(ids: IntRange) = ids.map { previewClip("k$it", "k$it") }
+
+    private fun covers(model: TvHomeViewModel) = shelf(model, ShelfKind.Clips).clips.map { it.id }
+
+    private class FakeCovers(var answer: List<Clip>, var fails: Boolean = false, val takes: Long = 0) {
+        val kept = mutableListOf<List<String>>()
+
+        suspend fun ask(count: Int, keep: List<String>): List<Clip> {
+            delay(takes)
+            kept += keep
+            if (fails) error("gateway answered 404")
+            return answer.take(count)
+        }
+    }
 
     /** The chart's cards: three, all at the head of its shelf. */
     private val chartIds = setOf("ch1", "ch2", "ch3")
@@ -548,7 +654,8 @@ class TvHomeViewModelTest {
         charts: FakeCharts = FakeCharts(),
         seen: FakeSeen = FakeSeen(),
         profile: String = "u_test",
-    ) = TvHomeViewModel(videos, charts, seen, profile, nowMillis = { now }, random = Random(7))
+        clips: FakeCovers = FakeCovers(emptyList()),
+    ) = TvHomeViewModel(videos, charts, seen, clips::ask, profile, nowMillis = { now }, random = Random(7))
 
     private fun TestScope.advance() = testScheduler.advanceUntilIdle()
 

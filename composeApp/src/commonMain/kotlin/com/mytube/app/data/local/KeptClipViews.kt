@@ -17,6 +17,7 @@ internal data class KeptClipView(
     val clip: String,
     val seconds: Double = 0.0,
     val loops: Int = 0,
+    val picked: Boolean = false,
 )
 
 /** More than this unsent and the oldest are forgotten: a server gone for good. */
@@ -40,6 +41,7 @@ internal class KeptClipViews(private val settings: SettingsDataSource) {
             profile, watch.clipId,
             seconds = maxOf(watch.seconds, known?.seconds ?: 0.0),
             loops = maxOf(watch.loops, known?.loops ?: 0),
+            picked = watch.picked || known?.picked == true,
         )
         write((all - setOfNotNull(known) + now).takeLast(MOST_KEPT))
     }

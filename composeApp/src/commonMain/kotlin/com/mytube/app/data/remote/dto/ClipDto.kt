@@ -50,7 +50,7 @@ data class ClipRegionsDto(val regions: List<ClipChoiceDto>? = null)
 data class ClipChoiceDto(val key: String? = null, val chosen: Boolean? = null)
 
 @Serializable
-data class ClipViewBody(val watchedSeconds: Double, val loops: Int)
+data class ClipViewBody(val watchedSeconds: Double, val loops: Int, val picked: Boolean)
 
 @Serializable
 data class ClipReactionBody(val reaction: String)

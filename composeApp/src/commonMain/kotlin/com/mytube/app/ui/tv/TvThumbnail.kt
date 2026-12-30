@@ -88,10 +88,11 @@ fun TvThumbnail(
             .aspectRatio(aspectRatio)
             // Before the clip, so the rim is not shaved by the corner it follows.
             .pressable(
-                enabled = !opening,
                 rimShape = RoundedCornerShape(Radius.thumbnail),
                 under = PressUnder.Still,
-                onClick = onClick,
+                // Not `enabled`, which takes focus off the card: the player opens
+                // next, and Back would have nowhere on the page to come back to.
+                onClick = { if (!opening) onClick() },
             )
             .clip(RoundedCornerShape(Radius.thumbnail))
             // Only where no picture will cover it. Under every loaded image it
@@ -169,7 +170,11 @@ fun TvThumbnail(
  * size would decode a whole shelf on every move up or down.
  */
 internal fun thumbnailDecodeWidth(aspectRatio: Float): Dp =
-    if (aspectRatio < 1f) TV_POSTER_WIDTH_LARGE else TV_CARD_WIDTH_LARGE
+    when {
+        aspectRatio >= 1f -> TV_CARD_WIDTH_LARGE
+        aspectRatio > CLIP_ASPECT -> TV_POSTER_WIDTH_LARGE
+        else -> TV_CLIP_WIDTH
+    }
 
 /**
  * YouTube's 1280x720 picture for a video whose URL names a smaller one, or

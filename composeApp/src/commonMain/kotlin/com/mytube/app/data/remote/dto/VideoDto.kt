@@ -332,6 +332,9 @@ data class StyleProgressDto(
  * build does not know is left out rather than read as the draft, or the menu
  * would show the draft twice.
  */
+@Serializable
+data class TranslationChoiceBody(val style: String)
+
 fun VideoTranslationDto.toDomain(): VideoTranslation = VideoTranslation(
     style = TranslationStyle.fromWire(style.orEmpty()),
     translates = translates == true,

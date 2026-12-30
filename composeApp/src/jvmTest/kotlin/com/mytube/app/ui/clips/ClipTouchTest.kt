@@ -1,5 +1,6 @@
 package com.mytube.app.ui.clips
 
+import com.mytube.app.ui.watch.CaptionsActions
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.pager.PagerState
@@ -76,7 +77,7 @@ class ClipTouchTest {
                 stage = { _, _ -> },
                 pages = { modifier, page -> VerticalPager(pager, modifier, userScrollEnabled = false) { Box(Modifier.fillMaxSize()) { page(it) } } },
                 onRetry = { retries++ },
-                actions = ClipActions({ paused = !paused }, { kept += it }, { sought++ }, { _, _ -> }, {}, {}, {}, {}, {}, {}),
+                actions = ClipActions({ paused = !paused }, { kept += it }, { sought++ }, { _, _ -> }, {}, {}, {}, CaptionsActions({}, {}, {}, {})),
             )
         }
         try {

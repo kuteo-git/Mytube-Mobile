@@ -57,6 +57,7 @@ internal val DraftOnly = VideoTranslation(
 internal object IdleNarration : NarrationRepository {
     override suspend fun start(videoId: String, fromSeconds: Double, ttsVoice: String) {}
     override suspend fun startIn(videoId: String, fromSeconds: Double, style: TranslationStyle, ttsVoice: String) {}
+    override suspend fun chooseStyle(videoId: String, style: TranslationStyle) = DraftOnly.copy(style = style)
     override suspend fun translation(videoId: String) = DraftOnly
     override suspend fun stop(videoId: String, ttsVoice: String) {}
     override suspend fun state(videoId: String, ttsVoice: String) =
@@ -150,6 +151,7 @@ internal class RecordedPasses : NarrationRepository {
     override suspend fun startIn(videoId: String, fromSeconds: Double, style: TranslationStyle, ttsVoice: String) {
         restyled += videoId to style
     }
+    override suspend fun chooseStyle(videoId: String, style: TranslationStyle) = DraftOnly.copy(style = style)
     override suspend fun translation(videoId: String) = DraftOnly
     override suspend fun stop(videoId: String, ttsVoice: String) {
         stopped += videoId to ttsVoice

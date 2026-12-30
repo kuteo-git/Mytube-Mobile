@@ -4,6 +4,7 @@ import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.requiredSize
@@ -68,46 +69,50 @@ fun TvMiniPlayerContent(
     KeepScreenOn((state as? WatchState.Playing)?.playback?.isPlaying == true)
     val pictureWidth = MINI_HEIGHT * state.cornerAspect()
     val width by animateDpAsState(pictureWidth, tween(RESHAPE_MILLIS), label = "corner width")
-    Box(modifier.padding(end = TV_SAFE_HORIZONTAL, bottom = TV_SAFE_VERTICAL).size(width, MINI_HEIGHT)) {
-        CornerPicture(state, player, mediaBaseUrl, pictureWidth)
-        // Beside the window, not in it: the window's clip would cut the glow in half.
-        RunningRim(state.rimRuns(), Modifier.matchParentSize())
-    }
+    CornerWindow(width, MINI_HEIGHT, state.rimRuns(), modifier) { CornerPicture(state, player, mediaBaseUrl, pictureWidth) }
 }
+
+/** The television's corner, whatever plays in it: a rounded black window, and the light round it while [plays]. */
+@Composable
+internal fun CornerWindow(width: Dp, height: Dp, plays: Boolean, modifier: Modifier, picture: @Composable BoxScope.() -> Unit) =
+    Box(modifier.padding(end = TV_SAFE_HORIZONTAL, bottom = TV_SAFE_VERTICAL).size(width, height)) {
+        Box(
+            Modifier.fillMaxSize().clip(RoundedCornerShape(Radius.thumbnail)).background(Color.Black),
+            contentAlignment = Alignment.Center,
+            content = picture,
+        )
+        // Beside the window, not in it: the window's clip would cut the glow in half.
+        RunningRim(plays, Modifier.matchParentSize())
+    }
 
 @Composable
 private fun CornerPicture(state: WatchState, player: VideoPlayer?, mediaBaseUrl: String, pictureWidth: Dp) {
-    Box(
-        Modifier.fillMaxSize().clip(RoundedCornerShape(Radius.thumbnail)).background(Color.Black),
-        contentAlignment = Alignment.Center,
-    ) {
-        when (state) {
-            is WatchState.Loading ->
-                TvLoadingCover(mediaBaseUrl, state.cover.untitled(), shown = true, loading = true, COVER_SIZE)
+    when (state) {
+        is WatchState.Loading ->
+            TvLoadingCover(mediaBaseUrl, state.cover.untitled(), shown = true, loading = true, COVER_SIZE)
 
-            is WatchState.Playing -> {
-                // At its last size from the start, the window opening over it:
-                // VLC draws the picture again at every size it is given.
-                if (player != null) VideoSurface(player, Modifier.requiredSize(pictureWidth, MINI_HEIGHT))
-                val playback = state.playback
-                val failed = playback.error.isNotEmpty()
-                TvLoadingCover(
-                    mediaBaseUrl = mediaBaseUrl,
-                    cover = Cover("", state.video.thumbnailPath),
-                    shown = !state.hasPicture,
-                    loading = !failed,
-                    modifier = COVER_SIZE,
-                )
-                when {
-                    failed -> CouldNotPlay()
-                    !state.hasPicture -> Unit
-                    playback.isBuffering -> TvSpinner(disc = PAUSED_DISC)
-                    !playback.isPlaying -> Paused()
-                }
+        is WatchState.Playing -> {
+            // At its last size from the start, the window opening over it:
+            // VLC draws the picture again at every size it is given.
+            if (player != null) VideoSurface(player, Modifier.requiredSize(pictureWidth, MINI_HEIGHT))
+            val playback = state.playback
+            val failed = playback.error.isNotEmpty()
+            TvLoadingCover(
+                mediaBaseUrl = mediaBaseUrl,
+                cover = Cover("", state.video.thumbnailPath),
+                shown = !state.hasPicture,
+                loading = !failed,
+                modifier = COVER_SIZE,
+            )
+            when {
+                failed -> CouldNotPlay()
+                !state.hasPicture -> Unit
+                playback.isBuffering -> TvSpinner(disc = CORNER_DISC)
+                !playback.isPlaying -> CornerPaused()
             }
-
-            is WatchState.Failed, is WatchState.Unavailable, is WatchState.Upcoming -> CouldNotPlay()
         }
+
+        is WatchState.Failed, is WatchState.Unavailable, is WatchState.Upcoming -> CouldNotPlay()
     }
 }
 
@@ -151,11 +156,11 @@ private fun CouldNotPlay() = Text(
 )
 
 @Composable
-private fun Paused() = Box(
-    Modifier.size(PAUSED_DISC).clip(CircleShape).background(Color.Black.copy(alpha = 0.6f)),
+internal fun CornerPaused(modifier: Modifier = Modifier) = Box(
+    modifier.size(CORNER_DISC).clip(CircleShape).background(Color.Black.copy(alpha = 0.6f)),
     contentAlignment = Alignment.Center,
 ) {
-    Icon(PauseIcon, contentDescription = null, tint = Color.White, modifier = Modifier.size(PAUSED_DISC / 2))
+    Icon(PauseIcon, contentDescription = null, tint = Color.White, modifier = Modifier.size(CORNER_DISC / 2))
 }
 
 private const val WIDE = 16f / 9f
@@ -173,7 +178,7 @@ private val COVER_SIZE = Modifier.requiredSize(MINI_HEIGHT * WIDE, MINI_HEIGHT)
 private const val RESHAPE_MILLIS = 300
 
 /** Fits the narrowest window. */
-private val PAUSED_DISC = 48.dp
+internal val CORNER_DISC = 48.dp
 
 /** How far up from the screen's foot the corner's video reaches: what a list under it ends clear of. */
 val TV_MINI_ROOM = MINI_HEIGHT + TV_SAFE_VERTICAL

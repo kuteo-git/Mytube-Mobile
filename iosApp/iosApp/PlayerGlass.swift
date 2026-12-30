@@ -83,6 +83,8 @@ struct PlayerGlass: View {
                     }
                 }
                 .frame(width: pane.width, height: pane.height)
+                // A menu scrolls, and what scrolls is cut at its edge.
+                .clipShape(pane.menu ? shape(pane) : AnyShape(Rectangle().inset(by: -Self.uncut)))
                 .environment(\.colorScheme, .dark)
                 .glassEffect(.regular.tint(Self.tint), in: shape(pane))
                 // The pane blooms, because the pane is the button. Compose
@@ -97,7 +99,7 @@ struct PlayerGlass: View {
                 // with `DampingRatioLowBouncy` coming back, as responses
                 // (2π/√k): 0.06s and 0.16s. 6dp, as `pressSquish` grows.
                 .scaleEffect(pane.pressed ? Self.bloom(pane) : 1)
-                .zIndex(pane.pressed ? 1 : 0)
+                .zIndex(pane.menu ? 2 : pane.pressed ? 1 : 0)
                 .animation(
                     pane.pressed
                         ? .spring(response: 0.06, dampingFraction: 0.5)
@@ -150,7 +152,9 @@ struct PlayerGlass: View {
     /// fit a landscape phone is truncated to the same width here.
     @ViewBuilder
     private func face(_ item: NativeGlassItem) -> some View {
-        ZStack {
+        // Aligned here as well as in the frame below: the capsule fills the whole
+        // rectangle, so it is this stack that places a narrower word in it.
+        ZStack(alignment: item.alignStart ? .leading : .center) {
             // `PILL_WASH` and the pill's inset in Kotlin.
             Capsule()
                 .fill(.white.opacity(0.12))
@@ -159,20 +163,13 @@ struct PlayerGlass: View {
                 .animation(.easeInOut(duration: 0.2), value: item.lit)
             if item.dot {
                 Circle().frame(width: item.width, height: item.height)
+            } else if item.bar {
+                Capsule().frame(width: item.width, height: item.height)
             } else if item.symbol.isEmpty {
                 Text(item.text)
                     .font(.system(size: item.pointSize, weight: item.bold ? .medium : .regular))
                     .lineLimit(1)
                     .truncationMode(.tail)
-            } else if item.symbol.hasPrefix(Self.assetPrefix) {
-                // A glyph of the app's own, from the asset catalog: drawn on a
-                // 24-unit grid as Lucide's are, so it is sized to the box an SF
-                // Symbol of this point size fills rather than set as text.
-                Image(String(item.symbol.dropFirst(Self.assetPrefix.count)))
-                    .renderingMode(.template)
-                    .resizable()
-                    .scaledToFit()
-                    .frame(width: item.pointSize * 24 / 19, height: item.pointSize * 24 / 19)
             } else {
                 Image(systemName: item.symbol)
                     .font(.system(size: item.pointSize))
@@ -196,18 +193,6 @@ struct PlayerGlass: View {
                     Rectangle().frame(width: 22, height: 2)
                 }
                 .padding(.bottom, 8)
-            }
-
-            // A mark beside the glyph, for the same reason as the underline:
-            // the translation control while the video is read in the draft.
-            // Compose draws the same dot (`BadgeDot`), at the same place, and
-            // the colour is Kotlin's (`Tokens.brand`), for the reason `tint`
-            // gives.
-            if item.badgeArgb != 0 {
-                Circle()
-                    .fill(argbColor(item.badgeArgb, opacity: 1))
-                    .frame(width: 7, height: 7)
-                    .offset(x: 10, y: -9)
             }
         }
         // **Where the surplus goes, and Kotlin decides.**
@@ -241,10 +226,6 @@ struct PlayerGlass: View {
         )
         .contentShape(Rectangle())
     }
-
-    /// What marks `symbol` as an image in the asset catalog, not an SF Symbol.
-    /// `NativeGlassItem.symbol` on the Kotlin side says the same.
-    private static let assetPrefix = "asset:"
 
     /// White at whatever solidity Kotlin asked for, unless it sent a colour.
     ///
@@ -283,6 +264,9 @@ struct PlayerGlass: View {
     /// with it. This is the platform's `TINT_GLASS`.
     private static let tint = Color.black.opacity(0.55)
 
+    /// Room around any other pane, whose glyphs are never cut.
+    private static let uncut: CGFloat = 100
+
     /// How far a pressed pane grows past each edge, as a scale.
     ///
     /// A distance rather than a ratio, for the reason `pressSquish` gives: 6dp
@@ -317,11 +301,9 @@ final class PlayerGlassModel {
 
 /// A control that opens a menu, drawn by the system.
 ///
-/// The system's menu rather than one Compose draws: it sits in a layer of its
-/// own above every pane, in the system's glass over the real picture. A
-/// Compose menu sampled a recording the video is not in, and the fullscreen
-/// disc covered its corner (`NativeGlassItem.menu`). A row is an action with
-/// its state on or off, the tick placed by iOS.
+/// For a menu of plain acts. One that holds a slider, or stays open at a press,
+/// is a pane Kotlin lays out like any other (`NativeGlassPane.menu`). A row is
+/// an action with its state on or off, the tick placed by iOS.
 ///
 /// # A clear button over the glyph, outside the pane's glass
 ///

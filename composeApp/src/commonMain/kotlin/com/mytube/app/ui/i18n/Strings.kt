@@ -562,6 +562,12 @@ interface Strings {
     /** The TikTok tab, and the pages its corner button opens. */
     val navClips: String
     val clipsMenu: String
+    /** The tab's name over its menu on a television. */
+    val clipsTitle: String
+    /** The subtitles and the voice together, as one button. */
+    val clipsCaptionsTitle: String
+    /** The clips to pick from on a television's Home. */
+    val clipsShelf: String
     /** The subtitles in the language a clip is spoken in. */
     val clipsOriginalWords: String
     val clipsAsking: String
@@ -971,8 +977,11 @@ object EnglishStrings : Strings {
     override val settingsMiniPlayerDetail = "Back, or OK held, keeps the video playing in the corner. Off: Back stops it"
     override val turnVideoOff = "Turn video off"
 
-    override val navClips = "TikTok"
+    override val navClips = "Short videos"
     override val clipsMenu = "Saved, channels, genres, countries"
+    override val clipsTitle = "Short videos"
+    override val clipsCaptionsTitle = "Subtitles, voice"
+    override val clipsShelf = "Short videos"
     override val clipsOriginalWords = "Original"
     override val clipsAsking = "Finding clips"
     override val clipsAllSeen = "No new clips right now"
@@ -980,7 +989,7 @@ object EnglishStrings : Strings {
     override val clipsThatIsAll = "That is all of them"
     override val clipsSavedTitle = "Saved clips"
     override val clipsNoSaved = "No saved clips"
-    override val clipsNoSavedDetail = "Press Save on a TikTok clip and it stays here, kept at home."
+    override val clipsNoSavedDetail = "Press Save on a short video and it stays here, kept at home."
     override val clipsFollowedTitle = "Followed channels"
     override val clipsNoFollowed = "No channels followed"
     override val clipsNoFollowedDetail = "Follow a channel on a clip and its new clips come first."
@@ -990,7 +999,7 @@ object EnglishStrings : Strings {
     override val clipsRegionsDetail = "Clips come from the countries ticked here, more of them from those watched longer. At least one stays ticked."
     override val follow = "Follow"
     override val following = "Following"
-    override val settingsClips = "TikTok tab"
+    override val settingsClips = "Short videos tab"
     override val settingsClipsDetail = "Short clips chosen for this profile"
 
     override fun clipRegion(key: String) = when (key) {
@@ -1397,8 +1406,11 @@ object VietnameseStrings : Strings {
     override val settingsMiniPlayerDetail = "Nút Back, hoặc giữ OK, cho video chạy tiếp ở góc màn hình. Tắt: Back dừng hẳn video"
     override val turnVideoOff = "Tắt video"
 
-    override val navClips = "TikTok"
+    override val navClips = "Video ngắn"
     override val clipsMenu = "Đã lưu, kênh, thể loại, quốc gia"
+    override val clipsTitle = "Video ngắn"
+    override val clipsCaptionsTitle = "Phụ đề, thuyết minh"
+    override val clipsShelf = "Video ngắn"
     override val clipsOriginalWords = "Bản gốc"
     override val clipsAsking = "Đang tìm clip"
     override val clipsAllSeen = "Chưa có clip mới"
@@ -1406,7 +1418,7 @@ object VietnameseStrings : Strings {
     override val clipsThatIsAll = "Hết danh sách rồi"
     override val clipsSavedTitle = "Clip đã lưu"
     override val clipsNoSaved = "Chưa lưu clip nào"
-    override val clipsNoSavedDetail = "Bấm Lưu ở một clip TikTok, clip sẽ nằm ở đây và được giữ ở nhà."
+    override val clipsNoSavedDetail = "Bấm Lưu ở một video ngắn, video sẽ nằm ở đây và được giữ ở nhà."
     override val clipsFollowedTitle = "Kênh đang theo dõi"
     override val clipsNoFollowed = "Chưa theo dõi kênh nào"
     override val clipsNoFollowedDetail = "Bấm Theo dõi ở một clip, clip mới của kênh đó sẽ được ưu tiên."
@@ -1416,7 +1428,7 @@ object VietnameseStrings : Strings {
     override val clipsRegionsDetail = "Clip được lấy từ các nước được chọn ở đây, nước nào xem lâu hơn thì ra nhiều hơn. Luôn phải chọn ít nhất một nước."
     override val follow = "Theo dõi"
     override val following = "Đang theo dõi"
-    override val settingsClips = "Tab TikTok"
+    override val settingsClips = "Tab Video ngắn"
     override val settingsClipsDetail = "Clip ngắn chọn riêng cho hồ sơ này"
 
     override fun clipRegion(key: String) = when (key) {

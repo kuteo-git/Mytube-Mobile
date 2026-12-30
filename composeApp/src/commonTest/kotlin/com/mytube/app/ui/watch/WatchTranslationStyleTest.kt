@@ -129,6 +129,42 @@ class WatchTranslationStyleTest {
         assertEquals(DraftOnly, playing(model).translation)
     }
 
+    @Test
+    fun `a voice chosen before anything is read is kept, and nothing is translated until it is`() = runTest(dispatcher) {
+        val server = SlowServer(answerNow = setOf("first"))
+        val model = open(server, narration = false)
+
+        model.chooseTranslationStyle(TranslationStyle.Playful)
+        advanceUntilIdle()
+
+        assertEquals(TranslationStyle.Playful, playing(model).translation.style)
+        assertEquals(listOf(TranslationStyle.Playful), server.chosen, "the server was not told")
+        assertTrue(!playing(model).narrating, "choosing a voice switched it on")
+        assertEquals(emptyList(), server.started + server.startedAsRecorded, "a pass was run for nobody")
+
+        model.toggleNarration()
+        advanceUntilIdle()
+        assertEquals(listOf("first"), server.startedAsRecorded)
+        assertEquals(TranslationStyle.Playful, playing(model).translation.style)
+    }
+
+    @Test
+    fun `a voice the server was not told of is asked for with the first pass`() = runTest(dispatcher) {
+        val server = SlowServer(answerNow = setOf("first"))
+        val model = open(server, narration = false)
+        server.failing = true
+        model.chooseTranslationStyle(TranslationStyle.Crude)
+        advanceUntilIdle()
+        server.failing = false
+        model.refreshTranslation()
+        advanceUntilIdle()
+        assertEquals(TranslationStyle.Crude, playing(model).translation.style, "the menu's own question unticked it")
+
+        model.toggleNarration()
+        advanceUntilIdle()
+        assertEquals(listOf(TranslationStyle.Crude), server.started)
+    }
+
     private fun playing(model: WatchViewModel) = model.state.value as WatchState.Playing
 
     private fun TestScope.open(server: SlowServer, narration: Boolean = true): WatchViewModel {
@@ -164,15 +200,25 @@ class WatchTranslationStyleTest {
         val answers = mutableMapOf<String, CompletableDeferred<VideoTranslation>>()
         val asked = mutableListOf<String>()
         val started = mutableListOf<TranslationStyle>()
+        val chosen = mutableListOf<TranslationStyle>()
+        /** Passes asked for in whatever voice the video is recorded in. */
+        val startedAsRecorded = mutableListOf<String>()
         var failing = false
         private var recorded = TranslationStyle.Draft
 
-        override suspend fun start(videoId: String, fromSeconds: Double, ttsVoice: String) {}
+        override suspend fun start(videoId: String, fromSeconds: Double, ttsVoice: String) { startedAsRecorded += videoId }
 
         override suspend fun startIn(videoId: String, fromSeconds: Double, style: TranslationStyle, ttsVoice: String) {
             if (holdStarts) CompletableDeferred<Unit>().await()
             started += style
             recorded = style
+        }
+
+        override suspend fun chooseStyle(videoId: String, style: TranslationStyle): VideoTranslation {
+            if (failing) error("connection refused")
+            chosen += style
+            recorded = style
+            return DraftOnly.copy(style = style)
         }
 
         override suspend fun translation(videoId: String): VideoTranslation {

@@ -31,4 +31,9 @@ class ThumbnailDecodeWidthTest {
     fun `a poster is decoded for the large poster, not a video card's width`() {
         assertEquals(TV_POSTER_WIDTH_LARGE, thumbnailDecodeWidth(aspectRatio = 2f / 3f))
     }
+
+    @Test
+    fun `a clip's cover is decoded at the one size it is drawn`() {
+        assertEquals(TV_CLIP_WIDTH, thumbnailDecodeWidth(CLIP_ASPECT))
+    }
 }

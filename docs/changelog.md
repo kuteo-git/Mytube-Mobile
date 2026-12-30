@@ -11089,3 +11089,173 @@ come back to, and when the app was hidden and opened again.
 - **Tests**, red first: `ClipLeftTest` (the screen left and come back to, and a
   video opened over it), `ClipDeckTest` (a clip that fails goes on, with and
   without its clock) and `ClipsViewModelTest`.
+
+## TikTok's clips on the television (2026-12-29)
+
+The household's word: the phone's TikTok tab on the TV, and a shelf of short
+videos on its Home. The layout and the remote were agreed on a preview first.
+
+- **What plays is the phone's.** `rememberClipSitting` was taken out of
+  `ClipsScreen` and holds the pager, the players, the reader and who has the
+  sound; `TvClipsScreen` draws over it. A clip is whole in the middle of the
+  screen, its title on the left and its buttons on the right.
+- **Measured first on the Chromecast**, three players in a bench of their own
+  before any of it was written, from the turn to the next clip moving: a turn
+  every 2 s, median 96 ms, p90 112, worst 134; a turn every 0.45 s, 235, 306 and
+  337; with a 1080p video held in the corner, 94, 106 and 111. The next clip was
+  always on its first frame when it was asked for at 2 s. Every decoder was the
+  hardware's.
+- **A low-RAM television has two players.** The deck gives a decoder back
+  (`ClipPicture.letGo`) before it opens the next clip, so there are never three.
+  Not measured on such a television.
+- **The rail** is not drawn over a clip. It stays composed, unseen and without
+  semantics, and Back sends focus to it (`TvBareTab`); the clip stops while it is
+  open. Seen on the TV emulator and mended: the clip's title showed through the
+  open rail's words.
+- **Home's shelf** asks for thirty covers and shows ten, those not shown on an
+  earlier Home first (`clipCovers`). It is asked for with Home's other shelves
+  and holds none of them up: with no answer in three seconds Home is drawn
+  without it. Its vertical scroll was measured on the Chromecast before and
+  after, three runs each in turn: 5.2 to 5.4% of frames late and then 4.9 to
+  6.3%, median 22 to 23 ms and then 22 to 26. The gateway's `GET /api/clips/covers` chooses them
+  as it chooses the clips and writes nothing down, so a cover seen is not a clip
+  seen. A clip opened from it is reported as picked: what somebody chose from
+  ten pictures says nothing of the order the server would have played.
+- **Clips left waiting for more than six hours** are chosen again when the tab
+  is come back to: a television is left on for days.
+- **A clip nobody turned** went on being counted as watched for as long as the
+  television was on. What is told of one viewing stops at three rounds, or at
+  two minutes for a short clip.
+- **Back from a saved clip** put focus on the first cover, not the one opened.
+  Traced on the TV emulator: `claimFocus` cleared focus first, Android gave it
+  back to the page by itself, on the right cover, and the page asked again from
+  inside itself gave its first. It is asked before anything is cleared now, for
+  every television page.
+- **Found in review and mended**, each red first or seen on the emulator: the
+  remote's pause key moved the buttons' place without moving focus, and held it
+  paused and played; Up on the first clip took the buttons away; Try again left
+  focus on the rail; a paused clip had no picture when the app was come back to
+  (`ClipDeck.reopen`); Home opened on the clips after a change of profile; a
+  clip seen while Home was mixed came with it; a channel unfollowed and followed
+  at once could be told in the wrong order.
+- **Found in QA and mended**, each red first and seen on the emulator. The
+  assistant closed over a clip dropped focus on the rail and the clip stood
+  still under it: the clip takes focus back whenever a cover goes. Back from a
+  search result never opened before put focus on the microphone, on main too
+  (twice in two there, never on a video already in the library): its card was
+  disabled while the video was written in, and a disabled card gives focus away
+  (`TvThumbnail`). A clip saved on another device, arriving under the remote,
+  left the focused cover half below the screen.
+  A saved clip opened, no longer saved and gone back from took its cover, and
+  focus with it: below the first row nothing on the page had focus and the
+  remote was dead but for Back. The cover in its place has it now
+  (`SavedCovers`, by the shelves' own `rowEntryIndex`).
+- **Tests**: `TvClipsRemoteTest` (each key, each layer Back takes away),
+  `TvClipShelfTest` (the remote's place on coming back), `TvClipsScreenTest`,
+  `TvSavedClipsFocusTest`, `TvSearchFocusTest`, `TvHomeViewModelTest`,
+  `ClipDeckTest`, `ClipsViewModelTest`, `KeptClipViewsTest`.
+
+## A clip on the television goes to the corner, and Like is one press away (2026-12-29)
+
+Five things said by the household after an evening with it on the Chromecast.
+
+- **Home flashed at the clip's black sides** as a cover was opened, and again on
+  Back. The page slid and faded in as every page does, and its sides are bare
+  black: Home's cards showed through them for about 0.1 s (recorded on the TV
+  emulator, the sides' brightness 59.8 to 0.3 over 0.12 s). A clip's page comes
+  and goes in one frame now (`cutsBetween`). Cut like that, the first frames had
+  no picture at all: the cover is the shelf's own, already decoded
+  (`rememberCardPicture`, taken out of the player's loading cover).
+- **That was not the flash that was meant.** A recording of the television showed
+  it: 80 ms into the clip its first frame was drawn over the whole 16:9 screen
+  under the cover, then shrank. The view heard the clip's shape with the frame
+  and was laid out a frame or two later. The server has always said the shape,
+  so the view is given it as the clip is opened (`DeckClip.aspect`). The emulator
+  is too quick to show it: with the player's word held back 200 ms, three first
+  frames of eleven were drawn at 1920x1080 before, none of ten after. On a phone too.
+- **The dark foot and the time line of a sideways clip were an upright one's
+  width**, 552 of 1920 pixels in the test. They are the clip's (`wholeWidth`).
+- **Like took a pause first.** Left and Right moved 5 s, so the buttons were only
+  reached through OK. Either brings them now with the remote on Like, the clip
+  playing on, and they go by themselves after 5 s. Moving in the clip is on the
+  time line, below the buttons.
+- **Back leaves the clip playing in the corner**, and OK held does the same, as
+  for a video. It used to bring the rail and stop the clip. The corner's clip is
+  a second `rememberClipSitting` over the same view model with one player
+  (`ClipAlone`), so it goes on from the second it was left at and is told to the
+  server as any viewing is. Two sittings over one view model means only the one
+  that was on may say that a clip was left (`setShowing`, `leave`).
+- **Focus dropped on the rail over a clip comes back to it at once.** Seen on the
+  emulator: Down from the time line took the controls away from under the remote,
+  Android gave focus to the page's first control, and that was the unseen rail,
+  which then opened over the next clip.
+- **Found in review and mended.** A page leaving after its clip went to the
+  corner took the window's keep-screen-on flag from the corner's
+  (`KeepScreenOn`, cleared only by the one that asked). A clip in the corner as
+  another member was chosen could be told as that member's: a view goes out
+  under the profile its view model was made for. One still in the corner as
+  another cover was opened was not told at all. Back pressed before the clips'
+  page answers for itself left "Now playing" on the rail with nothing behind it.
+- **Tests**: `TvClipCornerTest`, `TvClipsRemoteTest`, `TvClipsScreenTest`,
+  `RouteTransitionTest`, `ClipDeckTest`, `ClipsViewModelTest`; the foot's width
+  and the rail red without their fixes.
+
+## A clip goes to the corner without a break, and TikTok is Short videos (2026-12-29)
+
+- **The corner showed the clip's first frame, then jumped.** The corner and the
+  whole screen each had players of their own, so the clip was opened again at
+  the second it had been left at, under its cover: about 0.6 s of the first
+  frame in a recording of the emulator, and the same again on the way back. The
+  players now go with the clip (`ClipRelay`, `ClipDeck.handOver`): the same
+  picture, opened once, never paused.
+- **The clip above was drawn over the one showing** for 0.2 s after the corner,
+  and wherever a clip was opened below another. A pager lays the pieces of a
+  page end to end, and a cover was two pieces, the shelf's copy and its own: the
+  second of the page above landed on the screen. A cover is one node now.
+- **Right brings a clip's buttons and Left puts them away**, as Back does, from
+  any button and from the pause; with none up, Left does nothing. On the time
+  line both still seek. The pause is reached by OK, or up from the time line.
+- **The tab, its page and its switch say Short videos**, Video ngắn in
+  Vietnamese, here and on the web. A shared link is still TikTok's.
+- **Tests**: `TvClipCornerTest`, `TvClipCoverTest`, `TvClipsRemoteTest`; the
+  cover red without its fix. Three round trips recorded frame by frame.
+
+## One captions menu over a video and a clip (2026-12-30)
+
+Asked for: the player's two buttons, narration and the translate glyph, become
+one, the TikTok tab's bubble with the TikTok tab's menu; and while the voice is
+on, a small red slider under its row that turns the video down.
+
+- **One menu, built once** (`captionsMenu`, from a `CaptionsChoice` each screen
+  makes: `captionsChoice`). The voice's row leaves the menu open
+  (`MenuAction.staysOpen`), since the slider it brings is what comes next; every
+  other row closes it, as does the bubble pressed again. The slider is the
+  device's `duckLevel`, 0 to 100% of the video while the voice speaks, heard as
+  it is dragged, the same number Settings has (which goes on to 200%).
+- **iOS 26 cannot draw it.** A `UIMenu` holds no slider and closes at every
+  press, and a Compose menu there is under the platform's discs and samples a
+  recording without the video. So the menu is a `GlassPane` like the others:
+  Compose lays it out and takes every touch, the platform paints it, over the
+  other panes and cut at its edge (`NativeGlassPane.menu`, `NativeGlassItem.bar`
+  for the lines and the slider). The corner menu of the TikTok tab, plain acts,
+  is still the system's.
+- **Subtitles are Off, Original, Vietnamese**, not a list of tracks
+  (`subtitleLanguage`); the list stays in the gear's sheet. Vietnamese is
+  offered on a video not translated yet: of 60 watched lately, 11 had English
+  captions and no translation. Choosing it starts a pass with the voice off
+  (`PassVoice.Unspoken`), and the lines show as they are written. A voice chosen
+  with nothing reading the translation is recorded (`PUT
+  /api/videos/{id}/translation`) and starts nothing.
+- **Seen on the way.** Every line set at the left on iOS was centred again since
+  the lit pill went under a glyph (0.3.32's tab bar): the pill fills the
+  rectangle, so the stack that holds both decided. A slider at nothing left its
+  last red behind, an item of no width never being told of. On Android the
+  page's own words stood between the menu's below the picture, which is all the
+  player records: the glass has a ground there now.
+- **Tests.** `CaptionsMenuTest`, `VideoSubtitlesTest`, `CaptionsMenuTouchTest` (a
+  finger on the panes, upright and sideways, where the menu scrolls), and new
+  cases in `WatchTranslatedTrackTest` and `WatchTranslationStyleTest`.
+- **Measured** on the iPhone 16e simulator and the Android emulator: a video with
+  its translation, one without (the first Vietnamese line within 12 s of
+  choosing it), a Vietnamese clip and a foreign one. The voice against the
+  lowered video has not been listened to: the Mac was muted.

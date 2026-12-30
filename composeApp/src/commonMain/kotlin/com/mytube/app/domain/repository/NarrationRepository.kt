@@ -44,6 +44,9 @@ interface NarrationRepository {
      */
     suspend fun startIn(videoId: String, fromSeconds: Double, style: TranslationStyle, ttsVoice: String)
 
+    /** Read this video in [style] from now on, for everyone who opens it, and translate nothing yet. */
+    suspend fun chooseStyle(videoId: String, style: TranslationStyle): VideoTranslation
+
     /** The style this video is read in, and how far each style has got. */
     suspend fun translation(videoId: String): VideoTranslation
 

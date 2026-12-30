@@ -3,6 +3,7 @@ package com.mytube.app.data.repository
 import com.mytube.app.data.local.KeptClipViews
 import com.mytube.app.data.local.SettingsDataSource
 import com.mytube.app.data.remote.GatewayDataSource
+import com.mytube.app.data.remote.dto.ClipViewBody
 import com.mytube.app.data.remote.dto.toDomain
 import com.mytube.app.domain.model.Clip
 import com.mytube.app.domain.model.ClipChannel
@@ -25,17 +26,27 @@ class ClipRepositoryImpl(
     override suspend fun next(count: Int, have: List<String>): List<Clip> {
         send()
         val profile = server.profileId()
-        val unheard = views.waiting().filter { it.profile == profile }.map { it.clip }
-        return gateway.nextClips(server.requireBaseUrl(), profile, count, (have + unheard).distinct()).toDomain()
+        return gateway.nextClips(server.requireBaseUrl(), profile, count, (have + unheard(profile)).distinct()).toDomain()
     }
 
-    override suspend fun watched(watch: ClipWatch) {
-        views.keep(server.profileId(), watch)
+    override suspend fun covers(count: Int, keep: List<String>): List<Clip> {
+        send()
+        val profile = server.profileId()
+        val clips = gateway.clipCovers(server.requireBaseUrl(), profile, count, keep).toDomain()
+        val unheard = unheard(profile)
+        return clips.filterNot { it.id in unheard }
+    }
+
+    private suspend fun unheard(profile: String): Set<String> =
+        views.waiting().filter { it.profile == profile }.mapTo(HashSet()) { it.clip }
+
+    override suspend fun watched(profileId: String, watch: ClipWatch) {
+        views.keep(profileId.ifEmpty { server.profileId() }, watch)
         send()
     }
 
     private suspend fun send() = views.send { view ->
-        gateway.clipWatched(server.requireBaseUrl(), view.profile, view.clip, view.seconds, view.loops)
+        gateway.clipWatched(server.requireBaseUrl(), view.profile, view.clip, ClipViewBody(view.seconds, view.loops, view.picked))
     }
 
     override suspend fun captions(path: String): List<SubtitleCue> =

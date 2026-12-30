@@ -21,14 +21,10 @@ actual fun KeepScreenOn(enabled: Boolean) {
 
     DisposableEffect(enabled) {
         val window = activity.window
-        if (enabled) {
-            window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-        } else {
-            window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-        }
-        // Cleared on the way out as well as when the flag goes false: a screen
-        // disposed mid-video — pressing back out of the app while it plays —
-        // would otherwise leave the flag on a window nobody is looking at.
-        onDispose { window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) }
+        if (enabled) window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        // Runs as the flag goes false and as the screen goes mid-video, and only
+        // for the one that asked: a page leaving after its clip went to the
+        // corner took the flag from the corner.
+        onDispose { if (enabled) window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) }
     }
 }

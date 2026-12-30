@@ -1,5 +1,9 @@
 package com.mytube.app.ui.clips
 
+import com.mytube.app.domain.model.VideoTranslation
+import com.mytube.app.ui.watch.CaptionsItem
+import com.mytube.app.ui.watch.CaptionsChoice
+import com.mytube.app.ui.watch.CaptionsActions
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -50,13 +54,11 @@ import com.mytube.app.domain.model.Clip
 import com.mytube.app.domain.model.ClipCaptions
 import com.mytube.app.domain.model.ClipReaction
 import com.mytube.app.domain.model.ClipSubtitles
-import com.mytube.app.domain.model.TranslationStyle
 import com.mytube.app.domain.model.clipSubtitles
 import com.mytube.app.ui.home.ChannelAvatar
 import com.mytube.app.ui.home.Space
 import com.mytube.app.ui.home.formatCount
 import com.mytube.app.ui.i18n.LocalStrings
-import com.mytube.app.ui.i18n.Strings
 import com.mytube.app.ui.playlist.PlusIcon
 import com.mytube.app.ui.settings.TickIcon
 import com.mytube.app.ui.shell.GLASS_MARGIN
@@ -72,7 +74,6 @@ import com.mytube.app.ui.shell.pressable
 import com.mytube.app.ui.theme.Tokens
 import com.mytube.app.ui.watch.ActionItem
 import com.mytube.app.ui.watch.CONTROLS_FADE_MILLIS
-import com.mytube.app.ui.watch.CaptionsIcon
 import com.mytube.app.ui.watch.ClockPane
 import com.mytube.app.ui.watch.ClockReadout
 import com.mytube.app.ui.watch.DiscButton
@@ -87,7 +88,6 @@ import com.mytube.app.ui.watch.ShareIcon
 import com.mytube.app.ui.watch.ThumbFilledIcon
 import com.mytube.app.ui.watch.ThumbIcon
 import com.mytube.app.ui.watch.hidesOnItsOwn
-import com.mytube.app.ui.watch.styleName
 import kotlin.time.Duration.Companion.milliseconds
 import kotlinx.coroutines.delay
 
@@ -101,9 +101,7 @@ class ClipActions(
     val onSave: (Clip) -> Unit,
     val onFollow: (Clip) -> Unit,
     val onShare: (Clip) -> Unit,
-    val onNarrate: () -> Unit,
-    val onSubtitles: (ClipSubtitles) -> Unit,
-    val onStyle: (TranslationStyle) -> Unit,
+    val captions: CaptionsActions,
 )
 
 /** How far the controls go as they fade, each towards the edge it stands by. */
@@ -249,7 +247,6 @@ private fun BoxScope.TopWords(
                             icon = ClipsMenuIcon,
                             label = LocalStrings.current.clipsMenu,
                             rows = menu,
-                            marked = false,
                             onOpen = onMenu.opened,
                             onClosed = onMenu.closed,
                             width = 48.dp,
@@ -325,14 +322,10 @@ private fun BoxScope.ClipButtons(
                     )
                     val captions = clip.captions
                     if (captions is ClipCaptions.Spoken) {
-                        val reads = readsAnything(reading, captions)
-                        GlassMenuItem(
+                        CaptionsItem(
                             id = "$name-captions",
-                            symbol = if (reads) "captions.bubble.fill" else "captions.bubble",
-                            icon = if (reads) CaptionsOnIcon else CaptionsIcon,
-                            label = strings.subtitles,
-                            rows = captionsMenu(reading, captions, strings, actions),
-                            marked = false,
+                            choice = captionsChoice(reading, captions),
+                            actions = actions.captions,
                             onOpen = onMenu.opened,
                             onClosed = onMenu.closed,
                             width = BUTTON,
@@ -360,7 +353,7 @@ private fun LikeCount(id: String, count: String) = Box(Modifier.layout { measura
 
 /** The channel, with a plus on its picture until it is followed and a tick after. */
 @Composable
-private fun FollowedAvatar(clip: Clip, mediaBaseUrl: String, modifier: Modifier, onFollow: () -> Unit) {
+internal fun FollowedAvatar(clip: Clip, mediaBaseUrl: String, modifier: Modifier, onFollow: () -> Unit) {
     val strings = LocalStrings.current
     val says = "${clip.channelName}, ${if (clip.followed) strings.following else strings.follow}"
     Box(
@@ -387,36 +380,16 @@ private fun FollowedAvatar(clip: Clip, mediaBaseUrl: String, modifier: Modifier,
 internal fun AvatarAhead(mediaBaseUrl: String, clip: Clip) =
     ChannelAvatar(clip.channelName, "", clipUrl(mediaBaseUrl, clip, "avatar"), BUTTON, Modifier.alpha(0f).clearAndSetSemantics {})
 
-/** Whether anything is read of a clip with [captions], in sound or in writing. */
-internal fun readsAnything(reading: ClipReading, captions: ClipCaptions.Spoken): Boolean =
-    clipSubtitles(reading.subtitleLanguage, captions) != ClipSubtitles.Off || reading.narrating && captions.isTranslated
-
-/** The voice, the words, and what both are translated in; a clip in Vietnamese has its own words only. */
-internal fun captionsMenu(
-    reading: ClipReading,
-    captions: ClipCaptions.Spoken,
-    strings: Strings,
-    actions: ClipActions,
-): List<MenuAction> = buildList {
-    if (captions.isTranslated) add(MenuAction(strings.narration, checked = reading.narrating, onClick = actions.onNarrate))
-    val written = clipSubtitles(reading.subtitleLanguage, captions)
-    for (choice in ClipSubtitles.entries) {
-        if (choice == ClipSubtitles.Vietnamese && !captions.isTranslated) continue
-        val label = when (choice) {
-            ClipSubtitles.Off -> strings.off
-            ClipSubtitles.Original -> strings.clipsOriginalWords
-            ClipSubtitles.Vietnamese -> strings.languageVietnamese
-        }
-        add(MenuAction(label, checked = choice == written, section = strings.subtitles) { actions.onSubtitles(choice) })
-    }
-    if (captions.isTranslated) for (style in TranslationStyle.entries) {
-        add(
-            MenuAction(styleName(style, strings), checked = style == reading.style, section = strings.translationStyle) {
-                actions.onStyle(style)
-            },
-        )
-    }
-}
+/** What of a clip with [captions] the menu offers; one in Vietnamese has its own words only. */
+internal fun captionsChoice(reading: ClipReading, captions: ClipCaptions.Spoken) = CaptionsChoice(
+    narrates = captions.isTranslated,
+    narrating = reading.narrating,
+    videoLevel = reading.duckLevel,
+    subtitles = ClipSubtitles.entries.filter { it != ClipSubtitles.Vietnamese || captions.isTranslated },
+    shown = clipSubtitles(reading.subtitleLanguage, captions),
+    // How far each voice has got is not asked for a clip: it is short, and its voice is the device's.
+    translation = if (captions.isTranslated) VideoTranslation(reading.style, translates = true, styles = emptyList()) else null,
+)
 
 /** The time in its pill, and the line it moves along, as wide as the bar under it. */
 @Composable

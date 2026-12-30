@@ -113,8 +113,8 @@ fun SettingsScreen(
     /** Whether search is the agent, on this device; null on a television, which has no agent yet: no row. */
     agentSearch: Boolean?,
     onAgentSearchChange: (Boolean) -> Unit,
-    /** Whether the TikTok tab is on the bar; null on a television, which has none: no row. */
-    clipsTab: Boolean?,
+    /** Whether the TikTok tab is on the bar, or the television's rail. */
+    clipsTab: Boolean,
     onClipsTabChange: (Boolean) -> Unit,
     /** Whether Back keeps the video playing in the corner; null on a phone, whose miniplayer has no switch: no row. */
     miniPlayer: Boolean?,
@@ -152,14 +152,12 @@ fun SettingsScreen(
                 ),
             )
         }
-        if (clipsTab != null) {
-            add(
-                SettingEntry.Switch(
-                    "clips-tab", strings.settingsClips, strings.settingsClipsDetail,
-                    checked = clipsTab, enabled = true, onToggle = { onClipsTabChange(!clipsTab) },
-                ),
-            )
-        }
+        add(
+            SettingEntry.Switch(
+                "clips-tab", strings.settingsClips, strings.settingsClipsDetail,
+                checked = clipsTab, enabled = true, onToggle = { onClipsTabChange(!clipsTab) },
+            ),
+        )
         if (miniPlayer != null) {
             add(
                 SettingEntry.Switch(
@@ -520,7 +518,7 @@ private fun SettingsTelevisionPreview() {
                 onEffectsChange = {},
                 agentSearch = null,
                 onAgentSearchChange = {},
-                clipsTab = null,
+                clipsTab = true,
                 onClipsTabChange = {},
                 miniPlayer = true,
                 onMiniPlayerChange = {},

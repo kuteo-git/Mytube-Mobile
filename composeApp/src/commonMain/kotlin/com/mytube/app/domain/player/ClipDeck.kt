@@ -24,6 +24,9 @@ interface ClipPicture {
     val positionSeconds: Double
     var volume: Float
 
+    /** Frees what it is held open with. It draws nothing until it is opened again. */
+    fun letGo()
+
     /** Whether what is on the picture is a frame of what was opened last. */
     val hasFrame: Boolean
     val hasFailed: Boolean
@@ -32,7 +35,12 @@ interface ClipPicture {
     var onChange: () -> Unit
 }
 
-data class DeckClip(val id: String, val url: String)
+data class DeckClip(
+    val id: String,
+    val url: String,
+    /** Width over height, known before a frame of it is. */
+    val aspect: Float,
+)
 
 /**
  * A clip made for a phone may fill it, a little cut from its sides. One wider
@@ -54,6 +62,9 @@ fun clipScale(aspect: Float, screenAspect: Float, fill: Float): Float {
 /** The deck's three pictures as the platform draws them, and the sound they share. */
 interface ClipPlayers {
     val pictures: List<ClipPicture>
+
+    /** The device is too weak to have all three open at once. */
+    val twoAtMost: Boolean
 
     /** A call, another app or the headphones coming out took the sound. */
     var onSilenced: () -> Unit
@@ -92,6 +103,9 @@ fun pageIn(index: Int, position: Float): Int {
  * Three players for the clip showing and its neighbours: the next is open and
  * on its first frame before it is asked for, so turning to it is only play.
  *
+ * On a device too weak for three, [neighbours] is the next alone; for a clip
+ * on its own, none.
+ *
  * What it sounds like is the clip on the current page.
  *
  * Main thread, all of it.
@@ -103,16 +117,21 @@ class ClipDeck(
     private val leftAt: (DeckClip) -> Double,
     /** The clip on the current page will not play; the screen goes on to the next. */
     private val onGivenUp: (page: Int) -> Unit,
+    /** Which clips beside the one showing are kept open, the one wanted first to begin with. */
+    private val neighbours: List<Int>,
+    /** What the pictures come with from the deck that had them, all null when they are new. */
+    open: List<DeckClip?>,
     private val time: TimeSource = TimeSource.Monotonic,
 ) : VideoSound {
     init {
         require(pictures.size == DECK_PICTURES)
     }
 
-    private val held = arrayOfNulls<DeckClip>(DECK_PICTURES)
+    private val held = open.toTypedArray()
     private var clips: List<DeckClip> = emptyList()
     private var page = -1
-    private var playing = false
+    // What was handed over may be playing, and is stopped like any other if nothing here plays it.
+    private var playing = open.any { it != null }
     private var watchdog: Job? = null
 
     /** One clip has been given up with no picture seen since: the next is not its own fault. */
@@ -122,6 +141,9 @@ class ClipDeck(
     private var playingSince: TimeMark? = null
 
     private val _framed = MutableStateFlow<Set<String>>(emptySet())
+
+    /** The clip on the current page; empty with none. */
+    val clipId: String get() = clips.getOrNull(page)?.id.orEmpty()
 
     /** Clips whose own picture is up, so their cover can go. */
     val framed: StateFlow<Set<String>> = _framed.asStateFlow()
@@ -172,6 +194,7 @@ class ClipDeck(
             watchdog?.cancel()
             return
         }
+        if (neighbours.size < BOTH) keepOnly(left, page)
         start()
     }
 
@@ -184,29 +207,70 @@ class ClipDeck(
 
     /** Opens the clip below, while the swipe to this one still settles: the next may be a moment away. */
     fun openNext() {
-        if (page < 0 || page + 1 !in clips.indices) return
+        // The clip just left is still on its way out of sight, and open.
+        if (neighbours.size < BOTH || page < 0 || page + 1 !in clips.indices) return
         hold(page + 1, at = 0.0)
         refresh()
     }
 
-    /** Opens both neighbours, on their first frames. For when the page rests: the one just left is out of sight. */
+    /** Opens the neighbours, on their first frames. For when the page rests: the one just left is out of sight. */
     fun openNeighbours() {
         // Before any is turned to, the first clip is nobody's neighbour.
         if (page < 0) return
-        for (near in listOf(page + 1, page - 1)) {
+        val beside = neighbours.map { page + it }
+        if (neighbours.size < BOTH) keepOnly(page, *beside.toIntArray())
+        for (near in beside) {
             if (near !in clips.indices) continue
             if (!hold(near, at = 0.0)) pictures[pictureOf(near)].seekTo(0.0)
         }
         refresh()
     }
 
+    private fun keepOnly(vararg pages: Int) {
+        for (index in held.indices) {
+            if (held[index] == null || pages.any { it in clips.indices && held[index] == clips[it] }) continue
+            held[index] = null
+            pictures[index].letGo()
+        }
+        refresh()
+    }
+
+    /** Frees every picture; [reopen] opens the current one again, where it was left. */
+    fun letGo() {
+        setPlaying(false)
+        keepOnly()
+    }
+
     fun setPlaying(playing: Boolean) {
         if (this.playing == playing) return
         this.playing = playing
+        if (playing && page in clips.indices && held[pictureOf(page)] == null) return reopen()
         current?.run { if (playing) play() else pause() }
         refresh()
         watch()
     }
+
+    /** After [letGo], the current clip and its neighbours open again, playing or not. */
+    fun reopen() {
+        if (page !in clips.indices || held[pictureOf(page)] != null) return
+        start()
+        openNeighbours()
+    }
+
+    /** The pictures as they are, playing or not, for another deck: this one has none from here on. */
+    fun handOver(): List<DeckClip?> {
+        val open = held.toList()
+        isHandedOver = true
+        watchdog?.cancel()
+        pictures.forEach { it.onChange = {} }
+        held.fill(null)
+        clips = emptyList()
+        page = -1
+        return open
+    }
+
+    var isHandedOver = false
+        private set
 
     /** Lets go of the players, which are the platform's to release. */
     fun close() {
@@ -226,6 +290,8 @@ class ClipDeck(
     }
 
     private fun refresh() {
+        // The page it was on still shows what it showed, until it is gone.
+        if (isHandedOver) return
         _framed.value = held.indices.filter { pictures[it].hasFrame }.mapNotNull { held[it]?.id }.toSet()
         val moving = isPlaying
         if (moving) gaveUpLast = false
@@ -269,5 +335,7 @@ class ClipDeck(
         }
     }
 }
+
+private const val BOTH = 2
 
 const val NO_PICTURE_MILLIS = 4_000L

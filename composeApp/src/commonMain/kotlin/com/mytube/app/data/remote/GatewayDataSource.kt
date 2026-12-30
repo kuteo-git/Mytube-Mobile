@@ -17,6 +17,7 @@ import com.mytube.app.data.remote.dto.FilmSearchDto
 import com.mytube.app.data.remote.dto.PlexErrorDto
 import com.mytube.app.data.remote.dto.PlexStatusDto
 import com.mytube.app.data.remote.dto.FilmShelfDto
+import com.mytube.app.data.remote.dto.TranslationChoiceBody
 import com.mytube.app.data.remote.dto.VideoTranslationDto
 import com.mytube.app.data.remote.dto.SpeakRequestDto
 import com.mytube.app.data.remote.dto.VoiceListDto
@@ -428,11 +429,18 @@ class GatewayDataSource(private val client: HttpClient) {
             if (have.isNotEmpty()) parameter("have", have.joinToString(","))
         }.orThrow().body()
 
-    suspend fun clipWatched(baseUrl: String, userId: String, clipId: String, seconds: Double, loops: Int) {
+    suspend fun clipCovers(baseUrl: String, userId: String, count: Int, keep: List<String>): ClipsDto =
+        client.get("${baseUrl.trimEnd('/')}/api/clips/covers") {
+            identify(userId)
+            parameter("count", count)
+            if (keep.isNotEmpty()) parameter("keep", keep.joinToString(","))
+        }.orThrow().body()
+
+    suspend fun clipWatched(baseUrl: String, userId: String, clipId: String, watched: ClipViewBody) {
         client.post("${baseUrl.trimEnd('/')}/api/clips/$clipId/view") {
             identify(userId)
             contentType(ContentType.Application.Json)
-            setBody(ClipViewBody(seconds, loops))
+            setBody(watched)
         }.orThrow()
     }
 
@@ -622,6 +630,13 @@ class GatewayDataSource(private val client: HttpClient) {
     suspend fun translation(baseUrl: String, userId: String, videoId: String): VideoTranslationDto =
         client.get("${baseUrl.trimEnd('/')}/api/videos/$videoId/translation") {
             identify(userId)
+        }.orThrow().body()
+
+    suspend fun chooseTranslation(baseUrl: String, userId: String, videoId: String, style: String): VideoTranslationDto =
+        client.put("${baseUrl.trimEnd('/')}/api/videos/$videoId/translation") {
+            identify(userId)
+            contentType(ContentType.Application.Json)
+            setBody(TranslationChoiceBody(style))
         }.orThrow().body()
 
     /** Cancel a running pass. Answers 204 whether or not one was running. */

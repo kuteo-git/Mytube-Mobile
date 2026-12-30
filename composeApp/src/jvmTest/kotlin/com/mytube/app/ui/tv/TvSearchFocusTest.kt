@@ -39,11 +39,12 @@ class TvSearchFocusTest {
         Video(
             id = "$prefix$it", title = "$prefix row $it",
             channel = Channel(id = "c", name = "Channel", handle = "", avatarPath = ""),
-            durationSeconds = 60, viewCount = 1, publishedAt = "", thumbnailPath = "",
+            durationSeconds = 60, viewCount = 1, publishedAt = "", thumbnailPath = "", sourceUrl = "https://youtu.be/$prefix$it",
         )
     }
 
     private var state by mutableStateOf<SearchState>(SearchState.Idle)
+    private var opening by mutableStateOf("")
 
     /** The page with focus sent to its list, as Search on the keyboard does. */
     private fun fromTheList(keyboard: KeyboardLayout = KeyboardLayout.Latin, test: Page.() -> Unit) = onSwing {
@@ -55,7 +56,7 @@ class TvSearchFocusTest {
                     focus = LocalFocusManager.current
                     TvSearchContent(
                         query = "iphone", state = state, suggestions = rows("suggested"), asking = true,
-                        opening = "", openFailed = false, mediaBaseUrl = "", startLayout = keyboard, voice = null,
+                        opening = opening, openFailed = false, mediaBaseUrl = "", startLayout = keyboard, voice = null,
                         onType = {}, onRetry = {}, onOpen = {}, onMore = {},
                         films = com.mytube.app.ui.search.FilmMatches.None,
                         onOpenFilm = { _, _ -> },
@@ -94,6 +95,19 @@ class TvSearchFocusTest {
         frames(10)
         repeat(3) { down() }
         assertTrue(focusInList(), "down past the last row went to the keyboard")
+    }
+
+    /** YouTube's row is written into the library before it opens, and Back comes back to where focus was then. */
+    @Test
+    fun aRowBeingWrittenInKeepsFocus() = fromTheList {
+        state = SearchState.Ready("iphone", rows("answer"))
+        frames(10)
+        down()
+        assertTrue(focusInList())
+
+        opening = "https://youtu.be/answer1"
+        frames(10)
+        assertTrue(focusInList(), "the row pressed lost focus while its video was written in")
     }
 
     private inner class Page(private val scene: ImageComposeScene, private val focus: () -> FocusManager) {

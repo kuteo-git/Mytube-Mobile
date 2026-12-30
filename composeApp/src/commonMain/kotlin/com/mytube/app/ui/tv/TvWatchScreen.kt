@@ -29,7 +29,6 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.runtime.rememberUpdatedState
@@ -111,7 +110,6 @@ import com.mytube.app.ui.shell.TV_SAFE_HORIZONTAL
 import com.mytube.app.ui.shell.TV_SAFE_VERTICAL
 import com.mytube.app.ui.shell.focusStop
 import com.mytube.app.ui.shell.pressable
-import com.mytube.app.ui.shell.pressableGlassControl
 import com.mytube.app.ui.shell.pressableGlassSurface
 import com.mytube.app.ui.theme.MytubeTheme
 import com.mytube.app.ui.theme.Tokens
@@ -521,7 +519,7 @@ private fun Playing(
                 // every repeat of a held key for nothing.
                 if (controls) touched++
                 when {
-                    handleMediaKey(event, playback, onPlayPause, ::seekPress, onPlayNext, onPlayPrevious) -> true
+                    handleMediaKey(event, playback.isPlaying, onPlayPause, ::seekPress, onPlayNext, onPlayPrevious) -> true
                     // Everything else is the focused control's while the
                     // controls or a panel are up.
                     controls || panel != TvPanel.None -> false
@@ -731,9 +729,9 @@ private fun Playing(
  * means them separately, and a pause key that resumed a paused video would be
  * the one key on it that lies.
  */
-private fun handleMediaKey(
+internal fun handleMediaKey(
     event: KeyEvent,
-    playback: PlaybackState,
+    isPlaying: Boolean,
     onPlayPause: () -> Unit,
     onSeekPress: (Int) -> Unit,
     onPlayNext: () -> Unit,
@@ -741,8 +739,8 @@ private fun handleMediaKey(
 ): Boolean {
     when (event.key) {
         Key.MediaPlayPause -> onPlayPause()
-        Key.MediaPlay -> if (!playback.isPlaying) onPlayPause()
-        Key.MediaPause -> if (playback.isPlaying) onPlayPause()
+        Key.MediaPlay -> if (!isPlaying) onPlayPause()
+        Key.MediaPause -> if (isPlaying) onPlayPause()
         Key.MediaFastForward -> onSeekPress(+1)
         Key.MediaRewind -> onSeekPress(-1)
         Key.MediaNext -> onPlayNext()
@@ -1164,7 +1162,7 @@ private fun LiveBadge(label: String) {
  * charter's "a state is a change of kind".
  */
 @Composable
-private fun TvControl(
+internal fun TvControl(
     icon: ImageVector,
     label: String,
     onFocused: (String) -> Unit,
@@ -1256,61 +1254,31 @@ private fun SidePanel(
 ) {
     // Split once per description, not on every recomposition of the panel.
     val paragraphs = remember(video.description) { paragraphsOf(video.description) }
-    Box(
-        Modifier
-            .fillMaxHeight()
-            .width(PANEL_WIDTH)
-            .background(Tokens.bg.copy(alpha = 0.94f)),
-    ) {
-        // Opened at its top: focus opening on a quality below the first had
-        // the pivot scroll the title away. Only once a panel: later moves are
-        // the pivot's, which brings the title back on the way up.
-        val listState = rememberLazyListState()
-        var holdsFocus by remember { mutableStateOf(false) }
-        var atTop by remember(panel) { mutableStateOf(false) }
-        LaunchedEffect(panel, holdsFocus) {
-            if (panel != TvPanel.Settings || !holdsFocus || atTop) return@LaunchedEffect
-            awaitPlaced()
-            listState.scrollToItem(0)
-            atTop = true
-        }
-        LazyColumn(
-            Modifier.fillMaxSize().onFocusChanged { holdsFocus = it.hasFocus },
-            state = listState,
-            contentPadding = PaddingValues(
-                start = Space.xl,
-                end = TV_SAFE_HORIZONTAL,
-                top = TV_SAFE_VERTICAL,
-                bottom = TV_SAFE_VERTICAL,
-            ),
-            verticalArrangement = Arrangement.spacedBy(Space.sm),
-        ) {
-            when (panel) {
-                TvPanel.None -> Unit
-                TvPanel.Settings -> settingsRows(
-                    video.subtitles, subtitleLanguage, canNarrate, narrating, autoplay, film,
-                    strings, focus, onSelectSubtitles, onToggleNarration, onToggleAutoplay,
-                    onPickFilmQuality, onPickFilmAudio,
-                )
-                TvPanel.Comments -> commentRows(
-                    comments, loadingComments, commentsLoaded, moreComments, onMoreComments, strings, focus,
-                )
-                TvPanel.Description -> descriptionRows(video, paragraphs, strings, focus)
-            }
-        }
+    // Opened at its top: focus opening on a quality below the first had
+    // the pivot scroll the title away. Only once a panel: later moves are
+    // the pivot's, which brings the title back on the way up.
+    val listState = rememberLazyListState()
+    var holdsFocus by remember { mutableStateOf(false) }
+    var atTop by remember(panel) { mutableStateOf(false) }
+    LaunchedEffect(panel, holdsFocus) {
+        if (panel != TvPanel.Settings || !holdsFocus || atTop) return@LaunchedEffect
+        awaitPlaced()
+        listState.scrollToItem(0)
+        atTop = true
     }
-}
-
-private fun androidx.compose.foundation.lazy.LazyListScope.panelTitle(text: String) {
-    item(key = "title") {
-        Text(
-            text = text,
-            color = Tokens.text,
-            fontSize = 20.sp,
-            lineHeight = 28.sp,
-            fontWeight = FontWeight.Medium,
-            modifier = Modifier.padding(bottom = Space.sm),
-        )
+    TvSidePanel(listState, Modifier.onFocusChanged { holdsFocus = it.hasFocus }) {
+        when (panel) {
+            TvPanel.None -> Unit
+            TvPanel.Settings -> settingsRows(
+                video.subtitles, subtitleLanguage, canNarrate, narrating, autoplay, film,
+                strings, focus, onSelectSubtitles, onToggleNarration, onToggleAutoplay,
+                onPickFilmQuality, onPickFilmAudio,
+            )
+            TvPanel.Comments -> commentRows(
+                comments, loadingComments, commentsLoaded, moreComments, onMoreComments, strings, focus,
+            )
+            TvPanel.Description -> descriptionRows(video, paragraphs, strings, focus)
+        }
     }
 }
 
@@ -1336,9 +1304,9 @@ private fun androidx.compose.foundation.lazy.LazyListScope.settingsRows(
     // below them, the panel opened scrolled past its own top.
     val focusedQuality = (film as? FilmPlaying.Film)?.let { f -> f.qualities.firstOrNull { it == f.quality } ?: f.qualities.firstOrNull() }
     if (film is FilmPlaying.Film) {
-        item(key = "quality-heading") { PanelHeading(strings.filmQuality) }
+        item(key = "quality-heading") { TvPanelHeading(strings.filmQuality) }
         items(film.qualities, key = { "quality-${it.height}" }) { quality ->
-            PanelRow(
+            TvPanelRow(
                 label = qualityLabel(quality, strings),
                 selected = film.quality == quality,
                 onClick = { onPickFilmQuality(quality) },
@@ -1346,9 +1314,9 @@ private fun androidx.compose.foundation.lazy.LazyListScope.settingsRows(
             )
         }
         if (film.offersAudio) {
-            item(key = "audio-heading") { PanelHeading(strings.filmAudio) }
+            item(key = "audio-heading") { TvPanelHeading(strings.filmAudio) }
             items(film.source.audio, key = { "audio-${it.position}" }) { track ->
-                PanelRow(
+                TvPanelRow(
                     label = track.label,
                     selected = film.audioTrack?.position == track.position,
                     onClick = { onPickFilmAudio(track.position) },
@@ -1356,11 +1324,11 @@ private fun androidx.compose.foundation.lazy.LazyListScope.settingsRows(
             }
         }
     }
-    item(key = "subtitles-heading") { PanelHeading(strings.subtitles) }
+    item(key = "subtitles-heading") { TvPanelHeading(strings.subtitles) }
     // Off first, and it is where focus lands: the commonest reason to open this
     // is to turn captions on or off, and Off is the one row every video has.
     item(key = "subtitles-off") {
-        PanelRow(
+        TvPanelRow(
             label = strings.off,
             selected = subtitleLanguage.isEmpty(),
             onClick = { if (subtitleLanguage.isNotEmpty()) onSelectSubtitles(subtitleLanguage) },
@@ -1368,7 +1336,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.settingsRows(
         )
     }
     items(subtitles, key = { "subtitles-${it.language}" }) { track ->
-        PanelRow(
+        TvPanelRow(
             label = trackLabel(track, strings),
             selected = subtitleLanguage == track.language,
             onClick = { onSelectSubtitles(track.language) },
@@ -1378,11 +1346,11 @@ private fun androidx.compose.foundation.lazy.LazyListScope.settingsRows(
     // phone's panel and for its reason.
     if (canNarrate) {
         item(key = "narration") {
-            PanelRow(label = strings.narration, selected = narrating, onClick = onToggleNarration)
+            TvPanelRow(label = strings.narration, selected = narrating, onClick = onToggleNarration)
         }
     }
     item(key = "autoplay") {
-        PanelRow(label = strings.autoplay, selected = autoplay, onClick = onToggleAutoplay)
+        TvPanelRow(label = strings.autoplay, selected = autoplay, onClick = onToggleAutoplay)
     }
 }
 
@@ -1451,7 +1419,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.commentRows(
                     )
                 }
                 item(key = "comments-retry") {
-                    PanelRow(label = strings.tryAgain, selected = false, onClick = onMore)
+                    TvPanelRow(label = strings.tryAgain, selected = false, onClick = onMore)
                 }
             }
         }
@@ -1515,56 +1483,13 @@ private fun androidx.compose.foundation.lazy.LazyListScope.descriptionRows(
 private fun paragraphsOf(text: String): List<String> =
     text.split("\n\n").map { it.trim() }.filter { it.isNotEmpty() }
 
-@Composable
-private fun PanelHeading(text: String) {
-    Text(
-        text = text,
-        color = Tokens.text2,
-        fontSize = 13.sp,
-        lineHeight = 18.sp,
-        fontWeight = FontWeight.Medium,
-        modifier = Modifier.padding(top = Space.sm, start = Space.sm),
-    )
-}
-
-/** A row in the panel; on is the inverted surface, with the ink following it. */
-@Composable
-private fun PanelRow(
-    label: String,
-    selected: Boolean,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    Box(
-        modifier
-            .fillMaxWidth()
-            .height(PANEL_ROW)
-            // The phone's track chips' material, so on and off look the same
-            // in both players.
-            .pressableGlassControl(RoundedCornerShape(percent = 50), selected = selected, onClick = onClick)
-            .padding(horizontal = Space.lg),
-        contentAlignment = Alignment.CenterStart,
-    ) {
-        Text(
-            text = label,
-            color = if (selected) Tokens.invertText else Tokens.text,
-            fontSize = 15.sp,
-            lineHeight = 20.sp,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
-    }
-}
-
 /** How long the controls stay up once the remote is put down. YouTube's TV app: about five. */
-private const val HIDE_AFTER_MILLIS = 5_000L
+internal const val HIDE_AFTER_MILLIS = 5_000L
 
 private const val FADE_MILLIS = 200
 
 private val CONTROL_SIZE = 48.dp
 private val PLAY_SIZE = 56.dp
-private val PANEL_WIDTH = 380.dp
-private val PANEL_ROW = 48.dp
 private val PREVIEW_WIDTH = 224.dp
 private val UP_NEXT_CARD_WIDTH = 220.dp
 
