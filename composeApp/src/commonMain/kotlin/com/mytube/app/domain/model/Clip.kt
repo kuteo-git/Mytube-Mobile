@@ -46,7 +46,13 @@ sealed interface ClipCaptions {
 }
 
 /** How long a clip was watched, for the server to learn from. */
-data class ClipWatch(val clipId: String, val seconds: Double, val loops: Int)
+data class ClipWatch(
+    val clipId: String,
+    val seconds: Double,
+    val loops: Int,
+    /** Chosen by its cover, so it says nothing of how the server chooses. */
+    val picked: Boolean,
+)
 
 data class ClipChannel(val handle: String, val name: String)
 

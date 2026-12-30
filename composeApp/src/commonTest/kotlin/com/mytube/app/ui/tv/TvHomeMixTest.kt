@@ -176,6 +176,7 @@ class TvHomeMixTest {
             listOf(
                 ShelfKind.ContinueWatching,
                 ShelfKind.Missed,
+                ShelfKind.Clips,
                 ShelfKind.OfTopic(Topic("Comedy", 9)),
                 ShelfKind.MostWatchedChannels,
                 ShelfKind.DailyChart,

@@ -429,11 +429,18 @@ class GatewayDataSource(private val client: HttpClient) {
             if (have.isNotEmpty()) parameter("have", have.joinToString(","))
         }.orThrow().body()
 
-    suspend fun clipWatched(baseUrl: String, userId: String, clipId: String, seconds: Double, loops: Int) {
+    suspend fun clipCovers(baseUrl: String, userId: String, count: Int, keep: List<String>): ClipsDto =
+        client.get("${baseUrl.trimEnd('/')}/api/clips/covers") {
+            identify(userId)
+            parameter("count", count)
+            if (keep.isNotEmpty()) parameter("keep", keep.joinToString(","))
+        }.orThrow().body()
+
+    suspend fun clipWatched(baseUrl: String, userId: String, clipId: String, watched: ClipViewBody) {
         client.post("${baseUrl.trimEnd('/')}/api/clips/$clipId/view") {
             identify(userId)
             contentType(ContentType.Application.Json)
-            setBody(ClipViewBody(seconds, loops))
+            setBody(watched)
         }.orThrow()
     }
 

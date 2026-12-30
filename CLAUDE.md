@@ -128,7 +128,7 @@ to reach for ExoPlayer directly.
 - **`television` is decided once, by `MainActivity`, from the UI mode** — never
   the window's size — and passed to `App` with no default. `LocalTelevision`
   carries it. Only the shell, Home, Films, a film's page, the player, search, the
-  profile question, Library, a channel's page and its playlists, Subscriptions and Settings have
+  profile question, Library, a channel's page and its playlists, Subscriptions, TikTok's clips, the saved ones and Settings have
   TV versions (`ui/tv/`, Settings in `SettingsScreen`); every other page is the
   phone's, reached by focus.
 - **The player's `PlayerView` is a TextureView** (`player_view.xml`), on the TV
@@ -280,15 +280,21 @@ DELETE /api/videos/{id}/narration            cancel (204 whether or not running)
   pass running — it writes lines the next viewing would otherwise pay for again.
 - **A video is read in a voice chosen for it** (`TranslationStyle`): Nháp,
   the background sweep's local-model draft, or the configured model as Chuẩn,
-  Lầy or Bựa. The translate glyph (文A) in the player's pill opens a menu of the four (the
-  one in use ticked, one left half done with its share); a red dot on the
-  glyph marks a video still in the draft. The choice is the video's, for the
+  Lầy or Bựa. The captions bubble in the player's pill, filled while anything
+  is read, opens the one menu a video and a clip share (`captionsMenu`): the
+  voice's switch, which leaves it open and brings the slider that turns the
+  video down while the voice speaks (the device's one level, `duckLevel`, also
+  in Settings); the subtitles, Off, Original or Vietnamese; and the four
+  voices, one left half done with its share. None for a broadcast or a video
+  with no captions; the television has its own controls. The choice is the video's, for the
   whole household, kept by the server (`POST …/narration?style=`,
   `GET /api/videos/{id}/translation`); voices are kept side by side, and the
-  draft is read under any line the chosen voice lacks. Offered while the
-  translation is in use (`readsTranslation`: narrating, or the machine's
-  `vi-x-mt` subtitles chosen). With only the subtitles on, choosing refreshes
-  them and leaves the voice off.
+  draft is read under any line the chosen voice lacks. Offered on every
+  video with no Vietnamese captions of its own (`isTranslated`). With nothing
+  reading the translation, choosing records it (`PUT …/translation`) and
+  translates nothing; with only the subtitles on, it refreshes them and leaves
+  the voice off. Vietnamese subtitles are offered before a video is translated:
+  chosen, they start a pass and show as they are written.
 - **A broadcast is narrated as simultaneous interpreting**: lines are said in turn
   as they arrive (~30s behind), keyed by `startsAtEpochMillis`; the toggle is
   absent when the stream has no captions (`liveCaptions`), and a remembered
@@ -317,7 +323,7 @@ DELETE /api/videos/{id}/narration            cancel (204 whether or not running)
 
 ## 6. Scope
 
-**Tabs**: Home · TikTok (phone only, a switch in Settings) · Films ·
+**Tabs**: Home · TikTok (a switch in Settings) · Films ·
 History · Settings, with Search beside them, and
 on the phone one pager: a swipe past Home's last chip page goes on to
 TikTok, then Films, past Films' last genre to History, and back the same way, each tab
@@ -395,7 +401,7 @@ Playlists page Rename and Delete.
 
 On the TV, laid out as YouTube's TV app is (2026-12-23): a rail instead of
 the tab bar, the profile at its top (opening Profile), then Search · Home ·
-Films · Subscriptions · Library · Settings (`shellTabs(filmsShown,
+TikTok · Films · Subscriptions · Library · Settings (`shellTabs(filmsShown,
 television)`; History lives in Library, under a Playlist and a Saved tile);
 Home and Films under a fixed header (microphone, a Search pill, the
 clock, `HeaderClock`, its date the lunar one: "19/11 AL", with Tết, Rằm and
@@ -433,8 +439,8 @@ video that failed or ended is closed by Back, not kept (`fitsTheCorner`). The
 search agent over it is the general one, the video paused until it closes. A
 switch in Settings, on by default, per television; off, Back stops the video.
 
-**Home's shelves**, all asked for at once: Continue watching · Missed · a
-topic · Channels you watch most (30 days, 12 at most, a dot on one with new
+**Home's shelves**, all asked for at once: Continue watching · Missed · Short
+videos · a topic · Channels you watch most (30 days, 12 at most, a dot on one with new
 videos; OK opens it) · Today's music videos in Vietnam (the one chart, no
 ranks) · Recommended · a topic · Live · a topic · a Refresh card. The topics
 are the three the profile watched most in 15 days, made up with random ones,
@@ -448,7 +454,8 @@ profile, on the device), then what suits the profile's taste, then a little
 chance; no video is on two shelves (`withoutRepeats`). Live keeps the
 server's order; a shelf that fails is absent until the next mix.
 
-**The TikTok tab** (2026-12-29, `ui/clips/`): short clips from the gateway's
+**The TikTok tab**, named Short videos (Video ngắn) on the screen
+(2026-12-29, `ui/clips/`): short clips from the gateway's
 `/api/clips` and `/api/clip-channels`, from the countries the
 profile ticked (Việt Nam, Mỹ, Hàn Quốc, Nhật Bản, one at least; Việt Nam alone
 until then), shuffled together by the server's share for each, of the
@@ -471,8 +478,33 @@ two switches, shared both ways (`clipSubtitles`, `ClipReader`,
 all clips, Nháp until chosen; a clip in Vietnamese has its own words only.
 While it is on the
 screen the clips have the sound (`SoundOwner`): the video in the miniplayer is
-paused and out of sight, and back, still paused, when the tab is left. Not on
-the TV, the web or a speaker.
+paused and out of sight, and back, still paused, when the tab is left. Never on
+a speaker; the web has its own.
+
+**On the television** (v0.3.33, `TvClipsScreen`) a clip is whole in the middle,
+its channel and title on the left for the first 5 s, its buttons on the right,
+Share left out. Up and Down turn; Right brings the buttons (Left puts them away) with the
+remote on Like, the clip playing on; OK pauses and brings them on Play. Their
+arrows walk them (`buttonBeside`), down to the time line, where Left and Right
+move 5 s. The foot is as wide as the clip (`wholeWidth`). Back takes one layer
+away at a time (`TvClipLayers`: a panel, the buttons), then leaves, the clip
+playing on in the corner as a video does (`TvClipCorner`: the same clip round
+and round, in the picture it had, `ClipRelay`, 135x240 dp upright), "Now playing" and a held
+OK bringing it back; OK held over a clip puts it there too. One thing plays in
+the corner: a clip takes a video's place, its second kept, and a video a clip's.
+With the corner off in Settings the clip stops. The rail is never drawn over a
+clip (`TvBareTab`), and the tab goes on from the clip and the second it was left
+at. A clip's page comes and goes in one frame (`cutsBetween`). Followed channels, Genres and Countries are panels at the right, as the
+player's (`TvSidePanel`); Saved clips is a page. What plays is the phone's
+(`rememberClipSitting`), with two players in place of three on a low-RAM
+television (`ClipDeck`, `neighbours`).
+
+**Home's "Short videos"** (after Missed, TV only): ten covers, nothing playing.
+OK opens the clips on that one (`Route.Clips`), Down goes on through the shelf
+and then as the tab does, and Back returns to the shelf, at the place of the
+cover opened. Clips seen leave it and others come in at its end. It is dealt
+again when Home is, never on coming back. A clip opened from it is told to the
+server as picked, and so counts for nothing in the trial of how clips are chosen.
 
 **Casting to the household's speakers** (the R1 and the Google Nest speakers),
 phone only, never the TV. *Was* "deliberately absent — there is no receiver";
@@ -586,7 +618,7 @@ press bloom is not clipped), `EdgeGuardTest` (a sideways row on the TV is
   `narratesOnOpen`, `showsReflection`, `pictureArrival`,
   `parkingTarget`, `hasMovedOn`, `swapIsDue`, `opened`, `ticked`,
   `interpolatedPlayhead`, `refusalOf`,
-  `isFilmId`, `markedWatched`, `shownSeason`, `filmQueue`, `readsOwnVietnamese`,
+  `isFilmId`, `markedWatched`, `shownSeason`, `filmQueue`,
   `playableQuality`, `filmOpening`, `posterPress`, `inPageLanguage`,
   `filmMenu`, `FilmMatches.of`, `playerAudio`, `metaLine`, `phoneTabs`,
   `plexStatusLine`, `posterPress`, `hasChannelPage`, `CONTROL_HEIGHT`, `fadesBetween`,
@@ -602,8 +634,10 @@ press bloom is not clipped), `EdgeGuardTest` (a sideways row on the TV is
   `fitsTheCorner`, `rimRuns`, `rimBeat`, `sweepStops`, `clockParts`, `switchProfile`, `lunarDateOf`, `cornerAspect`,
   `pictureOf`, `pageIn`, `mayFillTheScreen`, `clipScale`, `opensFilled`,
   `isWide`, `ticked`, `clipsArePlaying`, `clipSubtitles`,
-  `storedSubtitles`, `captionsMenu`, `readsAnything`,
-  `ClipPaging`, `restingPage`, `everySaved`.
+  `storedSubtitles`, `captionsMenu`, `captionsChoice`, `offeredSubtitles`,
+  `shownSubtitles`, `subtitleLanguage`, `isTranslated`, `menuRoom`, `menuPlace`,
+  `ClipPaging`, `restingPage`, `everySaved`, `buttonBeside`, `clipCovers`,
+  `cutsBetween`, `wholeWidth`, `clipCornerSize`, `TvClipLayers`.
 - **Regression tests go red on the reported symptom first.** Test bodies for wire
   mapping are copied from the running gateway, not invented.
 - **A `jvm` target exists only to run tests.** It does not contradict "no desktop".
@@ -672,7 +706,7 @@ Everything on the external volume; `source env.sh` before working.
   tap, not by remembered coordinates.
 - **When Data2 is not mounted, this project cannot be built.**
 
-## 10. Status (v0.3.32, 2026-12-29)
+## 10. Status (v0.3.33, 2026-12-30)
 
 - **Films** (v0.3.0, server v0.1.22; second round v0.3.1, server v0.1.23):
   the household's Plex as a tab on the phone. Three shelves (Continue
@@ -723,7 +757,7 @@ Everything on the external volume; `source env.sh` before working.
   focus moves, the app's MediaPlayer starts once it rests; installed on the
   Chromecast), the web's popover, the speaker in the caster's voice.
 - **Runs on Android (emulator and phone) and iOS (iPhone 16e simulator and the
-  household's iPhone, release build via AltStore).** 1,118 tests, nine guards.
+  household's iPhone, release build via AltStore).** 1,320 tests, nine guards.
 - **Runs on the household's Chromecast with Google TV** (release build over
   `adb`): rail, shelves, the full-screen player with D-pad seeking, search with
   an on-screen keyboard and voice, the profile question. Released in v0.1.12;
@@ -840,10 +874,8 @@ Everything on the external volume; `source env.sh` before working.
   written into the library only when played; the library's ranking stays for
   "from this channel".
 - **The translation is read in a voice chosen per video** (v0.2.9, server
-  v0.1.20): Nháp · Chuẩn · Lầy · Bựa from the player's translate glyph, ticked, a
-  half-done voice with its share, a red dot while in the draft. On iOS 26
-  the menu is the system's and goes when the page is pulled; the glyph is
-  文A (v0.2.10, server v0.1.21: abbreviations spoken whole, pronouns kept).
+  v0.1.20): Nháp · Chuẩn · Lầy · Bựa, ticked, a
+  half-done voice with its share; in the captions menu since v0.3.33 (v0.2.10, server v0.1.21: abbreviations spoken whole, pronouns kept).
 - **Every press is felt** and the miniplayer is glass on every page (v0.2.8);
   Backdrop 2.0.0, compileSdk 37.
 - **Android plays everything but films on ExoPlayer** (2026-12-25, phone and
@@ -871,6 +903,12 @@ Everything on the external volume; `source env.sh` before working.
   profile, each country as much as it is watched and all of them shuffled. A
   clip goes on from where it was left when its tab is come back to; that a
   hidden app started one over, as reported, was not reproduced.
+- **TikTok's clips on the television** (v0.3.33, server v0.1.76): the tab after
+  Home on the rail, and a shelf of ten covers on Home (§6).
+- **One captions menu over a video and over a clip** (v0.3.33): the voice with
+  the video's level under it, the subtitles and the translation behind the
+  bubble, where the player had two buttons (§5). Tried on the iPhone simulator
+  and the Android emulator, upright and sideways.
 - **Known open items**: an iOS-only one-frame flicker of the watch layer during
   the drag (changelog 2026-09-21, unconfirmed fixed); `X-User-Id` attached by hand
   at each call site; defaulted flags
@@ -1045,7 +1083,13 @@ the measurement. Search `docs/changelog.md` for it before arguing with the rule.
   above the glass] UIKit, not SwiftUI's `Menu`, which never says it closed and
   cannot be closed: the menu goes with the controls, and the controls' timer
   waits while it is open (`hidesOnItsOwn`). [The menu goes when the page is
-  pulled]
+  pulled] **A menu that is a choice is not**: the system's closes at every
+  press and holds no slider, so that one is laid out and touched in Compose and
+  painted by the platform, a pane over the others (`NativeGlassPane.menu`).
+  [One captions menu over a video and a clip]
+- **A menu over the picture has a ground under its glass** (`MenuHost.fromPane`):
+  the player records the picture alone, and past its foot the page's words
+  stood between the menu's. [One captions menu over a video and a clip]
 - **A platform-drawn pane takes no touch**: the Compose control under it
   does, and says when it is pressed (`NativeGlassPane.pressed`), so a drag
   that starts on a disc is the picture's drag, as on Android. Only a menu's
@@ -1419,6 +1463,17 @@ the measurement. Search `docs/changelog.md` for it before arguing with the rule.
 - **Ticks are told to the server one after another** (`ClipListViewModel`), and
   a list read before one was pressed does not undo it.
   [Real glass under the clips, countries, and two fingers]
+- **A clip that changes place takes its players with it** (`ClipRelay`): opened
+  again there, it showed its first frame and then jumped. The deck it left is
+  handed over, not closed, and touches nothing after. [A clip goes to the corner
+  without a break]
+- **A page of a pager is one node**: its pieces are laid end to end, so the
+  second one of the page above lands on the page showing. [A clip goes to the
+  corner without a break]
+- **A picture's view has its shape before its first frame** (`DeckClip.aspect`):
+  told by the player, it was laid out after that frame was drawn, stretched over
+  the screen. [A clip on the television goes to the corner, and Like is one press
+  away]
 - **A pager whose last page is a placeholder has no key**: keyed, it follows
   that page down the list as rows arrive in its place. [TikTok's short
   videos…]
@@ -1475,9 +1530,11 @@ the measurement. Search `docs/changelog.md` for it before arguing with the rule.
   through the controls focused before when the marked one has gone.
   `focusRestorer` alone gives a page its first control. Nothing covered may take
   focus. [The television's second evening…]
-- **A page arriving is asked for focus until it has a control** (`claimFocus`,
-  trying the control it names in `LocalPageEntry` first), after focus is
-  cleared from what it covers; its controls come with its data.
+- **A page arriving is asked for focus at once, then until it has a control**
+  (`claimFocus`, trying the control it names in `LocalPageEntry` first); its
+  controls come with its data. Focus is cleared from what it covers only when it
+  cannot take it yet: Android answers a clear by putting focus somewhere itself.
+  [TikTok's clips on the television]
 - **One activity** (`singleTask`): a second one is a second player and a second
   narrator over the same video. The assistant opens it with an ordinary `startActivity`,
   never `startAssistantActivity`, whose task singleTask cannot find: from
@@ -1499,6 +1556,9 @@ the measurement. Search `docs/changelog.md` for it before arguing with the rule.
   of room, the part that may shrink is weighted (`fill = false`), so it is
   measured last. An unweighted column cuts short its *last* child, and on the
   TV player that was up next. [Up next is entered where it was left…]
+- **A card at work is never `enabled = false`**: disabled, it gives focus away,
+  and Back from the player it opens has nowhere on the page to come back to. It
+  ignores the press instead (`TvThumbnail`). [TikTok's clips on the television]
 - **A focused node that leaves the composition takes focus to the rail.** A
   refresh under the remote keeps the focused card (`keptInPlace`), and
   `scrollToItem` on a lazy state with no layout waits for ever
@@ -1565,6 +1625,13 @@ the measurement. Search `docs/changelog.md` for it before arguing with the rule.
 - **A list beside a taller control does not let go on Down**: ending above the
   keyboard's last keys, the TV's search answer sent focus to Search. [A video
   plays on in the television's corner]
+- **A key held down turns one clip**, whatever it repeats: every clip run
+  through would count as seen and not come again. Between buttons a held arrow
+  runs on. [TikTok's clips on the television]
+- **A tab that draws no rail takes focus back from it at once** (`TvBareTab`):
+  the rail stays composed under it, and it is what Android gives focus to when
+  the control under the remote goes. [A clip on the television goes to the
+  corner, and Like is one press away]
 - **Every pointer gesture has a key, or `focus-guard:` says why not.**
 - **A rim must read on a white surface** — white rim, dark hairline inside.
   Nothing grows under focus (2026-12-23, YouTube's TV app measured): a

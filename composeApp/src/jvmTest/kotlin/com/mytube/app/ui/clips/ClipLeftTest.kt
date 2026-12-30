@@ -24,59 +24,72 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotSame
 
+internal class FakePicture : ClipPicture {
+    var id = ""
+    var opens = 0
+    var stops = 0
+    var playing = false
+        private set
+    override var hasFrame = false
+    override val hasFailed = false
+    override var onChange: () -> Unit = {}
+    override var volume = 1f
+    override var positionSeconds = 0.0
+    override fun open(clip: DeckClip, at: Double) {
+        id = clip.id
+        opens++
+        playing = false
+        positionSeconds = at
+        hasFrame = true
+        onChange()
+    }
+    override fun letGo() { hasFrame = false; playing = false }
+    override fun play() { playing = true }
+    override fun pause() { if (playing) stops++; playing = false }
+    override fun seekTo(seconds: Double) { positionSeconds = seconds }
+}
+
+internal class FakePlayers : ClipPlayers {
+    override val pictures = List(DECK_PICTURES) { FakePicture() }
+    override val twoAtMost = false
+    override var onSilenced: () -> Unit = {}
+    override fun takeSound() = true
+    override fun leaveSound() = Unit
+    override fun narrationHost(sound: VideoSound) = object : NarrationHost {
+        override val videoIsPlaying get() = sound.isPlaying
+        override val videoPositionSeconds get() = sound.positionSeconds
+        override fun videoVolume() = 1f
+        override fun setVideoVolume(level: Float) = Unit
+        override fun prepare(url: String) = Unit
+        override fun speak(url: String, volume: Float) = Unit
+        override fun setSpeechVolume(level: Float) = Unit
+        override fun silence() = Unit
+    }
+    /** Nothing is open in a player let go, and its clock says 0. */
+    override fun release() {
+        released = true
+        pictures.forEach { it.letGo(); it.positionSeconds = 0.0 }
+    }
+    var released = false
+        private set
+}
+
 /** The clips screen left and come back to, as a tab is: its players go with it and others are made. */
 class ClipLeftTest {
-    private class Picture : ClipPicture {
-        var id = ""
-        override var hasFrame = false
-        override val hasFailed = false
-        override var onChange: () -> Unit = {}
-        override var volume = 1f
-        override var positionSeconds = 0.0
-        override fun open(clip: DeckClip, at: Double) {
-            id = clip.id
-            positionSeconds = at
-            hasFrame = true
-            onChange()
-        }
-        override fun play() = Unit
-        override fun pause() = Unit
-        override fun seekTo(seconds: Double) { positionSeconds = seconds }
-    }
-
-    private class Players : ClipPlayers {
-        override val pictures = List(DECK_PICTURES) { Picture() }
-        override var onSilenced: () -> Unit = {}
-        override fun takeSound() = true
-        override fun leaveSound() = Unit
-        override fun narrationHost(sound: VideoSound) = object : NarrationHost {
-            override val videoIsPlaying get() = sound.isPlaying
-            override val videoPositionSeconds get() = sound.positionSeconds
-            override fun videoVolume() = 1f
-            override fun setVideoVolume(level: Float) = Unit
-            override fun prepare(url: String) = Unit
-            override fun speak(url: String, volume: Float) = Unit
-            override fun setSpeechVolume(level: Float) = Unit
-            override fun silence() = Unit
-        }
-        /** Nothing is open in a player let go, and its clock says 0. */
-        override fun release() = pictures.forEach { it.positionSeconds = 0.0 }
-    }
-
     private val clips = List(4) { Clip("$it", "h$it", "h$it", "", aspect = 0.5f, durationSeconds = 30.0, likes = 1) }
-    private val made = mutableListOf<Players>()
+    private val made = mutableListOf<FakePlayers>()
     private val tabs = PagerState(currentPage = 1) { 2 }
     private var videoOpen by mutableStateOf(false)
 
     private fun drive(page: Int, block: (frames: () -> Unit) -> Unit) = onSwing {
         coilReady
-        val model = ClipsViewModel(FakeClips(), RecordedPasses(), Prefs(), ClipSource.Saved(clips, page))
+        val model = ClipsViewModel(FakeClips(), RecordedPasses(), Prefs(), ClipSource.Saved(clips, page), "u_a", television = false)
         val scene = ImageComposeScene(width = 390, height = 800, density = Density(1f)) {
             HorizontalPager(tabs, beyondViewportPageCount = 0) { tab ->
                 if (tab == 1) ClipsScreen(
                     name = "clips",
                     viewModel = model,
-                    playersFactory = { Players().also { made += it } },
+                    playersFactory = { FakePlayers().also { made += it } },
                     mediaBaseUrl = "http://lan",
                     active = !videoOpen && tabs.settledPage == 1 && !tabs.isScrollInProgress,
                     videoOpen = videoOpen,
