@@ -18,11 +18,16 @@ data class Clip(
     val aspect: Float,
     val durationSeconds: Double,
     val likes: Long,
+    /** Its views on TikTok, 0 when not said. */
+    val viewCount: Long = 0,
+    val publishedAt: String = "",
     val reaction: ClipReaction = ClipReaction.None,
     val saved: Boolean = false,
     val followed: Boolean = false,
     val captions: ClipCaptions = ClipCaptions.None,
 ) {
+    val hasPublishedDate: Boolean get() = publishedAt.isNotEmpty()
+
     /** Where TikTok itself shows it, which is what is shared. */
     val originalUrl: String get() = "https://www.tiktok.com/@$handle/video/$id"
 }

@@ -71,6 +71,7 @@ import com.mytube.app.ui.shell.LocalNativeGlass
 import com.mytube.app.ui.shell.MenuAction
 import com.mytube.app.ui.shell.MenuHost
 import com.mytube.app.ui.shell.pressable
+import com.mytube.app.ui.queue.titleMeta
 import com.mytube.app.ui.theme.Tokens
 import com.mytube.app.ui.watch.ActionItem
 import com.mytube.app.ui.watch.CONTROLS_FADE_MILLIS
@@ -158,7 +159,7 @@ internal fun ClipControls(
 
     CompositionLocalProvider(LocalGlassVisible provides (LocalGlassVisible.current && active && shown)) {
         Box(Modifier.fillMaxSize().placedUnless { gone }) {
-            TopWords(name, current?.text.orEmpty(), menu, fade, onMenu)
+            TopWords(name, current?.text.orEmpty(), current?.let { titleMeta(it, LocalStrings.current) }.orEmpty(), menu, fade, onMenu)
             if (current != null) {
                 ClipButtons(name, current, reading, mediaBaseUrl, fade, chrome, onMenu, actions)
                 // Out of the menu's way, as the player's are: the platform draws it over every Compose pixel.
@@ -210,6 +211,8 @@ private fun GlassLeaving(fade: State<Float>, drift: DpOffset, content: @Composab
 private fun BoxScope.TopWords(
     name: String,
     text: String,
+    /** Its views and its age, or nothing. */
+    meta: String,
     menu: List<MenuAction>,
     fade: State<Float>,
     onMenu: MenuEvents,
@@ -217,7 +220,7 @@ private fun BoxScope.TopWords(
     val up = DpOffset(0.dp, -DRIFT)
     val status = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     Box(Modifier.align(Alignment.TopCenter).fillMaxWidth()) {
-        if (text.isNotBlank()) Box(
+        if (text.isNotBlank() || meta.isNotEmpty()) Box(
             Modifier
                 .matchParentSize()
                 .leaving(fade, up)
@@ -228,16 +231,21 @@ private fun BoxScope.TopWords(
             Modifier.fillMaxWidth().padding(start = GLASS_MARGIN, end = Space.md, top = status + Space.xs, bottom = Space.xl),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text(
-                text = text,
-                color = Color.White,
-                fontSize = 15.sp,
-                lineHeight = 20.sp,
-                fontWeight = FontWeight.Medium,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f).heightIn(min = 20.dp).leaving(fade, up),
-            )
+            Column(
+                Modifier.weight(1f).heightIn(min = 20.dp).leaving(fade, up),
+                verticalArrangement = Arrangement.spacedBy(Space.xs),
+            ) {
+                if (text.isNotBlank()) Text(
+                    text = text,
+                    color = Color.White,
+                    fontSize = 15.sp,
+                    lineHeight = 20.sp,
+                    fontWeight = FontWeight.Medium,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                if (meta.isNotEmpty()) Text(meta, color = Color.White.copy(alpha = 0.85f), fontSize = 13.sp, lineHeight = 17.sp, maxLines = 1)
+            }
             if (menu.isNotEmpty()) GlassLeaving(fade, up) { leaving ->
                 Box(Modifier.padding(start = Space.md)) {
                     GlassPane("$name-corner", GlassPaneShape.Capsule, leaving) {

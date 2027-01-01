@@ -100,6 +100,7 @@ import com.mytube.app.ui.shell.LocalTelevision
 import com.mytube.app.ui.shell.TV_SAFE_HORIZONTAL
 import com.mytube.app.ui.shell.awaitPlaced
 import com.mytube.app.ui.shell.claimFocus
+import com.mytube.app.ui.queue.titleMeta
 import com.mytube.app.ui.theme.MytubeTheme
 import com.mytube.app.ui.theme.Tokens
 import com.mytube.app.ui.watch.CaptionsIcon
@@ -538,6 +539,15 @@ private fun Words(clip: Clip, underWords: Boolean) = Column(
         lineHeight = 26.sp,
         fontWeight = FontWeight.Medium,
         maxLines = 4,
+        overflow = TextOverflow.Ellipsis,
+    )
+    val meta = titleMeta(clip, LocalStrings.current)
+    if (meta.isNotEmpty()) Text(
+        meta,
+        color = if (underWords) Color.White else Tokens.text2,
+        fontSize = 15.sp,
+        lineHeight = 20.sp,
+        maxLines = 1,
         overflow = TextOverflow.Ellipsis,
     )
 }

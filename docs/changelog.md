@@ -11298,3 +11298,9 @@ only.
 Seen on the phone and the TV emulator and in the browser, through a proxy that
 lets no write reach the gateway. `TvPlayerClockTest` was red for today only: on
 1 January the clock ends in "New Year", a word it did not know.
+
+**A short video too** (the same day): the line stands under its title over the
+clip, on the phone, the TV and the web, and goes and comes with the title. The
+gateway had sent neither, so `viewCount` and `publishedAt` were added there
+first; from a server without them nothing is drawn. Views are TikTok's as last
+read, so a clip found a week ago may say less than TikTok does now.
