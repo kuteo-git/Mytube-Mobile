@@ -11304,3 +11304,27 @@ clip, on the phone, the TV and the web, and goes and comes with the title. The
 gateway had sent neither, so `viewCount` and `publishedAt` were added there
 first; from a server without them nothing is drawn. Views are TikTok's as last
 read, so a clip found a week ago may say less than TikTok does now.
+
+## The clip stood still as its buttons came up on the television (2027-01-01)
+
+Reported of short videos: the picture stops for under half a second when the
+menu is shown. The fault the player had paid for before: `AnimatedVisibility`
+built the buttons, the time line and the panels on the press that showed them,
+and the picture is drawn on the thread that builds them.
+
+- **Now built with the clip and hidden** (`Ready`, as the player's controls
+  are): alpha 0, no semantics, focus barred. The captions' panel and the menu
+  too, which ask the server for nothing until they are opened; the pages
+  behind the menu are still built when they are opened.
+- **What is hidden stays the last clip's** until it is asked for. Following
+  every clip, it took the cost to the turn instead: 24 ms, from 10.
+- Slowest frame on the UI thread, median of each round, TV emulator, old and
+  new builds in turn, both compiled: buttons 24 to 27 ms, now 3 to 4; a panel
+  15 to 16 ms, now 5 to 8 (before the last change); turning a clip 11 to 14 ms,
+  now 13 to 17, the worst 32 to 35 and now 19 to 30.
+- The phone's were already built ahead: 5 ms on the emulator.
+
+**Installed on the Chromecast, not measured there**: it was in use. It was also running
+uncompiled, having been opened while the last build was being compiled, which
+makes any such stop longer. `TvClipsRemoteTest` holds both halves: built before
+the press, and out of reach until it.

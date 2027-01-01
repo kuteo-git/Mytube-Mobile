@@ -72,12 +72,12 @@ private sealed interface ClipRows {
 }
 
 @Composable
-internal fun TvCaptionsPanel(reading: ClipReading, captions: ClipCaptions.Spoken, actions: CaptionsActions, focus: FocusRequester) {
+internal fun TvCaptionsPanel(reading: ClipReading, captions: ClipCaptions.Spoken, actions: CaptionsActions, open: Boolean, focus: FocusRequester) {
     val strings = LocalStrings.current
     val rows = captionsMenu(captionsChoice(reading, captions), strings, actions).map {
         ClipRow("${it.section}/${it.label}", it.label, selected = it.checked, section = it.section, onClick = it.onClick)
     }
-    ClipPanel(strings.clipsCaptionsTitle, detail = "", ClipRows.Ready(rows, none = ""), at = "", focus)
+    ClipPanel(strings.clipsCaptionsTitle, detail = "", ClipRows.Ready(rows, none = ""), at = "", open, focus)
 }
 
 @Composable
@@ -87,13 +87,16 @@ internal fun TvClipPagesPanel(
     which: TvClipPanel,
     layers: TvClipLayers,
     onFollow: (handle: String, followed: Boolean, refused: () -> Unit) -> Unit,
+    /** On the screen, and not only kept ready. */
+    open: Boolean,
     focus: FocusRequester,
 ) = key(which) {
     val strings = LocalStrings.current
     when (which) {
         TvClipPanel.None, TvClipPanel.Captions -> Unit
         TvClipPanel.Menu -> {
-            LaunchedEffect(Unit) {
+            LaunchedEffect(open) {
+                if (!open) return@LaunchedEffect
                 pages.genres.refresh()
                 pages.regions.refresh()
             }
@@ -109,7 +112,7 @@ internal fun TvClipPagesPanel(
                 row(TvClipPanel.Genres, strings.clipsGenresTitle, chosenOf(genres, strings::clipGenre)) { layers.open(TvClipPanel.Genres) },
                 row(TvClipPanel.Regions, strings.clipsRegionsTitle, chosenOf(regions, strings::clipRegion)) { layers.open(TvClipPanel.Regions) },
             )
-            ClipPanel(strings.clipsTitle, detail = "", ClipRows.Ready(rows, none = ""), at = layers.menuRow, focus)
+            ClipPanel(strings.clipsTitle, detail = "", ClipRows.Ready(rows, none = ""), at = layers.menuRow, open, focus)
         }
         TvClipPanel.Channels -> ChannelsPanel(pages.channels, onFollow, strings, focus)
         TvClipPanel.Genres -> ChoicesPanel(
@@ -143,7 +146,7 @@ private fun ChannelsPanel(
             onFollow(channel.handle, !followed) { letGo = if (followed) letGo - channel.handle else letGo + channel.handle }
         }
     }
-    ClipPanel(strings.clipsFollowedTitle, detail = "", rows, at = "", focus)
+    ClipPanel(strings.clipsFollowedTitle, detail = "", rows, at = "", open = true, focus)
 }
 
 @Composable
@@ -166,7 +169,7 @@ private fun ChoicesPanel(
             if (now != before) choices.change(now) { onChoose(now.filter { it.chosen }.map { it.key }) }
         }
     }
-    ClipPanel(title, detail, rows, at = "", focus)
+    ClipPanel(title, detail, rows, at = "", open = true, focus)
 }
 
 private fun <T> rowsOf(
@@ -184,16 +187,20 @@ private fun <T> rowsOf(
 
 /** The panel's rows, [focus] on the one [at], or on the first. */
 @Composable
-private fun ClipPanel(title: String, detail: String, content: ClipRows, at: String, focus: FocusRequester) {
+private fun ClipPanel(title: String, detail: String, content: ClipRows, at: String, open: Boolean, focus: FocusRequester) {
     val strings = LocalStrings.current
     val here = Modifier.focusRequester(focus)
     // What takes the place of the row that held focus is handed it.
-    LaunchedEffect(content::class) {
+    LaunchedEffect(content::class, open) {
+        if (!open) return@LaunchedEffect
         awaitPlaced()
         runCatching { focus.requestFocus() }
     }
+    val list = rememberLazyListState()
+    // Kept ready, it is where it was left; opened, it is read from its top.
+    LaunchedEffect(open) { if (open) list.requestScrollToItem(0) }
     TvSidePanel(
-        rememberLazyListState(),
+        list,
         // Off its ends there is only the rail, unseen behind the clip.
         Modifier
             .focusProperties {
@@ -232,7 +239,7 @@ private fun Said(text: String, modifier: Modifier = Modifier) =
 @Composable
 private fun PreviewOf(title: String, detail: String, rows: ClipRows) = MytubeTheme {
     CompositionLocalProvider(LocalTelevision provides true, LocalStrings provides VietnameseStrings) {
-        ClipPanel(title, detail, rows, at = "", remember { FocusRequester() })
+        ClipPanel(title, detail, rows, at = "", open = true, remember { FocusRequester() })
     }
 }
 
@@ -244,6 +251,7 @@ private fun CaptionsPanelPreview() = MytubeTheme {
             ClipReading(subtitleLanguage = "vi"),
             ClipCaptions.Spoken("en", "clip-7", "/7.en.vtt", "/7.vi-mt.vtt"),
             CaptionsActions({}, {}, {}, {}),
+            open = true,
             remember { FocusRequester() },
         )
     }

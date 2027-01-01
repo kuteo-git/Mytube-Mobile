@@ -2,14 +2,11 @@ package com.mytube.app.ui.tv
 
 import com.mytube.app.ui.clips.captionsChoice
 import com.mytube.app.ui.watch.CaptionsActions
-import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInHorizontally
-import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -45,6 +42,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
@@ -61,6 +59,7 @@ import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.layout.ContentScale
@@ -202,12 +201,12 @@ internal fun TvClipsScreen(
         pages = { modifier, page ->
             VerticalPager(state = pager, modifier = modifier, beyondViewportPageCount = 1, userScrollEnabled = false) { page(it) }
         },
-        panel = { which, focus ->
+        panel = { which, clip, open, focus ->
             when (which) {
                 TvClipPanel.None -> Unit
                 TvClipPanel.Captions ->
-                    (state.current?.captions as? ClipCaptions.Spoken)?.let { TvCaptionsPanel(reading, it, actions.captions, focus) }
-                else -> pages?.let { TvClipPagesPanel(it, which, layers, viewModel::follow, focus) }
+                    (clip.captions as? ClipCaptions.Spoken)?.let { TvCaptionsPanel(reading, it, actions.captions, open, focus) }
+                else -> pages?.let { TvClipPagesPanel(it, which, layers, viewModel::follow, open, focus) }
             }
         },
     )
@@ -236,8 +235,8 @@ internal fun TvClipsContent(
     offset: () -> Float,
     stage: @Composable (Modifier) -> Unit,
     pages: @Composable (Modifier, @Composable (Int) -> Unit) -> Unit,
-    /** The panel named, handed what to put on the row focus goes to. */
-    panel: @Composable (TvClipPanel, FocusRequester) -> Unit,
+    /** The panel named over a clip, whether it is open or only kept ready, and what to put on the row focus goes to. */
+    panel: @Composable (TvClipPanel, Clip, open: Boolean, FocusRequester) -> Unit,
 ) {
     val clip = state.current
     val controls = layers.controls && clip != null
@@ -246,7 +245,8 @@ internal fun TvClipsContent(
     val buttons = remember { TvClipButton.entries.associateWith { FocusRequester() } }
     val surface = rail?.page ?: remember { FocusRequester() }
     val retry = remember { FocusRequester() }
-    val panelFocus = remember { FocusRequester() }
+    val panels = remember { TvClipPanel.entries.associateWith { FocusRequester() } }
+    val panelFocus = panels.getValue(layers.panel)
     val focusManager = LocalFocusManager.current
     val heldOk = LocalHeldOk.current
     // Each key press, so the wait before the controls leave starts again.
@@ -394,8 +394,6 @@ internal fun TvClipsContent(
         Box(Modifier.fillMaxSize().focusRequester(surface).focusable())
 
         if (clip == null) return@BoxWithConstraints
-        val pictureWidth = wholeWidth(clip.aspect, maxWidth, maxHeight)
-        val footMargin = if (pictureWidth < maxWidth) 14.dp else TV_SAFE_HORIZONTAL
         var wordsUp by remember { mutableStateOf(false) }
         LaunchedEffect(clip.id, active) {
             wordsUp = true
@@ -403,8 +401,12 @@ internal fun TvClipsContent(
             wordsUp = false
         }
         val foot = controls || seeking
-        // A clip as upright as the phone it was made for leaves room beside it; another lies under the words.
-        val underWords = !mayFillTheScreen(clip.aspect)
+        // What is hidden stays the last clip's until it is asked for: turning the clips lays none of it out.
+        val keeping = remember { mutableStateOf(clip) }
+        if (foot || open) keeping.value = clip
+        val kept = keeping.value
+        val pictureWidth = wholeWidth(kept.aspect, maxWidth, maxHeight)
+        val footMargin = if (pictureWidth < maxWidth) 14.dp else TV_SAFE_HORIZONTAL
 
         ClipWords(
             clip.id, reading.cues, active, position,
@@ -414,9 +416,9 @@ internal fun TvClipsContent(
                 .padding(bottom = if (foot) FOOT_HEIGHT else Space.md)
                 .graphicsLayer { translationY = offset() * size.height },
         )
-        Fading(foot, Modifier.align(Alignment.BottomCenter)) {
+        Ready(foot, Modifier.align(Alignment.BottomCenter)) {
             ClipFoot(
-                clip,
+                kept,
                 follows = foot && active,
                 position,
                 focused = controls && !open && layers.button == TvClipButton.Seek,
@@ -425,12 +427,10 @@ internal fun TvClipsContent(
                 Modifier.focusRequester(buttons.getValue(TvClipButton.Seek)).focusable(),
             )
         }
-        Fading(wordsUp || controls, Modifier.align(Alignment.BottomStart)) {
-            Words(clip, underWords)
-        }
+        Ready(wordsUp || controls, Modifier.align(Alignment.BottomStart)) { Words(clip, liesUnderWords(clip)) }
         if (late && !controls) TvSpinner(Modifier.align(Alignment.Center))
-        Fading(controls && !open, Modifier.fillMaxSize()) {
-            if (underWords) Box(Modifier.align(Alignment.CenterEnd).fillMaxHeight().width(SIDE).scrim(FROM_END, ScrimAxis.Across))
+        Ready(controls && !open, Modifier.fillMaxSize()) {
+            if (liesUnderWords(kept)) Box(Modifier.align(Alignment.CenterEnd).fillMaxHeight().width(SIDE).scrim(FROM_END, ScrimAxis.Across))
             TvControl(
                 icon = if (paused) PlayIcon else PauseIcon,
                 label = if (paused) LocalStrings.current.play else LocalStrings.current.pause,
@@ -440,23 +440,31 @@ internal fun TvClipsContent(
                 size = PLAY_DISC,
             )
             ClipColumn(
-                clip, reading, shown, buttons, mediaBaseUrl, actions, layers,
+                kept, reading, buttonsOf(kept.captions, offersMenu), buttons, mediaBaseUrl, actions, layers,
                 Modifier.align(Alignment.CenterStart).offset(x = beside),
             )
         }
-        AnimatedVisibility(
-            visible = open,
-            enter = slideInHorizontally(tween(FADE)) { it } + fadeIn(tween(FADE)),
-            exit = slideOutHorizontally(tween(FADE)) { it } + fadeOut(tween(FADE)),
-            modifier = Modifier.align(Alignment.CenterEnd),
+        // The one closing keeps its rows on the way out, and is gone once it is out.
+        val last = remember { mutableStateOf(layers.panel) }
+        if (open) last.value = layers.panel
+        val slid = animateFloatAsState(if (open) 1f else 0f, tween(FADE)) { if (it == 0f) last.value = TvClipPanel.None }
+        Box(
+            Modifier.align(Alignment.CenterEnd).graphicsLayer {
+                alpha = slid.value
+                translationX = (1f - slid.value) * size.width
+            },
         ) {
-            // The one closing keeps its rows on the way out.
-            val last = remember { mutableStateOf(layers.panel) }
-            if (open) last.value = layers.panel
-            panel(last.value, panelFocus)
+            for (which in READY_PANELS) {
+                val up = last.value == which
+                Box(Modifier.graphicsLayer { alpha = if (up) 1f else 0f }.reachable(open && up)) { panel(which, kept, open && up, panels.getValue(which)) }
+            }
+            if (last.value !in READY_PANELS) panel(last.value, kept, open, panels.getValue(last.value))
         }
     }
 }
+
+/** A clip as upright as the phone it was made for leaves room beside it; another lies under the words. */
+private fun liesUnderWords(clip: Clip): Boolean = !mayFillTheScreen(clip.aspect)
 
 /** How wide a clip is drawn, whole on a screen [width] by [height]. One whose shape is not known is as a phone's. */
 internal fun wholeWidth(aspect: Float, width: Dp, height: Dp): Dp =
@@ -497,9 +505,22 @@ private class ClipKeys {
     }
 }
 
+/**
+ * What a key press brings over the clip, built before the press: the picture
+ * is drawn on the thread that builds it, and stood still for as long as that
+ * took. Hidden it is not drawn.
+ */
 @Composable
-private fun Fading(shown: Boolean, modifier: Modifier, content: @Composable BoxScope.() -> Unit) =
-    AnimatedVisibility(shown, modifier, enter = fadeIn(tween(FADE)), exit = fadeOut(tween(FADE))) { Box(content = content) }
+private fun Ready(shown: Boolean, modifier: Modifier, content: @Composable BoxScope.() -> Unit) {
+    val fade = animateFloatAsState(if (shown) 1f else 0f, tween(FADE))
+    Box(modifier.graphicsLayer { alpha = fade.value }.reachable(shown), content = content)
+}
+
+/** Off the screen, neither read out nor entered by focus. */
+private fun Modifier.reachable(shown: Boolean): Modifier =
+    then(if (shown) Modifier else Modifier.clearAndSetSemantics {})
+        .focusProperties { onEnter = { if (!shown) cancelFocusChange() } }
+        .focusGroup()
 
 /** A clip's first frame until its picture is there: the shelf's own copy of it at once, where it was opened from its card. */
 @Composable
@@ -703,6 +724,9 @@ private val PLAY_DISC: Dp = 64.dp
 private val FOOT_HEIGHT: Dp = 100.dp
 private val KNOB: Dp = 18.dp
 private const val FADE = 200
+
+/** The panels a button opens, built with the clip; the rest are a step further in. */
+private val READY_PANELS = listOf(TvClipPanel.Captions, TvClipPanel.Menu)
 private const val SEEK_SHOWN_MILLIS = 1_500L
 private val FROM_START = Brush.horizontalGradient(0f to Color.Black.copy(alpha = 0.75f), 0.7f to Color.Black.copy(alpha = 0.6f), 1f to Color.Transparent)
 private val FROM_END = Brush.horizontalGradient(0f to Color.Transparent, 0.3f to Color.Black.copy(alpha = 0.6f), 1f to Color.Black.copy(alpha = 0.75f))
@@ -735,7 +759,7 @@ private fun PreviewOf(state: ClipsState, layers: TvClipLayers = TvClipLayers(), 
                 offset = { 0f },
                 stage = {},
                 pages = { modifier, page -> Box(modifier) { page(state.page) } },
-                panel = { _, _ -> },
+                panel = { _, _, _, _ -> },
             )
         }
     }
