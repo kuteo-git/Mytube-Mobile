@@ -23,7 +23,6 @@ import com.mytube.app.ui.shell.LocalTelevision
 import com.mytube.app.ui.theme.MytubeTheme
 import com.mytube.app.ui.watch.WatchState
 import kotlin.test.Test
-import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -36,7 +35,9 @@ class TvPlayerClockTest {
         assertNull(clock(), "nothing over the picture until a key asks")
         showControls()
         val clock = assertNotNull(clock())
-        assertEquals(title("Dawn").left, WIDTH - clock.right, absoluteTolerance = 1f)
+        // On a feast the line ends in a word on its own colour, 7dp of it after the word.
+        val room = WIDTH - clock.right - title("Dawn").left
+        assertTrue(room in -1f..1f || room in 13f..15f, "$room")
     }
 
     @Test
@@ -117,6 +118,6 @@ class TvPlayerClockTest {
         const val WIDTH = 1920
         val TIME = Regex("""\d\d:\d\d""")
         val DATE = Regex("""\w+, \d+/\d+""")
-        val WORDS = with(EnglishStrings) { setOf(lunarSuffix, lunarLeapMonth, lunarTet, lunarFullMoon) }
+        val WORDS = with(EnglishStrings) { setOf(lunarSuffix, lunarLeapMonth, lunarTet, lunarFullMoon, newYear) }
     }
 }

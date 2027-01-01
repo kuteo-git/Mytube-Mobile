@@ -637,7 +637,7 @@ press bloom is not clipped), `EdgeGuardTest` (a sideways row on the TV is
   `storedSubtitles`, `captionsMenu`, `captionsChoice`, `offeredSubtitles`,
   `shownSubtitles`, `subtitleLanguage`, `isTranslated`, `menuRoom`, `menuPlace`,
   `ClipPaging`, `restingPage`, `everySaved`, `buttonBeside`, `clipCovers`,
-  `cutsBetween`, `wholeWidth`, `clipCornerSize`, `TvClipLayers`.
+  `cutsBetween`, `wholeWidth`, `clipCornerSize`, `TvClipLayers`, `titleMeta`.
 - **Regression tests go red on the reported symptom first.** Test bodies for wire
   mapping are copied from the running gateway, not invented.
 - **A `jvm` target exists only to run tests.** It does not contradict "no desktop".

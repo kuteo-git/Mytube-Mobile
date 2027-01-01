@@ -20,6 +20,7 @@ import com.mytube.app.ui.films.ratingText
 import com.mytube.app.ui.films.seasonLabel
 import com.mytube.app.ui.i18n.EnglishStrings
 import com.mytube.app.ui.i18n.VietnameseStrings
+import com.mytube.app.ui.queue.titleMeta
 import com.mytube.app.ui.watch.FilmPage
 import com.mytube.app.ui.watch.filmFacts
 import com.mytube.app.ui.watch.inPageLanguage
@@ -57,6 +58,16 @@ class FilmLabelsTest {
     @Test
     fun aYouTubeRowStillCountsItsViews() {
         assertEquals(true, metaLine(row(VideoKind.YouTube), EnglishStrings).startsWith("0 views"))
+    }
+
+    @Test
+    fun underAPlayingTitleAreTheViewsAndTheAgeOfAVideoAndNothingOfAFilms() {
+        val old = row(VideoKind.YouTube).copy(viewCount = 157_000, publishedAt = "2020-01-01T00:00:00Z")
+        assertEquals(true, Regex("157K views • \\d+ years ago").matches(titleMeta(old, EnglishStrings)))
+        assertEquals(true, Regex("157N lượt xem • \\d+ năm trước").matches(titleMeta(old, VietnameseStrings)))
+        assertEquals("157K views", titleMeta(old.copy(publishedAt = ""), EnglishStrings))
+        assertEquals("", titleMeta(old.copy(viewCount = 0, publishedAt = ""), EnglishStrings))
+        assertEquals("", titleMeta(row(VideoKind.Movie), EnglishStrings))
     }
 
     @Test

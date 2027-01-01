@@ -11279,3 +11279,22 @@ from, and beside it the corner's menu, still the system's, was another colour.
   other caller and is gone.
 - A clearer glass and the system's popover, which can hold the system's slider,
   were looked at and put down at the household's word: the menu stays as it was.
+
+## The views and the age under a video's title (2027-01-01)
+
+Asked for as YouTube has it, on the phone, the TV and the web. Until now the
+views and the date were in the description box only, and on the TV in its panel
+only.
+
+- **Phone and web**: a grey line under the title, "157K views • 3 days ago"
+  (`titleMeta`, the rows' own `queueMeta`). The description box keeps the exact
+  date and no longer repeats the views. The skeleton has the line too, or the
+  page moved down by it as it arrived.
+- **TV**: after the channel's name, on the line that was there, so nothing under
+  it moves; white, for grey was lost over a bright scene.
+- A part not known is left out, and a film says nothing there: its page has its
+  year.
+
+Seen on the phone and the TV emulator and in the browser, through a proxy that
+lets no write reach the gateway. `TvPlayerClockTest` was red for today only: on
+1 January the clock ends in "New Year", a word it did not know.

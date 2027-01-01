@@ -1,6 +1,7 @@
 package com.mytube.app.ui.watch
 
 import com.mytube.app.ui.queue.QueueDrag
+import com.mytube.app.ui.queue.titleMeta
 import com.mytube.app.domain.model.FilmQuality
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -1045,6 +1046,14 @@ fun WatchContent(
                                 end = Space.lg,
                                 top = Space.md,
                             ),
+                        )
+                        val meta = titleMeta(video, strings)
+                        if (meta.isNotEmpty()) Text(
+                            text = meta,
+                            color = Tokens.text2,
+                            fontSize = 13.sp,
+                            lineHeight = 18.sp,
+                            modifier = Modifier.padding(start = Space.lg, end = Space.lg, top = Space.xs),
                         )
                     }
 

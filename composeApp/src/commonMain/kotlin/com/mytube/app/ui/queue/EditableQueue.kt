@@ -38,6 +38,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
+import com.mytube.app.domain.model.Video
+import com.mytube.app.domain.model.VideoKind
 import com.mytube.app.ui.home.BadgeBackground
 import com.mytube.app.ui.home.Space
 import com.mytube.app.ui.home.formatDuration
@@ -73,6 +75,10 @@ fun queueMeta(viewCount: Long, publishedAt: String, hasPublishedDate: Boolean, s
         formatViews(viewCount, strings).takeIf { viewCount > 0 },
         formatRelative(publishedAt, strings).takeIf { hasPublishedDate }?.takeIf { it.isNotEmpty() },
     ).joinToString(" • ")
+
+/** What stands under a playing video's title, as YouTube's does; nothing for a film, whose page says its year. */
+fun titleMeta(video: Video, strings: Strings): String =
+    if (video.kind == VideoKind.YouTube) queueMeta(video.viewCount, video.publishedAt, video.hasPublishedDate, strings) else ""
 
 /**
  * The rows of a queue somebody can rearrange: each dragged by its handle, the

@@ -1,5 +1,6 @@
 package com.mytube.app.ui.tv
 
+import com.mytube.app.ui.queue.titleMeta
 import com.mytube.app.ui.shell.FocusTrail
 import com.mytube.app.ui.shell.LocalFocusMemory
 import com.mytube.app.ui.shell.awaitPlaced
@@ -811,11 +812,13 @@ private fun Controls(
                 )
                 Spacer(Modifier.height(Space.xs))
                 Text(
-                    text = video.channel.name,
-                    color = Tokens.text2,
+                    text = listOf(video.channel.name, titleMeta(video, strings)).filter { it.isNotEmpty() }.joinToString(" • "),
+                    // White: grey is lost over a bright scene, past the dark band.
+                    color = Tokens.text,
                     fontSize = 15.sp,
                     lineHeight = 20.sp,
                     maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
             }
             HeaderClock(dateColor = Tokens.text)
