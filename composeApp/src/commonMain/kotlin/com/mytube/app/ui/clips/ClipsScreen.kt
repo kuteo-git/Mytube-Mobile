@@ -335,6 +335,8 @@ private val previewClip = Clip(
     aspect = 9f / 16f,
     durationSeconds = 58.0,
     likes = 128_400,
+    viewCount = 1_200_000,
+    publishedAt = "2026-12-29T01:02:03Z",
     captions = ClipCaptions.Spoken("en", "clip-7", "/7.en.vtt", "/7.vi-mt.vtt"),
 )
 

@@ -28,7 +28,6 @@ import androidx.compose.ui.unit.sp
 import com.mytube.app.domain.model.Video
 import com.mytube.app.ui.home.Space
 import com.mytube.app.ui.home.formatDate
-import com.mytube.app.ui.home.formatViews
 import com.mytube.app.ui.i18n.LocalStrings
 import com.mytube.app.ui.shell.glassControl
 import com.mytube.app.ui.shell.pressable
@@ -136,11 +135,9 @@ fun DescriptionBox(
             .padding(Space.md),
     ) {
         CompositionLocalProvider(LocalPressHost provides boxPress) {
-        Text(
-            text = listOfNotNull(
-                formatViews(video.viewCount, strings).takeIf { video.viewCount > 0 },
-                formatDate(video.publishedAt, strings).takeIf { video.hasPublishedDate },
-            ).joinToString("  •  "),
+        // The views are under the title, with how long ago this was.
+        if (video.hasPublishedDate) Text(
+            text = formatDate(video.publishedAt, strings),
             color = Tokens.text,
             fontSize = 14.sp,
             fontWeight = FontWeight.Medium,

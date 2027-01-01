@@ -485,6 +485,9 @@ fun WatchSkeleton(modifier: Modifier = Modifier) {
             SkeletonLine(shade, 1f, 20.dp)
             Spacer(Modifier.height(Space.sm))
             SkeletonLine(shade, 0.7f, 20.dp)
+            // The views and the age.
+            Spacer(Modifier.height(Space.sm))
+            SkeletonLine(shade, 0.4f, 13.dp)
         }
 
         // `ChannelRow`: a 40dp avatar, the name over the subscriber count, and
