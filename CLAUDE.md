@@ -706,7 +706,7 @@ Everything on the external volume; `source env.sh` before working.
   tap, not by remembered coordinates.
 - **When Data2 is not mounted, this project cannot be built.**
 
-## 10. Status (v0.3.34, 2026-12-30)
+## 10. Status (v0.3.35, 2027-01-01)
 
 - **Films** (v0.3.0, server v0.1.22; second round v0.3.1, server v0.1.23):
   the household's Plex as a tab on the phone. Three shelves (Continue
@@ -757,7 +757,7 @@ Everything on the external volume; `source env.sh` before working.
   focus moves, the app's MediaPlayer starts once it rests; installed on the
   Chromecast), the web's popover, the speaker in the caster's voice.
 - **Runs on Android (emulator and phone) and iOS (iPhone 16e simulator and the
-  household's iPhone, release build via AltStore).** 1,320 tests, nine guards.
+  household's iPhone, release build via AltStore).** 1,324 tests, nine guards.
 - **Runs on the household's Chromecast with Google TV** (release build over
   `adb`): rail, shelves, the full-screen player with D-pad seeking, search with
   an on-screen keyboard and voice, the profile question. Released in v0.1.12;
@@ -909,6 +909,11 @@ Everything on the external volume; `source env.sh` before working.
   the video's level under it, the subtitles and the translation behind the
   bubble, where the player had two buttons (§5). Tried on the iPhone simulator
   and the Android emulator, upright and sideways.
+- **Views and age under a title** (v0.3.35, server v0.1.78), a video's and a
+  short video's, on the phone and the television (`titleMeta`).
+- **A clip plays on as its buttons come up on the television** (v0.3.35): they
+  and the panels are built with the clip. Measured on the emulator; installed on
+  the Chromecast, not measured there.
 - **Known open items**: an iOS-only one-frame flicker of the watch layer during
   the drag (changelog 2026-09-21, unconfirmed fixed); `X-User-Id` attached by hand
   at each call site; defaulted flags
