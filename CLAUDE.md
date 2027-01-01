@@ -1680,6 +1680,9 @@ the measurement. Search `docs/changelog.md` for it before arguing with the rule.
 - **What a key press shows is composed before the press** — the player's
   controls stay composed, faded to alpha 0, semantics cleared, focus barred.
   Built on the press, it froze the picture for 218ms.
+  A clip's buttons and panels too (`Ready`), which stay the last clip's while
+  hidden, or the cost goes to the turn. [The clip stood still as its buttons
+  came up on the television]
 
 ### Measuring
 

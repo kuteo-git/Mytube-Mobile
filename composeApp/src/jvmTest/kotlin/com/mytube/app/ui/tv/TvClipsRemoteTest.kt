@@ -39,6 +39,9 @@ import com.mytube.app.ui.clips.ClipListViewModel
 import com.mytube.app.ui.clips.ClipReading
 import com.mytube.app.ui.clips.ClipsEnd
 import com.mytube.app.ui.clips.ClipsState
+import com.mytube.app.ui.i18n.EnglishStrings
+import com.mytube.app.ui.i18n.LocalStrings
+import com.mytube.app.ui.i18n.Strings
 import com.mytube.app.ui.onSwing
 import com.mytube.app.ui.shell.LocalTelevision
 import com.mytube.app.ui.shell.Tab
@@ -65,6 +68,13 @@ class TvClipsRemoteTest {
     private var keeps by mutableStateOf(true)
     private var overlay by mutableStateOf(false)
     private var step: () -> Boolean = { false }
+    private var dislikeBuilt = 0
+    private var menuBuilt = 0
+    private var asked = 0
+    private val words = object : Strings by EnglishStrings {
+        override val dislike get() = EnglishStrings.dislike.also { dislikeBuilt++ }
+        override val clipsFollowedTitle get() = EnglishStrings.clipsFollowedTitle.also { menuBuilt++ }
+    }
     private val actions = ClipActions(
         { paused = !paused; done += "pause" }, {}, { done += "seek $it" }, { _, _ -> }, {}, {}, {}, CaptionsActions({}, {}, {}, {}),
     )
@@ -265,10 +275,32 @@ class TvClipsRemoteTest {
         assertEquals("turn 1", done.last())
     }
 
+    /** Built on the press, the picture stood still for as long as that took. */
+    @Test
+    fun theButtonsAreBuiltBeforeThePressThatShowsThem() = clips {
+        assertTrue(dislikeBuilt > 0, "built with the clip")
+        assertFalse(seen("Dislike"), "and not offered while hidden")
+        assertEquals("", focused())
+        press(Key.DirectionRight)
+        assertTrue(seen("Dislike"))
+    }
+
+    @Test
+    fun theMenuIsBuiltBeforeThePressThatOpensIt() = clips {
+        assertTrue(menuBuilt > 0, "built with the clip")
+        assertFalse(seen("Followed channels"))
+        assertEquals(0, asked, "and asks the server for nothing until it is opened")
+        press(Key.DirectionRight)
+        while (focused() != EnglishStrings.clipsMenu) press(Key.DirectionDown).also { check(!focused().startsWith("0:21")) { "past the menu" } }
+        press(Key.DirectionCenter)
+        assertTrue(seen("Followed channels"), focused())
+        assertTrue(asked > 0)
+    }
+
     private fun clips(test: Remote.() -> Unit) = onSwing {
         coilReady
         val scene = ImageComposeScene(width = 1920, height = 1080, density = Density(2f)) {
-            CompositionLocalProvider(LocalTelevision provides true, LocalHeldOk provides ok) {
+            CompositionLocalProvider(LocalTelevision provides true, LocalHeldOk provides ok, LocalStrings provides words) {
                 MytubeTheme {
                     focus = LocalFocusManager.current
                     Box(Modifier.hearsHeldOk(ok).onHeldOk(ok) { done += "corner"; true }) {
@@ -276,7 +308,7 @@ class TvClipsRemoteTest {
                         val pages = remember {
                             TvClipPages(
                                 channels = ClipListViewModel { listOf(ClipChannel("a", "A")) },
-                                genres = ClipListViewModel { listOf(ClipChoice("music", false)) },
+                                genres = ClipListViewModel { asked++; listOf(ClipChoice("music", false)) },
                                 regions = ClipListViewModel { listOf(ClipChoice("vn", true), ClipChoice("us", false)) },
                                 onChooseGenres = {}, onChooseRegions = {}, onOpenSaved = { done += "saved" },
                             )
@@ -291,11 +323,11 @@ class TvClipsRemoteTest {
                                 onBackStep = { step = it }, onLeave = { done += "leave" }, keepsPlaying = keeps, onTurn = { layers.clear(); done += "turn $it" }, onRetry = { done += "retry"; state = ClipsState(end = ClipsEnd.Asking) },
                                 actions = actions,
                                 offset = { 0f }, stage = {}, pages = { modifier, page -> Box(modifier) { page(state.page) } },
-                                panel = { which, focus ->
+                                panel = { which, clip, open, focus ->
                                     if (which == TvClipPanel.Captions) {
-                                        (state.current?.captions as? ClipCaptions.Spoken)?.let { TvCaptionsPanel(ClipReading(), it, actions.captions, focus) }
+                                        (clip.captions as? ClipCaptions.Spoken)?.let { TvCaptionsPanel(ClipReading(), it, actions.captions, open, focus) }
                                     } else {
-                                        TvClipPagesPanel(pages, which, layers, { _, _, _ -> }, focus)
+                                        TvClipPagesPanel(pages, which, layers, { _, _, _ -> }, open, focus)
                                     }
                                 },
                             )
@@ -359,7 +391,9 @@ class TvClipsRemoteTest {
 
         fun focused(): String = nodes().firstOrNull { it.config.getOrNull(SemanticsProperties.Focused) == true && it.said().isNotEmpty() }?.said().orEmpty()
 
-        fun railSeen(): Boolean = nodes().any { it.said() == "Library" }
+        fun railSeen(): Boolean = seen("Library")
+
+        fun seen(words: String): Boolean = nodes().any { it.said() == words }
 
         private fun nodes() = scene.semanticsOwners.flatMap { it.rootSemanticsNode.descendants() }
 
