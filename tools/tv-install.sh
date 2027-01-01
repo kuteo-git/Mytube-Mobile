@@ -18,6 +18,8 @@
 #    mDNS (_adb-tls-connect._tcp). The TV is 10.25.113.114 (TV_HOST to
 #    override).
 # 3. It ends by printing the installed version and `status=speed`.
+# 4. Press the microphone on the real remote: Mytube must open, listening. The
+#    script reads the role back, but only the remote proves the button.
 #
 # # The remote's microphone
 #
@@ -117,14 +119,30 @@ echo "==> compiling ahead of time (about a minute on a Chromecast)"
 "$adb" -s "$serial" shell cmd package compile -m speed -f com.mytube.app
 # Opened while that ran, the app runs uncompiled until it is started again:
 # 55% of its frames were late (2026-12-27).
-"$adb" -s "$serial" shell am force-stop com.mytube.app
+# Somebody may have opened it in those minutes, and is watching: leave them be
+# (a video was cut short on the Xiaomi, 2027-01-01).
+if "$adb" -s "$serial" shell dumpsys activity activities | grep 'ResumedActivity' | grep -q com.mytube.app/; then
+  echo "Mytube is on the screen and was not closed: it is fast once it is opened again"
+else
+  "$adb" -s "$serial" shell am force-stop com.mytube.app
+fi
 
 # After the force-stop above, never before it: Android takes the assistant role
 # and the key filter from an app that is force-stopped (measured on the Xiaomi,
 # 2026-12-28).
 echo "==> the remote's microphone: Mytube listens, as the TV's assistant"
 "$adb" -s "$serial" shell pm grant com.mytube.app android.permission.RECORD_AUDIO
-"$adb" -s "$serial" shell cmd role add-role-holder android.app.role.ASSISTANT com.mytube.app
+# Android takes the role away a second after the force-stop, and until then says
+# Mytube has it already: given at once, it went back to Google (2027-01-01).
+held=""
+for _ in 1 2 3; do
+  sleep 5
+  "$adb" -s "$serial" shell cmd role add-role-holder android.app.role.ASSISTANT com.mytube.app
+  sleep 3
+  held=$("$adb" -s "$serial" shell dumpsys role | grep -A2 'name=android.app.role.ASSISTANT' | grep com.mytube.app || true)
+  [ -z "$held" ] || break
+done
+[ -n "$held" ] || { echo "Mytube is not the TV's assistant: the remote's microphone will open another" >&2; exit 1; }
 if [ "$("$adb" -s "$serial" shell getprop ro.product.manufacturer | tr -d '\r')" = "Xiaomi" ]; then
   keys=com.mytube.app/com.mytube.app.voice.RemoteMicrophoneKeys
   # On, off, on: after a force-stop Android counts the filter as crashed until
