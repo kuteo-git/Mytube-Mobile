@@ -715,7 +715,7 @@ Everything on the external volume; `source env.sh` before working.
   tap, not by remembered coordinates.
 - **When Data2 is not mounted, this project cannot be built.**
 
-## 10. Status (v0.3.35, 2027-01-01)
+## 10. Status (v0.3.36, 2027-01-02)
 
 - **Films** (v0.3.0, server v0.1.22; second round v0.3.1, server v0.1.23):
   the household's Plex as a tab on the phone. Three shelves (Continue
@@ -923,7 +923,7 @@ Everything on the external volume; `source env.sh` before working.
 - **A clip plays on as its buttons come up on the television** (v0.3.35): they
   and the panels are built with the clip. Measured on the emulator; installed on
   the Chromecast, not measured there.
-- **The app updates itself** (on a branch, not released): Android and the
+- **The app updates itself** (v0.3.36): Android and the
   television install from GitHub's release, an iPhone opens it in AltStore.
   Tried on emulators and the Chromecast, which kept the microphone; not on the
   Xiaomi or a real iPhone.
