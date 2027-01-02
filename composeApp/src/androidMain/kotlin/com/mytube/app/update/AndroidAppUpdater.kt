@@ -221,8 +221,8 @@ class AndroidAppUpdater(private val context: Context) : AppUpdater {
             }
             // Heard by the new version: Android closed the old one. It opens
             // again if it was in front, never over what somebody went on to,
-            // and where Android lets it: on a television, whose assistant it
-            // is. A phone refuses without a word.
+            // and where Android lets it: on a device whose key filter it is
+            // (RemoteMicrophoneKeys). The Chromecast refuses without a word.
             PackageInstaller.STATUS_SUCCESS -> if (answer.getBooleanExtra(REOPENS, false)) {
                 context.packageManager.getLaunchIntentForPackage(context.packageName)?.let(context::startActivity)
             }

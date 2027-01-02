@@ -925,7 +925,8 @@ Everything on the external volume; `source env.sh` before working.
   the Chromecast, not measured there.
 - **The app updates itself** (on a branch, not released): Android and the
   television install from GitHub's release, an iPhone opens it in AltStore.
-  Tried on emulators only; not on the Chromecast, the Xiaomi or a real iPhone.
+  Tried on emulators and the Chromecast, which kept the microphone; not on the
+  Xiaomi or a real iPhone.
 - **Known open items**: an iOS-only one-frame flicker of the watch layer during
   the drag (changelog 2026-09-21, unconfirmed fixed); `X-User-Id` attached by hand
   at each call site; defaulted flags
@@ -1706,6 +1707,9 @@ the measurement. Search `docs/changelog.md` for it before arguing with the rule.
 - **An update that opens the app again does so only if it was in front** as the
   install began: on a television it would otherwise open over what somebody went
   on to. [The app updates itself]
+- **What Android lets an emulator do it may refuse on the television**: the start
+  after an update was allowed on both emulators and blocked on the Chromecast.
+  [The app updates itself]
 - **An install session that was given up answers late**: an answer is read only
   for the session being waited for. [The app updates itself]
 - **The release's profile names this app's own code** (`baseline-prof.txt`), or an

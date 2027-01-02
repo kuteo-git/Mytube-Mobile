@@ -11369,13 +11369,21 @@ Measured with two signed builds, 74 updating to 75, from a server on the Mac:
 - A download cut at 20 MB went on from byte 20,000,000. A file with the wrong
   SHA-256 is refused and thrown away. Saying no to the setting or to Android's
   dialog returns to the page as it was.
-- The television opens Mytube again by itself after the install, being its
-  assistant, and only if it was in front when the install began: left for
-  another app during the download, it was installed and nothing opened over that
-  app.
+- The emulators opened Mytube again by themselves after the install, and only if
+  it was in front when the install began: left for another app during the
+  download, it was installed and nothing opened over that app. The Chromecast
+  refused that start (below).
 - Found in review: an abandoned session answers late, and its answer was taken
   for the one being installed.
 
-Not tried: the AltStore link on a real iPhone, and an update on the Chromecast or
-the Xiaomi, where the microphone's role is what could be lost. A version before
+**On the Chromecast** (Android 14, the same evening), from Update in Settings:
+installed without a question, `speed-profile` by `install-dm`, the assistant role
+still Mytube's 20 s after. The app was closed for about half a minute while
+Android compiled it, and the viewer pressed it three times from the TV's home
+before it opened, so the page now says how long. It did not open again by
+itself: Android blocked that start (`BAL_BLOCK`). The emulators had the
+key filter on and the Chromecast does not, which is most likely the difference.
+
+Not tried: the AltStore link on a real iPhone, an update on the Xiaomi, and the
+real remote's microphone on the Chromecast after its update. A version before
 this one cannot update itself, so the first is installed by hand everywhere.
