@@ -7,6 +7,7 @@ import androidx.media3.common.util.UnstableApi
 import com.mytube.app.data.local.AndroidSettingsDataSource
 import com.mytube.app.player.AndroidClipPlayers
 import com.mytube.app.player.AndroidVideoPlayerFactory
+import com.mytube.app.update.AndroidAppUpdater
 
 /**
  * The process-wide container, built on first use.
@@ -29,6 +30,7 @@ object MytubeApp {
             settings = AndroidSettingsDataSource(context),
             playerFactory = AndroidVideoPlayerFactory(context),
             clipPlayers = { AndroidClipPlayers(context) },
+            updater = AndroidAppUpdater(context),
             television = context.isTelevision(),
         ).also { instance = it }
     }

@@ -5,6 +5,8 @@ import com.mytube.app.ui.i18n.Language
 import com.mytube.app.ui.i18n.deviceLanguage
 import com.mytube.app.ui.tv.RemoteMicrophone
 import com.mytube.app.data.remote.GatewayDataSource
+import com.mytube.app.data.remote.ReleaseDataSource
+import com.mytube.app.data.repository.AppUpdateRepositoryImpl
 import com.mytube.app.data.repository.CastRepositoryImpl
 import com.mytube.app.data.repository.AgentRepositoryImpl
 import com.mytube.app.data.repository.ChartRepositoryImpl
@@ -18,6 +20,8 @@ import com.mytube.app.data.repository.StoryboardRepositoryImpl
 import com.mytube.app.data.repository.StreamRepositoryImpl
 import com.mytube.app.data.repository.VideoRepositoryImpl
 import com.mytube.app.domain.repository.AgentRepository
+import com.mytube.app.domain.repository.AppUpdateRepository
+import com.mytube.app.domain.update.AppUpdater
 import com.mytube.app.domain.repository.ChartRepository
 import com.mytube.app.domain.repository.ClipRepository
 import com.mytube.app.domain.repository.FilmRepository
@@ -71,6 +75,8 @@ class AppContainer(
      */
     val playerFactory: VideoPlayerFactory,
     val clipPlayers: ClipPlayersFactory,
+    /** Installs a release of this app on this device. */
+    val updater: AppUpdater,
     television: Boolean,
 ) {
 
@@ -139,4 +145,7 @@ class AppContainer(
 
     val narrationRepository: NarrationRepository =
         NarrationRepositoryImpl(gateway, serverRepository)
+
+    /** This app's own releases, from GitHub. */
+    val appUpdateRepository: AppUpdateRepository = AppUpdateRepositoryImpl(ReleaseDataSource(httpClient), settings)
 }

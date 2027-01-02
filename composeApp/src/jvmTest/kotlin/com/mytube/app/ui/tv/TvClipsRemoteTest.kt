@@ -315,7 +315,7 @@ class TvClipsRemoteTest {
                         }
                         TvShell(
                             Tab.Clips, shellTabs(filmsShown = true, clipsShown = true, television = true), {}, {},
-                            profileName = "", onOpenProfile = {}, corner = null, bare = bare,
+                            profileName = "", onOpenProfile = {}, corner = null, updateWaits = false, bare = bare,
                         ) {
                             TvClipsContent(
                                 state = state, reading = ClipReading(), layers = layers, mediaBaseUrl = "", framed = emptySet(),

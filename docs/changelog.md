@@ -11328,3 +11328,62 @@ and the picture is drawn on the thread that builds them.
 uncompiled, having been opened while the last build was being compiled, which
 makes any such stop longer. `TvClipsRemoteTest` holds both halves: built before
 the press, and out of reach until it.
+
+## The app updates itself (2027-01-02)
+
+Asked for: a phone or a television that is a version behind says so and
+installs the new one, as github.com/phantomptr/ps5upload does.
+
+- **What it asks.** `latest.json`, a file attached to this repository's newest
+  GitHub release, as the app opens and every 30 minutes while it is on the
+  screen. The release's file and not `api.github.com`, which answers sixty
+  questions an hour for the whole house. A check that fails says nothing except
+  on the Update page, and waits for its next turn.
+- **What is seen.** Settings has an Update row, first while a version waits and
+  last otherwise. A phone also asks once per version (Update, Later), never over
+  a video or a clip; a television, which several people share, shows a dot on
+  Settings and nothing else.
+- **Android and the television** download the APK once Update is pressed, go on
+  from where a cut download stopped, check its SHA-256 and install it through a
+  `PackageInstaller` session with the release's compile profile (`.dm`) in it.
+- **An iPhone** opens the release's source in AltStore, or the IPA's address when
+  nothing answers `altstore://`. The nightly Xcode install stays off.
+- **The release** is described by `tools/release-manifest.py`, which writes
+  `latest.json` and `altstore.json`. Every device is offered a release the
+  moment it is the latest, so it is made as a draft and published once every
+  file is attached.
+
+Measured with two signed builds, 74 updating to 75, from a server on the Mac:
+
+| | Android 14 TV emulator | Android 10 phone emulator |
+|---|---|---|
+| Android asked again | no | yes, its own dialog |
+| assistant role, key filter, 20 s after | kept, filter bound | kept, filter bound |
+| compiled as | `speed-profile`, `install-dm` | `speed-profile`, `install-dm` |
+
+- CPU time of opening Home and eight presses of Down on the TV emulator, five
+  runs each: 1,610-1,800 ms with nothing compiled, 1,060-1,110 ms as the update
+  leaves it, 910-950 ms after `tools/tv-install.sh`'s `compile -m speed`. The
+  libraries' profile names none of this app's code, so `baseline-prof.txt` names
+  all of it.
+- A download cut at 20 MB went on from byte 20,000,000. A file with the wrong
+  SHA-256 is refused and thrown away. Saying no to the setting or to Android's
+  dialog returns to the page as it was.
+- The emulators opened Mytube again by themselves after the install, and only if
+  it was in front when the install began: left for another app during the
+  download, it was installed and nothing opened over that app. The Chromecast
+  refused that start (below).
+- Found in review: an abandoned session answers late, and its answer was taken
+  for the one being installed.
+
+**On the Chromecast** (Android 14, the same evening), from Update in Settings:
+installed without a question, `speed-profile` by `install-dm`, the assistant role
+still Mytube's 20 s after. The app was closed for about half a minute while
+Android compiled it, and the viewer pressed it three times from the TV's home
+before it opened, so the page now says how long. It did not open again by
+itself: Android blocked that start (`BAL_BLOCK`). The emulators had the
+key filter on and the Chromecast does not, which is most likely the difference.
+
+Not tried: the AltStore link on a real iPhone, an update on the Xiaomi, and the
+real remote's microphone on the Chromecast after its update. A version before
+this one cannot update itself, so the first is installed by hand everywhere.

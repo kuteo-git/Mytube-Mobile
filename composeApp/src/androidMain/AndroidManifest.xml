@@ -23,6 +23,12 @@
     -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
+    <!-- Updates itself from its own GitHub releases (AndroidAppUpdater). The
+         second lets Android 12 and later take an update somebody already
+         pressed for without asking once more. -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+    <uses-permission android:name="android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION" />
+
     <!--
       One APK for the phone and the television. Declared not-required, both of
       them: a television has no touchscreen, and Android assumes one unless told
@@ -132,5 +138,7 @@
                 <action android:name="androidx.media3.session.MediaSessionService" />
             </intent-filter>
         </service>
+        <!-- What Android says of an update being installed. -->
+        <receiver android:name=".update.InstallResult" android:exported="false" />
     </application>
 </manifest>
