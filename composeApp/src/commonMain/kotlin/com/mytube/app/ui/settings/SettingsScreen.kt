@@ -123,10 +123,17 @@ fun SettingsScreen(
     voice: String = "",
     /** Who this device is watching as, or empty before the server has answered. */
     profileName: String = "",
+    /** The Update row's line: this version, or the one waiting. */
+    update: String,
+    /** A newer version is waiting: its row comes first, where a television's dot leads. */
+    updateWaits: Boolean,
+    onOpenUpdate: () -> Unit,
 ) {
     val strings = LocalStrings.current
     val television = LocalTelevision.current
+    val updateRow = SettingEntry.Opens("update", strings.settingsUpdate, update, onOpenUpdate)
     val entries = buildList {
+        if (updateWaits) add(updateRow)
         add(SettingEntry.Opens("server", strings.settingsServer, baseUrl.ifEmpty { strings.setTheAddress }, onOpenServer))
         if (onOpenPlex != null) add(SettingEntry.Opens("plex", strings.settingsPlex, plexUrl.ifEmpty { strings.plexNotSet }, onOpenPlex))
         add(SettingEntry.Opens("profile", strings.settingsProfile, profileName.ifEmpty { strings.profileTitle }, onOpenProfile))
@@ -177,6 +184,7 @@ fun SettingsScreen(
                 onToggle = { onEffectsChange(!effects.on) },
             ),
         )
+        if (!updateWaits) add(updateRow)
     }
     if (television) TvSettings(entries) else PhoneSettings(entries)
 }
@@ -407,6 +415,9 @@ private fun SettingsPreview() {
             onClipsTabChange = {},
             miniPlayer = null,
             onMiniPlayerChange = {},
+            update = "0.3.35",
+            updateWaits = false,
+            onOpenUpdate = {},
         )
     }
 }
@@ -435,6 +446,9 @@ private fun SettingsUnconfiguredPreview() {
             onClipsTabChange = {},
             miniPlayer = null,
             onMiniPlayerChange = {},
+            update = "0.3.35",
+            updateWaits = false,
+            onOpenUpdate = {},
         )
     }
 }
@@ -463,6 +477,9 @@ private fun SettingsVietnamesePreview() {
                 onClipsTabChange = {},
                 miniPlayer = null,
                 onMiniPlayerChange = {},
+                update = "0.3.35",
+                updateWaits = false,
+                onOpenUpdate = {},
             )
         }
     }
@@ -493,6 +510,9 @@ private fun SettingsEffectsUnavailablePreview() {
             onClipsTabChange = {},
             miniPlayer = null,
             onMiniPlayerChange = {},
+            update = "0.3.35",
+            updateWaits = false,
+            onOpenUpdate = {},
         )
     }
 }
@@ -522,6 +542,9 @@ private fun SettingsTelevisionPreview() {
                 onClipsTabChange = {},
                 miniPlayer = true,
                 onMiniPlayerChange = {},
+                update = "Đã có bản 0.3.36",
+                updateWaits = true,
+                onOpenUpdate = {},
             )
         }
     }

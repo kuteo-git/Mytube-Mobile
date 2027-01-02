@@ -1,0 +1,4 @@
+# Everything this app itself runs, compiled as it is installed: the profile the
+# libraries bring covers their own code and none of this app's.
+HSPLcom/mytube/app/**->**(**)**
+Lcom/mytube/app/**;

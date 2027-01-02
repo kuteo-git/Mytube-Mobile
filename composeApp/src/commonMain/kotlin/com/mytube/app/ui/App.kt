@@ -177,6 +177,13 @@ import kotlinx.coroutines.coroutineScope
 import com.mytube.app.ui.shell.shellTabs
 import com.mytube.app.domain.model.PlexServer
 import com.mytube.app.ui.settings.PlexViewModel
+import com.mytube.app.ui.update.AppUpdateViewModel
+import com.mytube.app.ui.update.ReleaseSummary
+import com.mytube.app.ui.update.UpdateScreen
+import com.mytube.app.ui.update.asksToUpdate
+import com.mytube.app.ui.update.updateRowLine
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
 import com.mytube.app.ui.settings.PlexScreen
 import com.mytube.app.ui.playlist.SavePlaylistSheet
 import com.mytube.app.ui.playlist.SavePlaylistViewModel
@@ -347,6 +354,8 @@ internal sealed interface Route {
     data object Voice : Route
     /** Which language the app reads in, opened from Settings. */
     data object Language : Route
+    /** This app's own version, and the newer one when there is one. */
+    data object Update : Route
     data class Channel(val channelId: String) : Route
     /**
      * One of a channel's own playlists, opened from its Playlists tab.
@@ -548,7 +557,7 @@ private fun depth(route: Route): Int = when (route) {
     is Route.Profile, is Route.Playlists -> 1
     // Opened from Settings, which is a tab — so one level in, the same as the
     // saved shelf beside them in that menu.
-    is Route.Voice, is Route.Language -> 1
+    is Route.Voice, is Route.Language, is Route.Update -> 1
 }
 
 /**
@@ -690,6 +699,13 @@ fun App(
             // Whether Back on a television keeps the video in the corner.
             var tvMiniPlayer by remember { mutableStateOf(true) }
             LaunchedEffect(Unit) { tvMiniPlayer = container.preferencesRepository.tvMiniPlayer() }
+            // This app's own updates, looked for only while it is on the screen.
+            val updates = viewModel(key = "app-update") { AppUpdateViewModel(container.appUpdateRepository, container.updater) }
+            val update by updates.state.collectAsStateWithLifecycle()
+            val lifecycle = LocalLifecycleOwner.current.lifecycle
+            LaunchedEffect(updates, lifecycle) {
+                lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) { updates.checkWhileOpen() }
+            }
             // Whether the TikTok tab is on this device's bar, or its rail.
             var clipsTab by remember { mutableStateOf(true) }
             LaunchedEffect(Unit) { clipsTab = container.preferencesRepository.clipsTab() }
@@ -1975,6 +1991,9 @@ fun App(
                                 if (!it && (clipCorner != null || watching.place == VideoPlace.Small)) cornerVideo.turnOff()
                                 scope.launch { container.preferencesRepository.setTvMiniPlayer(it) }
                             },
+                            update = updateRowLine(update, chosen.strings),
+                            updateWaits = update.release != null,
+                            onOpenUpdate = { navigate(Route.Update) },
                         )
                     }
 
@@ -2009,6 +2028,7 @@ fun App(
                             // Under the whole screen too, where nobody sees it: gone while
                             // the video it opened was up, it could not be given focus back.
                             corner = cornerVideo.takeIf { watching.place != VideoPlace.None || clipCorner != null || expandedClip != null },
+                            updateWaits = update.release != null,
                             bare = tvBareTab.takeIf { tab == Tab.Clips },
                         ) {
                             when (tab) {
@@ -2526,6 +2546,8 @@ fun App(
                         },
                     )
 
+                    is Route.Update -> UpdateScreen(update, onUpdate = updates::update, onCheck = updates::checkNow)
+
                     is Route.Profile -> {
                         // Asked again on arrival rather than trusting the fetch
                         // at launch.
@@ -2949,7 +2971,7 @@ fun App(
                 route is Route.Saved || route is Route.History || route is Route.Playlists ||
                 route is Route.Subscriptions || route is Route.Playlist ||
                 route is Route.Voice || route is Route.Language ||
-                route is Route.Profile || route is Route.Plex ||
+                route is Route.Profile || route is Route.Plex || route is Route.Update ||
                 // Its corner video can be brought back from there by a held OK.
                 television && (clipsPage || route is Route.SavedClips)
 
@@ -3880,6 +3902,26 @@ fun App(
                             LocalStrings.current.castHandoff,
                             { cast.stopCasting(resumeFromSpeaker) },
                             modifier = Modifier.fillMaxWidth(),
+                            primary = true,
+                        )
+                    },
+                )
+                val news = asksToUpdate(update, television, watching = watching?.minimised == false || clipsFront)
+                GlassAlert(
+                    visible = news,
+                    title = update.release?.let { LocalStrings.current.updateReady(it.version) }.orEmpty(),
+                    backdrop = backdrop,
+                    onDismiss = updates::later,
+                    content = { update.release?.let { ReleaseSummary(it, update.installsItself) } },
+                    buttons = {
+                        GlassButton(LocalStrings.current.updateLater, updates::later)
+                        GlassButton(
+                            LocalStrings.current.updateNow,
+                            {
+                                updates.update()
+                                // Where the download is seen.
+                                if (route !is Route.Update) navigate(Route.Update)
+                            },
                             primary = true,
                         )
                     },

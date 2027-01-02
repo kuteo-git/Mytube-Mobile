@@ -110,6 +110,7 @@ iOS are built together rather than one after the other.
 | background + lock screen | `MediaSessionService` + foreground service, its player a `SimpleBasePlayer` describing the playing engine (`SessionPlayer`); audio focus and becoming noisy by hand | `AVAudioSessionCategoryPlayback` + `UIBackgroundModes: audio`, `MPNowPlayingInfoCenter` + `MPRemoteCommandCenter` |
 | `ClipPlayers`, `ClipStage`: the TikTok tab's three pictures | three `ExoPlayer`s, each on a `TextureView` with a surface of its own | three `AVQueuePlayer`s with an `AVPlayerLooper` (`ClipPlayer.swift`) |
 | `ApplyFullscreen`, `KeepScreenOn`, `TabGlyph` | window calls | view controller / `idleTimerDisabled` / SF Symbols |
+| `AppUpdater`: installs a newer version | downloads the APK, checks its SHA-256, a `PackageInstaller` session with the compile profile in it (`AndroidAppUpdater`) | opens the release in AltStore (`IosAppUpdater`) |
 | `GlassPane` / `GlassItem` | paints `glassSurface` | SwiftUI `.glassEffect()` over the whole hosting view, iOS 26+ (`LocalNativeGlass`) |
 
 - **Narration is on `VideoPlayer`, not a second port.** Only the player knows the
@@ -352,7 +353,7 @@ own back; a page's title sits under the status bar (`detailTopChrome`). The
 TV keeps its band, and the player's failed state keeps its arrow (the watch
 layer is not swiped back). **Routes**: Watch (a
 layer, not a route), Search, Channel, ChannelPlaylist, More, Live, Chart,
-Playlists, Playlist, Saved, Subscriptions, Profile, Voice, Language, Setup,
+Playlists, Playlist, Saved, Subscriptions, Profile, Voice, Language, Update, Setup,
 Plex, FilmShelf, Film, SavedClips, SavedClip, ClipChannels, ClipGenres,
 ClipRegions — and, on a television
 only, WhoIsWatching. The Channel page has a Videos/Playlists tab row on the phone
@@ -637,7 +638,8 @@ press bloom is not clipped), `EdgeGuardTest` (a sideways row on the TV is
   `storedSubtitles`, `captionsMenu`, `captionsChoice`, `offeredSubtitles`,
   `shownSubtitles`, `subtitleLanguage`, `isTranslated`, `menuRoom`, `menuPlace`,
   `ClipPaging`, `restingPage`, `everySaved`, `buttonBeside`, `clipCovers`,
-  `cutsBetween`, `wholeWidth`, `clipCornerSize`, `TvClipLayers`, `titleMeta`.
+  `cutsBetween`, `wholeWidth`, `clipCornerSize`, `TvClipLayers`, `titleMeta`,
+  `asksToUpdate`, `updateStatusLine`.
 - **Regression tests go red on the reported symptom first.** Test bodies for wire
   mapping are copied from the running gateway, not invented.
 - **A `jvm` target exists only to run tests.** It does not contradict "no desktop".
@@ -682,6 +684,12 @@ Everything on the external volume; `source env.sh` before working.
   (`_adb-tls-connect._tcp`); its own adb server on 5038, since the Mac's on
   5037 answered "No route to host". With unfinished work in the tree, pass
   the release's APK from `dist/` rather than building.
+- **The installed apps update from the GitHub release** (`latest.json`, asked
+  for as the app opens and every 30 minutes). After the release build, copy the
+  APK and the IPA to `dist/vX.Y.Z/` and run `tools/release-manifest.py
+  dist/vX.Y.Z --en "…" --vi "…"`; then make the GitHub release as a **draft**,
+  attach every file in the folder, and publish last: every device is offered it
+  at once.
 - **iOS**: `iosApp/iosApp.xcodeproj` is hand-written; the framework is static.
   **MobileVLCKit** (films on iOS) is a dynamic xcframework, embedded, not in
   git: `tools/vlckit-fetch.sh` puts it in `iosApp/Vendor/` from
@@ -694,7 +702,8 @@ Everything on the external volume; `source env.sh` before working.
   installs over the network for every phone in the gitignored `ios-devices`
   (`<udid> <AltStore's bundle id> # name`), run nightly by a LaunchAgent on the
   Mac that reports to Telegram from outside the repository.
-  `tools/altstore-setup.sh` is the old route, kept while AltStore is broken.
+  That job is switched off since 2027-01-02, by the household's choice: the
+  phones are signed and updated by AltStore alone.
 - **Simulator builds need `-destination 'platform=iOS Simulator,id=<udid>'`**;
   `-sdk iphonesimulator` alone also builds x86_64 and fails.
 - **Driving the simulator**: taps with `idb ui tap` (on Xcode 26.6 it reaches
@@ -914,6 +923,9 @@ Everything on the external volume; `source env.sh` before working.
 - **A clip plays on as its buttons come up on the television** (v0.3.35): they
   and the panels are built with the clip. Measured on the emulator; installed on
   the Chromecast, not measured there.
+- **The app updates itself** (on a branch, not released): Android and the
+  television install from GitHub's release, an iPhone opens it in AltStore.
+  Tried on emulators only; not on the Chromecast, the Xiaomi or a real iPhone.
 - **Known open items**: an iOS-only one-frame flicker of the watch layer during
   the drag (changelog 2026-09-21, unconfirmed fixed); `X-User-Id` attached by hand
   at each call site; defaulted flags
@@ -1688,6 +1700,16 @@ the measurement. Search `docs/changelog.md` for it before arguing with the rule.
   A clip's buttons and panels too (`Ready`), which stay the last clip's while
   hidden, or the cost goes to the turn. [The clip stood still as its buttons
   came up on the television]
+
+### Updates
+
+- **An update that opens the app again does so only if it was in front** as the
+  install began: on a television it would otherwise open over what somebody went
+  on to. [The app updates itself]
+- **An install session that was given up answers late**: an answer is read only
+  for the session being waited for. [The app updates itself]
+- **The release's profile names this app's own code** (`baseline-prof.txt`), or an
+  update leaves it interpreted until the night. [The app updates itself]
 
 ### Measuring
 

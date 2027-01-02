@@ -119,7 +119,7 @@ class TvClipsScreenTest {
                     }
                     if (rail == null) clips() else TvShell(
                         current = Tab.Clips, tabs = listOf(Tab.Home, Tab.Clips), onSelect = {}, onSearch = {},
-                        profileName = "", onOpenProfile = {}, corner = null, bare = rail, content = clips,
+                        profileName = "", onOpenProfile = {}, corner = null, updateWaits = false, bare = rail, content = clips,
                     )
                 }
             }

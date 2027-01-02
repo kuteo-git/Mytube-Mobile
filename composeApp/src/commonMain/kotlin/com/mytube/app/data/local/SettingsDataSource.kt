@@ -53,6 +53,9 @@ object SettingsKeys {
     /** Followed by the profile id: what the television's Home showed that profile, see `SeenCards`. */
     const val TV_SEEN = "tv.seen."
 
+    /** The last release of this app answered on this device, by its version code. */
+    const val UPDATE_ANSWERED = "update.answered"
+
     /** Whether the TikTok tab is on the bar. On until switched off. */
     const val CLIPS_TAB = "clips.tab"
 

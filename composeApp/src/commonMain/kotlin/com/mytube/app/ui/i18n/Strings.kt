@@ -1,6 +1,7 @@
 package com.mytube.app.ui.i18n
 
 import androidx.compose.runtime.compositionLocalOf
+import com.mytube.app.domain.model.ReleaseNotes
 
 /**
  * Every word this app shows a person.
@@ -550,6 +551,30 @@ interface Strings {
     val videoChapters: String
     val settingsAgentSearch: String
     val settingsAgentSearchDetail: String
+    // This app's own updates.
+    val settingsUpdate: String
+    fun updateVersion(version: String): String
+    fun updateReady(version: String): String
+    val updateNewest: String
+    val updateCheck: String
+    val updateCheckFailed: String
+    val updateNow: String
+    val updateLater: String
+    /** What pressing Update does, on Android and on an iPhone, which only AltStore can update. */
+    val updateHowAndroid: String
+    val updateHowIphone: String
+    fun updateDownloading(percent: Int): String
+    val updateInstalling: String
+    val updateConfirm: String
+    val updateNeedsPermission: String
+    val updateDownloadFailed: String
+    val updateDamaged: String
+    /** [reason] is the system's own words, empty when it gave none. */
+    fun updateRefused(reason: String): String
+    val updateNothingOpened: String
+    /** The release's notes in this language, in the other when it has none. */
+    fun releaseNotes(notes: ReleaseNotes): String
+
     val settingsMiniPlayer: String
     val settingsMiniPlayerDetail: String
     /** The rail's menu on the video in the television's corner. */
@@ -973,6 +998,27 @@ object EnglishStrings : Strings {
     override val videoChapters = "Chapters"
     override val settingsAgentSearch = "Search agent"
     override val settingsAgentSearchDetail = "Ask in your own words. Off: the plain search page"
+    override val settingsUpdate = "Update"
+    override fun updateVersion(version: String) = "Version $version"
+    override fun updateReady(version: String) = "Version $version is ready"
+    override val updateNewest = "This is the newest version"
+    override val updateCheck = "Check now"
+    override val updateCheckFailed = "Could not ask GitHub for a new version"
+    override val updateNow = "Update"
+    override val updateLater = "Later"
+    override val updateHowAndroid = "Mytube closes to install it, and what is playing stops"
+    override val updateHowIphone = "AltStore opens: press Update there"
+    override fun updateDownloading(percent: Int) = "Downloading… $percent%"
+    override val updateInstalling = "Installing. Mytube closes, then open it again if it does not come back"
+    override val updateConfirm = "Android asks whether to install it: agree, and it starts"
+    override val updateNeedsPermission = "Allow Mytube to install apps in the setting that opened, then come back"
+    override val updateDownloadFailed = "The download stopped. Press Update to carry on"
+    override val updateDamaged = "The download was damaged. Press Update to try again"
+    override fun updateRefused(reason: String) =
+        if (reason.isEmpty()) "This device did not install the update" else "This device did not install the update: $reason"
+    override val updateNothingOpened = "AltStore did not open, and nor did the download"
+    override fun releaseNotes(notes: ReleaseNotes) = notes.english.ifEmpty { notes.vietnamese }
+
     override val settingsMiniPlayer = "Mini player"
     override val settingsMiniPlayerDetail = "Back, or OK held, keeps the video playing in the corner. Off: Back stops it"
     override val turnVideoOff = "Turn video off"
@@ -1402,6 +1448,27 @@ object VietnameseStrings : Strings {
     override val videoChapters = "Chương"
     override val settingsAgentSearch = "Trợ lý tìm kiếm"
     override val settingsAgentSearchDetail = "Hỏi bằng lời của bạn. Tắt: trang tìm kiếm như cũ"
+    override val settingsUpdate = "Cập nhật"
+    override fun updateVersion(version: String) = "Phiên bản $version"
+    override fun updateReady(version: String) = "Đã có bản $version"
+    override val updateNewest = "Đang dùng bản mới nhất"
+    override val updateCheck = "Kiểm tra ngay"
+    override val updateCheckFailed = "Không hỏi được GitHub có bản mới hay chưa"
+    override val updateNow = "Cập nhật"
+    override val updateLater = "Để sau"
+    override val updateHowAndroid = "Mytube sẽ đóng lại để cài, video đang phát sẽ dừng"
+    override val updateHowIphone = "AltStore sẽ mở ra: bấm Update ở đó"
+    override fun updateDownloading(percent: Int) = "Đang tải… $percent%"
+    override val updateInstalling = "Đang cài. Mytube sẽ đóng lại, nếu không tự mở thì bạn mở lại nhé"
+    override val updateConfirm = "Android đang hỏi có cài không: đồng ý là bắt đầu cài"
+    override val updateNeedsPermission = "Cho phép Mytube cài ứng dụng ở trang cài đặt vừa mở, rồi quay lại đây"
+    override val updateDownloadFailed = "Tải bị dừng giữa chừng. Bấm Cập nhật để tải tiếp"
+    override val updateDamaged = "File tải về bị hỏng. Bấm Cập nhật để thử lại"
+    override fun updateRefused(reason: String) =
+        if (reason.isEmpty()) "Máy không cài được bản mới" else "Máy không cài được bản mới: $reason"
+    override val updateNothingOpened = "Không mở được AltStore, cũng không mở được link tải"
+    override fun releaseNotes(notes: ReleaseNotes) = notes.vietnamese.ifEmpty { notes.english }
+
     override val settingsMiniPlayer = "Thu nhỏ video"
     override val settingsMiniPlayerDetail = "Nút Back, hoặc giữ OK, cho video chạy tiếp ở góc màn hình. Tắt: Back dừng hẳn video"
     override val turnVideoOff = "Tắt video"

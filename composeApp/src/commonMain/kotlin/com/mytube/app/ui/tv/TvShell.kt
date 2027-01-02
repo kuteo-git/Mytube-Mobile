@@ -10,6 +10,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -22,6 +23,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.unit.constrainWidth
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -107,6 +109,8 @@ fun TvShell(
     onOpenProfile: () -> Unit,
     /** The video in the corner; null draws no row. */
     corner: TvCornerVideo?,
+    /** A newer version of this app waits in Settings: a dot on its glyph. */
+    updateWaits: Boolean,
     /** The tab showing is all picture; null for a page beside the rail. */
     bare: TvBareTab?,
     content: @Composable () -> Unit,
@@ -248,6 +252,16 @@ fun TvShell(
                     modifier = Modifier.focusRequester(requesters.getValue(tab)),
                 ) { tint ->
                     TabGlyph(tab, selected = tab == current, tint = tint, modifier = Modifier.size(GLYPH))
+                    if (tab == Tab.Settings && updateWaits) {
+                        Box(
+                            Modifier
+                                .align(Alignment.TopEnd)
+                                .padding(DOT_INSET)
+                                .size(DOT)
+                                .clip(CircleShape)
+                                .background(Tokens.brand),
+                        )
+                    }
                 }
             }
         }
@@ -320,7 +334,7 @@ private fun RailItem(
     open: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
-    glyph: @Composable (tint: Color) -> Unit,
+    glyph: @Composable BoxScope.(tint: Color) -> Unit,
 ) {
     val ink = if (selected) Tokens.invertText else Tokens.text
     Row(
@@ -360,6 +374,10 @@ private val ITEM_HEIGHT: Dp = 40.dp
 private val GLYPH: Dp = 20.dp
 private val AVATAR: Dp = 32.dp
 
+/** A newer version waits, on the corner of a glyph. */
+private val DOT: Dp = 8.dp
+private val DOT_INSET: Dp = 7.dp
+
 /** Between two rows of the rail. */
 private val RAIL_GAP: Dp = 12.dp
 
@@ -386,7 +404,7 @@ private const val RAIL_MILLIS = 200
 @Composable
 private fun TvShellPreview() = MytubeTheme {
     CompositionLocalProvider(LocalTelevision provides true) {
-        TvShell(Tab.Home, shellTabs(filmsShown = true, clipsShown = true, television = true), {}, {}, profileName = "KuTeo", onOpenProfile = {}, corner = null, bare = null) { Box(Modifier.fillMaxSize()) }
+        TvShell(Tab.Home, shellTabs(filmsShown = true, clipsShown = true, television = true), {}, {}, profileName = "KuTeo", onOpenProfile = {}, corner = null, updateWaits = false, bare = null) { Box(Modifier.fillMaxSize()) }
     }
 }
 
@@ -397,6 +415,6 @@ private fun TvShellVietnamesePreview() = MytubeTheme {
         LocalTelevision provides true,
         LocalStrings provides VietnameseStrings,
     ) {
-        TvShell(Tab.Settings, shellTabs(filmsShown = true, clipsShown = true, television = true), {}, {}, profileName = "Lượm", onOpenProfile = {}, corner = TvCornerVideo({}, {}), bare = null) { Box(Modifier.fillMaxSize()) }
+        TvShell(Tab.Settings, shellTabs(filmsShown = true, clipsShown = true, television = true), {}, {}, profileName = "Lượm", onOpenProfile = {}, corner = TvCornerVideo({}, {}), updateWaits = true, bare = null) { Box(Modifier.fillMaxSize()) }
     }
 }

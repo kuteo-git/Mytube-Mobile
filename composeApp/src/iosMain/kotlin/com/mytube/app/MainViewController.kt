@@ -9,6 +9,7 @@ import com.mytube.app.player.IosEngineFactory
 import com.mytube.app.player.IosClipPlayers
 import com.mytube.app.player.IosVideoPlayerFactory
 import com.mytube.app.ui.App
+import com.mytube.app.update.IosAppUpdater
 import platform.UIKit.UIViewController
 
 /**
@@ -59,6 +60,7 @@ private val container: AppContainer by lazy {
         settings = IosSettingsDataSource(),
         playerFactory = IosVideoPlayerFactory(playerEngines),
         clipPlayers = { IosClipPlayers(playerEngines::createClip) },
+        updater = IosAppUpdater(),
         television = false,
     )
 }

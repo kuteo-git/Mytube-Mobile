@@ -132,6 +132,9 @@ fi
 # 2026-12-28).
 echo "==> the remote's microphone: Mytube listens, as the TV's assistant"
 "$adb" -s "$serial" shell pm grant com.mytube.app android.permission.RECORD_AUDIO
+# The app installs its own updates from here on (Settings, Update), with no
+# trip to the TV's "install unknown apps" page.
+"$adb" -s "$serial" shell appops set com.mytube.app REQUEST_INSTALL_PACKAGES allow
 # Android takes the role away a second after the force-stop, and until then says
 # Mytube has it already: given at once, it went back to Google (2027-01-01).
 held=""
